@@ -1,18 +1,17 @@
--- Esquema SQL completo de producción para MILTVPLUS en Supabase (PostgreSQL + Auth + RLS JWT)
--- Ejecutar en el SQL Editor de tu proyecto Supabase
+-- MILTVPLUS production schema (PostgreSQL + Supabase Auth + RLS)
+-- Apply in the Supabase SQL Editor. The same schema is deployed in project
+-- hmqaysxtnrtxcgqrbywo. All exposed public tables enable RLS.
 
 create extension if not exists "pgcrypto";
 
--- 1. Tabla pública de usuarios vinculada a auth.users (tokens JWT de Supabase Auth)
 create table if not exists public.users (
   id uuid primary key references auth.users(id) on delete cascade,
   email text not null unique,
-  role text not null default 'member',
+  role text not null default 'member' check (role in ('member', 'admin')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
--- 2. Perfiles de usuario (cuenta principal y subperfiles)
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   username text not null default 'MILTVPLUS',
@@ -22,7 +21,6 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
--- 3. Favoritos (canales en vivo y películas/series de Modo Cine)
 create table if not exists public.favorites (
   id bigint generated always as identity primary key,
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -39,7 +37,6 @@ create table if not exists public.favorites (
   unique (user_id, channel_id)
 );
 
--- 4. Configuración de la aplicación (Tema, PIN parental/adultos, fuente, verificación 2FA)
 create table if not exists public.app_settings (
   user_id uuid primary key references auth.users(id) on delete cascade,
   theme text not null default 'azul-neon' check (theme in ('azul-neon', 'morado', 'oscuro')),
@@ -59,7 +56,6 @@ create table if not exists public.app_settings (
   updated_at timestamptz not null default now()
 );
 
--- 5. Historial de reproducción reciente
 create table if not exists public.watch_history (
   id bigint generated always as identity primary key,
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -69,7 +65,6 @@ create table if not exists public.watch_history (
   watched_at timestamptz not null default now()
 );
 
--- 6. Listas M3U y canales personalizados del usuario
 create table if not exists public.custom_channels (
   id text not null,
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -82,17 +77,24 @@ create table if not exists public.custom_channels (
   primary key (user_id, id)
 );
 
--- Trigger automático para poblar users, profiles y app_settings al registrarse
+create index if not exists watch_history_user_watched_idx
+  on public.watch_history (user_id, watched_at desc);
+
+-- Provision the user-owned rows after Supabase Auth registration.
 create or replace function public.handle_new_miltv_user()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog
 as $$
 declare
   initial_name text;
 begin
-  initial_name := coalesce(new.raw_user_meta_data ->> 'username', split_part(new.email, '@', 1), 'MILTVPLUS');
+  initial_name := coalesce(
+    new.raw_user_meta_data ->> 'username',
+    split_part(coalesce(new.email, ''), '@', 1),
+    'MILTVPLUS'
+  );
 
   insert into public.users (id, email)
   values (new.id, coalesce(new.email, ''))
@@ -103,7 +105,9 @@ begin
     new.id,
     initial_name,
     coalesce(new.email, ''),
-    jsonb_build_array(jsonb_build_object('id', 'main', 'name', initial_name, 'email', coalesce(new.email, ''))),
+    jsonb_build_array(jsonb_build_object(
+      'id', 'main', 'name', initial_name, 'email', coalesce(new.email, '')
+    )),
     'main'
   )
   on conflict (id) do nothing;
@@ -119,9 +123,9 @@ $$;
 drop trigger if exists on_auth_user_created_miltv on auth.users;
 create trigger on_auth_user_created_miltv
   after insert on auth.users
-  for each row execute procedure public.handle_new_miltv_user();
+  for each row execute function public.handle_new_miltv_user();
 
--- Activación obligatoria de Row Level Security (RLS)
+-- RLS is mandatory for every exposed application table.
 alter table public.users enable row level security;
 alter table public.profiles enable row level security;
 alter table public.favorites enable row level security;
@@ -129,44 +133,52 @@ alter table public.app_settings enable row level security;
 alter table public.watch_history enable row level security;
 alter table public.custom_channels enable row level security;
 
--- Políticas JWT estrictas: solo el usuario autenticado (auth.uid() desde el JWT) accede a sus filas
 drop policy if exists "Users read own record" on public.users;
 create policy "Users read own record"
-  on public.users for select
+  on public.users for select to authenticated
   using ((select auth.uid()) = id);
 
+-- No user-facing UPDATE policy on users: a member cannot promote their own role.
 drop policy if exists "Users update own record" on public.users;
-create policy "Users update own record"
-  on public.users for update
-  using ((select auth.uid()) = id)
-  with check ((select auth.uid()) = id);
 
 drop policy if exists "Users manage own profile" on public.profiles;
 create policy "Users manage own profile"
-  on public.profiles for all
+  on public.profiles for all to authenticated
   using ((select auth.uid()) = id)
   with check ((select auth.uid()) = id);
 
 drop policy if exists "Users manage own favorites" on public.favorites;
 create policy "Users manage own favorites"
-  on public.favorites for all
+  on public.favorites for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 
 drop policy if exists "Users manage own app_settings" on public.app_settings;
 create policy "Users manage own app_settings"
-  on public.app_settings for all
+  on public.app_settings for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 
 drop policy if exists "Users manage own history" on public.watch_history;
 create policy "Users manage own history"
-  on public.watch_history for all
+  on public.watch_history for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 
 drop policy if exists "Users manage own custom channels" on public.custom_channels;
 create policy "Users manage own custom channels"
-  on public.custom_channels for all
+  on public.custom_channels for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+
+-- Explicit Data API privileges. RLS continues to enforce row ownership.
+grant usage on schema public to authenticated;
+revoke all on public.users, public.profiles, public.favorites, public.app_settings,
+  public.watch_history, public.custom_channels from anon;
+grant select on public.users to authenticated;
+grant select, insert, update, delete on public.profiles, public.favorites,
+  public.app_settings, public.watch_history, public.custom_channels to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
+-- Trigger-only functions are not callable as public RPC endpoints.
+revoke execute on function public.handle_new_miltv_user() from public, anon, authenticated;

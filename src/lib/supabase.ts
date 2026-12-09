@@ -64,21 +64,9 @@ export async function signUpWithSupabase(
   });
   if (error) return { error: error.message };
 
-  const userId = data.user?.id;
-  if (userId && data.session) {
-    await supabase.from('users').upsert({
-      id: userId,
-      email,
-    });
-    await supabase.from('profiles').upsert({
-      id: userId,
-      username,
-      email,
-      profiles_json: [{ id: 'main', name: username, email }],
-      active_profile_id: 'main',
-    });
-    await supabase.from('app_settings').upsert({ user_id: userId });
-  }
+  // Database trigger on_auth_user_created_miltv creates the user row,
+  // profile and default settings atomically. Do not duplicate those writes
+  // from the client (the users table is intentionally read-only to clients).
 
   return {
     userId,
