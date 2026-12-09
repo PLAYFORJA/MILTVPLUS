@@ -29,6 +29,8 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
 
       - name: Install dependencies
         run: |
@@ -48,6 +50,11 @@ jobs:
         run: |
           if [ ! -d "android" ]; then
             npx cap add android
+          elif [ ! -f "android/gradlew" ]; then
+            cp -r android/app/src /tmp/android-src-backup
+            rm -rf android
+            npx cap add android
+            cp -r /tmp/android-src-backup/* android/app/src/
           fi
           npx cap sync android
           chmod +x android/gradlew
