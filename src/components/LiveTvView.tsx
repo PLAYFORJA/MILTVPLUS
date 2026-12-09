@@ -1,0 +1,451 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Globe, Loader2, Plus, Search, Star, Tv } from 'lucide-react';
+import {
+  CATEGORY_PLAYLISTS,
+  COUNTRY_PLAYLISTS,
+  GLOBAL_PLAYLISTS,
+} from '../data/playlists';
+import { Channel, PlaylistSource } from '../types/tv';
+import { parseM3uPlaylist } from '../utils/m3uParser';
+import { ChannelBrandMark } from './ChannelBrandMark';
+import { HlsPlayer } from './HlsPlayer';
+
+interface LiveTvViewProps {
+  baseChannels: Channel[];
+  activeChannel: Channel | null;
+  favoriteIds: string[];
+  autoPlayOnSelect: boolean;
+  initialFilterGroup?: string | null;
+  onSelectChannel: (channel: Channel) => void;
+  onToggleFavorite: (channel: Channel) => void;
+  onOpenImportModal: () => void;
+}
+
+type PillFilterId =
+  | 'Todos'
+  | 'Deportes'
+  | 'Noticias'
+  | 'Cine y Series'
+  | 'Infantil'
+  | 'Música'
+  | 'Por País';
+
+const LIVE_PILL_FILTERS: { id: PillFilterId; label: string; playlistId?: string }[] = [
+  { id: 'Todos', label: 'Todos' },
+  { id: 'Deportes', label: 'Deportes', playlistId: 'sports' },
+  { id: 'Noticias', label: 'Noticias', playlistId: 'news' },
+  { id: 'Cine y Series', label: 'Cine y Series', playlistId: 'movies' },
+  { id: 'Infantil', label: 'Infantil', playlistId: 'kids' },
+  { id: 'Música', label: 'Música', playlistId: 'music' },
+  { id: 'Por País', label: 'Por País' },
+];
+
+async function fetchPlaylistViaProxyOrDirect(url: string): Promise<string> {
+  try {
+    const proxyRes = await fetch(`/api/iptv/playlist?url=${encodeURIComponent(url)}`);
+    if (proxyRes.ok) {
+      return await proxyRes.text();
+    }
+  } catch {
+    // Fallback to direct fetch (e.g. Capacitor native WebView without local Express)
+  }
+  const directRes = await fetch(url);
+  if (!directRes.ok) {
+    throw new Error(`HTTP ${directRes.status}`);
+  }
+  return await directRes.text();
+}
+
+export const LiveTvView: React.FC<LiveTvViewProps> = ({
+  baseChannels,
+  activeChannel,
+  favoriteIds,
+  autoPlayOnSelect,
+  initialFilterGroup,
+  onSelectChannel,
+  onToggleFavorite,
+  onOpenImportModal,
+}) => {
+  const [activePill, setActivePill] = useState<PillFilterId>('Todos');
+  const [selectedPlaylist, setSelectedPlaylist] = useState<PlaylistSource | null>(null);
+  const [loadedChannels, setLoadedChannels] = useState<Channel[]>([]);
+  const [isLoadingPlaylist, setIsLoadingPlaylist] = useState(false);
+  const [playlistNotice, setPlaylistNotice] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showSearchBar, setShowSearchBar] = useState(false);
+  const [visibleLimit, setVisibleLimit] = useState(25);
+  const [failedLogos, setFailedLogos] = useState<Record<string, boolean>>({});
+
+  const publicBaseChannels = useMemo(
+    () => baseChannels.filter((ch) => !ch.isAdult),
+    [baseChannels]
+  );
+
+  const safeActiveChannel = useMemo(() => {
+    if (activeChannel && !activeChannel.isAdult) return activeChannel;
+    return publicBaseChannels[0] || null;
+  }, [activeChannel, publicBaseChannels]);
+
+  const handleLoadPlaylist = useCallback(async (source: PlaylistSource) => {
+    setSelectedPlaylist(source);
+    setIsLoadingPlaylist(true);
+    setPlaylistNotice(null);
+    setVisibleLimit(25);
+
+    try {
+      const text = await fetchPlaylistViaProxyOrDirect(source.url);
+      const parsed = parseM3uPlaylist(
+        text,
+        source.scope === 'category' ? source.label : 'TV en Vivo',
+        source.scope === 'country' ? source.label : 'Global'
+      );
+      if (parsed.length === 0) {
+        throw new Error('Lista vacía');
+      }
+      setLoadedChannels(parsed);
+    } catch {
+      setPlaylistNotice(
+        `Mostrando canales integrados para ${source.label}. No se pudo descargar la lista externa.`
+      );
+      setLoadedChannels([]);
+    } finally {
+      setIsLoadingPlaylist(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!initialFilterGroup) return;
+    if (initialFilterGroup === 'Países') {
+      setActivePill('Por País');
+      setSelectedPlaylist(null);
+      setLoadedChannels([]);
+      setPlaylistNotice(null);
+      return;
+    }
+    if (initialFilterGroup === 'Deportes') {
+      setActivePill('Deportes');
+      const sportsPl = CATEGORY_PLAYLISTS.find((p) => p.id === 'sports');
+      if (sportsPl) void handleLoadPlaylist(sportsPl);
+      return;
+    }
+    if (initialFilterGroup === 'Niños' || initialFilterGroup === 'Infantil') {
+      setActivePill('Infantil');
+      const kidsPl = CATEGORY_PLAYLISTS.find((p) => p.id === 'kids');
+      if (kidsPl) void handleLoadPlaylist(kidsPl);
+      return;
+    }
+    if (initialFilterGroup === 'Música') {
+      setActivePill('Música');
+      const musicPl = CATEGORY_PLAYLISTS.find((p) => p.id === 'music');
+      if (musicPl) void handleLoadPlaylist(musicPl);
+      return;
+    }
+    setActivePill('Todos');
+    setSelectedPlaylist(null);
+    setLoadedChannels([]);
+    setPlaylistNotice(null);
+  }, [handleLoadPlaylist, initialFilterGroup]);
+
+  const handlePillClick = (pill: (typeof LIVE_PILL_FILTERS)[number]) => {
+    setActivePill(pill.id);
+    setVisibleLimit(25);
+    if (pill.id === 'Todos' || pill.id === 'Por País') {
+      setSelectedPlaylist(null);
+      setLoadedChannels([]);
+      setPlaylistNotice(null);
+      return;
+    }
+    if (pill.playlistId) {
+      const catSource = CATEGORY_PLAYLISTS.find((p) => p.id === pill.playlistId);
+      if (catSource) {
+        void handleLoadPlaylist(catSource);
+      }
+    }
+  };
+
+  const activePool = useMemo(() => {
+    if (activePill === 'Todos' && !selectedPlaylist) {
+      return publicBaseChannels;
+    }
+
+    if (activePill === 'Por País') {
+      if (selectedPlaylist && loadedChannels.length > 0) {
+        return loadedChannels;
+      }
+      return publicBaseChannels;
+    }
+
+    const matchesCategory = publicBaseChannels.filter((ch) => {
+      const g = ch.group.toLowerCase();
+      if (activePill === 'Deportes') return g.includes('deport');
+      if (activePill === 'Noticias') return g.includes('notic');
+      if (activePill === 'Cine y Series')
+        return g.includes('cine') || g.includes('pel') || g.includes('series');
+      if (activePill === 'Infantil')
+        return g.includes('infantil') || g.includes('niñ') || g.includes('anim');
+      if (activePill === 'Música') return g.includes('músic') || g.includes('music');
+      return true;
+    });
+
+    if (loadedChannels.length > 0) {
+      const taggedLoaded = loadedChannels.map((ch) => ({
+        ...ch,
+        description: ch.description || `${ch.group}${ch.country ? ` · ${ch.country}` : ''}`,
+      }));
+      return [...matchesCategory, ...taggedLoaded];
+    }
+    return matchesCategory;
+  }, [activePill, loadedChannels, publicBaseChannels, selectedPlaylist]);
+
+  const filteredChannels = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return activePool;
+    return activePool.filter(
+      (ch) =>
+        ch.name.toLowerCase().includes(q) ||
+        ch.group.toLowerCase().includes(q) ||
+        (ch.description || '').toLowerCase().includes(q) ||
+        (ch.country || '').toLowerCase().includes(q)
+    );
+  }, [activePool, searchQuery]);
+
+  const displayedChannels = filteredChannels.slice(0, visibleLimit);
+
+  const handleStep = (dir: -1 | 1) => {
+    const stepList = displayedChannels.length > 0 ? displayedChannels : publicBaseChannels;
+    if (stepList.length === 0) return;
+    const idx = stepList.findIndex((c) => c.id === safeActiveChannel?.id);
+    const nextIdx = idx === -1 ? 0 : (idx + dir + stepList.length) % stepList.length;
+    onSelectChannel(stepList[nextIdx]);
+  };
+
+  return (
+    <div className="space-y-5 pb-20 md:pb-6">
+      {/* Main Panoramic Live Video Player */}
+      {safeActiveChannel && (
+        <HlsPlayer
+          channel={safeActiveChannel}
+          isFavorite={favoriteIds.includes(safeActiveChannel.id)}
+          autoPlay={autoPlayOnSelect}
+          isLive
+          compactStage
+          onToggleFavorite={() => onToggleFavorite(safeActiveChannel)}
+          onPrev={() => handleStep(-1)}
+          onNext={() => handleStep(1)}
+        />
+      )}
+
+      {/* Horizontal Filter Pill Row */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {LIVE_PILL_FILTERS.map((pill) => {
+            const isActive = activePill === pill.id;
+            return (
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => handlePillClick(pill)}
+                className={`tv-focus rounded-full px-5 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition ${
+                  isActive
+                    ? 'miltv-active-btn text-white'
+                    : 'border border-[var(--border-neon)]/65 bg-[#071534]/75 text-slate-200 hover:border-[var(--accent-cyan)] hover:text-white'
+                }`}
+              >
+                {pill.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowSearchBar((s) => !s)}
+            aria-label="Buscar canal"
+            className={`tv-focus flex h-9 w-9 items-center justify-center rounded-full border transition ${
+              showSearchBar
+                ? 'border-[var(--accent-cyan)] bg-[var(--accent)] text-white'
+                : 'border-[var(--border-neon)]/60 bg-[#071534]/75 text-slate-200 hover:text-white'
+            }`}
+          >
+            <Search className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenImportModal}
+            className="tv-focus inline-flex items-center gap-1.5 rounded-full border border-[var(--border-neon)]/80 bg-[#071534]/85 px-4 py-2 text-xs font-semibold text-white hover:border-[var(--accent-cyan)] hover:bg-[var(--accent)]"
+          >
+            <Plus className="h-3.5 w-3.5 text-[var(--accent-cyan)]" />
+            <span>Cargar Lista M3U / URL</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Expandable Search Bar */}
+      {showSearchBar && (
+        <div className="miltv-card flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3">
+          <Search className="h-4 w-4 text-[var(--accent-cyan)]" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Buscar canal, país o categoría..."
+            autoFocus
+            className="flex-1 bg-transparent text-sm text-white placeholder:text-slate-400 focus:outline-none"
+          />
+          {GLOBAL_PLAYLISTS.slice(0, 2).map((pl) => (
+            <button
+              key={pl.id}
+              type="button"
+              onClick={() => void handleLoadPlaylist(pl)}
+              className="tv-focus rounded-full border border-[var(--border-subtle)] px-3 py-1 text-xs text-slate-200 hover:border-[var(--border-neon)]"
+            >
+              {pl.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Country & Global Playlist Selector */}
+      {activePill === 'Por País' && (
+        <div className="miltv-panel rounded-2xl p-4 space-y-3">
+          <div className="flex items-center gap-2 text-xs font-bold text-white">
+            <Globe className="h-4 w-4 text-[var(--accent-cyan)]" />
+            <span>Listas IPTV Reales por País y Globales (.m3u / .m3u8)</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {COUNTRY_PLAYLISTS.map((pl) => (
+              <button
+                key={pl.id}
+                type="button"
+                onClick={() => void handleLoadPlaylist(pl)}
+                className={`tv-focus rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  selectedPlaylist?.id === pl.id
+                    ? 'miltv-active-btn text-white'
+                    : 'border border-[var(--border-subtle)] bg-[#040B1A]/75 text-slate-200 hover:border-[var(--border-neon)]'
+                }`}
+              >
+                {pl.label}
+              </button>
+            ))}
+            {GLOBAL_PLAYLISTS.map((pl) => (
+              <button
+                key={pl.id}
+                type="button"
+                onClick={() => void handleLoadPlaylist(pl)}
+                className={`tv-focus rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  selectedPlaylist?.id === pl.id
+                    ? 'miltv-active-btn text-white'
+                    : 'border border-cyan-500/35 bg-[#040B1A]/75 text-cyan-200 hover:border-[var(--border-neon)]'
+                }`}
+              >
+                {pl.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {playlistNotice && (
+        <div className="rounded-xl border border-amber-400/40 bg-amber-950/30 px-4 py-2.5 text-xs text-amber-200">
+          {playlistNotice}
+        </div>
+      )}
+
+      {/* 5-Column Channel Grid */}
+      {isLoadingPlaylist ? (
+        <div className="miltv-panel flex items-center justify-center gap-3 rounded-2xl p-12 text-sm text-white">
+          <Loader2 className="h-5 w-5 animate-spin text-[var(--accent-cyan)]" />
+          <span>Descargando canales reales desde {selectedPlaylist?.label}...</span>
+        </div>
+      ) : displayedChannels.length === 0 ? (
+        <div className="miltv-panel flex flex-col items-center justify-center rounded-2xl p-12 text-center">
+          <Tv className="mb-3 h-8 w-8 text-[var(--accent-cyan)]" />
+          <p className="font-display text-base font-bold text-white">
+            No se encontraron canales para este filtro
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setActivePill('Todos');
+              setSelectedPlaylist(null);
+              setSearchQuery('');
+            }}
+            className="mt-4 rounded-full miltv-active-btn px-5 py-2 text-xs font-semibold text-white"
+          >
+            Ver todos los canales
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
+            {displayedChannels.map((ch) => {
+              const isSelected = safeActiveChannel?.id === ch.id;
+              const isFav = favoriteIds.includes(ch.id);
+
+              return (
+                <div
+                  key={ch.id}
+                  className={`group relative flex flex-col items-center justify-between rounded-2xl border p-4 text-center transition duration-150 hover:-translate-y-0.5 ${
+                    isSelected
+                      ? 'miltv-panel border-[var(--accent-cyan)] shadow-[0_0_24px_rgba(0,163,255,0.45)]'
+                      : 'miltv-card border-[var(--border-neon)]/50 bg-[#06132e]/80'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onToggleFavorite(ch)}
+                    aria-label={isFav ? 'Quitar de favoritos' : 'Añadir a favoritos'}
+                    className={`tv-focus absolute top-2.5 right-2.5 rounded-lg p-1 transition ${
+                      isFav
+                        ? 'text-amber-400 opacity-100'
+                        : 'text-slate-400 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-amber-400'
+                    }`}
+                  >
+                    <Star className={`h-3.5 w-3.5 ${isFav ? 'fill-amber-400' : ''}`} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onSelectChannel(ch)}
+                    className="tv-focus flex w-full flex-1 flex-col items-center justify-center rounded-xl py-1"
+                  >
+                    <div className="mb-2.5 flex h-12 w-full items-center justify-center">
+                      <ChannelBrandMark
+                        channel={ch}
+                        failedLogo={failedLogos[ch.id]}
+                        onImageError={() =>
+                          setFailedLogos((prev) => ({ ...prev, [ch.id]: true }))
+                        }
+                      />
+                    </div>
+
+                    <h3 className="w-full truncate font-display text-sm font-bold text-white">
+                      {ch.name}
+                    </h3>
+                    <p className="mt-0.5 w-full truncate text-[11px] font-medium text-slate-300/80">
+                      {ch.description || `${ch.group}${ch.country ? ` · ${ch.country}` : ''}`}
+                    </p>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          {filteredChannels.length > visibleLimit && (
+            <div className="flex justify-center pt-2">
+              <button
+                type="button"
+                onClick={() => setVisibleLimit((n) => n + 25)}
+                className="tv-focus rounded-full border border-[var(--border-neon)] bg-[#071534]/85 px-6 py-2 text-xs font-semibold text-white hover:bg-[var(--accent)]"
+              >
+                Cargar más canales ({displayedChannels.length} de {filteredChannels.length})
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+};

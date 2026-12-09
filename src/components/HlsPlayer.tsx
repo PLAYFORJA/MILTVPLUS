@@ -1,0 +1,676 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Hls from 'hls.js';
+import {
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+  Maximize2,
+  Minimize2,
+  Pause,
+  Play,
+  Radio,
+  RefreshCw,
+  Server,
+  Star,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import { Channel } from '../types/tv';
+
+const GLOBAL_BACKUP_STREAM = 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8';
+
+interface HlsPlayerProps {
+  channel?: Channel | null;
+  url?: string;
+  title?: string;
+  isFavorite?: boolean;
+  autoPlay?: boolean;
+  isLive?: boolean;
+  autoFullscreen?: boolean;
+  compactStage?: boolean;
+  variant?: 'neon' | 'crimson';
+  onToggleFavorite?: (channelId: string) => void;
+  onPrev?: () => void;
+  onNext?: () => void;
+  onClose?: () => void;
+}
+
+export const HlsPlayer: React.FC<HlsPlayerProps> = ({
+  channel,
+  url,
+  title,
+  isFavorite = false,
+  autoPlay = true,
+  isLive = true,
+  autoFullscreen = false,
+  compactStage = false,
+  variant = 'neon',
+  onToggleFavorite,
+  onPrev,
+  onNext,
+  onClose,
+}) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const hlsRef = useRef<Hls | null>(null);
+  const onNextRef = useRef(onNext);
+  const onPrevRef = useRef(onPrev);
+
+  useEffect(() => {
+    onNextRef.current = onNext;
+    onPrevRef.current = onPrev;
+  }, [onNext, onPrev]);
+
+  const effectiveChannel: Channel | null = useMemo(() => {
+    if (channel) return channel;
+    if (url) {
+      return {
+        id: `direct-${url}`,
+        name: title || 'Señal en Directo',
+        streamUrl: url,
+        group: isLive ? 'En Vivo' : 'Cine',
+      };
+    }
+    return null;
+  }, [channel, isLive, title, url]);
+
+  const serverUrls = useMemo(() => {
+    if (!effectiveChannel) return [];
+    const list = [
+      effectiveChannel.streamUrl,
+      ...(effectiveChannel.fallbackUrls || []),
+      GLOBAL_BACKUP_STREAM,
+    ].filter(Boolean);
+    return Array.from(new Set(list));
+  }, [effectiveChannel]);
+
+  const [serverIndex, setServerIndex] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [isBuffering, setIsBuffering] = useState(false);
+  const [retryStatus, setRetryStatus] = useState<string | null>(null);
+  const [isMuted, setIsMuted] = useState(false);
+  const [autoplayMutedNotice, setAutoplayMutedNotice] = useState(false);
+  const [volume, setVolume] = useState(85);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [skipCountdown, setSkipCountdown] = useState<number | null>(null);
+  const [levels, setLevels] = useState<{ index: number; label: string }[]>([]);
+  const [currentLevel, setCurrentLevel] = useState<number>(-1);
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const [progressPct, setProgressPct] = useState(78);
+  const [duration, setDuration] = useState(0);
+
+  useEffect(() => {
+    setServerIndex(0);
+  }, [effectiveChannel?.id, effectiveChannel?.streamUrl]);
+
+  useEffect(() => {
+    const handleFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', handleFs);
+    return () => document.removeEventListener('fullscreenchange', handleFs);
+  }, []);
+
+  useEffect(() => {
+    if (!autoFullscreen || !containerRef.current) return;
+    const el = containerRef.current;
+    const timer = window.setTimeout(() => {
+      if (!document.fullscreenElement && el.requestFullscreen) {
+        el.requestFullscreen().catch(() => {
+          // Ignore fullscreen restriction in embedded sandbox
+        });
+      }
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [autoFullscreen, effectiveChannel?.id]);
+
+  const safePlay = useCallback((videoEl: HTMLVideoElement) => {
+    videoEl
+      .play()
+      .then(() => {
+        setIsPlaying(true);
+        setAutoplayMutedNotice(false);
+      })
+      .catch(() => {
+        videoEl.muted = true;
+        setIsMuted(true);
+        setAutoplayMutedNotice(true);
+        videoEl
+          .play()
+          .then(() => setIsPlaying(true))
+          .catch(() => setIsPlaying(false));
+      });
+  }, []);
+
+  const activeStreamUrl = serverUrls[serverIndex] || effectiveChannel?.streamUrl || '';
+
+  useEffect(() => {
+    const videoEl = videoRef.current;
+    if (!effectiveChannel || !activeStreamUrl || !videoEl) return;
+
+    setErrorMessage(null);
+    setRetryStatus(null);
+    setSkipCountdown(null);
+    setIsBuffering(true);
+    setLevels([]);
+    setCurrentLevel(-1);
+    setProgressPct(isLive ? 78 : 0);
+
+    if (hlsRef.current) {
+      hlsRef.current.destroy();
+      hlsRef.current = null;
+    }
+
+    let retryCount = 0;
+    const maxRetries = 2;
+    const isHlsStream =
+      activeStreamUrl.includes('.m3u8') || !/\.(mp4|webm|ogg)(\?|$)/i.test(activeStreamUrl);
+
+    if (isHlsStream && Hls.isSupported()) {
+      const hls = new Hls({
+        enableWorker: true,
+        lowLatencyMode: true,
+        manifestLoadingTimeOut: 12000,
+        fragLoadingTimeOut: 12000,
+      });
+      hlsRef.current = hls;
+      hls.loadSource(activeStreamUrl);
+      hls.attachMedia(videoEl);
+
+      hls.on(Hls.Events.MANIFEST_PARSED, (_evt, data) => {
+        setIsBuffering(false);
+        setRetryStatus(null);
+        if (data.levels && data.levels.length > 0) {
+          setLevels(
+            data.levels.map((lvl, idx) => ({
+              index: idx,
+              label: lvl.height ? `${lvl.height}p` : `Nivel ${idx + 1}`,
+            }))
+          );
+        }
+        if (autoPlay) {
+          safePlay(videoEl);
+        } else {
+          setIsPlaying(false);
+        }
+      });
+
+      hls.on(Hls.Events.ERROR, (_evt, data) => {
+        if (!data.fatal) return;
+
+        if (retryCount < maxRetries) {
+          retryCount += 1;
+          setRetryStatus(`Reconectando señal (intento ${retryCount}/${maxRetries})...`);
+          if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+            hls.recoverMediaError();
+          } else {
+            hls.startLoad();
+          }
+          return;
+        }
+
+        setIsBuffering(false);
+        setIsPlaying(false);
+        setRetryStatus(null);
+        setErrorMessage(
+          data.type === Hls.ErrorTypes.NETWORK_ERROR
+            ? 'Señal offline — No se pudo conectar con este servidor.'
+            : 'Señal offline — Error al decodificar la transmisión HLS.'
+        );
+        if (onNextRef.current) {
+          setSkipCountdown(5);
+        }
+      });
+    } else if (isHlsStream && videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+      videoEl.src = activeStreamUrl;
+      if (autoPlay) safePlay(videoEl);
+      else setIsBuffering(false);
+    } else {
+      videoEl.src = activeStreamUrl;
+      if (autoPlay) safePlay(videoEl);
+      else setIsBuffering(false);
+    }
+
+    return () => {
+      if (hlsRef.current) {
+        hlsRef.current.destroy();
+        hlsRef.current = null;
+      }
+      videoEl.pause();
+      videoEl.removeAttribute('src');
+      videoEl.load();
+    };
+  }, [activeStreamUrl, autoPlay, effectiveChannel, isLive, reloadNonce, safePlay]);
+
+  useEffect(() => {
+    if (skipCountdown === null) return;
+    if (skipCountdown <= 0) {
+      setSkipCountdown(null);
+      onNextRef.current?.();
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setSkipCountdown((prev) => (prev !== null ? prev - 1 : null));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [skipCountdown]);
+
+  useEffect(() => {
+    const videoEl = videoRef.current;
+    if (!videoEl) return;
+    videoEl.muted = isMuted;
+    videoEl.volume = volume / 100;
+  }, [isMuted, volume]);
+
+  const handleTogglePlay = useCallback(() => {
+    const videoEl = videoRef.current;
+    if (!videoEl) return;
+    if (videoEl.paused) {
+      safePlay(videoEl);
+    } else {
+      videoEl.pause();
+      setIsPlaying(false);
+    }
+  }, [safePlay]);
+
+  const handleFullscreen = useCallback(async () => {
+    if (!containerRef.current) return;
+    try {
+      if (!document.fullscreenElement) {
+        await containerRef.current.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // Fullscreen restricted by host iframe policy
+    }
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const activeEl = document.activeElement as HTMLElement | null;
+      const tag = activeEl?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (activeEl?.closest('[data-sidebar]')) return;
+
+      if (e.key === 'ChannelUp' || e.key === 'PageUp') {
+        e.preventDefault();
+        onPrevRef.current?.();
+      } else if (e.key === 'ChannelDown' || e.key === 'PageDown') {
+        e.preventDefault();
+        onNextRef.current?.();
+      } else if (e.key === 'ArrowUp' && activeEl?.closest('[data-player-container]')) {
+        e.preventDefault();
+        onPrevRef.current?.();
+      } else if (e.key === 'ArrowDown' && activeEl?.closest('[data-player-container]')) {
+        e.preventDefault();
+        onNextRef.current?.();
+      } else if (e.key === 'm' || e.key === 'M') {
+        setIsMuted((m) => !m);
+      } else if (e.key === 'f' || e.key === 'F') {
+        handleFullscreen();
+      } else if (e.key === 'k' || e.key === 'K') {
+        handleTogglePlay();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleFullscreen, handleTogglePlay]);
+
+  const handleChangeQuality = (levelIndex: number) => {
+    setCurrentLevel(levelIndex);
+    if (hlsRef.current) {
+      hlsRef.current.currentLevel = levelIndex;
+    }
+  };
+
+  const handleSwitchServer = () => {
+    setSkipCountdown(null);
+    if (serverUrls.length > 1) {
+      setServerIndex((prev) => (prev + 1) % serverUrls.length);
+    } else {
+      setReloadNonce((n) => n + 1);
+    }
+  };
+
+  const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
+    const videoEl = videoRef.current;
+    if (!videoEl || !Number.isFinite(duration) || duration <= 0) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+    videoEl.currentTime = ratio * duration;
+    setProgressPct(ratio * 100);
+  };
+
+  if (!effectiveChannel) return null;
+
+  const qualityLabel =
+    currentLevel >= 0
+      ? levels.find((l) => l.index === currentLevel)?.label || '1080p'
+      : levels.some((l) => l.label.includes('1080'))
+        ? '1080p'
+        : levels[levels.length - 1]?.label || 'Auto';
+
+  const containerStyleClass =
+    variant === 'crimson'
+      ? 'tv-focus relative overflow-hidden rounded-2xl border-[1.5px] border-rose-500/80 bg-[#0d040a] shadow-[0_0_28px_rgba(244,63,94,0.3)]'
+      : 'miltv-panel tv-focus relative overflow-hidden rounded-2xl bg-[#020814]';
+
+  const progressGradient =
+    variant === 'crimson'
+      ? 'from-rose-600 to-pink-500 shadow-[0_0_12px_rgba(244,63,94,0.85)]'
+      : 'from-[#2589FF] to-[#00E5FF] shadow-[0_0_12px_rgba(0,229,255,0.85)]';
+
+  return (
+    <div
+      ref={containerRef}
+      data-player-container
+      tabIndex={0}
+      className={containerStyleClass}
+    >
+      {/* Panoramic Video Stage */}
+      <div
+        className={`relative w-full bg-black ${
+          compactStage && !isFullscreen
+            ? 'aspect-video lg:aspect-[21/8.5] lg:min-h-[300px] lg:max-h-[370px]'
+            : 'aspect-video'
+        }`}
+      >
+        <video
+          ref={videoRef}
+          playsInline
+          onClick={handleTogglePlay}
+          onLoadedMetadata={() => {
+            const d = videoRef.current?.duration;
+            if (d && Number.isFinite(d)) setDuration(d);
+          }}
+          onTimeUpdate={() => {
+            const vid = videoRef.current;
+            if (!vid) return;
+            if (vid.duration && Number.isFinite(vid.duration) && vid.duration > 0) {
+              setDuration(vid.duration);
+              setProgressPct(Math.min(100, (vid.currentTime / vid.duration) * 100));
+            } else {
+              setProgressPct(82);
+            }
+          }}
+          onPlaying={() => {
+            setIsBuffering(false);
+            setRetryStatus(null);
+            setIsPlaying(true);
+          }}
+          onWaiting={() => setIsBuffering(true)}
+          onPause={() => setIsPlaying(false)}
+          onError={() => {
+            if (!activeStreamUrl.includes('.m3u8')) {
+              setIsBuffering(false);
+              setErrorMessage('Señal offline — Error al cargar el video.');
+              if (onNextRef.current) setSkipCountdown(5);
+            }
+          }}
+          className="h-full w-full cursor-pointer object-cover"
+        />
+
+        {/* Top-Left Live Indicator + Server / Audio Badges */}
+        <div className="absolute top-4 left-4 z-20 flex flex-wrap items-center gap-2">
+          {isLive ? (
+            <span className="pointer-events-none inline-flex items-center gap-2 rounded-full border border-red-400/55 bg-gradient-to-r from-red-600/95 to-red-500/85 px-3.5 py-1 text-xs font-extrabold tracking-wide text-white shadow-[0_0_18px_rgba(239,68,68,0.55)]">
+              <Radio className="h-3.5 w-3.5" />
+              <span>EN VIVO</span>
+            </span>
+          ) : (
+            <span className="pointer-events-none inline-flex items-center gap-2 rounded-full border border-[var(--border-neon)] bg-[#06183b]/85 px-3.5 py-1 text-xs font-bold tracking-wide text-white backdrop-blur-md">
+              <span>{effectiveChannel.group}</span>
+            </span>
+          )}
+
+          {serverUrls.length > 1 && (
+            <button
+              type="button"
+              onClick={handleSwitchServer}
+              title="Cambiar de servidor HLS"
+              className="tv-focus inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-[#040B1A]/80 px-3 py-1 text-[11px] font-semibold text-slate-200 backdrop-blur-md hover:border-[var(--accent-cyan)] hover:text-white"
+            >
+              <Server className="h-3 w-3 text-[var(--accent-cyan)]" />
+              <span>
+                Srv {serverIndex + 1}/{serverUrls.length}
+              </span>
+            </button>
+          )}
+
+          {autoplayMutedNotice && isMuted && !errorMessage && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsMuted(false);
+                setAutoplayMutedNotice(false);
+                if (videoRef.current) {
+                  videoRef.current.muted = false;
+                  videoRef.current.volume = volume / 100;
+                }
+              }}
+              className="tv-focus inline-flex items-center gap-1.5 rounded-full border border-amber-400/70 bg-amber-500/25 px-3 py-1 text-[11px] font-bold text-amber-200 backdrop-blur-md hover:bg-amber-500/40"
+            >
+              <VolumeX className="h-3.5 w-3.5" />
+              <span>Activar audio</span>
+            </button>
+          )}
+        </div>
+
+        {/* Top-Right Quick Actions */}
+        <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
+          {onPrev && (
+            <button
+              type="button"
+              onClick={onPrev}
+              aria-label="Canal anterior"
+              title="Canal anterior (Flecha arriba / CH+)"
+              className="tv-focus flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-[#040B1A]/75 text-white backdrop-blur-md hover:border-[var(--border-neon)]"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+          )}
+          {onNext && (
+            <button
+              type="button"
+              onClick={onNext}
+              aria-label="Siguiente canal"
+              title="Siguiente canal (Flecha abajo / CH-)"
+              className="tv-focus flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-[#040B1A]/75 text-white backdrop-blur-md hover:border-[var(--border-neon)]"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          )}
+          {onToggleFavorite && (
+            <button
+              type="button"
+              onClick={() => onToggleFavorite(effectiveChannel.id)}
+              aria-label={isFavorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
+              className="tv-focus flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-[#040B1A]/75 text-white backdrop-blur-md hover:border-[var(--border-neon)]"
+            >
+              <Star className={`h-4 w-4 ${isFavorite ? 'fill-amber-400 text-amber-400' : ''}`} />
+            </button>
+          )}
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Cerrar reproductor"
+              className="tv-focus flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-[#040B1A]/75 text-white backdrop-blur-md hover:border-[var(--border-neon)]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
+        {/* Buffering / Reconnecting Pill */}
+        {(isBuffering || retryStatus) && !errorMessage && (
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/45">
+            <div className="miltv-panel rounded-xl px-4 py-2 text-xs font-semibold text-white">
+              {retryStatus || 'Cargando señal HLS (.m3u8)...'}
+            </div>
+          </div>
+        )}
+
+        {/* Stream Error & Server Switch Overlay */}
+        {errorMessage && (
+          <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#040B1A]/95 p-6 text-center">
+            <AlertTriangle className="mb-2 h-8 w-8 text-amber-400" />
+            <p className="font-display text-base font-bold text-white">Señal offline</p>
+            <p className="mt-1 max-w-md text-xs text-slate-300">{errorMessage}</p>
+            {skipCountdown !== null && (
+              <p className="mt-1.5 text-xs font-semibold text-[var(--accent-cyan)]">
+                Pasando al siguiente canal en {skipCountdown}s...
+              </p>
+            )}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setSkipCountdown(null);
+                  setReloadNonce((n) => n + 1);
+                }}
+                className="tv-focus inline-flex items-center gap-1.5 rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>Reintentar</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleSwitchServer}
+                className="tv-focus inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-neon)] bg-[#071534]/80 px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--accent)]"
+              >
+                <Server className="h-3.5 w-3.5 text-[var(--accent-cyan)]" />
+                <span>Cambiar de servidor</span>
+              </button>
+
+              {onNext && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSkipCountdown(null);
+                    onNext();
+                  }}
+                  className="tv-focus rounded-xl border border-white/25 px-4 py-2 text-xs font-semibold text-slate-200 hover:border-[var(--border-neon)] hover:text-white"
+                >
+                  Siguiente canal →
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Bottom Translucent Overlay Bar */}
+        <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#020816]/95 via-[#030b1e]/85 to-transparent px-4 pt-10 pb-3.5 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
+                onClick={handleTogglePlay}
+                aria-label={isPlaying ? 'Pausar' : 'Reproducir'}
+                className="tv-focus flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-[var(--accent)]"
+              >
+                {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 fill-white" />}
+              </button>
+              <h2 className="truncate font-display text-base font-bold text-white sm:text-xl">
+                {effectiveChannel.name}
+                {isLive ? ' — En Directo' : ''}
+              </h2>
+            </div>
+
+            <div className="flex items-center gap-2.5 shrink-0">
+              {levels.length > 0 ? (
+                <select
+                  aria-label="Calidad HLS"
+                  value={currentLevel}
+                  onChange={(e) => handleChangeQuality(Number(e.target.value))}
+                  className="tv-focus rounded-md border border-white/25 bg-[#071430]/85 px-2.5 py-1 font-mono text-xs font-semibold text-white"
+                >
+                  <option value={-1}>Auto ({qualityLabel})</option>
+                  {levels.map((lvl) => (
+                    <option key={lvl.index} value={lvl.index}>
+                      {lvl.label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="rounded-md border border-white/25 bg-[#071430]/85 px-2.5 py-1 font-mono text-xs font-semibold text-white">
+                  HLS
+                </span>
+              )}
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMuted((m) => !m);
+                    setAutoplayMutedNotice(false);
+                  }}
+                  aria-label={isMuted ? 'Activar sonido' : 'Silenciar'}
+                  className="tv-focus flex h-8 w-8 items-center justify-center rounded-lg text-white hover:bg-white/10"
+                >
+                  {isMuted || volume === 0 ? (
+                    <VolumeX className="h-4 w-4" />
+                  ) : (
+                    <Volume2 className="h-4 w-4" />
+                  )}
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={isMuted ? 0 : volume}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setVolume(v);
+                    if (v > 0 && isMuted) {
+                      setIsMuted(false);
+                      setAutoplayMutedNotice(false);
+                    }
+                  }}
+                  aria-label="Volumen"
+                  className="hidden w-20 accent-[var(--accent-cyan)] sm:block"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={handleFullscreen}
+                aria-label={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
+                className="tv-focus flex h-8 w-8 items-center justify-center rounded-lg text-white hover:bg-white/10"
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="h-4 w-4" />
+                ) : (
+                  <Maximize2 className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Glowing Progress Bar */}
+          <div
+            onClick={handleSeek}
+            role={duration > 0 ? 'slider' : undefined}
+            aria-label="Progreso de reproducción"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(progressPct)}
+            className={`relative mt-2.5 h-1.5 w-full rounded-full bg-white/20 ${
+              duration > 0 ? 'cursor-pointer' : ''
+            }`}
+          >
+            <div
+              style={{ width: `${Math.max(4, Math.min(100, progressPct))}%` }}
+              className={`relative h-full rounded-full bg-gradient-to-r transition-[width] duration-150 ${progressGradient}`}
+            >
+              <span className="absolute top-1/2 -right-1.5 h-3 w-3 -translate-y-1/2 rounded-full bg-white shadow-[0_0_10px_#ffffff]" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

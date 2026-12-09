@@ -1,477 +1,442 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Globe, Lock, Search, Shield, Tv } from 'lucide-react';
-import { ChannelCard } from './components/ChannelCard';
+import { CineView } from './components/CineView';
+import { FavoritesView } from './components/FavoritesView';
+import { HomeView } from './components/HomeView';
+import { HlsPlayer } from './components/HlsPlayer';
 import { ImportM3uModal } from './components/ImportM3uModal';
+import { Layout } from './components/Layout';
+import { LiveTvView } from './components/LiveTvView';
 import { PinGateModal } from './components/PinGateModal';
-import { SportsSection } from './components/SportsSection';
-import { TopBar } from './components/TopBar';
-import { VideoPlayer } from './components/VideoPlayer';
-import { COUNTRIES, INITIAL_CHANNELS, SPORT_EVENTS } from './data/channels';
-import { Channel, ChannelCategory, SectionId } from './types/tv';
+import { SettingsView } from './components/SettingsView';
+import { ZonaPrivadaView } from './components/ZonaPrivadaView';
+import { CINE_CATALOG, FREE_TEST_CHANNELS } from './data/playlists';
+import {
+  clearHistorySupabase,
+  deleteCustomChannelSupabase,
+  loadPersistedState,
+  PersistedAppState,
+  recordWatchHistorySupabase,
+  saveCustomChannelsSupabase,
+  savePersistedState,
+  supabase,
+  syncFavoriteSupabase,
+} from './lib/supabase';
+import { Channel, NavTab, SettingsSubView } from './types/tv';
 
-const FAVORITES_KEY = 'miltvplus_favorites';
-const CUSTOM_CHANNELS_KEY = 'miltvplus_custom_channels';
-const ADULT_PIN_KEY = 'miltvplus_adult_pin';
-
-const LIVE_CATEGORIES: ChannelCategory[] = [
-  'Todas',
-  'Noticias',
-  'Entretenimiento',
-  'Cine',
-  'Deportes',
-  'Documentales',
-  'Música',
-  'Infantil',
-];
-
-function readStoredList<T>(key: string, fallback: T[]): T[] {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : fallback;
-  } catch {
-    return fallback;
-  }
-}
+const DEFAULT_PERSISTED_STATE: PersistedAppState = {
+  account: {
+    authUserId: null,
+    username: 'MILTVPLUS',
+    email: 'miltvplus@usuario.com',
+    profiles: [{ id: 'main', name: 'MILTVPLUS', email: 'miltvplus@usuario.com' }],
+    activeProfileId: 'main',
+    signedIn: true,
+  },
+  privacy: {
+    twoFactorEnabled: true,
+    dataAnalyticsEnabled: false,
+    parentalLockEnabled: true,
+    parentalPin: '1818',
+    cookiesAccepted: true,
+  },
+  appearance: {
+    theme: 'azul-neon',
+    screenMode: 'dark',
+    fontSize: 'normal',
+    visualEffects: true,
+  },
+  controls: {
+    remoteNavigationHints: true,
+    autoPlayOnSelect: true,
+    language: 'Español',
+    country: 'Argentina',
+    timezone: 'America/Argentina/Buenos_Aires',
+  },
+  favorites: [FREE_TEST_CHANNELS[0], FREE_TEST_CHANNELS[8]].filter(Boolean),
+  history: [],
+  customChannels: [],
+};
 
 export function App() {
-  const [activeSection, setActiveSection] = useState<SectionId>('live');
-  const [selectedCountry, setSelectedCountry] = useState<string>('ALL');
-  const [selectedCategory, setSelectedCategory] = useState<ChannelCategory>('Todas');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [activeTab, setActiveTab] = useState<NavTab>('inicio');
+  const [settingsSubView, setSettingsSubView] = useState<SettingsSubView>('menu');
+  const [tvInitialGroup, setTvInitialGroup] = useState<string | null>(null);
+  const [cineInitialCategory, setCineInitialCategory] = useState<string | null>(null);
 
-  const [customChannels, setCustomChannels] = useState<Channel[]>(() =>
-    readStoredList<Channel>(CUSTOM_CHANNELS_KEY, [])
-  );
-  const [favorites, setFavorites] = useState<string[]>(() =>
-    readStoredList<string>(FAVORITES_KEY, ['es-24h-global', 'es-deportes-1'])
-  );
+  const [state, setState] = useState<PersistedAppState>(DEFAULT_PERSISTED_STATE);
+  const [hydrated, setHydrated] = useState(false);
 
-  const [adultPin, setAdultPin] = useState<string>(() => {
-    try {
-      return window.localStorage.getItem(ADULT_PIN_KEY) || '1818';
-    } catch {
-      return '1818';
-    }
-  });
+  const [activeChannel, setActiveChannel] = useState<Channel | null>(FREE_TEST_CHANNELS[0]);
   const [isAdultUnlocked, setIsAdultUnlocked] = useState(false);
-  const [showPinGate, setShowPinGate] = useState(false);
+  const [pendingAdultAction, setPendingAdultAction] = useState<(() => void) | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
-  const [newPinDraft, setNewPinDraft] = useState('');
-  const [pinSavedNotice, setPinSavedNotice] = useState(false);
+  const [theaterFavoriteChannel, setTheaterFavoriteChannel] = useState<Channel | null>(null);
 
-  const allChannels = useMemo(
-    () => [...customChannels, ...INITIAL_CHANNELS],
-    [customChannels]
-  );
-
-  const [activeChannelId, setActiveChannelId] = useState<string>(
-    () => INITIAL_CHANNELS[0]?.id ?? ''
-  );
+  const hydrateFromStorageAndCloud = useCallback(async () => {
+    const loaded = await loadPersistedState(DEFAULT_PERSISTED_STATE);
+    setState(loaded);
+    setHydrated(true);
+  }, []);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [favorites]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(CUSTOM_CHANNELS_KEY, JSON.stringify(customChannels));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [customChannels]);
-
-  const visibleChannels = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-
-    if (activeSection === 'adult') {
-      if (!isAdultUnlocked) return [];
-      return allChannels.filter(
-        (ch) =>
-          ch.isAdult &&
-          (!query ||
-            ch.name.toLowerCase().includes(query) ||
-            ch.countryName.toLowerCase().includes(query))
-      );
-    }
-
-    if (activeSection === 'favorites') {
-      return allChannels.filter((ch) => {
-        if (ch.isAdult && !isAdultUnlocked) return false;
-        if (!favorites.includes(ch.id)) return false;
-        if (!query) return true;
-        return (
-          ch.name.toLowerCase().includes(query) ||
-          ch.countryName.toLowerCase().includes(query) ||
-          ch.currentProgram.title.toLowerCase().includes(query)
-        );
-      });
-    }
-
-    return allChannels.filter((ch) => {
-      if (ch.isAdult) return false;
-      if (selectedCountry !== 'ALL' && ch.countryCode !== selectedCountry) return false;
-      if (selectedCategory !== 'Todas' && ch.category !== selectedCategory) return false;
-      if (!query) return true;
-      return (
-        ch.name.toLowerCase().includes(query) ||
-        ch.countryName.toLowerCase().includes(query) ||
-        ch.currentProgram.title.toLowerCase().includes(query)
-      );
+    hydrateFromStorageAndCloud();
+    if (!supabase) return;
+    const { data: sub } = supabase.auth.onAuthStateChange(() => {
+      hydrateFromStorageAndCloud();
     });
-  }, [
-    activeSection,
-    allChannels,
-    favorites,
-    isAdultUnlocked,
-    searchQuery,
-    selectedCategory,
-    selectedCountry,
-  ]);
+    return () => {
+      sub.subscription.unsubscribe();
+    };
+  }, [hydrateFromStorageAndCloud]);
 
-  const activeChannel = useMemo(
-    () => allChannels.find((ch) => ch.id === activeChannelId) ?? visibleChannels[0] ?? null,
-    [activeChannelId, allChannels, visibleChannels]
+  useEffect(() => {
+    if (!hydrated) return;
+    savePersistedState(state);
+  }, [hydrated, state]);
+
+  // Apply live Appearance settings to <html> element
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute('data-theme', state.appearance.theme);
+    root.setAttribute(
+      'data-screen-mode',
+      state.appearance.screenMode === 'auto'
+        ? window.matchMedia('(prefers-color-scheme: light)').matches
+          ? 'light'
+          : 'dark'
+        : state.appearance.screenMode
+    );
+    root.setAttribute('data-font-size', state.appearance.fontSize);
+    root.setAttribute('data-effects', state.appearance.visualEffects ? 'on' : 'off');
+  }, [state.appearance]);
+
+  const allBaseChannels = useMemo(
+    () => [...state.customChannels, ...FREE_TEST_CHANNELS],
+    [state.customChannels]
   );
 
-  const handleSelectSection = (section: SectionId) => {
-    if (section === 'adult' && !isAdultUnlocked) {
-      setShowPinGate(true);
+  // Strictly isolated list for Zona Privada (+18)
+  const privateChannels = useMemo<Channel[]>(() => {
+    const adultFromChannels = allBaseChannels.filter((ch) => ch.isAdult);
+    const adultFromCine: Channel[] = CINE_CATALOG.filter((item) => item.isAdult).map((item) => ({
+      id: item.id,
+      name: item.title,
+      group: '+18',
+      country: item.year,
+      description: `${item.kind} · ${item.duration}`,
+      logoUrl: item.posterUrl,
+      streamUrl: item.streamUrl,
+      isAdult: true,
+    }));
+    return [...adultFromChannels, ...adultFromCine];
+  }, [allBaseChannels]);
+
+  const favoriteIds = useMemo(
+    () => state.favorites.map((ch) => ch.id),
+    [state.favorites]
+  );
+
+  const handleToggleFavorite = useCallback((channel: Channel) => {
+    setState((prev) => {
+      const exists = prev.favorites.some((f) => f.id === channel.id);
+      syncFavoriteSupabase(channel, !exists);
+      return {
+        ...prev,
+        favorites: exists
+          ? prev.favorites.filter((f) => f.id !== channel.id)
+          : [channel, ...prev.favorites],
+      };
+    });
+  }, []);
+
+  const handlePlayChannel = useCallback((channel: Channel) => {
+    const entry = {
+      channelId: channel.id,
+      channelName: channel.name,
+      streamUrl: channel.streamUrl,
+      watchedAt: new Date().toISOString(),
+    };
+    if (!channel.isAdult) {
+      setActiveChannel(channel);
+    }
+    setState((prev) => ({
+      ...prev,
+      history: [entry, ...prev.history].slice(0, 30),
+    }));
+    recordWatchHistorySupabase(entry);
+  }, []);
+
+  const handleAddCustomChannels = useCallback((channels: Channel[]) => {
+    if (channels.length === 0) return;
+    setState((prev) => {
+      const existingUrls = new Set(prev.customChannels.map((c) => c.streamUrl));
+      const existingIds = new Set(prev.customChannels.map((c) => c.id));
+      const uniqueNew = channels.filter(
+        (ch) => !existingUrls.has(ch.streamUrl) && !existingIds.has(ch.id)
+      );
+      if (uniqueNew.length === 0) return prev;
+      saveCustomChannelsSupabase(uniqueNew);
+      return {
+        ...prev,
+        customChannels: [...uniqueNew, ...prev.customChannels],
+      };
+    });
+  }, []);
+
+  const handleDeleteCustomChannel = useCallback((channelId: string) => {
+    deleteCustomChannelSupabase(channelId);
+    setState((prev) => ({
+      ...prev,
+      customChannels: prev.customChannels.filter((c) => c.id !== channelId),
+    }));
+  }, []);
+
+  const canEnterZonaPrivada = !state.privacy.parentalLockEnabled || isAdultUnlocked;
+
+  const openZonaPrivadaWithGate = useCallback(() => {
+    if (!state.privacy.parentalLockEnabled || isAdultUnlocked) {
+      setActiveTab('zona-privada');
       return;
     }
-    setActiveSection(section);
-  };
+    setPendingAdultAction(() => () => {
+      setActiveTab('zona-privada');
+    });
+  }, [isAdultUnlocked, state.privacy.parentalLockEnabled]);
 
-  const handleToggleFavorite = useCallback((channelId: string) => {
-    setFavorites((prev) =>
-      prev.includes(channelId) ? prev.filter((id) => id !== channelId) : [...prev, channelId]
-    );
-  }, []);
-
-  const handleRemoveCustomChannel = useCallback((channelId: string) => {
-    setCustomChannels((prev) => prev.filter((ch) => ch.id !== channelId));
-  }, []);
-
-  const handleStepChannel = useCallback(
-    (direction: -1 | 1) => {
-      if (visibleChannels.length === 0) return;
-      const idx = visibleChannels.findIndex((ch) => ch.id === activeChannelId);
-      const nextIdx =
-        idx === -1
-          ? 0
-          : (idx + direction + visibleChannels.length) % visibleChannels.length;
-      setActiveChannelId(visibleChannels[nextIdx].id);
-    },
-    [activeChannelId, visibleChannels]
-  );
-
-  // Smart TV D-Pad / Keyboard navigation support
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName?.toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-      if (showPinGate || showImportModal) {
-        if (e.key === 'Escape') {
-          setShowPinGate(false);
-          setShowImportModal(false);
-        }
-        return;
-      }
-
-      if (e.key === 'ChannelUp' || e.key === 'PageUp') {
-        e.preventDefault();
-        handleStepChannel(-1);
-      } else if (e.key === 'ChannelDown' || e.key === 'PageDown') {
-        e.preventDefault();
-        handleStepChannel(1);
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleStepChannel, showImportModal, showPinGate]);
-
-  const handleWatchSportChannel = (channelId: string) => {
-    setActiveChannelId(channelId);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleImportChannels = (imported: Channel[]) => {
-    setCustomChannels((prev) => [...imported, ...prev]);
-    if (imported[0]) {
-      setActiveChannelId(imported[0].id);
-      if (imported[0].isAdult && !isAdultUnlocked) {
-        setShowPinGate(true);
-      } else {
-        setActiveSection(imported[0].isAdult ? 'adult' : 'live');
-      }
-    }
-  };
-
-  const handleSaveNewPin = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!/^\d{4}$/.test(newPinDraft)) return;
-    setAdultPin(newPinDraft);
-    try {
-      window.localStorage.setItem(ADULT_PIN_KEY, newPinDraft);
-    } catch {
-      // Ignore storage errors
-    }
-    setNewPinDraft('');
-    setPinSavedNotice(true);
-    window.setTimeout(() => setPinSavedNotice(false), 2500);
-  };
+  const pageTitle =
+    activeTab === 'tv'
+      ? 'TV en Vivo'
+      : activeTab === 'cine'
+        ? 'Modo Cine'
+        : activeTab === 'zona-privada'
+          ? 'Zona Privada (+18)'
+          : undefined;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#0B0E14] text-slate-100">
-      <TopBar
-        activeSection={activeSection}
-        onSelectSection={handleSelectSection}
-        onOpenImport={() => setShowImportModal(true)}
-      />
-
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
-        {/* Main Player always available when watching Live, Sports, Favorites, or unlocked +18 */}
-        <div className="mb-8">
-          <VideoPlayer
-            channel={activeChannel}
-            isFavorite={activeChannel ? favorites.includes(activeChannel.id) : false}
-            onToggleFavorite={handleToggleFavorite}
-            onPrevChannel={() => handleStepChannel(-1)}
-            onNextChannel={() => handleStepChannel(1)}
+    <>
+      <Layout
+        activeTab={activeTab}
+        onSelectTab={(tab) => {
+          setActiveTab(tab);
+          if (tab === 'tv') {
+            setTvInitialGroup(null);
+          }
+          if (tab === 'cine') {
+            setCineInitialCategory('Todo');
+          }
+          if (tab === 'config') {
+            setSettingsSubView('menu');
+          }
+        }}
+        username={state.account.username}
+        pageTitle={pageTitle}
+        onOpenAccount={() => {
+          setActiveTab('config');
+          setSettingsSubView('cuentas');
+        }}
+      >
+        {activeTab === 'inicio' && (
+          <HomeView
+            favoritesCount={state.favorites.length}
+            parentalPin={state.privacy.parentalPin}
+            parentalLockEnabled={state.privacy.parentalLockEnabled}
+            isAdultUnlocked={isAdultUnlocked}
+            privateCount={privateChannels.length}
+            onStartWatching={() => {
+              setTvInitialGroup('Todos');
+              setActiveTab('tv');
+            }}
+            onMoreInfo={() => {
+              setActiveTab('config');
+              setSettingsSubView('acerca');
+            }}
+            onOpenFavorites={() => setActiveTab('favoritos')}
+            onOpenImportModal={() => setShowImportModal(true)}
+            onOpenPrivacyControls={() => {
+              setActiveTab('config');
+              setSettingsSubView('privacidad');
+            }}
+            onUnlockAndOpenZonaPrivada={() => {
+              setIsAdultUnlocked(true);
+              setActiveTab('zona-privada');
+            }}
+            onOpenZonaPrivada={openZonaPrivadaWithGate}
+            onLockAdultSession={() => {
+              setIsAdultUnlocked(false);
+            }}
           />
-        </div>
-
-        {activeSection === 'sports' ? (
-          <SportsSection
-            events={SPORT_EVENTS}
-            activeChannelId={activeChannelId}
-            onWatchChannel={handleWatchSportChannel}
-          />
-        ) : (
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-            {/* Country Sidebar (shown in TV en Vivo) */}
-            {activeSection === 'live' && (
-              <aside aria-label="Canales por país" className="lg:col-span-3">
-                <div className="rounded-xl border border-slate-800/80 bg-[#131822] p-4">
-                  <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-slate-300">
-                    <Globe className="h-4 w-4 text-blue-400" />
-                    <span>Canales por País</span>
-                  </div>
-
-                  <div className="flex flex-row gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
-                    {COUNTRIES.map((country) => {
-                      const active = selectedCountry === country.code;
-                      const count =
-                        country.code === 'ALL'
-                          ? allChannels.filter((c) => !c.isAdult).length
-                          : allChannels.filter(
-                              (c) => !c.isAdult && c.countryCode === country.code
-                            ).length;
-
-                      return (
-                        <button
-                          key={country.code}
-                          type="button"
-                          onClick={() => setSelectedCountry(country.code)}
-                          className={`flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
-                            active
-                              ? 'bg-blue-600 text-white'
-                              : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
-                          }`}
-                        >
-                          <span className="truncate">{country.name}</span>
-                          <span
-                            className={`font-mono tabular-nums ${
-                              active ? 'text-blue-100' : 'text-slate-500'
-                            }`}
-                          >
-                            {count}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </aside>
-            )}
-
-            {/* Main Guide & Filters */}
-            <section
-              aria-label="Guía de canales"
-              className={activeSection === 'live' ? 'lg:col-span-9' : 'lg:col-span-12'}
-            >
-              {/* Adult Section Header Controls */}
-              {activeSection === 'adult' && isAdultUnlocked && (
-                <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-800 bg-[#131822] p-4">
-                  <div className="flex items-center gap-3">
-                    <Shield className="h-5 w-5 text-blue-400" />
-                    <div>
-                      <h2 className="font-display text-base font-semibold text-white">
-                        Sección +18 Desbloqueada
-                      </h2>
-                      <p className="text-xs text-slate-400">
-                        Acceso protegido por control parental. Puedes bloquear la sección en cualquier momento.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-3">
-                    <form onSubmit={handleSaveNewPin} className="flex items-center gap-2">
-                      <input
-                        type="password"
-                        inputMode="numeric"
-                        maxLength={4}
-                        value={newPinDraft}
-                        onChange={(e) =>
-                          setNewPinDraft(e.target.value.replace(/\D/g, '').slice(0, 4))
-                        }
-                        placeholder="Nuevo PIN"
-                        aria-label="Nuevo PIN de 4 dígitos"
-                        className="w-28 rounded-lg border border-slate-700 bg-[#0B0E14] px-3 py-1.5 font-mono text-xs text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
-                      />
-                      <button
-                        type="submit"
-                        disabled={newPinDraft.length !== 4}
-                        className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-40"
-                      >
-                        {pinSavedNotice ? 'PIN guardado' : 'Cambiar PIN'}
-                      </button>
-                    </form>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsAdultUnlocked(false);
-                        setActiveSection('live');
-                        if (activeChannel?.isAdult && INITIAL_CHANNELS[0]) {
-                          setActiveChannelId(INITIAL_CHANNELS[0].id);
-                        }
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-700"
-                    >
-                      <Lock className="h-3.5 w-3.5" />
-                      <span>Bloquear sección</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Search & Category Filter Toolbar */}
-              <div className="mb-5 flex flex-col gap-4 border-b border-slate-800 pb-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="relative w-full sm:max-w-xs">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-                  <input
-                    type="search"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Buscar canal, país o programa..."
-                    aria-label="Buscar canal"
-                    className="w-full rounded-lg border border-slate-800 bg-[#131822] py-2 pl-9 pr-3 text-sm text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
-                  />
-                </div>
-
-                {activeSection === 'live' && (
-                  <div className="flex items-center gap-1 overflow-x-auto rounded-lg bg-[#131822] p-1">
-                    {LIVE_CATEGORIES.map((category) => {
-                      const active = selectedCategory === category;
-                      return (
-                        <button
-                          key={category}
-                          type="button"
-                          onClick={() => setSelectedCategory(category)}
-                          className={`rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
-                            active
-                              ? 'bg-blue-600 text-white'
-                              : 'text-slate-400 hover:text-slate-100'
-                          }`}
-                        >
-                          {category}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Channel Grid */}
-              {visibleChannels.length === 0 ? (
-                <div className="flex flex-col items-center justify-center rounded-xl border border-slate-800 bg-[#131822] p-12 text-center">
-                  <Tv className="mb-3 h-8 w-8 text-slate-500" />
-                  <p className="font-display text-base font-semibold text-white">
-                    {activeSection === 'favorites'
-                      ? 'Aún no tienes canales en favoritos'
-                      : 'No hay canales que coincidan con tu filtro'}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    {activeSection === 'favorites'
-                      ? 'Pulsa el icono de estrella en cualquier canal para guardarlo aquí.'
-                      : 'Prueba otro país, categoría o limpia la búsqueda actual.'}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCountry('ALL');
-                      setSelectedCategory('Todas');
-                      setSearchQuery('');
-                      if (activeSection === 'favorites') setActiveSection('live');
-                    }}
-                    className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500"
-                  >
-                    {activeSection === 'favorites' ? 'Explorar canales' : 'Restablecer filtros'}
-                  </button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                  {visibleChannels.map((channel) => (
-                    <ChannelCard
-                      key={channel.id}
-                      channel={channel}
-                      isSelected={activeChannel?.id === channel.id}
-                      isFavorite={favorites.includes(channel.id)}
-                      onSelect={(ch) => setActiveChannelId(ch.id)}
-                      onToggleFavorite={handleToggleFavorite}
-                      onRemoveCustom={handleRemoveCustomChannel}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
-          </div>
         )}
-      </main>
 
-      <footer className="border-t border-slate-800/80 bg-[#0B0E14] py-5 text-center text-xs text-slate-500">
-        MILTVPLUS · Entretenimiento global para Smart TV, Android TV Box, móvil y escritorio
-      </footer>
+        {activeTab === 'tv' && (
+          <LiveTvView
+            baseChannels={allBaseChannels}
+            activeChannel={activeChannel}
+            favoriteIds={favoriteIds}
+            autoPlayOnSelect={state.controls.autoPlayOnSelect}
+            initialFilterGroup={tvInitialGroup}
+            onSelectChannel={handlePlayChannel}
+            onToggleFavorite={handleToggleFavorite}
+            onOpenImportModal={() => setShowImportModal(true)}
+          />
+        )}
 
-      {showPinGate && (
+        {activeTab === 'cine' && (
+          <CineView
+            favoriteIds={favoriteIds}
+            initialCategory={cineInitialCategory}
+            onToggleFavorite={handleToggleFavorite}
+            onWatchLog={handlePlayChannel}
+          />
+        )}
+
+        {activeTab === 'favoritos' && (
+          <FavoritesView
+            channels={state.favorites}
+            onPlayChannel={(ch) => {
+              handlePlayChannel(ch);
+              const isCine = ch.id.startsWith('tmdb-') || ch.group.startsWith('Modo Cine');
+              if (isCine) {
+                setTheaterFavoriteChannel(ch);
+              } else {
+                setActiveTab('tv');
+              }
+            }}
+            onRemoveFavorite={handleToggleFavorite}
+            onExploreTv={() => setActiveTab('tv')}
+          />
+        )}
+
+        {activeTab === 'zona-privada' &&
+          (canEnterZonaPrivada ? (
+            <ZonaPrivadaView
+              privateChannels={privateChannels}
+              autoPlayOnSelect={state.controls.autoPlayOnSelect}
+              parentalLockEnabled={state.privacy.parentalLockEnabled}
+              onAddPrivateChannels={handleAddCustomChannels}
+              onDeletePrivateChannel={handleDeleteCustomChannel}
+              onRecordWatch={handlePlayChannel}
+              onLockAndExit={() => {
+                setIsAdultUnlocked(false);
+                setActiveTab('inicio');
+              }}
+              onBackHome={() => setActiveTab('inicio')}
+            />
+          ) : (
+            <HomeView
+              favoritesCount={state.favorites.length}
+              parentalPin={state.privacy.parentalPin}
+              parentalLockEnabled={state.privacy.parentalLockEnabled}
+              isAdultUnlocked={isAdultUnlocked}
+              privateCount={privateChannels.length}
+              onStartWatching={() => {
+                setTvInitialGroup('Todos');
+                setActiveTab('tv');
+              }}
+              onMoreInfo={() => {
+                setActiveTab('config');
+                setSettingsSubView('acerca');
+              }}
+              onOpenFavorites={() => setActiveTab('favoritos')}
+              onOpenImportModal={() => setShowImportModal(true)}
+              onOpenPrivacyControls={() => {
+                setActiveTab('config');
+                setSettingsSubView('privacidad');
+              }}
+              onUnlockAndOpenZonaPrivada={() => {
+                setIsAdultUnlocked(true);
+                setActiveTab('zona-privada');
+              }}
+              onOpenZonaPrivada={openZonaPrivadaWithGate}
+              onLockAdultSession={() => setIsAdultUnlocked(false)}
+            />
+          ))}
+
+        {activeTab === 'config' && (
+          <SettingsView
+            subView={settingsSubView}
+            onChangeSubView={setSettingsSubView}
+            account={state.account}
+            onUpdateAccount={(account) => setState((prev) => ({ ...prev, account }))}
+            onAuthSessionChanged={hydrateFromStorageAndCloud}
+            privacy={state.privacy}
+            onUpdatePrivacy={(privacy) => setState((prev) => ({ ...prev, privacy }))}
+            appearance={state.appearance}
+            onUpdateAppearance={(appearance) =>
+              setState((prev) => ({ ...prev, appearance }))
+            }
+            controls={state.controls}
+            onUpdateControls={(controls) => setState((prev) => ({ ...prev, controls }))}
+            history={state.history}
+            onClearHistory={() => {
+              clearHistorySupabase();
+              setState((prev) => ({ ...prev, history: [] }));
+            }}
+            onClearAllCache={() => {
+              window.localStorage.clear();
+              setState(DEFAULT_PERSISTED_STATE);
+            }}
+            onSyncChannels={handleAddCustomChannels}
+            isAdultUnlocked={isAdultUnlocked}
+            onToggleAdultLockSession={() => setIsAdultUnlocked(false)}
+          />
+        )}
+      </Layout>
+
+      {theaterFavoriteChannel && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Reproduciendo ${theaterFavoriteChannel.name}`}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-3 sm:p-6"
+        >
+          <div className="w-full max-w-6xl">
+            <HlsPlayer
+              channel={theaterFavoriteChannel}
+              isFavorite={favoriteIds.includes(theaterFavoriteChannel.id)}
+              autoPlay={state.controls.autoPlayOnSelect}
+              isLive={false}
+              autoFullscreen
+              onToggleFavorite={() => handleToggleFavorite(theaterFavoriteChannel)}
+              onClose={() => {
+                if (document.fullscreenElement) {
+                  void document.exitFullscreen().catch(() => {});
+                }
+                setTheaterFavoriteChannel(null);
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {pendingAdultAction && (
         <PinGateModal
-          expectedPin={adultPin}
+          expectedPin={state.privacy.parentalPin}
           onUnlock={() => {
             setIsAdultUnlocked(true);
-            setShowPinGate(false);
-            setActiveSection('adult');
-            const firstAdult = allChannels.find((ch) => ch.isAdult);
-            if (firstAdult) setActiveChannelId(firstAdult.id);
+            const action = pendingAdultAction;
+            setPendingAdultAction(null);
+            action();
           }}
-          onCancel={() => setShowPinGate(false)}
+          onCancel={() => setPendingAdultAction(null)}
         />
       )}
 
       {showImportModal && (
         <ImportM3uModal
-          onImportChannels={handleImportChannels}
+          onImportChannels={(channels) => {
+            handleAddCustomChannels(channels);
+            const firstPublic = channels.find((c) => !c.isAdult);
+            if (firstPublic) {
+              setActiveChannel(firstPublic);
+              setActiveTab('tv');
+            } else if (channels[0]?.isAdult) {
+              openZonaPrivadaWithGate();
+            }
+          }}
           onClose={() => setShowImportModal(false)}
         />
       )}
-    </div>
+    </>
   );
 }
 

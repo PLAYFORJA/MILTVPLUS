@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MILTVPLUS</string>
+    <string name="title_activity_main">MILTVPLUS</string>
+    <string name="package_name">com.playforja.miltvplus</string>
+    <string name="custom_url_scheme">com.playforja.miltvplus</string>
+</resources>

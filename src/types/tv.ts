@@ -1,69 +1,120 @@
-export type SectionId = 'live' | 'sports' | 'favorites' | 'adult';
+export type NavTab = 'inicio' | 'tv' | 'cine' | 'favoritos' | 'config' | 'zona-privada';
 
-export type ChannelCategory =
-  | 'Todas'
-  | 'Noticias'
-  | 'Entretenimiento'
-  | 'Cine'
-  | 'Deportes'
-  | 'Documentales'
-  | 'Música'
-  | 'Infantil'
-  | '+18';
+export type SettingsSubView =
+  | 'menu'
+  | 'cuentas'
+  | 'privacidad'
+  | 'apariencia'
+  | 'controles'
+  | 'idioma'
+  | 'acerca'
+  | 'actualizaciones';
 
-export type SportDiscipline =
-  | 'Todos'
-  | 'Fútbol'
-  | 'Baloncesto'
-  | 'Motor'
-  | 'Tenis'
-  | 'Combate';
+export type AppTheme = 'azul-neon' | 'morado' | 'oscuro';
+export type ScreenMode = 'auto' | 'light' | 'dark';
+export type FontSizeMode = 'normal' | 'large' | 'xlarge';
 
-export interface EpgProgram {
-  title: string;
-  startTime: string;
-  endTime: string;
-  description: string;
-  progressPercent: number;
+export interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  isKids?: boolean;
+}
+
+export interface AccountState {
+  authUserId?: string | null;
+  username: string;
+  email: string;
+  profiles: UserProfile[];
+  activeProfileId: string;
+  signedIn: boolean;
+}
+
+export interface PrivacyState {
+  twoFactorEnabled: boolean;
+  dataAnalyticsEnabled: boolean;
+  parentalLockEnabled: boolean;
+  parentalPin: string;
+  cookiesAccepted: boolean;
+}
+
+export interface AppearanceState {
+  theme: AppTheme;
+  screenMode: ScreenMode;
+  fontSize: FontSizeMode;
+  visualEffects: boolean;
+}
+
+export interface ControlsRegionState {
+  remoteNavigationHints: boolean;
+  autoPlayOnSelect: boolean;
+  language: string;
+  country: string;
+  timezone: string;
 }
 
 export interface Channel {
   id: string;
-  number: string;
   name: string;
-  countryCode: string;
-  countryName: string;
-  category: Exclude<ChannelCategory, 'Todas'>;
-  resolution: '4K' | '1080p' | '720p';
-  language: string;
-  backdropUrl?: string;
-  streamUrl?: string;
+  streamUrl: string;
+  fallbackUrls?: string[];
+  group: string;
+  country?: string;
+  logoText?: string;
+  logoUrl?: string;
+  logoBg?: string;
   isAdult?: boolean;
   isCustom?: boolean;
-  currentProgram: EpgProgram;
-  nextProgram: {
-    title: string;
-    startTime: string;
-  };
+  description?: string;
 }
 
-export interface SportEvent {
+export interface PlaylistSource {
   id: string;
-  discipline: Exclude<SportDiscipline, 'Todos'>;
-  competition: string;
-  homeTeam: string;
-  awayTeam: string;
-  scoreHome?: number;
-  scoreAway?: number;
-  status: 'En vivo' | 'Próximo' | 'Finalizado';
-  timeLabel: string;
+  label: string;
+  url: string;
+  scope: 'global' | 'country' | 'category';
+}
+
+export interface WatchHistoryEntry {
   channelId: string;
   channelName: string;
-  venue: string;
+  streamUrl?: string;
+  watchedAt: string;
 }
 
-export interface CountryOption {
-  code: string;
-  name: string;
-  region: string;
+export type CineArtTheme =
+  | 'future'
+  | 'action'
+  | 'space'
+  | 'cyber'
+  | 'kingdom'
+  | 'eclipse'
+  | 'comedy'
+  | 'doc';
+
+export interface CineItem {
+  id: string;
+  tmdbId?: number;
+  mediaType?: 'movie' | 'tv';
+  title: string;
+  kind: 'Película' | 'Serie';
+  year: string;
+  genre: string;
+  categories: string[];
+  duration: string;
+  ageRating: string;
+  qualityBadge: '4K' | 'HD';
+  techTags: string[];
+  rating?: number;
+  cast: string[];
+  synopsis: string;
+  posterUrl?: string;
+  backdropUrl?: string;
+  youtubeKey?: string | null;
+  streamUrl: string;
+  trailerUrl: string;
+  gradient: string;
+  artTheme: CineArtTheme;
+  isFeatured?: boolean;
+  isAdult?: boolean;
 }

@@ -1,0 +1,453 @@
+import express from 'express';
+import type { Request, Response } from 'express';
+import dns from 'node:dns/promises';
+import fs from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+
+try {
+  const envPath = path.resolve(process.cwd(), '.env');
+  if (fs.existsSync(envPath) && typeof process.loadEnvFile === 'function') {
+    process.loadEnvFile(envPath);
+  }
+} catch {
+  // Ignore if .env does not exist or cannot be loaded
+}
+
+const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
+const TMDB_POSTER_BASE = 'https://image.tmdb.org/t/p/w500';
+const TMDB_BACKDROP_BASE = 'https://image.tmdb.org/t/p/w1280';
+
+const HLS_DEMO_STREAMS = [
+  'https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8',
+  'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
+  'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8',
+  'https://test-streams.mux.dev/pts_shift/master.m3u8',
+];
+
+const GENRE_NAME_MAP: Record<number, string> = {
+  28: 'Acción',
+  12: 'Aventura',
+  16: 'Animación',
+  35: 'Comedia',
+  80: 'Crimen',
+  99: 'Documentales',
+  18: 'Drama',
+  10751: 'Familiar',
+  14: 'Fantasía',
+  36: 'Historia',
+  27: 'Terror',
+  10402: 'Música',
+  9648: 'Misterio',
+  10749: 'Romance',
+  878: 'Ciencia Ficción',
+  53: 'Suspenso',
+  10752: 'Bélica',
+  37: 'Western',
+  10759: 'Acción y Aventura',
+  10765: 'Ciencia Ficción y Fantasía',
+};
+
+const CATEGORY_TO_TMDB_PATH: Record<string, string> = {
+  Todo: '/trending/all/week?language=es-MX',
+  Acción: '/discover/movie?language=es-MX&sort_by=popularity.desc&with_genres=28',
+  'Ciencia Ficción': '/discover/movie?language=es-MX&sort_by=popularity.desc&with_genres=878',
+  Comedia: '/discover/movie?language=es-MX&sort_by=popularity.desc&with_genres=35',
+  Terror: '/discover/movie?language=es-MX&sort_by=popularity.desc&with_genres=27',
+  Series: '/tv/popular?language=es-MX',
+  Estrenos: '/movie/now_playing?language=es-MX',
+  Documentales: '/discover/movie?language=es-MX&sort_by=popularity.desc&with_genres=99',
+};
+
+interface TmdbRawResult {
+  id: number;
+  media_type?: string;
+  title?: string;
+  name?: string;
+  overview?: string;
+  poster_path?: string | null;
+  backdrop_path?: string | null;
+  release_date?: string;
+  first_air_date?: string;
+  genre_ids?: number[];
+  vote_average?: number;
+  adult?: boolean;
+}
+
+function getTmdbAuth(): { token?: string; apiKey?: string } {
+  const token = process.env.TMDB_API_READ_TOKEN?.trim();
+  const apiKey = process.env.TMDB_API_KEY?.trim();
+  return { token, apiKey };
+}
+
+async function fetchTmdbJson<T>(endpointPath: string): Promise<T> {
+  const { token, apiKey } = getTmdbAuth();
+  if (!token && !apiKey) {
+    throw new Error('TMDB_NOT_CONFIGURED');
+  }
+
+  const url = new URL(`${TMDB_BASE_URL}${endpointPath}`);
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+  };
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  } else if (apiKey) {
+    url.searchParams.set('api_key', apiKey);
+  }
+
+  const response = await fetch(url.toString(), { headers });
+  if (!response.ok) {
+    throw new Error(`TMDB_HTTP_${response.status}`);
+  }
+  return (await response.json()) as T;
+}
+
+function mapTmdbItem(row: TmdbRawResult, index: number, forcedKind?: 'Película' | 'Serie') {
+  const isSeries = forcedKind === 'Serie' || row.media_type === 'tv' || (!row.title && Boolean(row.name));
+  const mediaType = isSeries ? 'tv' : 'movie';
+  const rawDate = row.release_date || row.first_air_date || '';
+  const year = rawDate ? rawDate.slice(0, 4) : '2026';
+  const genreNames = (row.genre_ids || [])
+    .map((id) => GENRE_NAME_MAP[id])
+    .filter(Boolean)
+    .slice(0, 2);
+
+  const vote = typeof row.vote_average === 'number' ? row.vote_average : 7.5;
+  const isHighRes = vote >= 7.0;
+  const streamUrl = HLS_DEMO_STREAMS[row.id % HLS_DEMO_STREAMS.length] || HLS_DEMO_STREAMS[0];
+  const trailerUrl = HLS_DEMO_STREAMS[(row.id + 2) % HLS_DEMO_STREAMS.length] || HLS_DEMO_STREAMS[2];
+
+  const categories = ['Todo', ...genreNames];
+  if (isSeries) categories.push('Series');
+  if (Number(year) >= 2025) categories.push('Estrenos');
+
+  return {
+    id: `tmdb-${mediaType}-${row.id}`,
+    tmdbId: row.id,
+    mediaType,
+    title: (row.title || row.name || 'Sin título').toUpperCase(),
+    kind: isSeries ? 'Serie' : 'Película',
+    year,
+    genre: genreNames.length > 0 ? genreNames.join(' / ') : isSeries ? 'Serie' : 'Cine',
+    categories: Array.from(new Set(categories)),
+    duration: isSeries ? 'Serie HD' : '2h 05 min',
+    ageRating: row.adult ? '+18' : vote >= 7.5 ? '+13' : 'ATP',
+    qualityBadge: isHighRes ? '4K' : 'HD',
+    techTags: isHighRes ? ['4K ULTRA HD', 'HDR', '5.1'] : ['1080p HD', '5.1', 'ES'],
+    rating: Number(vote.toFixed(1)),
+    cast: ['Cargando reparto...'],
+    synopsis:
+      row.overview?.trim() ||
+      'Título disponible en alta definición dentro del catálogo oficial de MILTVPLUS impulsado por TMDB.',
+    posterUrl: row.poster_path ? `${TMDB_POSTER_BASE}${row.poster_path}` : undefined,
+    backdropUrl: row.backdrop_path ? `${TMDB_BACKDROP_BASE}${row.backdrop_path}` : undefined,
+    streamUrl,
+    trailerUrl,
+    gradient: 'linear-gradient(155deg, #071a42 0%, #0b132b 60%, #040b1a 100%)',
+    artTheme: isSeries ? 'cyber' : index % 2 === 0 ? 'future' : 'action',
+    isFeatured: index < 5,
+    isAdult: Boolean(row.adult),
+  };
+}
+
+function isPrivateIpAddress(ip: string): boolean {
+  const cleanIp = ip.replace(/^::ffff:/, '');
+  if (net.isIPv4(cleanIp)) {
+    const parts = cleanIp.split('.').map(Number);
+    const [a, b] = parts;
+    if (a === 10 || a === 127 || a === 0) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a >= 224) return true;
+    return false;
+  }
+  const lower = cleanIp.toLowerCase();
+  return (
+    lower === '::1' ||
+    lower === '::' ||
+    lower.startsWith('fc') ||
+    lower.startsWith('fd') ||
+    lower.startsWith('fe80')
+  );
+}
+
+async function assertSafePublicHttpUrl(rawUrl: string): Promise<URL> {
+  const parsed = new URL(rawUrl);
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error('PROTOCOL_NOT_ALLOWED');
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (
+    host === 'localhost' ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host === '[::1]'
+  ) {
+    throw new Error('HOST_NOT_ALLOWED');
+  }
+  if (net.isIP(host) && isPrivateIpAddress(host)) {
+    throw new Error('PRIVATE_IP_NOT_ALLOWED');
+  }
+  const records = await dns.lookup(host, { all: true });
+  if (records.some((r) => isPrivateIpAddress(r.address))) {
+    throw new Error('RESOLVED_PRIVATE_IP_NOT_ALLOWED');
+  }
+  return parsed;
+}
+
+async function createApp() {
+  const app = express();
+  app.use(express.json());
+
+  app.get('/api/app/version', (_req: Request, res: Response) => {
+    const { token, apiKey } = getTmdbAuth();
+    res.json({
+      version: '2.4.0',
+      buildDate: '2026-12-09',
+      tmdbConfigured: Boolean(token || apiKey),
+      releaseNotes: [
+        'Motor HLS con recuperación automática y cambio de servidor',
+        'Catálogo en vivo conectado a TMDB API v3',
+        'Proxy seguro para listas IPTV (.m3u / .m3u8) sin bloqueos CORS',
+        'Zona Privada (+18) aislada con PIN de 4 dígitos y gestor propio',
+      ],
+    });
+  });
+
+  app.get('/api/iptv/playlist', async (req: Request, res: Response) => {
+    const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+    if (!rawUrl || rawUrl.length > 1000) {
+      res.status(400).json({ error: 'URL de lista M3U inválida.' });
+      return;
+    }
+
+    try {
+      let currentUrl = await assertSafePublicHttpUrl(rawUrl);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10000);
+
+      let response: globalThis.Response | null = null;
+      for (let hop = 0; hop < 4; hop += 1) {
+        response = await fetch(currentUrl.toString(), {
+          headers: {
+            'User-Agent': 'MILTVPLUS-IPTV/2.4',
+            Accept: 'application/vnd.apple.mpegurl, audio/mpegurl, text/plain, */*',
+          },
+          redirect: 'manual',
+          signal: controller.signal,
+        });
+
+        if (response.status >= 300 && response.status < 400) {
+          const location = response.headers.get('location');
+          if (!location) break;
+          const nextUrl = new URL(location, currentUrl).toString();
+          currentUrl = await assertSafePublicHttpUrl(nextUrl);
+          continue;
+        }
+        break;
+      }
+      clearTimeout(timer);
+
+      if (!response || !response.ok) {
+        res.status(502).json({
+          error: `El servidor remoto devolvió HTTP ${response?.status ?? 502}.`,
+        });
+        return;
+      }
+
+      const text = await response.text();
+      if (text.length > 5 * 1024 * 1024) {
+        res.status(413).json({ error: 'La lista M3U supera el límite permitido (5 MB).' });
+        return;
+      }
+
+      res.status(200).type('text/plain; charset=utf-8').send(text);
+    } catch {
+      res.status(400).json({ error: 'No se pudo descargar la lista M3U desde esa URL.' });
+    }
+  });
+
+  app.get('/api/tmdb/status', (_req: Request, res: Response) => {
+    const { token, apiKey } = getTmdbAuth();
+    res.json({ configured: Boolean(token || apiKey) });
+  });
+
+  app.get('/api/tmdb/catalog', async (req: Request, res: Response) => {
+    const { token, apiKey } = getTmdbAuth();
+    if (!token && !apiKey) {
+      res.json({ configured: false, items: [] });
+      return;
+    }
+
+    const rawCategory = typeof req.query.category === 'string' ? req.query.category : 'Todo';
+    const rawSearch = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 80) : '';
+
+    try {
+      let endpoint = CATEGORY_TO_TMDB_PATH[rawCategory] || CATEGORY_TO_TMDB_PATH.Todo;
+      if (rawSearch.length > 0) {
+        endpoint = `/search/multi?language=es-MX&include_adult=false&query=${encodeURIComponent(rawSearch)}`;
+      }
+
+      const data = await fetchTmdbJson<{ results?: TmdbRawResult[] }>(endpoint);
+      const forcedKind = rawCategory === 'Series' ? 'Serie' : undefined;
+      const items = (data.results || [])
+        .filter((row) => row.media_type !== 'person' && (row.poster_path || row.backdrop_path))
+        .slice(0, 20)
+        .map((row, idx) => mapTmdbItem(row, idx, forcedKind));
+
+      res.json({ configured: true, items });
+    } catch {
+      res.status(502).json({
+        configured: true,
+        items: [],
+        error: 'No se pudo consultar el catálogo de TMDB en este momento.',
+      });
+    }
+  });
+
+  app.get('/api/tmdb/details/:mediaType/:id', async (req: Request, res: Response) => {
+    const { token, apiKey } = getTmdbAuth();
+    if (!token && !apiKey) {
+      res.json({ configured: false });
+      return;
+    }
+
+    const { mediaType, id } = req.params;
+    if ((mediaType !== 'movie' && mediaType !== 'tv') || !/^\d{1,12}$/.test(id)) {
+      res.status(400).json({ error: 'Parámetros de TMDB inválidos.' });
+      return;
+    }
+
+    try {
+      interface TmdbDetailPayload {
+        runtime?: number;
+        episode_run_time?: number[];
+        number_of_seasons?: number;
+        overview?: string;
+        vote_average?: number;
+        genres?: { id: number; name: string }[];
+        credits?: {
+          cast?: { name: string }[];
+          crew?: { name: string; job: string }[];
+        };
+        videos?: {
+          results?: { key: string; site: string; type: string; official?: boolean }[];
+        };
+      }
+
+      const detail = await fetchTmdbJson<TmdbDetailPayload>(
+        `/${mediaType}/${id}?language=es-MX&append_to_response=credits,videos`
+      );
+
+      let youtubeKey: string | null = null;
+      const vids = detail.videos?.results || [];
+      const esTrailer = vids.find((v) => v.site === 'YouTube' && v.type === 'Trailer');
+      const fallbackYt = vids.find((v) => v.site === 'YouTube');
+      if (esTrailer) {
+        youtubeKey = esTrailer.key;
+      } else if (fallbackYt) {
+        youtubeKey = fallbackYt.key;
+      } else {
+        // Fallback to English videos if Spanish has none
+        const enVids = await fetchTmdbJson<{
+          results?: { key: string; site: string; type: string }[];
+        }>(`/${mediaType}/${id}/videos`);
+        const enTrailer = (enVids.results || []).find(
+          (v) => v.site === 'YouTube' && v.type === 'Trailer'
+        );
+        const enAny = (enVids.results || []).find((v) => v.site === 'YouTube');
+        youtubeKey = (enTrailer || enAny)?.key || null;
+      }
+
+      const castNames = (detail.credits?.cast || []).slice(0, 6).map((c) => c.name);
+      const director = (detail.credits?.crew || []).find((c) => c.job === 'Director')?.name;
+      const cast = director ? [...castNames, `Dir. ${director}`] : castNames;
+
+      let duration: string | undefined;
+      if (mediaType === 'movie' && typeof detail.runtime === 'number' && detail.runtime > 0) {
+        const hrs = Math.floor(detail.runtime / 60);
+        const mins = detail.runtime % 60;
+        duration = hrs > 0 ? `${hrs}h ${mins} min` : `${mins} min`;
+      } else if (mediaType === 'tv' && detail.number_of_seasons) {
+        duration = `${detail.number_of_seasons} ${
+          detail.number_of_seasons === 1 ? 'Temporada' : 'Temporadas'
+        }`;
+      }
+
+      res.json({
+        configured: true,
+        cast: cast.length > 0 ? cast : undefined,
+        duration,
+        synopsis: detail.overview?.trim() || undefined,
+        genre:
+          detail.genres && detail.genres.length > 0
+            ? detail.genres
+                .slice(0, 2)
+                .map((g) => g.name)
+                .join(' / ')
+            : undefined,
+        rating: typeof detail.vote_average === 'number' ? Number(detail.vote_average.toFixed(1)) : undefined,
+        youtubeKey,
+      });
+    } catch {
+      res.status(502).json({
+        configured: true,
+        error: 'No se pudo obtener el detalle de TMDB.',
+      });
+    }
+  });
+
+  if (process.env.NODE_ENV !== 'production') {
+    const { createServer } = await import('vite');
+    const vite = await createServer({
+      server: { middlewareMode: true, hmr: false, ws: false },
+      appType: 'spa',
+    });
+
+    // Vite 6 still injects /@vite/client with a WebSocket transport even when hmr/ws are false.
+    // Replace it with a connected no-op transport so preview iframes never throw WebSocket or "send before connect" errors.
+    app.get('/@vite/client', async (_req: Request, res: Response, next) => {
+      try {
+        const result = await vite.transformRequest('/@vite/client');
+        if (!result) {
+          next();
+          return;
+        }
+        const safeClientCode = result.code.replace(
+          /const transport = normalizeModuleRunnerTransport\([\s\S]*?\n\);\nlet willUnload = false;/,
+          `const transport = normalizeModuleRunnerTransport({
+  async connect() {},
+  async disconnect() {},
+  send() {}
+});
+let willUnload = false;`
+        );
+        res.status(200).type('application/javascript').send(safeClientCode);
+      } catch {
+        next();
+      }
+    });
+
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(process.cwd(), 'dist');
+    app.use(express.static(distDir));
+    app.use((req: Request, res: Response, next) => {
+      if (req.method !== 'GET' || req.path.startsWith('/api/')) {
+        next();
+        return;
+      }
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  const port = Number(process.env.PORT) || 3000;
+  app.listen(port, '0.0.0.0', () => {
+    console.log(`MILTVPLUS server listening on http://0.0.0.0:${port}`);
+  });
+}
+
+void createApp();

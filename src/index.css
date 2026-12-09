@@ -6,37 +6,163 @@
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
+:root {
+  --bg-canvas: #040b1a;
+  --bg-canvas-radial: radial-gradient(circle at 65% 20%, rgba(0, 163, 255, 0.16), transparent 55%),
+    radial-gradient(circle at 18% 82%, rgba(37, 137, 255, 0.14), transparent 50%);
+  --bg-panel: rgba(7, 20, 48, 0.72);
+  --bg-panel-solid: #071430;
+  --bg-card: rgba(9, 25, 60, 0.68);
+  --border-neon: rgba(0, 163, 255, 0.65);
+  --border-subtle: rgba(0, 163, 255, 0.28);
+  --accent: #2589ff;
+  --accent-bright: #00a3ff;
+  --accent-cyan: #00d4ff;
+  --glow-panel: 0 0 22px rgba(0, 163, 255, 0.22), inset 0 0 18px rgba(0, 163, 255, 0.08);
+  --glow-active: 0 0 24px rgba(37, 137, 255, 0.6), 0 0 8px rgba(0, 212, 255, 0.45);
+  --text-primary: #f8fafc;
+  --text-secondary: #94b3d8;
+}
+
+[data-theme="morado"] {
+  --bg-canvas: #090418;
+  --bg-canvas-radial: radial-gradient(circle at 65% 20%, rgba(168, 85, 247, 0.2), transparent 55%),
+    radial-gradient(circle at 18% 82%, rgba(192, 38, 211, 0.14), transparent 50%);
+  --bg-panel: rgba(24, 10, 52, 0.74);
+  --bg-panel-solid: #180a34;
+  --bg-card: rgba(31, 13, 66, 0.68);
+  --border-neon: rgba(168, 85, 247, 0.72);
+  --border-subtle: rgba(168, 85, 247, 0.3);
+  --accent: #8b5cf6;
+  --accent-bright: #a855f7;
+  --accent-cyan: #e879f9;
+  --glow-panel: 0 0 22px rgba(168, 85, 247, 0.24), inset 0 0 18px rgba(168, 85, 247, 0.08);
+  --glow-active: 0 0 24px rgba(139, 92, 246, 0.65), 0 0 8px rgba(232, 121, 249, 0.45);
+}
+
+[data-theme="oscuro"] {
+  --bg-canvas: #07090e;
+  --bg-canvas-radial: radial-gradient(circle at 65% 20%, rgba(245, 158, 11, 0.13), transparent 55%),
+    radial-gradient(circle at 18% 82%, rgba(100, 116, 139, 0.12), transparent 50%);
+  --bg-panel: rgba(15, 19, 28, 0.84);
+  --bg-panel-solid: #0f131c;
+  --bg-card: rgba(20, 26, 38, 0.78);
+  --border-neon: rgba(245, 158, 11, 0.62);
+  --border-subtle: rgba(148, 163, 184, 0.28);
+  --accent: #d97706;
+  --accent-bright: #f59e0b;
+  --accent-cyan: #fbbf24;
+  --glow-panel: 0 0 20px rgba(245, 158, 11, 0.16), inset 0 0 16px rgba(245, 158, 11, 0.06);
+  --glow-active: 0 0 22px rgba(217, 119, 6, 0.52), 0 0 8px rgba(251, 191, 36, 0.35);
+}
+
+[data-screen-mode="light"] {
+  --bg-canvas: #eaf1fb;
+  --bg-canvas-radial: radial-gradient(circle at 65% 20%, rgba(37, 137, 255, 0.14), transparent 55%),
+    radial-gradient(circle at 18% 82%, rgba(0, 163, 255, 0.1), transparent 50%);
+  --bg-panel: rgba(255, 255, 255, 0.86);
+  --bg-panel-solid: #ffffff;
+  --bg-card: rgba(241, 246, 255, 0.9);
+  --border-neon: rgba(37, 137, 255, 0.7);
+  --border-subtle: rgba(37, 137, 255, 0.25);
+  --text-primary: #0a162e;
+  --text-secondary: #3b557a;
+}
+
+[data-effects="off"] {
+  --glow-panel: none;
+  --glow-active: none;
+}
+
+[data-font-size="normal"] {
+  font-size: 16px;
+}
+
+[data-font-size="large"] {
+  font-size: 17.5px;
+}
+
+[data-font-size="xlarge"] {
+  font-size: 19px;
+}
+
 @layer base {
-  html {
+  html,
+  body {
     font-family: var(--font-sans);
-    background-color: #0B0E14;
-    color: #F1F5F9;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    min-height: 100vh;
   }
 
-  h1, h2, h3, .font-display {
+  h1,
+  h2,
+  h3,
+  .font-display {
     font-family: var(--font-display);
   }
+}
+
+.miltv-bg {
+  background-color: var(--bg-canvas);
+  background-image: var(--bg-canvas-radial);
+}
+
+.miltv-panel {
+  background: var(--bg-panel);
+  border: 1.5px solid var(--border-neon);
+  box-shadow: var(--glow-panel);
+  backdrop-filter: blur(18px);
+}
+
+.miltv-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--glow-panel);
+  backdrop-filter: blur(12px);
+}
+
+.miltv-card:hover,
+.miltv-card:focus-visible {
+  border-color: var(--border-neon);
+}
+
+.miltv-active-btn {
+  background: linear-gradient(90deg, var(--accent) 0%, var(--accent-bright) 100%);
+  box-shadow: var(--glow-active);
+  color: #ffffff;
+}
+
+[data-effects="off"] .miltv-panel,
+[data-effects="off"] .miltv-card {
+  backdrop-filter: none;
+}
+
+[data-effects="off"] * {
+  transition-duration: 0ms !important;
+  animation: none !important;
+}
+
+.tv-focus:focus-visible {
+  outline: 2.5px solid var(--accent-cyan);
+  outline-offset: 2px;
+  box-shadow: var(--glow-active);
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Custom subtle scrollbars for TV / desktop channel lists */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0B0E14;
+  background: rgba(4, 11, 26, 0.6);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #232B3B;
-  border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: rgba(0, 163, 255, 0.35);
+  border-radius: 999px;
 }

@@ -1,0 +1,1521 @@
+import React, { useState } from 'react';
+import {
+  ArrowLeft,
+  Ban,
+  Check,
+  ChevronRight,
+  Cookie,
+  Database,
+  Eye,
+  Globe,
+  History,
+  Info,
+  KeyRound,
+  Lock,
+  LogOut,
+  Monitor,
+  Moon,
+  Pencil,
+  RefreshCw,
+  Settings,
+  Shield,
+  ShieldCheck,
+  Sliders,
+  Sun,
+  User,
+  Users,
+} from 'lucide-react';
+import {
+  isSupabaseConfigured,
+  signInWithSupabase,
+  signOutSupabase,
+  signUpWithSupabase,
+  updatePasswordSupabase,
+} from '../lib/supabase';
+import { fetchTmdbCatalog } from '../services/tmdbService';
+import {
+  AccountState,
+  AppearanceState,
+  AppTheme,
+  Channel,
+  ControlsRegionState,
+  FontSizeMode,
+  PrivacyState,
+  ScreenMode,
+  SettingsSubView,
+  WatchHistoryEntry,
+} from '../types/tv';
+import { parseM3uPlaylist } from '../utils/m3uParser';
+import { PWAInstallButton } from './PWAInstallButton';
+
+interface SettingsViewProps {
+  subView: SettingsSubView;
+  onChangeSubView: (view: SettingsSubView) => void;
+  account: AccountState;
+  onUpdateAccount: (next: AccountState) => void;
+  onAuthSessionChanged: () => void;
+  privacy: PrivacyState;
+  onUpdatePrivacy: (next: PrivacyState) => void;
+  appearance: AppearanceState;
+  onUpdateAppearance: (next: AppearanceState) => void;
+  controls: ControlsRegionState;
+  onUpdateControls: (next: ControlsRegionState) => void;
+  history: WatchHistoryEntry[];
+  onClearHistory: () => void;
+  onClearAllCache: () => void;
+  onSyncChannels: (channels: Channel[]) => void;
+  isAdultUnlocked: boolean;
+  onToggleAdultLockSession: () => void;
+}
+
+const ToggleSwitch: React.FC<{
+  checked: boolean;
+  onChange: () => void;
+  label: string;
+}> = ({ checked, onChange, label }) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    aria-label={label}
+    onClick={onChange}
+    className={`tv-focus relative inline-flex h-7 w-13 shrink-0 items-center rounded-full border transition-colors ${
+      checked
+        ? 'border-[var(--accent-cyan)] bg-[var(--accent)] shadow-[var(--glow-active)]'
+        : 'border-slate-600 bg-slate-800'
+    }`}
+  >
+    <span
+      className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
+        checked ? 'translate-x-7' : 'translate-x-1'
+      }`}
+    />
+  </button>
+);
+
+export const SettingsView: React.FC<SettingsViewProps> = ({
+  subView,
+  onChangeSubView,
+  account,
+  onUpdateAccount,
+  onAuthSessionChanged,
+  privacy,
+  onUpdatePrivacy,
+  appearance,
+  onUpdateAppearance,
+  controls,
+  onUpdateControls,
+  history,
+  onClearHistory,
+  onClearAllCache,
+  onSyncChannels,
+  isAdultUnlocked,
+  onToggleAdultLockSession,
+}) => {
+  // Cuentas interactive states
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [draftName, setDraftName] = useState(account.username);
+  const [draftEmail, setDraftEmail] = useState(account.email);
+  const [showPasswordBox, setShowPasswordBox] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [passwordStatus, setPasswordStatus] = useState<string | null>(null);
+  const [showProfilesBox, setShowProfilesBox] = useState(false);
+  const [newProfileName, setNewProfileName] = useState('');
+
+  // Supabase Auth form states
+  const [showAuthForm, setShowAuthForm] = useState(false);
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authUsername, setAuthUsername] = useState('');
+  const [authMessage, setAuthMessage] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(false);
+
+  // Privacidad interactive states
+  const [activePrivacyPanel, setActivePrivacyPanel] = useState<
+    null | 'data' | 'history' | 'block' | 'cookies'
+  >('block');
+  const [pinDraft, setPinDraft] = useState(privacy.parentalPin);
+  const [pinUpdated, setPinUpdated] = useState(false);
+  const [pinError, setPinError] = useState<string | null>(null);
+
+  // Real Actualizaciones & Catalog Sync state
+  const [isUpdatingApp, setIsUpdatingApp] = useState(false);
+  const [updateProgress, setUpdateProgress] = useState(0);
+  const [updateStepLabel, setUpdateStepLabel] = useState<string | null>(null);
+  const [updateCheckedMsg, setUpdateCheckedMsg] = useState<string | null>(null);
+  const [appVersionInfo, setAppVersionInfo] = useState<{
+    version: string;
+    buildDate: string;
+    releaseNotes: string[];
+  } | null>(null);
+
+  const handleSaveProfile = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!draftName.trim()) return;
+    onUpdateAccount({
+      ...account,
+      username: draftName.trim(),
+      email: draftEmail.trim() || account.email,
+    });
+    setEditingProfile(false);
+  };
+
+  const handleSavePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      setPasswordStatus('La contraseña debe tener al menos 6 caracteres.');
+      return;
+    }
+    const res = await updatePasswordSupabase(newPassword);
+    if (res.error) {
+      setPasswordStatus(res.error);
+      return;
+    }
+    setPasswordStatus('Contraseña actualizada correctamente.');
+    setNewPassword('');
+    window.setTimeout(() => {
+      setPasswordStatus(null);
+      setShowPasswordBox(false);
+    }, 1800);
+  };
+
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!authEmail.trim() || authPassword.length < 6) {
+      setAuthMessage('Ingresa un correo válido y una contraseña de al menos 6 caracteres.');
+      return;
+    }
+    setAuthLoading(true);
+    setAuthMessage(null);
+
+    if (authMode === 'login') {
+      const res = await signInWithSupabase(authEmail.trim(), authPassword);
+      setAuthLoading(false);
+      if (res.error) {
+        setAuthMessage(res.error);
+        return;
+      }
+      setAuthMessage('Sesión iniciada y sincronizada con Supabase.');
+      setShowAuthForm(false);
+      setAuthPassword('');
+      onAuthSessionChanged();
+    } else {
+      const res = await signUpWithSupabase(
+        authEmail.trim(),
+        authPassword,
+        authUsername.trim() || authEmail.split('@')[0]
+      );
+      setAuthLoading(false);
+      if (res.error) {
+        setAuthMessage(res.error);
+        return;
+      }
+      if (res.needsConfirmation) {
+        setAuthMessage('Cuenta creada. Revisa tu correo para confirmar y luego inicia sesión.');
+      } else {
+        setAuthMessage('Registro completado y conectado con Supabase.');
+        setShowAuthForm(false);
+        onAuthSessionChanged();
+      }
+      setAuthPassword('');
+    }
+  };
+
+  const handleAddProfile = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newProfileName.trim()) return;
+    const id = `prof-${Date.now()}`;
+    onUpdateAccount({
+      ...account,
+      profiles: [
+        ...account.profiles,
+        { id, name: newProfileName.trim(), email: account.email },
+      ],
+      activeProfileId: id,
+    });
+    setNewProfileName('');
+  };
+
+  const handleSavePin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{4}$/.test(pinDraft)) {
+      setPinError('El PIN debe tener exactamente 4 dígitos numéricos.');
+      return;
+    }
+    setPinError(null);
+    onUpdatePrivacy({ ...privacy, parentalPin: pinDraft });
+    setPinUpdated(true);
+    window.setTimeout(() => setPinUpdated(false), 2500);
+  };
+
+  const handleRunRealUpdateSync = async () => {
+    if (isUpdatingApp) return;
+    setIsUpdatingApp(true);
+    setUpdateProgress(12);
+    setUpdateCheckedMsg(null);
+    setUpdateStepLabel('Consultando versión del servidor (/api/app/version)...');
+
+    try {
+      let versionLabel = '2.4.0';
+      const verRes = await fetch('/api/app/version');
+      if (verRes.ok) {
+        const verData = (await verRes.json()) as {
+          version: string;
+          buildDate: string;
+          releaseNotes: string[];
+        };
+        versionLabel = verData.version;
+        setAppVersionInfo(verData);
+      }
+
+      setUpdateProgress(42);
+      setUpdateStepLabel('Sincronizando señales IPTV en español (.m3u)...');
+      let syncedChannelsCount = 0;
+      try {
+        const m3uRes = await fetch(
+          `/api/iptv/playlist?url=${encodeURIComponent('https://iptv-org.github.io/iptv/languages/spa.m3u')}`
+        );
+        if (m3uRes.ok) {
+          const m3uText = await m3uRes.text();
+          const parsed = parseM3uPlaylist(m3uText, 'Entretenimiento', 'Global').slice(0, 25);
+          if (parsed.length > 0) {
+            onSyncChannels(parsed);
+            syncedChannelsCount = parsed.length;
+          }
+        }
+      } catch {
+        // Continue with TMDB sync even if remote M3U CDN is unreachable
+      }
+
+      setUpdateProgress(75);
+      setUpdateStepLabel('Sincronizando catálogo de películas y series con TMDB API...');
+      let syncedMoviesCount = 0;
+      try {
+        const tmdbRes = await fetchTmdbCatalog('Todo');
+        syncedMoviesCount = tmdbRes.items.length;
+      } catch {
+        // Non-blocking
+      }
+
+      setUpdateProgress(92);
+      setUpdateStepLabel('Verificando Service Worker PWA...');
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg) {
+          await reg.update();
+        }
+      }
+
+      setUpdateProgress(100);
+      setUpdateStepLabel('Sincronización completada');
+      const nowTime = new Date().toLocaleTimeString('es-ES', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      setUpdateCheckedMsg(
+        `v${versionLabel} verificada (${nowTime}) · ${syncedChannelsCount} canales M3U y ${syncedMoviesCount} títulos TMDB sincronizados.`
+      );
+    } catch {
+      setUpdateCheckedMsg('No se pudo completar la sincronización con el servidor.');
+    } finally {
+      setIsUpdatingApp(false);
+    }
+  };
+
+  const BackHeader: React.FC<{
+    icon: React.ReactNode;
+    title: string;
+    subtitle: string;
+  }> = ({ icon, title, subtitle }) => (
+    <div className="mb-6 flex items-center gap-4">
+      {subView !== 'menu' && (
+        <button
+          type="button"
+          onClick={() => onChangeSubView('menu')}
+          aria-label="Volver a Configuración"
+          className="tv-focus flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-neon)] bg-[var(--bg-card)] text-white hover:bg-white/10"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </button>
+      )}
+      <div className="flex items-center gap-3.5">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border-neon)] bg-[var(--bg-card)] text-[var(--accent-cyan)] shadow-[var(--glow-panel)]">
+          {icon}
+        </div>
+        <div>
+          <h1 className="font-display text-2xl font-bold text-[var(--text-primary)]">
+            {title}
+          </h1>
+          <p className="text-xs text-[var(--text-secondary)]">{subtitle}</p>
+        </div>
+      </div>
+    </div>
+  );
+
+  // 1. MAIN SETTINGS 3x2 GRID + ACTUALIZACIONES BAR
+  if (subView === 'menu') {
+    const cards: {
+      id: SettingsSubView;
+      title: string;
+      desc: string;
+      icon: React.ReactNode;
+      highlighted?: boolean;
+    }[] = [
+      {
+        id: 'cuentas',
+        title: 'Cuentas',
+        desc: 'Gestiona tu cuenta y perfiles',
+        icon: <User className="h-9 w-9" />,
+        highlighted: true,
+      },
+      {
+        id: 'privacidad',
+        title: 'Privacidad y Seguridad',
+        desc: 'Protege tu información',
+        icon: <Shield className="h-9 w-9" />,
+      },
+      {
+        id: 'apariencia',
+        title: 'Apariencia',
+        desc: 'Tema, diseño y pantalla',
+        icon: <Monitor className="h-9 w-9" />,
+      },
+      {
+        id: 'controles',
+        title: 'Controles',
+        desc: 'Preferencias y controles parentales',
+        icon: <Sliders className="h-9 w-9" />,
+      },
+      {
+        id: 'idioma',
+        title: 'Idioma y Región',
+        desc: 'Idioma, país y zona horaria',
+        icon: <Globe className="h-9 w-9" />,
+      },
+      {
+        id: 'acerca',
+        title: 'Acerca de',
+        desc: 'Información de la app',
+        icon: <Info className="h-9 w-9" />,
+      },
+    ];
+
+    return (
+      <div className="pb-20 md:pb-6">
+        <div className="miltv-panel rounded-3xl p-6 sm:p-8">
+          <BackHeader
+            icon={<Settings className="h-6 w-6" />}
+            title="Configuración"
+            subtitle="Personaliza tu experiencia en MILTVPLUS"
+          />
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {cards.map((card) => (
+              <button
+                key={card.id}
+                type="button"
+                onClick={() => onChangeSubView(card.id)}
+                className={`tv-focus flex flex-col items-center justify-center rounded-2xl p-6 text-center transition-transform duration-150 hover:-translate-y-0.5 ${
+                  card.highlighted
+                    ? 'miltv-panel bg-gradient-to-b from-[var(--accent)]/40 to-[var(--bg-card)]'
+                    : 'miltv-card'
+                }`}
+              >
+                <div className="mb-3 text-[var(--accent-cyan)]">{card.icon}</div>
+                <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+                  {card.title}
+                </h2>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">{card.desc}</p>
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onChangeSubView('actualizaciones')}
+            className="tv-focus miltv-card mt-4 flex w-full items-center justify-between gap-4 rounded-2xl px-5 py-4 text-left transition hover:border-[var(--border-neon)]"
+          >
+            <div className="flex items-center gap-3.5">
+              <RefreshCw className="h-6 w-6 text-[var(--accent-cyan)]" />
+              <div>
+                <div className="font-display text-sm font-bold text-[var(--text-primary)]">
+                  Actualizaciones
+                </div>
+                <div className="text-xs text-[var(--text-secondary)]">
+                  Mantén tu app siempre al día
+                </div>
+              </div>
+            </div>
+            <ChevronRight className="h-5 w-5 text-[var(--text-secondary)]" />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // 2. SUBSCREEN: CUENTAS
+  if (subView === 'cuentas') {
+    return (
+      <div className="pb-20 md:pb-6">
+        <div className="miltv-panel rounded-3xl p-6 sm:p-8">
+          <BackHeader
+            icon={<User className="h-6 w-6" />}
+            title="Cuentas"
+            subtitle="Administra tu cuenta y perfiles"
+          />
+
+          {/* User Profile Hero Card */}
+          <div className="miltv-panel mb-5 flex flex-col items-center gap-5 rounded-2xl p-5 sm:flex-row">
+            <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-2 border-[var(--accent-cyan)] bg-gradient-to-b from-[var(--accent)]/30 to-[#040B1A] shadow-[var(--glow-active)]">
+              <User className="h-12 w-12 text-[var(--accent-cyan)]" />
+            </div>
+
+            {editingProfile ? (
+              <form onSubmit={handleSaveProfile} className="flex-1 space-y-2.5 w-full">
+                <input
+                  type="text"
+                  value={draftName}
+                  onChange={(e) => setDraftName(e.target.value)}
+                  placeholder="Nombre de usuario"
+                  className="w-full rounded-xl border border-[var(--border-neon)] bg-[#040B1A] px-3 py-2 text-sm text-white"
+                />
+                <input
+                  type="email"
+                  value={draftEmail}
+                  onChange={(e) => setDraftEmail(e.target.value)}
+                  placeholder="Correo electrónico"
+                  className="w-full rounded-xl border border-[var(--border-neon)] bg-[#040B1A] px-3 py-2 text-sm text-white"
+                />
+                <div className="flex gap-2">
+                  <button
+                    type="submit"
+                    className="rounded-xl miltv-active-btn px-4 py-1.5 text-xs font-semibold text-white"
+                  >
+                    Guardar cambios
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingProfile(false)}
+                    className="rounded-xl border border-[var(--border-subtle)] px-4 py-1.5 text-xs text-slate-300"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="text-center sm:text-left">
+                <div className="font-display text-lg font-bold text-[var(--text-primary)]">
+                  Usuario: {account.username}
+                </div>
+                <div className="text-xs text-[var(--text-secondary)]">{account.email}</div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraftName(account.username);
+                    setDraftEmail(account.email);
+                    setEditingProfile(true);
+                  }}
+                  className="tv-focus mt-3 inline-flex items-center gap-2 rounded-full border border-[var(--border-neon)] bg-white/5 px-4 py-1.5 text-xs font-semibold text-white hover:bg-white/10"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  <span>Editar perfil</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-3">
+            {/* Cuenta en la Nube (Supabase Auth) */}
+            <div className="miltv-card rounded-2xl">
+              <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                <div className="flex items-center gap-3.5">
+                  <Database className="h-5 w-5 text-[var(--accent-cyan)]" />
+                  <div>
+                    <div className="text-sm font-semibold text-[var(--text-primary)]">
+                      Sincronización en la Nube (Supabase)
+                    </div>
+                    <div className="text-xs text-[var(--text-secondary)]">
+                      {account.authUserId
+                        ? `Conectado como ${account.email}`
+                        : isSupabaseConfigured
+                          ? 'Inicia sesión o regístrate para sincronizar favoritos, historial y PIN.'
+                          : 'Modo local activo (configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en .env para activar la nube).'}
+                    </div>
+                  </div>
+                </div>
+                {!account.authUserId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAuthForm((v) => !v);
+                      setAuthMessage(null);
+                    }}
+                    className="tv-focus rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white"
+                  >
+                    {showAuthForm ? 'Ocultar' : 'Iniciar sesión / Registrarse'}
+                  </button>
+                )}
+              </div>
+
+              {showAuthForm && !account.authUserId && (
+                <form
+                  onSubmit={handleAuthSubmit}
+                  className="border-t border-[var(--border-subtle)] px-5 py-4 space-y-3"
+                >
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthMode('login');
+                        setAuthMessage(null);
+                      }}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                        authMode === 'login'
+                          ? 'miltv-active-btn text-white'
+                          : 'border border-[var(--border-subtle)] text-slate-300'
+                      }`}
+                    >
+                      Iniciar sesión
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthMode('register');
+                        setAuthMessage(null);
+                      }}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                        authMode === 'register'
+                          ? 'miltv-active-btn text-white'
+                          : 'border border-[var(--border-subtle)] text-slate-300'
+                      }`}
+                    >
+                      Crear cuenta
+                    </button>
+                  </div>
+
+                  {authMode === 'register' && (
+                    <input
+                      type="text"
+                      value={authUsername}
+                      onChange={(e) => setAuthUsername(e.target.value)}
+                      placeholder="Nombre de usuario"
+                      className="w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-xs text-white"
+                    />
+                  )}
+
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <input
+                      type="email"
+                      value={authEmail}
+                      onChange={(e) => setAuthEmail(e.target.value)}
+                      placeholder="Correo electrónico"
+                      required
+                      className="rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-xs text-white"
+                    />
+                    <input
+                      type="password"
+                      value={authPassword}
+                      onChange={(e) => setAuthPassword(e.target.value)}
+                      placeholder="Contraseña (mín. 6 caracteres)"
+                      required
+                      className="rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="submit"
+                      disabled={authLoading}
+                      className="rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
+                    >
+                      {authLoading
+                        ? 'Procesando...'
+                        : authMode === 'login'
+                          ? 'Entrar con Supabase'
+                          : 'Registrarme en Supabase'}
+                    </button>
+                    {authMessage && (
+                      <p className="text-xs font-medium text-[var(--accent-cyan)]">{authMessage}</p>
+                    )}
+                  </div>
+                </form>
+              )}
+            </div>
+
+            {/* Cambiar contraseña */}
+            <div className="miltv-card rounded-2xl">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowPasswordBox((v) => !v);
+                  setPasswordStatus(null);
+                }}
+                className="tv-focus flex w-full items-center justify-between px-5 py-4 text-left"
+              >
+                <div className="flex items-center gap-3.5">
+                  <KeyRound className="h-5 w-5 text-[var(--accent-cyan)]" />
+                  <span className="text-sm font-semibold text-[var(--text-primary)]">
+                    Cambiar contraseña
+                  </span>
+                </div>
+                <ChevronRight className="h-5 w-5 text-[var(--text-secondary)]" />
+              </button>
+
+              {showPasswordBox && (
+                <form
+                  onSubmit={handleSavePassword}
+                  className="border-t border-[var(--border-subtle)] px-5 py-4 space-y-2.5"
+                >
+                  <div className="flex flex-wrap items-center gap-3">
+                    <input
+                      type="password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Nueva contraseña (mín. 6 caracteres)"
+                      className="flex-1 min-w-[200px] rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-xs text-white"
+                    />
+                    <button
+                      type="submit"
+                      className="rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white"
+                    >
+                      Actualizar
+                    </button>
+                  </div>
+                  {passwordStatus && (
+                    <p className="text-xs font-medium text-[var(--accent-cyan)]">
+                      {passwordStatus}
+                    </p>
+                  )}
+                </form>
+              )}
+            </div>
+
+            {/* Administrar perfiles */}
+            <div className="miltv-card rounded-2xl">
+              <button
+                type="button"
+                onClick={() => setShowProfilesBox((v) => !v)}
+                className="tv-focus flex w-full items-center justify-between px-5 py-4 text-left"
+              >
+                <div className="flex items-center gap-3.5">
+                  <Users className="h-5 w-5 text-[var(--accent-cyan)]" />
+                  <span className="text-sm font-semibold text-[var(--text-primary)]">
+                    Administrar perfiles
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+                  <span>
+                    {account.profiles.length}{' '}
+                    {account.profiles.length === 1 ? 'perfil' : 'perfiles'}
+                  </span>
+                  <ChevronRight className="h-5 w-5" />
+                </div>
+              </button>
+
+              {showProfilesBox && (
+                <div className="border-t border-[var(--border-subtle)] px-5 py-4 space-y-3">
+                  <div className="flex flex-wrap gap-2">
+                    {account.profiles.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() =>
+                          onUpdateAccount({
+                            ...account,
+                            activeProfileId: p.id,
+                            username: p.name,
+                          })
+                        }
+                        className={`rounded-xl px-3.5 py-2 text-xs font-semibold ${
+                          account.activeProfileId === p.id
+                            ? 'miltv-active-btn text-white'
+                            : 'border border-[var(--border-subtle)] text-slate-300'
+                        }`}
+                      >
+                        {p.name}
+                      </button>
+                    ))}
+                  </div>
+                  <form onSubmit={handleAddProfile} className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newProfileName}
+                      onChange={(e) => setNewProfileName(e.target.value)}
+                      placeholder="Nuevo perfil (ej. Sala TV)"
+                      className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-xs text-white"
+                    />
+                    <button
+                      type="submit"
+                      className="rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white"
+                    >
+                      Añadir
+                    </button>
+                  </form>
+                </div>
+              )}
+            </div>
+
+            {/* Cerrar sesión */}
+            <button
+              type="button"
+              onClick={async () => {
+                if (account.signedIn) {
+                  await signOutSupabase();
+                  onUpdateAccount({
+                    ...account,
+                    authUserId: null,
+                    signedIn: false,
+                  });
+                  if (isSupabaseConfigured) {
+                    setShowAuthForm(true);
+                  }
+                } else {
+                  onUpdateAccount({
+                    ...account,
+                    signedIn: true,
+                  });
+                  if (isSupabaseConfigured) {
+                    setShowAuthForm(true);
+                  }
+                }
+              }}
+              className="tv-focus miltv-card flex w-full items-center justify-between rounded-2xl px-5 py-4 text-left"
+            >
+              <div className="flex items-center gap-3.5">
+                <LogOut className="h-5 w-5 text-[var(--accent-cyan)]" />
+                <div>
+                  <span className="text-sm font-semibold text-[var(--text-primary)]">
+                    {account.signedIn ? 'Cerrar sesión' : 'Iniciar sesión nuevamente'}
+                  </span>
+                  {!account.signedIn && (
+                    <p className="text-[11px] text-amber-300">
+                      Sesión cerrada. Pulsa para reactivar tu perfil o conectarte con Supabase.
+                    </p>
+                  )}
+                </div>
+              </div>
+              <ChevronRight className="h-5 w-5 text-[var(--text-secondary)]" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 3. SUBSCREEN: PRIVACIDAD Y SEGURIDAD
+  if (subView === 'privacidad') {
+    return (
+      <div className="pb-20 md:pb-6">
+        <div className="miltv-panel rounded-3xl p-6 sm:p-8">
+          <BackHeader
+            icon={<Shield className="h-6 w-6" />}
+            title="Privacidad y Seguridad"
+            subtitle="Controla tu privacidad y protege tu cuenta"
+          />
+
+          <div className="space-y-3">
+            {/* Protección de cuenta */}
+            <div className="miltv-panel flex items-center justify-between gap-4 rounded-2xl px-5 py-4">
+              <div className="flex items-center gap-3.5">
+                <ShieldCheck className="h-6 w-6 text-[var(--accent-cyan)]" />
+                <div>
+                  <div className="text-sm font-bold text-[var(--text-primary)]">
+                    Protección de cuenta
+                  </div>
+                  <div className="text-xs text-[var(--text-secondary)]">
+                    Activa la verificación en dos pasos
+                  </div>
+                </div>
+              </div>
+              <ToggleSwitch
+                checked={privacy.twoFactorEnabled}
+                onChange={() =>
+                  onUpdatePrivacy({
+                    ...privacy,
+                    twoFactorEnabled: !privacy.twoFactorEnabled,
+                  })
+                }
+                label="Activar verificación en dos pasos"
+              />
+            </div>
+
+            {/* Privacidad de datos */}
+            <div className="miltv-card rounded-2xl">
+              <button
+                type="button"
+                onClick={() =>
+                  setActivePrivacyPanel((p) => (p === 'data' ? null : 'data'))
+                }
+                className="tv-focus flex w-full items-center justify-between px-5 py-4 text-left"
+              >
+                <div className="flex items-center gap-3.5">
+                  <Eye className="h-5 w-5 text-[var(--accent-cyan)]" />
+                  <div>
+                    <div className="text-sm font-bold text-[var(--text-primary)]">
+                      Privacidad de datos
+                    </div>
+                    <div className="text-xs text-[var(--text-secondary)]">
+                      Gestiona el uso de tus datos
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="h-5 w-5 text-[var(--text-secondary)]" />
+              </button>
+              {activePrivacyPanel === 'data' && (
+                <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-5 py-3.5 text-xs">
+                  <span className="text-[var(--text-secondary)]">
+                    Compartir métricas de reproducción anónimas
+                  </span>
+                  <ToggleSwitch
+                    checked={privacy.dataAnalyticsEnabled}
+                    onChange={() =>
+                      onUpdatePrivacy({
+                        ...privacy,
+                        dataAnalyticsEnabled: !privacy.dataAnalyticsEnabled,
+                      })
+                    }
+                    label="Métricas anónimas"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Historial de actividad */}
+            <div className="miltv-card rounded-2xl">
+              <button
+                type="button"
+                onClick={() =>
+                  setActivePrivacyPanel((p) => (p === 'history' ? null : 'history'))
+                }
+                className="tv-focus flex w-full items-center justify-between px-5 py-4 text-left"
+              >
+                <div className="flex items-center gap-3.5">
+                  <History className="h-5 w-5 text-[var(--accent-cyan)]" />
+                  <div>
+                    <div className="text-sm font-bold text-[var(--text-primary)]">
+                      Historial de actividad
+                    </div>
+                    <div className="text-xs text-[var(--text-secondary)]">
+                      Revisa tu actividad reciente ({history.length} reproducciones)
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="h-5 w-5 text-[var(--text-secondary)]" />
+              </button>
+              {activePrivacyPanel === 'history' && (
+                <div className="border-t border-[var(--border-subtle)] px-5 py-4 space-y-2.5">
+                  {history.length === 0 ? (
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      No hay actividad reciente registrada.
+                    </p>
+                  ) : (
+                    <>
+                      <ul className="space-y-1.5 max-h-36 overflow-y-auto text-xs">
+                        {history.slice(0, 8).map((item, idx) => (
+                          <li
+                            key={`${item.channelId}-${idx}`}
+                            className="flex items-center justify-between text-slate-200"
+                          >
+                            <span>{item.channelName}</span>
+                            <span className="font-mono text-[11px] text-slate-400">
+                              {new Date(item.watchedAt).toLocaleTimeString('es-ES', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      <button
+                        type="button"
+                        onClick={onClearHistory}
+                        className="rounded-lg border border-red-500/40 px-3 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-500/10"
+                      >
+                        Limpiar historial
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Bloqueo de contenido (PIN +18) */}
+            <div className="miltv-card rounded-2xl">
+              <button
+                type="button"
+                onClick={() =>
+                  setActivePrivacyPanel((p) => (p === 'block' ? null : 'block'))
+                }
+                className="tv-focus flex w-full items-center justify-between px-5 py-4 text-left"
+              >
+                <div className="flex items-center gap-3.5">
+                  <Ban className="h-5 w-5 text-[var(--accent-cyan)]" />
+                  <div>
+                    <div className="text-sm font-bold text-[var(--text-primary)]">
+                      Bloqueo de contenido
+                    </div>
+                    <div className="text-xs text-[var(--text-secondary)]">
+                      {privacy.parentalLockEnabled
+                        ? 'Protección activa con PIN de 4 dígitos para Zona Privada (+18)'
+                        : 'Protección parental desactivada'}
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="h-5 w-5 text-[var(--text-secondary)]" />
+              </button>
+              {activePrivacyPanel === 'block' && (
+                <div className="border-t border-[var(--border-subtle)] px-5 py-4 space-y-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-[var(--text-primary)]">
+                      Exigir PIN para acceder a Zona Privada (+18)
+                    </span>
+                    <ToggleSwitch
+                      checked={privacy.parentalLockEnabled}
+                      onChange={() =>
+                        onUpdatePrivacy({
+                          ...privacy,
+                          parentalLockEnabled: !privacy.parentalLockEnabled,
+                        })
+                      }
+                      label="Bloqueo de contenido +18"
+                    />
+                  </div>
+                  <form onSubmit={handleSavePin} className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={4}
+                        value={pinDraft}
+                        onChange={(e) => {
+                          setPinDraft(e.target.value.replace(/\D/g, '').slice(0, 4));
+                          setPinError(null);
+                        }}
+                        placeholder="Nuevo PIN (4 dígitos)"
+                        className="w-40 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]"
+                      />
+                      <button
+                        type="submit"
+                        className="rounded-xl miltv-active-btn px-3.5 py-1.5 text-xs font-semibold text-white"
+                      >
+                        {pinUpdated ? 'PIN guardado' : 'Guardar PIN'}
+                      </button>
+                      {isAdultUnlocked && (
+                        <button
+                          type="button"
+                          onClick={onToggleAdultLockSession}
+                          className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                        >
+                          <Lock className="h-3.5 w-3.5" />
+                          <span>Bloquear sesión +18</span>
+                        </button>
+                      )}
+                    </div>
+                    {pinError && (
+                      <p className="text-xs font-medium text-rose-400">{pinError}</p>
+                    )}
+                    {pinUpdated && (
+                      <p className="text-xs font-medium text-emerald-400">
+                        PIN de 4 dígitos actualizado y guardado en tu configuración.
+                      </p>
+                    )}
+                  </form>
+                </div>
+              )}
+            </div>
+
+            {/* Cookies y almacenamiento */}
+            <div className="miltv-card rounded-2xl">
+              <button
+                type="button"
+                onClick={() =>
+                  setActivePrivacyPanel((p) => (p === 'cookies' ? null : 'cookies'))
+                }
+                className="tv-focus flex w-full items-center justify-between px-5 py-4 text-left"
+              >
+                <div className="flex items-center gap-3.5">
+                  <Cookie className="h-5 w-5 text-[var(--accent-cyan)]" />
+                  <div>
+                    <div className="text-sm font-bold text-[var(--text-primary)]">
+                      Cookies y almacenamiento
+                    </div>
+                    <div className="text-xs text-[var(--text-secondary)]">
+                      Administra tus cookies
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="h-5 w-5 text-[var(--text-secondary)]" />
+              </button>
+              {activePrivacyPanel === 'cookies' && (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] px-5 py-3.5 text-xs">
+                  <span className="text-[var(--text-secondary)]">
+                    Preferencias guardadas en caché local PWA y listas M3U.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onClearAllCache}
+                    className="rounded-lg border border-amber-400/50 px-3 py-1.5 font-semibold text-amber-300 hover:bg-amber-500/10"
+                  >
+                    Restablecer caché local
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 4. SUBSCREEN: APARIENCIA
+  if (subView === 'apariencia') {
+    const themeOptions: {
+      id: AppTheme;
+      label: string;
+      previewBg: string;
+      previewAccent: string;
+    }[] = [
+      {
+        id: 'azul-neon',
+        label: 'Azul Neon',
+        previewBg: 'linear-gradient(135deg, #040B1A 0%, #0d2b6b 100%)',
+        previewAccent: '#00A3FF',
+      },
+      {
+        id: 'morado',
+        label: 'Morado',
+        previewBg: 'linear-gradient(135deg, #090418 0%, #581c87 100%)',
+        previewAccent: '#A855F7',
+      },
+      {
+        id: 'oscuro',
+        label: 'Oscuro',
+        previewBg: 'linear-gradient(135deg, #07090e 0%, #451a03 100%)',
+        previewAccent: '#F59E0B',
+      },
+    ];
+
+    const screenModes: { id: ScreenMode; label: string; icon: React.ReactNode }[] = [
+      { id: 'auto', label: 'Automático', icon: <Monitor className="h-4 w-4" /> },
+      { id: 'light', label: 'Claro', icon: <Sun className="h-4 w-4" /> },
+      { id: 'dark', label: 'Oscuro', icon: <Moon className="h-4 w-4" /> },
+    ];
+
+    const fontSizes: { id: FontSizeMode; label: string; sampleClass: string }[] = [
+      { id: 'normal', label: 'Normal', sampleClass: 'text-xs' },
+      { id: 'large', label: 'Grande', sampleClass: 'text-sm' },
+      { id: 'xlarge', label: 'Extra Grande', sampleClass: 'text-base' },
+    ];
+
+    return (
+      <div className="pb-20 md:pb-6">
+        <div className="miltv-panel rounded-3xl p-6 sm:p-8 space-y-6">
+          <BackHeader
+            icon={<Monitor className="h-6 w-6" />}
+            title="Apariencia"
+            subtitle="Personaliza el diseño de MILTVPLUS"
+          />
+
+          {/* Tema de la aplicación */}
+          <div>
+            <h2 className="mb-3 text-sm font-bold text-[var(--text-primary)]">
+              Tema de la aplicación
+            </h2>
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+              {themeOptions.map((opt) => {
+                const selected = appearance.theme === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onUpdateAppearance({ ...appearance, theme: opt.id })}
+                    style={{
+                      borderColor: selected ? opt.previewAccent : undefined,
+                    }}
+                    className={`tv-focus relative overflow-hidden rounded-2xl border p-2.5 text-center transition ${
+                      selected
+                        ? 'miltv-panel'
+                        : 'miltv-card opacity-85 hover:opacity-100'
+                    }`}
+                  >
+                    <div
+                      style={{ background: opt.previewBg }}
+                      className="relative mb-2.5 flex h-16 items-center justify-center rounded-xl border border-white/15"
+                    >
+                      <div
+                        style={{ backgroundColor: opt.previewAccent }}
+                        className="h-4 w-16 rounded-full opacity-90"
+                      />
+                      {selected && (
+                        <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#040B1A]">
+                          <Check className="h-3.5 w-3.5 stroke-[3]" />
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-xs font-bold text-[var(--text-primary)]">
+                      {opt.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Modo de pantalla */}
+          <div>
+            <h2 className="mb-2.5 text-sm font-bold text-[var(--text-primary)]">
+              Modo de pantalla
+            </h2>
+            <div className="grid grid-cols-3 gap-2.5">
+              {screenModes.map((mode) => {
+                const active = appearance.screenMode === mode.id;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() =>
+                      onUpdateAppearance({ ...appearance, screenMode: mode.id })
+                    }
+                    className={`tv-focus flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold transition ${
+                      active
+                        ? 'miltv-active-btn text-white'
+                        : 'miltv-card text-[var(--text-secondary)] hover:text-white'
+                    }`}
+                  >
+                    {mode.icon}
+                    <span>{mode.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Tamaño de fuente */}
+          <div>
+            <h2 className="mb-2.5 text-sm font-bold text-[var(--text-primary)]">
+              Tamaño de fuente
+            </h2>
+            <div className="grid grid-cols-3 gap-2.5">
+              {fontSizes.map((fs) => {
+                const active = appearance.fontSize === fs.id;
+                return (
+                  <button
+                    key={fs.id}
+                    type="button"
+                    onClick={() =>
+                      onUpdateAppearance({ ...appearance, fontSize: fs.id })
+                    }
+                    className={`tv-focus flex items-center justify-center gap-2 rounded-xl py-2.5 font-semibold transition ${
+                      fs.sampleClass
+                    } ${
+                      active
+                        ? 'miltv-active-btn text-white'
+                        : 'miltv-card text-[var(--text-secondary)] hover:text-white'
+                    }`}
+                  >
+                    <span>Aa {fs.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Efectos visuales */}
+          <div className="miltv-card flex items-center justify-between gap-4 rounded-2xl px-5 py-4">
+            <div>
+              <div className="text-sm font-bold text-[var(--text-primary)]">
+                Efectos visuales
+              </div>
+              <div className="text-xs text-[var(--text-secondary)]">
+                Activar animaciones y efectos de brillo neón
+              </div>
+            </div>
+            <ToggleSwitch
+              checked={appearance.visualEffects}
+              onChange={() =>
+                onUpdateAppearance({
+                  ...appearance,
+                  visualEffects: !appearance.visualEffects,
+                })
+              }
+              label="Efectos visuales"
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 5. SUBSCREEN: CONTROLES
+  if (subView === 'controles') {
+    return (
+      <div className="pb-20 md:pb-6">
+        <div className="miltv-panel rounded-3xl p-6 sm:p-8 space-y-4">
+          <BackHeader
+            icon={<Sliders className="h-6 w-6" />}
+            title="Controles"
+            subtitle="Preferencias de mando a distancia y control parental"
+          />
+
+          <div className="miltv-card flex items-center justify-between rounded-2xl px-5 py-4">
+            <div>
+              <div className="text-sm font-bold text-[var(--text-primary)]">
+                Control parental (+18) con PIN
+              </div>
+              <div className="text-xs text-[var(--text-secondary)]">
+                Bloquea el acceso directo a contenido para adultos (PIN: {privacy.parentalPin})
+              </div>
+            </div>
+            <ToggleSwitch
+              checked={privacy.parentalLockEnabled}
+              onChange={() =>
+                onUpdatePrivacy({
+                  ...privacy,
+                  parentalLockEnabled: !privacy.parentalLockEnabled,
+                })
+              }
+              label="Control parental"
+            />
+          </div>
+
+          <div className="miltv-card flex items-center justify-between rounded-2xl px-5 py-4">
+            <div>
+              <div className="text-sm font-bold text-[var(--text-primary)]">
+                Reproducción automática al seleccionar canal
+              </div>
+              <div className="text-xs text-[var(--text-secondary)]">
+                Inicia el flujo HLS inmediatamente al abrir un canal
+              </div>
+            </div>
+            <ToggleSwitch
+              checked={controls.autoPlayOnSelect}
+              onChange={() =>
+                onUpdateControls({
+                  ...controls,
+                  autoPlayOnSelect: !controls.autoPlayOnSelect,
+                })
+              }
+              label="Reproducción automática"
+            />
+          </div>
+
+          <div className="miltv-card flex items-center justify-between rounded-2xl px-5 py-4">
+            <div>
+              <div className="text-sm font-bold text-[var(--text-primary)]">
+                Guía de teclado / Control remoto Smart TV
+              </div>
+              <div className="text-xs text-[var(--text-secondary)]">
+                Navega entre menú y tarjetas con Flechas, Enter y Escape
+              </div>
+            </div>
+            <ToggleSwitch
+              checked={controls.remoteNavigationHints}
+              onChange={() =>
+                onUpdateControls({
+                  ...controls,
+                  remoteNavigationHints: !controls.remoteNavigationHints,
+                })
+              }
+              label="Navegación control remoto"
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 6. SUBSCREEN: IDIOMA Y REGIÓN
+  if (subView === 'idioma') {
+    return (
+      <div className="pb-20 md:pb-6">
+        <div className="miltv-panel rounded-3xl p-6 sm:p-8 space-y-4">
+          <BackHeader
+            icon={<Globe className="h-6 w-6" />}
+            title="Idioma y Región"
+            subtitle="Configura el idioma de la interfaz, país y zona horaria"
+          />
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="miltv-card rounded-2xl p-4">
+              <label className="block text-xs font-semibold text-[var(--text-secondary)]">
+                Idioma
+              </label>
+              <select
+                value={controls.language}
+                onChange={(e) =>
+                  onUpdateControls({ ...controls, language: e.target.value })
+                }
+                className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-sm text-white"
+              >
+                <option value="Español">Español</option>
+                <option value="English">English</option>
+                <option value="Português">Português</option>
+              </select>
+            </div>
+
+            <div className="miltv-card rounded-2xl p-4">
+              <label className="block text-xs font-semibold text-[var(--text-secondary)]">
+                País principal
+              </label>
+              <select
+                value={controls.country}
+                onChange={(e) =>
+                  onUpdateControls({ ...controls, country: e.target.value })
+                }
+                className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-sm text-white"
+              >
+                <option value="Argentina">Argentina</option>
+                <option value="España">España</option>
+                <option value="México">México</option>
+                <option value="Estados Unidos">Estados Unidos</option>
+                <option value="Colombia">Colombia</option>
+              </select>
+            </div>
+
+            <div className="miltv-card rounded-2xl p-4">
+              <label className="block text-xs font-semibold text-[var(--text-secondary)]">
+                Zona horaria
+              </label>
+              <select
+                value={controls.timezone}
+                onChange={(e) =>
+                  onUpdateControls({ ...controls, timezone: e.target.value })
+                }
+                className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-sm text-white"
+              >
+                <option value="America/Argentina/Buenos_Aires">Buenos Aires (GMT-3)</option>
+                <option value="Europe/Madrid">Madrid (GMT+1)</option>
+                <option value="America/Mexico_City">Ciudad de México (GMT-6)</option>
+                <option value="America/New_York">Nueva York (GMT-5)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 7. SUBSCREEN: ACERCA DE (con estado de Supabase listo para conectar)
+  if (subView === 'acerca') {
+    return (
+      <div className="pb-20 md:pb-6">
+        <div className="miltv-panel rounded-3xl p-6 sm:p-8 space-y-5">
+          <BackHeader
+            icon={<Info className="h-6 w-6" />}
+            title="Acerca de MILTVPLUS"
+            subtitle="Información de la plataforma PWA y conexión con Supabase"
+          />
+
+          <div className="miltv-card rounded-2xl p-5 space-y-2 text-sm text-[var(--text-secondary)]">
+            <p className="font-semibold text-[var(--text-primary)]">
+              MILTVPLUS · Plataforma Multiplataforma (PWA)
+            </p>
+            <p className="text-xs leading-relaxed">
+              Diseñada para Smart TV, Android TV Box, computadoras, tablets y smartphones con soporte completo para flujos HLS (.m3u8), listas M3U mundiales y navegación con teclado o control remoto.
+            </p>
+          </div>
+
+          <div className="miltv-card rounded-2xl p-5 space-y-2">
+            <div className="flex items-center gap-2.5">
+              <Database className="h-5 w-5 text-[var(--accent-cyan)]" />
+              <span className="font-display text-sm font-bold text-[var(--text-primary)]">
+                Estado de Supabase
+              </span>
+            </div>
+            <p className="text-xs text-[var(--text-secondary)]">
+              {isSupabaseConfigured
+                ? 'Conectado: las variables VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY están activas.'
+                : 'Listo para conectar: añade VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en tu archivo .env y ejecuta supabase/schema.sql en el SQL Editor de Supabase. Mientras tanto, tus datos se guardan en almacenamiento local.'}
+            </p>
+          </div>
+
+          <div className="miltv-card rounded-2xl p-5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-display text-sm font-bold text-[var(--text-primary)]">
+                Catálogo de Cine y Series (TMDB)
+              </span>
+              <span className="font-display text-xs font-extrabold tracking-widest text-[#01b4e4]">
+                TMDB
+              </span>
+            </div>
+            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+              Los pósters, sinopsis, reparto y tráilers de Modo Cine se consultan de forma segura mediante el proxy del servidor (/api/tmdb/*) usando las variables TMDB_API_READ_TOKEN / TMDB_API_KEY. Este producto utiliza la API de TMDB, pero no está avalado ni certificado por TMDB.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 8. SUBSCREEN: ACTUALIZACIONES (Versión real + Sincronización M3U/TMDB + Barra de progreso)
+  return (
+    <div className="pb-20 md:pb-6">
+      <div className="miltv-panel rounded-3xl p-6 sm:p-8 space-y-5">
+        <BackHeader
+          icon={<RefreshCw className={`h-6 w-6 ${isUpdatingApp ? 'animate-spin' : ''}`} />}
+          title="Actualizaciones"
+          subtitle="Sincroniza listas de canales, catálogo TMDB y Service Worker PWA"
+        />
+
+        <div className="miltv-card rounded-2xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="text-sm font-bold text-[var(--text-primary)]">
+                MILTVPLUS {appVersionInfo ? `v${appVersionInfo.version}` : 'v2.4.0'} · Sincronización en vivo
+              </div>
+              <div className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                {updateCheckedMsg ||
+                  updateStepLabel ||
+                  'Verificá la versión del servidor y actualizá canales IPTV y estrenos TMDB.'}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <PWAInstallButton />
+              <button
+                type="button"
+                disabled={isUpdatingApp}
+                onClick={handleRunRealUpdateSync}
+                className="tv-focus inline-flex items-center gap-2 rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${isUpdatingApp ? 'animate-spin' : ''}`} />
+                <span>{isUpdatingApp ? 'Sincronizando...' : 'Buscar y sincronizar'}</span>
+              </button>
+            </div>
+          </div>
+
+          {(isUpdatingApp || updateProgress > 0) && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-medium text-[var(--text-secondary)]">
+                <span>{updateStepLabel}</span>
+                <span className="font-mono font-bold text-[var(--accent-cyan)]">
+                  {updateProgress}%
+                </span>
+              </div>
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  style={{ width: `${updateProgress}%` }}
+                  className="h-full rounded-full bg-gradient-to-r from-[var(--accent)] to-[var(--accent-cyan)] shadow-[var(--glow-active)] transition-all duration-300"
+                />
+              </div>
+            </div>
+          )}
+
+          {appVersionInfo?.releaseNotes && appVersionInfo.releaseNotes.length > 0 && (
+            <div className="border-t border-[var(--border-subtle)] pt-3">
+              <div className="text-xs font-bold text-[var(--text-primary)]">
+                Novedades de la versión {appVersionInfo.version} ({appVersionInfo.buildDate}):
+              </div>
+              <ul className="mt-1.5 space-y-1 text-xs text-[var(--text-secondary)]">
+                {appVersionInfo.releaseNotes.map((note) => (
+                  <li key={note}>• {note}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

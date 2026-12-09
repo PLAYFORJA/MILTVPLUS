@@ -1,0 +1,387 @@
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import {
+  AccountState,
+  AppearanceState,
+  AppTheme,
+  Channel,
+  ControlsRegionState,
+  FontSizeMode,
+  PrivacyState,
+  ScreenMode,
+  UserProfile,
+  WatchHistoryEntry,
+} from '../types/tv';
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+
+export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
+
+export const supabase: SupabaseClient | null = isSupabaseConfigured
+  ? createClient(supabaseUrl!, supabaseAnonKey!)
+  : null;
+
+export interface PersistedAppState {
+  account: AccountState;
+  privacy: PrivacyState;
+  appearance: AppearanceState;
+  controls: ControlsRegionState;
+  favorites: Channel[];
+  history: WatchHistoryEntry[];
+  customChannels: Channel[];
+}
+
+const LOCAL_STORAGE_KEY = 'miltvplus_app_state_v3';
+
+export async function signInWithSupabase(
+  email: string,
+  password: string
+): Promise<{ userId?: string; email?: string; error?: string }> {
+  if (!supabase) {
+    return {
+      error: 'Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en .env para iniciar sesión en la nube.',
+    };
+  }
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) return { error: error.message };
+  return { userId: data.user?.id, email: data.user?.email };
+}
+
+export async function signUpWithSupabase(
+  email: string,
+  password: string,
+  username: string
+): Promise<{ userId?: string; email?: string; error?: string; needsConfirmation?: boolean }> {
+  if (!supabase) {
+    return {
+      error: 'Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en .env para registrar usuarios.',
+    };
+  }
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: { data: { username } },
+  });
+  if (error) return { error: error.message };
+
+  const userId = data.user?.id;
+  if (userId && data.session) {
+    await supabase.from('users').upsert({
+      id: userId,
+      email,
+    });
+    await supabase.from('profiles').upsert({
+      id: userId,
+      username,
+      email,
+      profiles_json: [{ id: 'main', name: username, email }],
+      active_profile_id: 'main',
+    });
+    await supabase.from('app_settings').upsert({ user_id: userId });
+  }
+
+  return {
+    userId,
+    email: data.user?.email,
+    needsConfirmation: !data.session,
+  };
+}
+
+export async function signOutSupabase(): Promise<void> {
+  if (!supabase) return;
+  await supabase.auth.signOut();
+}
+
+export async function updatePasswordSupabase(
+  newPassword: string
+): Promise<{ error?: string }> {
+  if (!supabase) return {};
+  const { data: sessionData } = await supabase.auth.getSession();
+  if (!sessionData.session) return {};
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
+  return error ? { error: error.message } : {};
+}
+
+export async function loadPersistedState(
+  defaults: PersistedAppState
+): Promise<PersistedAppState> {
+  let merged = defaults;
+
+  try {
+    const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<PersistedAppState>;
+      merged = {
+        account: { ...defaults.account, ...parsed.account },
+        privacy: { ...defaults.privacy, ...parsed.privacy },
+        appearance: { ...defaults.appearance, ...parsed.appearance },
+        controls: { ...defaults.controls, ...parsed.controls },
+        favorites: Array.isArray(parsed.favorites) ? parsed.favorites : defaults.favorites,
+        history: Array.isArray(parsed.history) ? parsed.history : defaults.history,
+        customChannels: Array.isArray(parsed.customChannels)
+          ? parsed.customChannels
+          : defaults.customChannels,
+      };
+    }
+  } catch {
+    // Fallback cleanly to defaults
+  }
+
+  if (supabase) {
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const user = sessionData.session?.user;
+      if (user) {
+        const [profileRes, prefsRes, favRes, histRes, customRes] = await Promise.all([
+          supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
+          supabase.from('app_settings').select('*').eq('user_id', user.id).maybeSingle(),
+          supabase
+            .from('favorites')
+            .select('*')
+            .eq('user_id', user.id)
+            .order('created_at', { ascending: false }),
+          supabase
+            .from('watch_history')
+            .select('*')
+            .eq('user_id', user.id)
+            .order('watched_at', { ascending: false })
+            .limit(30),
+          supabase.from('custom_channels').select('*').eq('user_id', user.id),
+        ]);
+
+        const prof = profileRes.data;
+        const prefs = prefsRes.data;
+
+        merged = {
+          account: {
+            authUserId: user.id,
+            username: prof?.username || user.user_metadata?.username || merged.account.username,
+            email: prof?.email || user.email || merged.account.email,
+            profiles: Array.isArray(prof?.profiles_json) && prof.profiles_json.length > 0
+              ? (prof.profiles_json as UserProfile[])
+              : [{ id: 'main', name: prof?.username || 'MILTVPLUS', email: user.email || '' }],
+            activeProfileId: prof?.active_profile_id || 'main',
+            signedIn: true,
+          },
+          privacy: prefs
+            ? {
+                twoFactorEnabled: Boolean(prefs.two_factor_enabled),
+                dataAnalyticsEnabled: Boolean(prefs.data_analytics_enabled),
+                parentalLockEnabled: Boolean(prefs.parental_lock_enabled),
+                parentalPin: String(prefs.parental_pin || '1818'),
+                cookiesAccepted: Boolean(prefs.cookies_accepted),
+              }
+            : merged.privacy,
+          appearance: prefs
+            ? {
+                theme: (prefs.theme as AppTheme) || 'azul-neon',
+                screenMode: (prefs.screen_mode as ScreenMode) || 'dark',
+                fontSize: (prefs.font_size as FontSizeMode) || 'normal',
+                visualEffects: Boolean(prefs.visual_effects),
+              }
+            : merged.appearance,
+          controls: prefs
+            ? {
+                remoteNavigationHints: Boolean(prefs.remote_navigation_hints),
+                autoPlayOnSelect: Boolean(prefs.auto_play_on_select),
+                language: String(prefs.language || 'Español'),
+                country: String(prefs.country || 'Argentina'),
+                timezone: String(prefs.timezone || 'America/Argentina/Buenos_Aires'),
+              }
+            : merged.controls,
+          favorites: Array.isArray(favRes.data) && favRes.data.length > 0
+            ? favRes.data.map((row) => ({
+                id: String(row.channel_id),
+                name: String(row.channel_name),
+                streamUrl: String(row.stream_url),
+                group: String(row.channel_group || 'En Vivo'),
+                country: row.country ? String(row.country) : undefined,
+                logoText: row.logo_text ? String(row.logo_text) : undefined,
+                logoUrl: row.logo_url ? String(row.logo_url) : undefined,
+                logoBg: row.logo_bg ? String(row.logo_bg) : undefined,
+                isAdult: Boolean(row.is_adult),
+              }))
+            : merged.favorites,
+          history: Array.isArray(histRes.data)
+            ? histRes.data.map((row) => ({
+                channelId: String(row.channel_id),
+                channelName: String(row.channel_name),
+                streamUrl: row.stream_url ? String(row.stream_url) : undefined,
+                watchedAt: String(row.watched_at),
+              }))
+            : merged.history,
+          customChannels: Array.isArray(customRes.data)
+            ? customRes.data.map((row) => ({
+                id: String(row.id),
+                name: String(row.name),
+                streamUrl: String(row.stream_url),
+                group: String(row.channel_group || 'Entretenimiento'),
+                country: row.country ? String(row.country) : 'Global',
+                isAdult: Boolean(row.is_adult),
+                isCustom: true,
+              }))
+            : merged.customChannels,
+        };
+      }
+    } catch {
+      // Keep local cache if Supabase tables aren't created yet
+    }
+  }
+
+  return merged;
+}
+
+export async function savePersistedState(state: PersistedAppState): Promise<void> {
+  try {
+    window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota errors
+  }
+
+  if (!supabase) return;
+
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const userId = sessionData.session?.user?.id;
+    if (!userId) return;
+
+    await Promise.all([
+      supabase.from('profiles').upsert({
+        id: userId,
+        username: state.account.username,
+        email: state.account.email,
+        profiles_json: state.account.profiles,
+        active_profile_id: state.account.activeProfileId,
+        updated_at: new Date().toISOString(),
+      }),
+      supabase.from('app_settings').upsert({
+        user_id: userId,
+        theme: state.appearance.theme,
+        screen_mode: state.appearance.screenMode,
+        font_size: state.appearance.fontSize,
+        visual_effects: state.appearance.visualEffects,
+        two_factor_enabled: state.privacy.twoFactorEnabled,
+        data_analytics_enabled: state.privacy.dataAnalyticsEnabled,
+        parental_lock_enabled: state.privacy.parentalLockEnabled,
+        parental_pin: state.privacy.parentalPin,
+        cookies_accepted: state.privacy.cookiesAccepted,
+        remote_navigation_hints: state.controls.remoteNavigationHints,
+        auto_play_on_select: state.controls.autoPlayOnSelect,
+        language: state.controls.language,
+        country: state.controls.country,
+        timezone: state.controls.timezone,
+        updated_at: new Date().toISOString(),
+      }),
+    ]);
+  } catch {
+    // Non-blocking cloud sync
+  }
+}
+
+export async function syncFavoriteSupabase(
+  channel: Channel,
+  shouldAdd: boolean
+): Promise<void> {
+  if (!supabase) return;
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const userId = sessionData.session?.user?.id;
+    if (!userId) return;
+
+    if (shouldAdd) {
+      await supabase.from('favorites').upsert(
+        {
+          user_id: userId,
+          channel_id: channel.id,
+          channel_name: channel.name,
+          stream_url: channel.streamUrl,
+          channel_group: channel.group,
+          country: channel.country ?? null,
+          logo_text: channel.logoText ?? null,
+          logo_url: channel.logoUrl ?? null,
+          logo_bg: channel.logoBg ?? null,
+          is_adult: Boolean(channel.isAdult),
+        },
+        { onConflict: 'user_id,channel_id' }
+      );
+    } else {
+      await supabase
+        .from('favorites')
+        .delete()
+        .eq('user_id', userId)
+        .eq('channel_id', channel.id);
+    }
+  } catch {
+    // Non-blocking sync
+  }
+}
+
+export async function recordWatchHistorySupabase(entry: WatchHistoryEntry): Promise<void> {
+  if (!supabase) return;
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const userId = sessionData.session?.user?.id;
+    if (!userId) return;
+
+    await supabase.from('watch_history').insert({
+      user_id: userId,
+      channel_id: entry.channelId,
+      channel_name: entry.channelName,
+      stream_url: entry.streamUrl || '',
+      watched_at: entry.watchedAt,
+    });
+  } catch {
+    // Non-blocking telemetry
+  }
+}
+
+export async function clearHistorySupabase(): Promise<void> {
+  if (!supabase) return;
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const userId = sessionData.session?.user?.id;
+    if (!userId) return;
+    await supabase.from('watch_history').delete().eq('user_id', userId);
+  } catch {
+    // Non-blocking
+  }
+}
+
+export async function saveCustomChannelsSupabase(channels: Channel[]): Promise<void> {
+  if (!supabase || channels.length === 0) return;
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const userId = sessionData.session?.user?.id;
+    if (!userId) return;
+    await supabase.from('custom_channels').upsert(
+      channels.map((ch) => ({
+        id: ch.id,
+        user_id: userId,
+        name: ch.name,
+        stream_url: ch.streamUrl,
+        channel_group: ch.group,
+        country: ch.country || 'Global',
+        is_adult: Boolean(ch.isAdult),
+      }))
+    );
+  } catch {
+    // Non-blocking
+  }
+}
+
+export async function deleteCustomChannelSupabase(channelId: string): Promise<void> {
+  if (!supabase) return;
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const userId = sessionData.session?.user?.id;
+    if (!userId) return;
+    await supabase
+      .from('custom_channels')
+      .delete()
+      .eq('user_id', userId)
+      .eq('id', channelId);
+  } catch {
+    // Non-blocking
+  }
+}
+
