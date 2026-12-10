@@ -26,6 +26,7 @@ export function parseM3uPlaylist(
   } | null = null;
 
   let index = 1;
+  const seenStreamUrls = new Set<string>();
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
     if (!line) continue;
@@ -57,11 +58,20 @@ export function parseM3uPlaylist(
         isAdult,
       };
     } else if (!line.startsWith('#') && isValidStreamUrl(line)) {
+      const streamUrl = line.trim();
+      const parsedUrl = new URL(streamUrl);
+      parsedUrl.hash = '';
+      const dedupeKey = parsedUrl.toString();
+      if (seenStreamUrls.has(dedupeKey)) {
+        pendingMeta = null;
+        continue;
+      }
+      seenStreamUrls.add(dedupeKey);
       const name = pendingMeta?.name || `Canal ${index}`;
       channels.push({
-        id: `m3u-${index}-${line.slice(-18).replace(/[^a-zA-Z0-9]/g, '')}`,
+        id: `m3u-${index}-${streamUrl.slice(-18).replace(/[^a-zA-Z0-9]/g, '')}`,
         name,
-        streamUrl: line,
+        streamUrl,
         group: pendingMeta?.group || fallbackGroup,
         country: pendingMeta?.country || fallbackCountry,
         logoUrl: pendingMeta?.logoUrl,
