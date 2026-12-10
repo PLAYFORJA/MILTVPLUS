@@ -31,6 +31,7 @@ import {
   signOutSupabase,
   signUpWithSupabase,
   updatePasswordSupabase,
+  setParentalPinSupabase,
 } from '../lib/supabase';
 import { fetchTmdbCatalog } from '../services/tmdbService';
 import {
@@ -135,7 +136,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [activePrivacyPanel, setActivePrivacyPanel] = useState<
     null | 'data' | 'history' | 'block' | 'cookies'
   >('block');
-  const [pinDraft, setPinDraft] = useState(privacy.parentalPin);
+  const [pinDraft, setPinDraft] = useState('');
   const [pinUpdated, setPinUpdated] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
 
@@ -237,14 +238,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setNewProfileName('');
   };
 
-  const handleSavePin = (e: React.FormEvent) => {
+  const handleSavePin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!/^\d{4}$/.test(pinDraft)) {
       setPinError('El PIN debe tener exactamente 4 dígitos numéricos.');
       return;
     }
     setPinError(null);
-    onUpdatePrivacy({ ...privacy, parentalPin: pinDraft });
+    const result = await setParentalPinSupabase(pinDraft);
+    if (result.error) {
+      setPinError(result.error);
+      return;
+    }
+    setPinDraft('');
     setPinUpdated(true);
     window.setTimeout(() => setPinUpdated(false), 2500);
   };
@@ -1001,10 +1007,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       />
                       <button
                         type="submit"
+                        disabled={!account.signedIn || pinDraft.length !== 4}
                         className="rounded-xl miltv-active-btn px-3.5 py-1.5 text-xs font-semibold text-white"
                       >
                         {pinUpdated ? 'PIN guardado' : 'Guardar PIN'}
                       </button>
+                      {!account.signedIn && (
+                        <p className="w-full text-xs text-amber-300">Iniciá sesión para configurar y guardar el PIN parental en tu cuenta.</p>
+                      )}
                       {isAdultUnlocked && (
                         <button
                           type="button"
@@ -1268,7 +1278,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 Control parental (+18) con PIN
               </div>
               <div className="text-xs text-[var(--text-secondary)]">
-                Bloquea el acceso directo a contenido para adultos (PIN: {privacy.parentalPin})
+                El PIN se verifica en el servidor y nunca se muestra en pantalla.
               </div>
             </div>
             <ToggleSwitch
