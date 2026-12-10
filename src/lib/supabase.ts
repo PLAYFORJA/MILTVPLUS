@@ -317,7 +317,7 @@ export async function loadPersistedState(
 
   // Never trust a cached "parental lock disabled" value unless the server
   // returned the authenticated user's current preference successfully.
-  if (!hasAuthenticatedSession) {
+  if (options.includeCloud !== false && !hasAuthenticatedSession) {
     merged = {
       ...merged,
       account: { ...defaults.account, signedIn: false },
