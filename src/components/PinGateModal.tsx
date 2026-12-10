@@ -2,32 +2,43 @@ import React, { useState } from 'react';
 import { Lock, ShieldCheck, X } from 'lucide-react';
 
 interface PinGateModalProps {
-  expectedPin: string;
+  onVerifyPin: (pin: string) => Promise<{ valid: boolean; error?: string }>;
   onUnlock: () => void;
   onCancel: () => void;
 }
 
 export const PinGateModal: React.FC<PinGateModalProps> = ({
-  expectedPin,
+  onVerifyPin,
   onUnlock,
   onCancel,
 }) => {
   const [pin, setPin] = useState('');
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isVerifying, setIsVerifying] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!ageConfirmed) {
       setError('Debes confirmar que eres mayor de 18 años.');
       return;
     }
-    if (pin !== expectedPin) {
-      setError('PIN incorrecto. Intentá nuevamente.');
-      setPin('');
-      return;
+    if (!/^\d{4}$/.test(pin) || isVerifying) return;
+    setIsVerifying(true);
+    try {
+      const result = await onVerifyPin(pin);
+      if (!result.valid) {
+        setError(result.error || 'PIN incorrecto o acceso temporalmente bloqueado.');
+        setPin('');
+        return;
+      }
+      setError(null);
+      onUnlock();
+    } catch {
+      setError('No se pudo verificar el PIN. Intentá nuevamente.');
+    } finally {
+      setIsVerifying(false);
     }
-    onUnlock();
   };
 
   return (
@@ -121,10 +132,11 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
             </button>
             <button
               type="submit"
+              disabled={isVerifying || pin.length !== 4 || !ageConfirmed}
               className="inline-flex items-center gap-2 rounded-xl miltv-active-btn px-5 py-2 text-xs font-semibold text-white"
             >
               <ShieldCheck className="h-4 w-4" />
-              <span>Desbloquear</span>
+              <span>{isVerifying ? 'Verificando…' : 'Desbloquear'}</span>
             </button>
           </div>
         </form>
