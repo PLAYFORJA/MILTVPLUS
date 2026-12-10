@@ -276,6 +276,10 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
         />
       )}
 
+      <div className="rounded-xl border border-sky-400/30 bg-sky-400/5 px-4 py-3 text-xs leading-relaxed text-sky-100">
+        El directorio puede incluir señales que cambian o dejan de emitir. MILTVPLUS omite enlaces HTTP inseguros y listas que exigen cabeceras exclusivas de reproductores externos; una entrada encontrada no se considera reproducible hasta que el manifiesto y sus segmentos puedan cargarse correctamente.
+      </div>
+
       {/* Horizontal Filter Pill Row */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
