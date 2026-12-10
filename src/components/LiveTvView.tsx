@@ -40,6 +40,17 @@ const LIVE_PILL_FILTERS: { id: PillFilterId; label: string; playlistId?: string 
   { id: 'Por País', label: 'Por País' },
 ];
 
+function getCountryLabel(country: string): string {
+  try {
+    if (/^[a-z]{2}$/i.test(country)) {
+      return new Intl.DisplayNames(['es'], { type: 'region' }).of(country.toUpperCase()) || country.toUpperCase();
+    }
+  } catch {
+    // Older TV browsers may not implement Intl.DisplayNames.
+  }
+  return country;
+}
+
 function dedupeChannelsByStreamUrl(channels: Channel[]): Channel[] {
   const seen = new Set<string>();
   return channels.filter((channel) => {
@@ -78,6 +89,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
 }) => {
   const [activePill, setActivePill] = useState<PillFilterId>('Todos');
   const [selectedPlaylist, setSelectedPlaylist] = useState<PlaylistSource | null>(null);
+  const [selectedCountry, setSelectedCountry] = useState<string | null>(null);
   const [loadedChannels, setLoadedChannels] = useState<Channel[]>([]);
   const [isLoadingPlaylist, setIsLoadingPlaylist] = useState(false);
   const [playlistNotice, setPlaylistNotice] = useState<string | null>(null);
@@ -99,6 +111,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
 
   const handleLoadPlaylist = useCallback(async (source: PlaylistSource) => {
     setSelectedPlaylist(source);
+    setSelectedCountry(null);
     setIsLoadingPlaylist(true);
     setPlaylistNotice(null);
     setVisibleLimit(25);
@@ -128,9 +141,8 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     if (!initialFilterGroup) return;
     if (initialFilterGroup === 'Países') {
       setActivePill('Por País');
-      setSelectedPlaylist(null);
-      setLoadedChannels([]);
-      setPlaylistNotice(null);
+      const worldPlaylist = GLOBAL_PLAYLISTS.find((playlist) => playlist.id === 'world-all');
+      if (worldPlaylist) void handleLoadPlaylist(worldPlaylist);
       return;
     }
     if (initialFilterGroup === 'Deportes') {
@@ -160,10 +172,20 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   const handlePillClick = (pill: (typeof LIVE_PILL_FILTERS)[number]) => {
     setActivePill(pill.id);
     setVisibleLimit(25);
-    if (pill.id === 'Todos' || pill.id === 'Por País') {
+    if (pill.id === 'Todos') {
       setSelectedPlaylist(null);
+      setSelectedCountry(null);
       setLoadedChannels([]);
       setPlaylistNotice(null);
+      return;
+    }
+    if (pill.id === 'Por País') {
+      setSelectedCountry(null);
+      setPlaylistNotice(null);
+      if (loadedChannels.length === 0) {
+        const worldPlaylist = GLOBAL_PLAYLISTS.find((playlist) => playlist.id === 'world-all');
+        if (worldPlaylist) void handleLoadPlaylist(worldPlaylist);
+      }
       return;
     }
     if (pill.playlistId) {
@@ -182,14 +204,22 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     void handleLoadPlaylist(worldPlaylist);
   }, [handleLoadPlaylist, initialFilterGroup]);
 
+  const availableCountries = useMemo(() => {
+    return Array.from(new Set(loadedChannels.map((channel) => channel.country).filter((country): country is string => Boolean(country))))
+      .sort((a, b) => getCountryLabel(a).localeCompare(getCountryLabel(b), 'es'));
+  }, [loadedChannels]);
+
   const activePool = useMemo(() => {
     if (activePill === 'Todos' && !selectedPlaylist) {
       return publicBaseChannels;
     }
 
     if (activePill === 'Por País') {
-      if (selectedPlaylist && loadedChannels.length > 0) {
-        return loadedChannels.filter((channel) => !channel.isAdult);
+      if (loadedChannels.length > 0) {
+        const publicChannels = loadedChannels.filter((channel) => !channel.isAdult);
+        return selectedCountry
+          ? publicChannels.filter((channel) => channel.country === selectedCountry)
+          : publicChannels;
       }
       return publicBaseChannels;
     }
@@ -214,7 +244,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       return dedupeChannelsByStreamUrl([...taggedLoaded, ...matchesCategory]);
     }
     return dedupeChannelsByStreamUrl(matchesCategory);
-  }, [activePill, loadedChannels, publicBaseChannels, selectedPlaylist]);
+  }, [activePill, loadedChannels, publicBaseChannels, selectedCountry, selectedPlaylist]);
 
   const filteredChannels = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -349,6 +379,24 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                     }`}
                   >
                     {pl.label}
+                  </button>
+                ))}
+                {availableCountries.filter((country) => !COUNTRY_PLAYLISTS.some((playlist) => playlist.id.toLowerCase() === country.toLowerCase())).map((country) => (
+                  <button
+                    key={country}
+                    type="button"
+                    onClick={() => {
+                      setActivePill('Por País');
+                      setSelectedPlaylist(GLOBAL_PLAYLISTS.find((playlist) => playlist.id === 'world-all') || null);
+                      setSelectedCountry(country);
+                    }}
+                    className={`tv-focus rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                      selectedCountry === country
+                        ? 'miltv-active-btn text-white'
+                        : 'border border-[var(--border-subtle)] bg-[#040B1A]/75 text-slate-200 hover:border-[var(--border-neon)]'
+                    }`}
+                  >
+                    {getCountryLabel(country)}
                   </button>
                 ))}
               </div>
