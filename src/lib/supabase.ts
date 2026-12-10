@@ -473,3 +473,268 @@ export async function deleteCustomChannelSupabase(channelId: string): Promise<vo
   }
 }
 
+
+
+export interface PlaybackPreferences {
+  playbackQuality: 'auto' | '1080p' | '720p' | '480p';
+  subtitlesEnabled: boolean;
+  audioLanguage: 'Español' | 'English' | 'Português' | 'Original';
+  playbackSpeed: 0.5 | 0.75 | 1 | 1.25 | 1.5 | 2;
+}
+
+export const DEFAULT_PLAYBACK_PREFERENCES: PlaybackPreferences = {
+  playbackQuality: 'auto',
+  subtitlesEnabled: true,
+  audioLanguage: 'Español',
+  playbackSpeed: 1,
+};
+
+export interface NotificationPreferences {
+  newReleases: boolean;
+  newMovies: boolean;
+  newSeries: boolean;
+  reminders: boolean;
+  appUpdates: boolean;
+  accountActivity: boolean;
+}
+
+export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  newReleases: true,
+  newMovies: true,
+  newSeries: true,
+  reminders: true,
+  appUpdates: false,
+  accountActivity: true,
+};
+
+export interface RegisteredDevice {
+  id: string;
+  deviceKey: string;
+  deviceName: string;
+  deviceType: 'desktop' | 'mobile' | 'tablet' | 'tv' | 'unknown';
+  platform: string;
+  lastSeenAt: string;
+  createdAt: string;
+}
+
+const PLAYBACK_STORAGE_KEY = 'miltvplus_playback_preferences_v1';
+const NOTIFICATION_STORAGE_KEY = 'miltvplus_notification_preferences_v1';
+const DEVICE_STORAGE_KEY = 'miltvplus_device_key_v1';
+
+function readLocalPreferences<T>(key: string, defaults: T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? { ...defaults, ...(JSON.parse(raw) as Partial<T>) } : defaults;
+  } catch {
+    return defaults;
+  }
+}
+
+function writeLocalPreferences<T>(key: string, value: T): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Local storage may be unavailable or full; cloud persistence is still attempted.
+  }
+}
+
+export async function loadPlaybackPreferencesSupabase(): Promise<PlaybackPreferences> {
+  const local = readLocalPreferences(PLAYBACK_STORAGE_KEY, DEFAULT_PLAYBACK_PREFERENCES);
+  if (!supabase) return local;
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  const userId = sessionData.session?.user?.id;
+  if (!userId) return local;
+
+  const { data, error } = await supabase
+    .from('app_settings')
+    .select('playback_quality,subtitles_enabled,audio_language,playback_speed')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return local;
+
+  const preferences: PlaybackPreferences = {
+    playbackQuality: data.playback_quality || local.playbackQuality,
+    subtitlesEnabled: Boolean(data.subtitles_enabled),
+    audioLanguage: data.audio_language || local.audioLanguage,
+    playbackSpeed: Number(data.playback_speed) as PlaybackPreferences['playbackSpeed'],
+  };
+  writeLocalPreferences(PLAYBACK_STORAGE_KEY, preferences);
+  return preferences;
+}
+
+export async function savePlaybackPreferencesSupabase(
+  preferences: PlaybackPreferences
+): Promise<{ synced: boolean }> {
+  writeLocalPreferences(PLAYBACK_STORAGE_KEY, preferences);
+  if (!supabase) return { synced: false };
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  const userId = sessionData.session?.user?.id;
+  if (!userId) return { synced: false };
+
+  const { error } = await supabase.from('app_settings').upsert({
+    user_id: userId,
+    playback_quality: preferences.playbackQuality,
+    subtitles_enabled: preferences.subtitlesEnabled,
+    audio_language: preferences.audioLanguage,
+    playback_speed: preferences.playbackSpeed,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'user_id' });
+  if (error) throw error;
+  return { synced: true };
+}
+
+export async function loadNotificationPreferencesSupabase(): Promise<NotificationPreferences> {
+  const local = readLocalPreferences(NOTIFICATION_STORAGE_KEY, DEFAULT_NOTIFICATION_PREFERENCES);
+  if (!supabase) return local;
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  const userId = sessionData.session?.user?.id;
+  if (!userId) return local;
+
+  const { data, error } = await supabase
+    .from('notification_preferences')
+    .select('new_releases,new_movies,new_series,reminders,app_updates,account_activity')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return local;
+
+  const preferences: NotificationPreferences = {
+    newReleases: Boolean(data.new_releases),
+    newMovies: Boolean(data.new_movies),
+    newSeries: Boolean(data.new_series),
+    reminders: Boolean(data.reminders),
+    appUpdates: Boolean(data.app_updates),
+    accountActivity: Boolean(data.account_activity),
+  };
+  writeLocalPreferences(NOTIFICATION_STORAGE_KEY, preferences);
+  return preferences;
+}
+
+export async function saveNotificationPreferencesSupabase(
+  preferences: NotificationPreferences
+): Promise<{ synced: boolean }> {
+  writeLocalPreferences(NOTIFICATION_STORAGE_KEY, preferences);
+  if (!supabase) return { synced: false };
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  const userId = sessionData.session?.user?.id;
+  if (!userId) return { synced: false };
+
+  const { error } = await supabase.from('notification_preferences').upsert({
+    user_id: userId,
+    new_releases: preferences.newReleases,
+    new_movies: preferences.newMovies,
+    new_series: preferences.newSeries,
+    reminders: preferences.reminders,
+    app_updates: preferences.appUpdates,
+    account_activity: preferences.accountActivity,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'user_id' });
+  if (error) throw error;
+  return { synced: true };
+}
+
+function getCurrentDeviceIdentity(): {
+  deviceKey: string;
+  deviceName: string;
+  deviceType: RegisteredDevice['deviceType'];
+  platform: string;
+} {
+  let deviceKey = '';
+  try {
+    deviceKey = window.localStorage.getItem(DEVICE_STORAGE_KEY) || '';
+    if (!deviceKey) {
+      deviceKey = typeof window.crypto?.randomUUID === 'function'
+        ? window.crypto.randomUUID()
+        : Array.from(window.crypto.getRandomValues(new Uint8Array(16)))
+            .map((value) => value.toString(16).padStart(2, '0')).join('');
+      window.localStorage.setItem(DEVICE_STORAGE_KEY, deviceKey);
+    }
+  } catch {
+    deviceKey = Array.from(window.crypto.getRandomValues(new Uint8Array(16)))
+      .map((value) => value.toString(16).padStart(2, '0')).join('');
+  }
+
+  const userAgent = window.navigator.userAgent || 'Navegador web';
+  const isTv = /Android TV|GoogleTV|SmartTV|SMART-TV|Tizen|webOS|BRAVIA|AFT[A-Z0-9]*/i.test(userAgent);
+  const isTablet = /iPad|Tablet/i.test(userAgent);
+  const isMobile = !isTablet && /Android|iPhone|iPod|Mobile/i.test(userAgent);
+  const deviceType: RegisteredDevice['deviceType'] = isTv
+    ? 'tv'
+    : isTablet
+      ? 'tablet'
+      : isMobile
+        ? 'mobile'
+        : /Windows|Macintosh|Linux|X11/i.test(userAgent)
+          ? 'desktop'
+          : 'unknown';
+  const deviceName = deviceType === 'tv'
+    ? 'Smart TV / TV Box'
+    : deviceType === 'tablet'
+      ? 'Tablet'
+      : deviceType === 'mobile'
+        ? 'Móvil'
+        : deviceType === 'desktop'
+          ? 'Computadora'
+          : 'Dispositivo';
+  return {
+    deviceKey,
+    deviceName,
+    deviceType,
+    platform: userAgent.slice(0, 120),
+  };
+}
+
+export async function loadAndRegisterCurrentDeviceSupabase(): Promise<RegisteredDevice[]> {
+  if (!supabase) return [];
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  const userId = sessionData.session?.user?.id;
+  if (!userId) return [];
+
+  const identity = getCurrentDeviceIdentity();
+  const { error: upsertError } = await supabase.from('user_devices').upsert({
+    user_id: userId,
+    device_key: identity.deviceKey,
+    device_name: identity.deviceName,
+    device_type: identity.deviceType,
+    platform: identity.platform,
+    last_seen_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'user_id,device_key' });
+  if (upsertError) throw upsertError;
+
+  const { data, error } = await supabase
+    .from('user_devices')
+    .select('id,device_key,device_name,device_type,platform,last_seen_at,created_at')
+    .eq('user_id', userId)
+    .order('last_seen_at', { ascending: false });
+  if (error) throw error;
+  return (data || []).map((device) => ({
+    id: String(device.id),
+    deviceKey: String(device.device_key),
+    deviceName: String(device.device_name),
+    deviceType: device.device_type as RegisteredDevice['deviceType'],
+    platform: String(device.platform),
+    lastSeenAt: String(device.last_seen_at),
+    createdAt: String(device.created_at),
+  }));
+}
+
+export async function removeRegisteredDeviceSupabase(deviceId: string): Promise<void> {
+  if (!supabase) throw new Error('Supabase no está configurado.');
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  const userId = sessionData.session?.user?.id;
+  if (!userId) throw new Error('Iniciá sesión para administrar tus dispositivos.');
+  const { error } = await supabase
+    .from('user_devices')
+    .delete()
+    .eq('id', deviceId)
+    .eq('user_id', userId);
+  if (error) throw error;
+}
