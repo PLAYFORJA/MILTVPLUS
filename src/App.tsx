@@ -63,6 +63,22 @@ const DEFAULT_PERSISTED_STATE: PersistedAppState = {
   customChannels: [],
 };
 
+function mergeCloudStatePreservingLocalChanges(
+  base: PersistedAppState,
+  current: PersistedAppState,
+  remote: PersistedAppState
+): PersistedAppState {
+  return {
+    account: JSON.stringify(current.account) !== JSON.stringify(base.account) ? current.account : remote.account,
+    privacy: JSON.stringify(current.privacy) !== JSON.stringify(base.privacy) ? current.privacy : remote.privacy,
+    appearance: JSON.stringify(current.appearance) !== JSON.stringify(base.appearance) ? current.appearance : remote.appearance,
+    controls: JSON.stringify(current.controls) !== JSON.stringify(base.controls) ? current.controls : remote.controls,
+    favorites: JSON.stringify(current.favorites) !== JSON.stringify(base.favorites) ? current.favorites : remote.favorites,
+    history: JSON.stringify(current.history) !== JSON.stringify(base.history) ? current.history : remote.history,
+    customChannels: JSON.stringify(current.customChannels) !== JSON.stringify(base.customChannels) ? current.customChannels : remote.customChannels,
+  };
+}
+
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('inicio');
   const [settingsSubView, setSettingsSubView] = useState<SettingsSubView>('menu');
@@ -85,6 +101,8 @@ export function App() {
   const [showGuide, setShowGuide] = useState(false);
   const [cloudReady, setCloudReady] = useState(!supabase);
   const stateRef = useRef(state);
+  const localStartupStateRef = useRef<PersistedAppState>(DEFAULT_PERSISTED_STATE);
+  const cloudSyncInFlightRef = useRef(false);
 
   const handleVerifyParentalPin = useCallback(
     (pin: string) => verifyParentalPinSupabase(pin),
@@ -124,6 +142,7 @@ export function App() {
         console.error('[MILTVPLUS] No se pudo leer la configuración local:', error);
       }
       if (cancelled) return;
+      localStartupStateRef.current = localState;
       stateRef.current = localState;
       setState(localState);
       setHydrated(true);
@@ -145,20 +164,16 @@ export function App() {
       await new Promise<void>((resolve) => window.setTimeout(resolve, 450));
       if (cancelled) return;
       setStartupComplete(true);
-      if (supabase) {
+      if (supabase && !cloudSyncInFlightRef.current) {
         const startupAuthEpoch = authEpochRef.current;
+        cloudSyncInFlightRef.current = true;
         void loadPersistedState(DEFAULT_PERSISTED_STATE, { strictCloud: true }).then((cloudState) => {
           if (cancelled || authEpochRef.current !== startupAuthEpoch) return;
-          const currentState = stateRef.current;
-          const mergedCloudState: PersistedAppState = {
-            account: JSON.stringify(currentState.account) !== JSON.stringify(localState.account) ? currentState.account : cloudState.account,
-            privacy: JSON.stringify(currentState.privacy) !== JSON.stringify(localState.privacy) ? currentState.privacy : cloudState.privacy,
-            appearance: JSON.stringify(currentState.appearance) !== JSON.stringify(localState.appearance) ? currentState.appearance : cloudState.appearance,
-            controls: JSON.stringify(currentState.controls) !== JSON.stringify(localState.controls) ? currentState.controls : cloudState.controls,
-            favorites: JSON.stringify(currentState.favorites) !== JSON.stringify(localState.favorites) ? currentState.favorites : cloudState.favorites,
-            history: JSON.stringify(currentState.history) !== JSON.stringify(localState.history) ? currentState.history : cloudState.history,
-            customChannels: JSON.stringify(currentState.customChannels) !== JSON.stringify(localState.customChannels) ? currentState.customChannels : cloudState.customChannels,
-          };
+          const mergedCloudState = mergeCloudStatePreservingLocalChanges(
+            localStartupStateRef.current,
+            stateRef.current,
+            cloudState
+          );
           stateRef.current = mergedCloudState;
           setState(mergedCloudState);
           setCloudReady(true);
@@ -168,7 +183,9 @@ export function App() {
             });
           }
         }).catch((error) => {
-          console.warn('[MILTVPLUS] La sincronización en segundo plano se reintentará al iniciar sesión:', error);
+          console.warn('[MILTVPLUS] La sincronización en segundo plano no está disponible; se conservan los datos locales:', error);
+        }).finally(() => {
+          cloudSyncInFlightRef.current = false;
         });
       }
       try {
@@ -180,6 +197,38 @@ export function App() {
     void startApplication();
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    if (!supabase || !startupComplete || cloudReady) return;
+    const retryCloudHydration = async () => {
+      if (cloudSyncInFlightRef.current) return;
+      cloudSyncInFlightRef.current = true;
+      const authEpoch = authEpochRef.current;
+      try {
+        const remoteState = await loadPersistedState(DEFAULT_PERSISTED_STATE, { strictCloud: true });
+        if (authEpochRef.current !== authEpoch) return;
+        const merged = mergeCloudStatePreservingLocalChanges(
+          localStartupStateRef.current,
+          stateRef.current,
+          remoteState
+        );
+        stateRef.current = merged;
+        setState(merged);
+        setCloudReady(true);
+        if (merged.account.signedIn) {
+          void loadAndRegisterCurrentDeviceSupabase().catch((error) => {
+            console.error('[MILTVPLUS] No se pudo registrar este dispositivo:', error);
+          });
+        }
+      } catch (error) {
+        console.warn('[MILTVPLUS] La conexión volvió, pero la sincronización sigue pendiente:', error);
+      } finally {
+        cloudSyncInFlightRef.current = false;
+      }
+    };
+    window.addEventListener('online', retryCloudHydration);
+    return () => window.removeEventListener('online', retryCloudHydration);
+  }, [cloudReady, startupComplete]);
 
   useEffect(() => {
     const handleRemoteBack = (event: KeyboardEvent) => {
