@@ -20,6 +20,7 @@ import {
   savePersistedState,
   supabase,
   syncFavoriteSupabase,
+  verifyParentalPinSupabase,
 } from './lib/supabase';
 import { Channel, NavTab, SettingsSubView } from './types/tv';
 
@@ -36,7 +37,6 @@ const DEFAULT_PERSISTED_STATE: PersistedAppState = {
     twoFactorEnabled: true,
     dataAnalyticsEnabled: false,
     parentalLockEnabled: true,
-    parentalPin: '1818',
     cookiesAccepted: true,
   },
   appearance: {
@@ -71,6 +71,11 @@ export function App() {
   const [pendingAdultAction, setPendingAdultAction] = useState<(() => void) | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
   const [theaterFavoriteChannel, setTheaterFavoriteChannel] = useState<Channel | null>(null);
+
+  const handleVerifyParentalPin = useCallback(
+    (pin: string) => verifyParentalPinSupabase(pin),
+    []
+  );
 
   const hydrateFromStorageAndCloud = useCallback(async () => {
     const loaded = await loadPersistedState(DEFAULT_PERSISTED_STATE);
@@ -259,7 +264,6 @@ export function App() {
               setTvInitialGroup('Música');
               setActiveTab('tv');
             }}
-            parentalPin={state.privacy.parentalPin}
             parentalLockEnabled={state.privacy.parentalLockEnabled}
             isAdultUnlocked={isAdultUnlocked}
             privateCount={privateChannels.length}
@@ -277,6 +281,7 @@ export function App() {
               setActiveTab('config');
               setSettingsSubView('privacidad');
             }}
+            onVerifyPin={handleVerifyParentalPin}
             onUnlockAndOpenZonaPrivada={() => {
               setIsAdultUnlocked(true);
               setActiveTab('zona-privada');
@@ -366,7 +371,6 @@ export function App() {
                 setTvInitialGroup('Música');
                 setActiveTab('tv');
               }}
-              parentalPin={state.privacy.parentalPin}
               parentalLockEnabled={state.privacy.parentalLockEnabled}
               isAdultUnlocked={isAdultUnlocked}
               privateCount={privateChannels.length}
@@ -384,7 +388,8 @@ export function App() {
                 setActiveTab('config');
                 setSettingsSubView('privacidad');
               }}
-              onUnlockAndOpenZonaPrivada={() => {
+              onVerifyPin={handleVerifyParentalPin}
+            onUnlockAndOpenZonaPrivada={() => {
                 setIsAdultUnlocked(true);
                 setActiveTab('zona-privada');
               }}
@@ -452,7 +457,7 @@ export function App() {
 
       {pendingAdultAction && (
         <PinGateModal
-          expectedPin={state.privacy.parentalPin}
+          onVerifyPin={handleVerifyParentalPin}
           onUnlock={() => {
             setIsAdultUnlocked(true);
             const action = pendingAdultAction;
