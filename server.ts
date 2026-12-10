@@ -14,6 +14,10 @@ try {
   // Ignore if .env does not exist or cannot be loaded
 }
 
+const MILTVPLUS_VERSION = process.env.MILTVPLUS_RELEASE_VERSION?.trim()
+  || process.env.npm_package_version
+  || '2.6.0';
+
 const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
 const TMDB_POSTER_BASE = 'https://image.tmdb.org/t/p/w500';
 const TMDB_BACKDROP_BASE = 'https://image.tmdb.org/t/p/w1280';
@@ -212,11 +216,11 @@ async function createApp() {
     const { token, apiKey } = getTmdbAuth();
     res.setHeader('Cache-Control', 'no-store, max-age=0');
     res.json({
-      version: '2.6.0',
+      version: MILTVPLUS_VERSION,
       buildDate: '2026-12-10',
       releaseType: 'Mejoras y nuevas funciones',
       summary: 'Actualización del centro de versiones: comprobación real de archivos web, instalación PWA con consentimiento explícito y separación clara del canal Android.',
-      termsVersion: 'MILTVPLUS-UPDATE-2.6.0',
+      termsVersion: `MILTVPLUS-UPDATE-${MILTVPLUS_VERSION}`,
       platforms: {
         web: {
           supported: true,
