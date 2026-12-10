@@ -26,6 +26,7 @@ import {
   Shield,
   ShieldCheck,
   Sliders,
+  Star,
   Sun,
   Tv,
   User,
