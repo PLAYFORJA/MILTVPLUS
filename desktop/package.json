@@ -6,6 +6,7 @@
   "main": "main.cjs",
   "license": "UNLICENSED",
   "dependencies": {
+    "debug": "4.4.1",
     "electron-updater": "6.8.9"
   },
   "devDependencies": {
