@@ -3,6 +3,7 @@ import { Baby, Film, Info, Music2, Play, ShieldCheck, Star, Trophy, Tv } from 'l
 import { Channel } from '../types/tv';
 import { ChannelBrandMark } from './ChannelBrandMark';
 import { TarjetaAccesoRestringido } from './TarjetaAccesoRestringido';
+import cinemaBackdrop from '../assets/images/channel_cinema_backdrop_1796848328139.jpg';
 
 interface HomeViewProps {
   favoritesCount: number;
@@ -101,66 +102,21 @@ export const HomeView: React.FC<HomeViewProps> = ({
       {/* Main Hero Banner */}
       <section
         aria-label="Destacado principal"
-        style={{ background: currentSlide.accentGradient }}
-        className="miltv-panel relative overflow-hidden rounded-2xl p-6 sm:p-8 lg:p-9"
+        style={{ background: `${currentSlide.accentGradient}, url(${cinemaBackdrop}) center / cover no-repeat` }}
+        className="miltv-panel relative min-h-[260px] overflow-hidden rounded-2xl p-6 shadow-[0_0_32px_rgba(0,163,255,0.18)] sm:min-h-[285px] sm:p-8 lg:p-9"
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 hidden w-1/2 overflow-hidden lg:block"
-        >
-          <div className="absolute -top-4 right-4 flex gap-3 opacity-35">
-            <div className="h-52 w-28 rounded-xl border border-cyan-400/50 bg-gradient-to-b from-blue-900 to-slate-950" />
-            <div className="h-56 w-32 rounded-xl border border-purple-400/50 bg-gradient-to-b from-purple-900 to-slate-950" />
-            <div className="h-52 w-28 rounded-xl border border-rose-400/50 bg-gradient-to-b from-rose-900 to-slate-950" />
-          </div>
-
-          <svg viewBox="0 0 420 240" className="relative z-10 h-full w-full">
-            <path d="M30 205 Q170 155 290 215" fill="none" stroke="#0f172a" strokeWidth="36" />
-            <path
-              d="M30 205 Q170 155 290 215"
-              fill="none"
-              stroke="#60a5fa"
-              strokeWidth="2"
-              strokeDasharray="10 8"
-            />
-            <polygon
-              points="155,90 230,90 216,198 169,198"
-              fill="#dc2626"
-              stroke="#ffffff"
-              strokeWidth="2.5"
-            />
-            <polygon points="171,90 185,90 182,198 174,198" fill="#ffffff" />
-            <polygon points="199,90 213,90 207,198 197,198" fill="#ffffff" />
-            <circle cx="172" cy="82" r="14" fill="#fef08a" />
-            <circle cx="192" cy="74" r="17" fill="#fef9c3" />
-            <circle cx="212" cy="82" r="14" fill="#fde047" />
-            <circle cx="182" cy="64" r="13" fill="#fef08a" />
-            <circle cx="204" cy="66" r="13" fill="#fef9c3" />
-            <rect
-              x="245"
-              y="135"
-              width="94"
-              height="62"
-              rx="6"
-              fill="#0f172a"
-              stroke="#e2e8f0"
-              strokeWidth="2.5"
-            />
-            <path
-              d="M245 135 L335 112 L339 124 L249 147 Z"
-              fill="#1e293b"
-              stroke="#e2e8f0"
-              strokeWidth="2"
-            />
-            <circle cx="332" cy="175" r="44" fill="#cbd5e1" stroke="#f8fafc" strokeWidth="3" />
-            <circle cx="332" cy="175" r="10" fill="#1e293b" />
-            <circle cx="332" cy="147" r="9" fill="#1e293b" />
-            <circle cx="358" cy="166" r="9" fill="#1e293b" />
-            <circle cx="348" cy="198" r="9" fill="#1e293b" />
-            <circle cx="316" cy="198" r="9" fill="#1e293b" />
-            <circle cx="306" cy="166" r="9" fill="#1e293b" />
-          </svg>
-        </div>
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#030817]/95 via-[#06132c]/75 to-[#08091d]/25"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-cyan-400/10 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-24 right-1/4 h-64 w-64 rounded-full bg-violet-500/15 blur-3xl"
+        />
 
         <div className="relative z-10 max-w-xl">
           <h1 className="font-display text-4xl font-extrabold italic tracking-tight text-white sm:text-5xl">
