@@ -177,7 +177,9 @@ for (const channel of FEATURED_PUBLIC_CHANNELS) {
 for (const source of uniqueSources) {
   try {
     const text = await fetchPlaylist(source.url);
-    const channels = parseM3uPlaylist(text).filter((channel) => channel.streamUrl);
+    const fallbackGroup = source.scope === 'category' ? source.label : 'Otros';
+    const fallbackCountry = source.scope === 'country' ? source.label : 'Global';
+    const channels = parseM3uPlaylist(text, fallbackGroup, fallbackCountry).filter((channel) => channel.streamUrl);
     const sample = channels.slice(0, 3);
     if (sample.length === 0) {
       results.push({ type: 'directory', source: source.label, playlistUrl: source.url, ok: false, stage: 'parse', detail: 'No compatible channels in sample' });
