@@ -8,6 +8,7 @@ import {
   MonitorSmartphone,
   PlayCircle,
   RefreshCw,
+  ShieldCheck,
   Smartphone,
   Tablet,
   Trash2,
