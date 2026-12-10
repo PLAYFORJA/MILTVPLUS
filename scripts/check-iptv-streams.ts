@@ -152,10 +152,10 @@ async function probeDirectMedia(rawUrl: string): Promise<{ ok: boolean; stage: s
 
 async function probeStream(rawUrl: string): Promise<{ ok: boolean; stage: string; detail: string }> {
   const url = new URL(rawUrl);
-  if (/\\.mpd$/i.test(url.pathname)) {
+  if (/\.mpd$/i.test(url.pathname)) {
     return { ok: false, stage: 'unsupported', detail: 'MPEG-DASH is not supported by the current player.' };
   }
-  if (/\\.(?:mp4|webm|ogg|m4v|ts)$/i.test(url.pathname)) {
+  if (/\.(?:mp4|webm|ogg|m4v|ts)$/i.test(url.pathname)) {
     return probeDirectMedia(rawUrl);
   }
   return probeHls(rawUrl);
