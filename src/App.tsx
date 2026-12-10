@@ -12,6 +12,7 @@ import { ZonaPrivadaView } from './components/ZonaPrivadaView';
 import { CINE_CATALOG, FREE_TEST_CHANNELS } from './data/playlists';
 import {
   clearHistorySupabase,
+  clearLocalAppCache,
   deleteCustomChannelSupabase,
   loadAndRegisterCurrentDeviceSupabase,
   loadPersistedState,
@@ -456,9 +457,9 @@ export function App() {
               clearHistorySupabase();
               setState((prev) => ({ ...prev, history: [] }));
             }}
-            onClearAllCache={() => {
-              window.localStorage.clear();
-              setState(DEFAULT_PERSISTED_STATE);
+            onClearAllCache={async () => {
+              clearLocalAppCache();
+              await hydrateFromStorageAndCloud();
             }}
             onSyncChannels={handleAddCustomChannels}
             isAdultUnlocked={isAdultUnlocked}
