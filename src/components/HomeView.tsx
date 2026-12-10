@@ -38,8 +38,8 @@ interface HeroSlide {
 const HERO_SLIDES: HeroSlide[] = [
   {
     title: 'MILTVPLUS',
-    subtitlePrefix: 'Todo el entretenimiento en un',
-    subtitleHighlight: 'solo lugar',
+    subtitlePrefix: 'TV en Vivo · Modo Cine ·',
+    subtitleHighlight: 'Zona Privada',
     description:
       'Accedé directo a tus canales en vivo desde TV en Vivo, estrenos TMDB en Modo Cine y listas guardadas en Favoritos.',
     accentGradient:
@@ -55,11 +55,11 @@ const HERO_SLIDES: HeroSlide[] = [
       'linear-gradient(125deg, rgba(4, 24, 68, 0.94) 0%, rgba(0, 112, 204, 0.76) 55%, rgba(14, 116, 144, 0.78) 100%)',
   },
   {
-    title: 'SMART TV READY',
-    subtitlePrefix: 'Navegación fluida para',
-    subtitleHighlight: 'control remoto',
+    title: 'NAVEGACIÓN CON CONTROL',
+    subtitlePrefix: 'Controles preparados para',
+    subtitleHighlight: 'teclado y mando',
     description:
-      'Usá las flechas del teclado o control remoto Android TV para recorrer cada sección sin elementos duplicados.',
+      'Recorré las secciones con flechas del teclado o controles compatibles. La compatibilidad de cada televisor se valida por plataforma.',
     accentGradient:
       'linear-gradient(125deg, rgba(24, 10, 56, 0.94) 0%, rgba(107, 33, 168, 0.78) 55%, rgba(30, 58, 138, 0.82) 100%)',
   },
