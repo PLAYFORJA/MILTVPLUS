@@ -43,7 +43,7 @@ create table if not exists public.app_settings (
   screen_mode text not null default 'dark' check (screen_mode in ('auto', 'light', 'dark')),
   font_size text not null default 'normal' check (font_size in ('normal', 'large', 'xlarge')),
   visual_effects boolean not null default true,
-  two_factor_enabled boolean not null default true,
+  two_factor_enabled boolean not null default false,
   data_analytics_enabled boolean not null default false,
   parental_lock_enabled boolean not null default true,
   cookies_accepted boolean not null default true,
