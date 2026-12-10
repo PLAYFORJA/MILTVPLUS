@@ -177,7 +177,7 @@ export async function loadPersistedState(
                 timezone: String(prefs.timezone || 'America/Argentina/Buenos_Aires'),
               }
             : merged.controls,
-          favorites: Array.isArray(favRes.data) && favRes.data.length > 0
+          favorites: Array.isArray(favRes.data)
             ? favRes.data.map((row) => ({
                 id: String(row.channel_id),
                 name: String(row.channel_name),
