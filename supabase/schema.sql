@@ -181,6 +181,7 @@ create policy "Users manage own custom channels"
 -- PIN hashes are only accessible through authenticated security-definer RPCs.
 revoke all on public.parental_pin_credentials from public, anon, authenticated;
 
+drop function if exists public.set_parental_pin(text);
 drop function if exists public.set_parental_pin(text, text);
 
 create or replace function public.set_parental_pin(
