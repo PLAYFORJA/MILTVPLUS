@@ -314,35 +314,64 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             <Globe className="h-4 w-4 text-[var(--accent-cyan)]" />
             <span>Listas IPTV Reales por País y Globales (.m3u / .m3u8)</span>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {COUNTRY_PLAYLISTS.map((pl) => (
-              <button
-                key={pl.id}
-                type="button"
-                onClick={() => void handleLoadPlaylist(pl)}
-                className={`tv-focus rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                  selectedPlaylist?.id === pl.id
-                    ? 'miltv-active-btn text-white'
-                    : 'border border-[var(--border-subtle)] bg-[#040B1A]/75 text-slate-200 hover:border-[var(--border-neon)]'
-                }`}
-              >
-                {pl.label}
-              </button>
-            ))}
-            {GLOBAL_PLAYLISTS.map((pl) => (
-              <button
-                key={pl.id}
-                type="button"
-                onClick={() => void handleLoadPlaylist(pl)}
-                className={`tv-focus rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                  selectedPlaylist?.id === pl.id
-                    ? 'miltv-active-btn text-white'
-                    : 'border border-cyan-500/35 bg-[#040B1A]/75 text-cyan-200 hover:border-[var(--border-neon)]'
-                }`}
-              >
-                {pl.label}
-              </button>
-            ))}
+          <div className="space-y-3">
+            <div>
+              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Por país</p>
+              <div className="flex flex-wrap gap-2">
+                {COUNTRY_PLAYLISTS.map((pl) => (
+                  <button
+                    key={pl.id}
+                    type="button"
+                    onClick={() => void handleLoadPlaylist(pl)}
+                    className={`tv-focus rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                      selectedPlaylist?.id === pl.id
+                        ? 'miltv-active-btn text-white'
+                        : 'border border-[var(--border-subtle)] bg-[#040B1A]/75 text-slate-200 hover:border-[var(--border-neon)]'
+                    }`}
+                  >
+                    {pl.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Por categoría</p>
+              <div className="flex flex-wrap gap-2">
+                {CATEGORY_PLAYLISTS.map((pl) => (
+                  <button
+                    key={pl.id}
+                    type="button"
+                    onClick={() => void handleLoadPlaylist(pl)}
+                    className={`tv-focus rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                      selectedPlaylist?.id === pl.id
+                        ? 'miltv-active-btn text-white'
+                        : 'border border-violet-500/35 bg-[#040B1A]/75 text-violet-200 hover:border-[var(--border-neon)]'
+                    }`}
+                  >
+                    {pl.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Listas globales</p>
+              <div className="flex flex-wrap gap-2">
+                {GLOBAL_PLAYLISTS.map((pl) => (
+                  <button
+                    key={pl.id}
+                    type="button"
+                    onClick={() => void handleLoadPlaylist(pl)}
+                    className={`tv-focus rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                      selectedPlaylist?.id === pl.id
+                        ? 'miltv-active-btn text-white'
+                        : 'border border-cyan-500/35 bg-[#040B1A]/75 text-cyan-200 hover:border-[var(--border-neon)]'
+                    }`}
+                  >
+                    {pl.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       )}
