@@ -1,6 +1,6 @@
 const { app, BrowserWindow, dialog, shell } = require('electron');
 const { autoUpdater } = require('electron-updater');
-const net = require('node:net');
+const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
@@ -8,40 +8,47 @@ let mainWindow = null;
 let backendServer = null;
 let localOrigin = '';
 
-function findAvailablePort() {
-  return new Promise((resolve, reject) => {
-    const probe = net.createServer();
-    probe.once('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
-      const address = probe.address();
-      if (!address || typeof address === 'string') {
-        probe.close();
-        reject(new Error('No se pudo reservar un puerto local para MILTVPLUS.'));
-        return;
-      }
-      const { port } = address;
-      probe.close((error) => error ? reject(error) : resolve(port));
-    });
-  });
+function writeRuntimeLog(label, error) {
+  const detail = error instanceof Error
+    ? `${error.message}${error.stack ? `\n${error.stack}` : ''}`
+    : String(error);
+  const line = `[${new Date().toISOString()}] ${label}: ${detail}\n`;
+  try {
+    fs.appendFileSync(path.join(app.getPath('userData'), 'miltvplus-desktop.log'), line, 'utf8');
+  } catch {
+    // Logging must never prevent the application from starting or closing.
+  }
 }
 
 async function startLocalBackend() {
-  const port = await findAvailablePort();
   process.env.NODE_ENV = 'production';
   process.env.VERCEL = '1';
-  process.env.PORT = String(port);
   process.env.MILTVPLUS_DESKTOP = '1';
   process.chdir(process.resourcesPath);
 
   const serverModule = path.join(process.resourcesPath, 'server.mjs');
   const { default: apiApp } = await import(pathToFileURL(serverModule).href);
 
+  backendServer = apiApp.listen(0, '127.0.0.1');
+  backendServer.on('error', (error) => writeRuntimeLog('Servidor local', error));
   await new Promise((resolve, reject) => {
-    backendServer = apiApp.listen(port, '127.0.0.1', resolve);
-    backendServer.once('error', reject);
+    const onError = (error) => {
+      backendServer.off('listening', onListening);
+      reject(error);
+    };
+    const onListening = () => {
+      backendServer.off('error', onError);
+      resolve();
+    };
+    backendServer.once('error', onError);
+    backendServer.once('listening', onListening);
   });
 
-  localOrigin = `http://127.0.0.1:${port}`;
+  const address = backendServer.address();
+  if (!address || typeof address === 'string') {
+    throw new Error('El servidor local no informó un puerto válido.');
+  }
+  localOrigin = `http://127.0.0.1:${address.port}`;
   return localOrigin;
 }
 
@@ -102,7 +109,18 @@ function createMainWindow(origin) {
     mainWindow = null;
   });
 
-  void mainWindow.loadURL(origin);
+  void mainWindow.loadURL(origin).catch((error) => {
+    writeRuntimeLog('Carga de la interfaz', error);
+    if (mainWindow) {
+      void dialog.showMessageBox(mainWindow, {
+        type: 'error',
+        title: 'MILTVPLUS no pudo cargar',
+        message: 'El motor local inició, pero la interfaz no respondió correctamente.',
+        detail: 'Cerrá la aplicación y volvé a abrirla. Si el problema continúa, compartí el archivo de diagnóstico local.',
+        buttons: ['Cerrar']
+      });
+    }
+  });
 }
 
 function configureAutomaticUpdates() {
@@ -112,6 +130,7 @@ function configureAutomaticUpdates() {
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.allowPrerelease = false;
 
+  autoUpdater.on('error', (error) => writeRuntimeLog('Actualizador automático', error));
   autoUpdater.on('update-downloaded', async (info) => {
     if (!mainWindow) return;
     const result = await dialog.showMessageBox(mainWindow, {
@@ -127,41 +146,61 @@ function configureAutomaticUpdates() {
     if (result.response === 0) autoUpdater.quitAndInstall();
   });
 
-  void autoUpdater.checkForUpdates().catch(() => {});
+  const checkForUpdates = () => {
+    void autoUpdater.checkForUpdates().catch((error) => {
+      writeRuntimeLog('Comprobación de actualizaciones', error);
+    });
+  };
+  checkForUpdates();
+  const updateTimer = setInterval(checkForUpdates, 6 * 60 * 60 * 1000);
+  updateTimer.unref();
 }
 
-app.whenReady().then(async () => {
-  app.setAppUserModelId('com.playforja.miltvplus.desktop');
-  try {
-    const origin = await startLocalBackend();
-    createMainWindow(origin);
-    configureAutomaticUpdates();
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Error desconocido';
-    await dialog.showMessageBox({
-      type: 'error',
-      title: 'MILTVPLUS no pudo iniciar',
-      message: 'No se pudo iniciar el motor local de la aplicación.',
-      detail: message,
-      buttons: ['Cerrar']
-    });
-    app.quit();
-  }
-});
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
 
-app.on('activate', () => {
-  if (BrowserWindow.getAllWindows().length === 0 && localOrigin) {
-    createMainWindow(localOrigin);
-  }
-});
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  });
 
-app.on('before-quit', () => {
-  if (backendServer) {
-    backendServer.close();
-    backendServer = null;
-  }
-});
+  app.whenReady().then(async () => {
+    app.setAppUserModelId('com.playforja.miltvplus.desktop');
+    try {
+      const origin = await startLocalBackend();
+      createMainWindow(origin);
+      configureAutomaticUpdates();
+    } catch (error) {
+      writeRuntimeLog('Inicio de MILTVPLUS', error);
+      const message = error instanceof Error ? error.message : 'Error desconocido';
+      await dialog.showMessageBox({
+        type: 'error',
+        title: 'MILTVPLUS no pudo iniciar',
+        message: 'No se pudo iniciar el motor local de la aplicación.',
+        detail: message,
+        buttons: ['Cerrar']
+      });
+      app.quit();
+    }
+  });
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
-});
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0 && localOrigin) {
+      createMainWindow(localOrigin);
+    }
+  });
+
+  app.on('before-quit', () => {
+    if (backendServer) {
+      backendServer.close();
+      backendServer = null;
+    }
+  });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit();
+  });
+}
