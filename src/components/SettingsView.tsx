@@ -1446,7 +1446,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       },
       {
         title: "Búsqueda y exploración de canales",
-        icon: <undefined className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        icon: <Search className="h-5 w-5 text-[var(--accent-cyan)]" />,
         body: "La búsqueda de TV en Vivo permite localizar señales por nombre, país, grupo o descripción dentro de la lista cargada. Los resultados se presentan de forma progresiva para evitar renderizar miles de tarjetas a la vez y facilitar la navegación con pantallas pequeñas o controles remotos.\n\nEl buscador trabaja sobre los datos recibidos. Si una lista externa está caída, incompleta o no se puede descargar, la búsqueda no puede recuperar canales que nunca llegaron al dispositivo.",
       },
       {
@@ -1466,7 +1466,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       },
       {
         title: "Controles del reproductor",
-        icon: <undefined className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        icon: <Volume2 className="h-5 w-5 text-[var(--accent-cyan)]" />,
         body: "El reproductor incluye reproducción y pausa, volumen, silencio, pantalla completa, selección de calidad cuando el flujo publica niveles, pistas de audio y subtítulos cuando existen, cambio de servidor si se configuraron alternativas y navegación entre canales.\n\nLos controles dependientes de la fuente solo se habilitan cuando esa fuente entrega los datos necesarios. Por ejemplo, no se puede elegir una pista de subtítulos que el emisor no publica, ni forzar una resolución que no exista en el manifiesto HLS.",
       },
       {
