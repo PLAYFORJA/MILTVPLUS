@@ -22,7 +22,7 @@ Configurar:
 - `WINDOWS_CERTIFICATE_BASE64`: certificado de firma de código Authenticode en formato PFX, codificado en Base64.
 - `WINDOWS_CERTIFICATE_PASSWORD`: contraseña del PFX.
 
-El flujo de release por etiqueta `vX.Y.Z` exige ambos secretos, firma el ejecutable y el instalador, comprueba que Authenticode informe `Valid`, exige verificación de firma para las actualizaciones y recién entonces prepara/publica el release de Windows. Los builds normales de CI siguen siendo unsigned y solo sirven para validar el instalador.
+El flujo de release por etiqueta `vX.Y.Z` exige ambos secretos, firma el ejecutable y el instalador, comprueba que Authenticode informe `Valid`, exige verificación de firma para las actualizaciones y recién entonces crea un borrador de release de Windows. La publicación pública queda pendiente de aprobación explícita. Los builds normales de CI siguen siendo unsigned y solo sirven para validar el instalador.
 
 El certificado debe identificar al editor real de la aplicación y estar vigente. No se puede fabricar una firma comercial válida desde el repositorio.
 
