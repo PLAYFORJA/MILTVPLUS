@@ -24,6 +24,7 @@ async function startLocalBackend() {
   process.env.NODE_ENV = 'production';
   process.env.VERCEL = '1';
   process.env.MILTVPLUS_DESKTOP = '1';
+  process.env.MILTVPLUS_RELEASE_VERSION = app.getVersion();
   process.chdir(process.resourcesPath);
 
   const serverModule = path.join(process.resourcesPath, 'server.mjs');
