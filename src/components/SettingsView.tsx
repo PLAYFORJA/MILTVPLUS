@@ -25,6 +25,7 @@ import {
   ShieldCheck,
   Sliders,
   Sun,
+  Tv,
   User,
   Users,
 } from 'lucide-react';
