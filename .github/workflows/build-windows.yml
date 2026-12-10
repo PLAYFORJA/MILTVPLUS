@@ -9,6 +9,8 @@ on:
       - 'v*'
   pull_request:
     branches:
+      - main
+      - master
       - fix/secure-parental-pin
 
 permissions:
