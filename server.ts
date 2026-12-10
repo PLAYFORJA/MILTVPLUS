@@ -211,14 +211,16 @@ async function createApp() {
   app.get('/api/app/version', (_req: Request, res: Response) => {
     const { token, apiKey } = getTmdbAuth();
     res.json({
-      version: '2.4.0',
-      buildDate: '2026-12-09',
+      version: '2.5.0',
+      buildDate: '2026-12-10',
       tmdbConfigured: Boolean(token || apiKey),
       releaseNotes: [
-        'Motor HLS con recuperación automática y cambio de servidor',
-        'Integración con TMDB API v3 (requiere credenciales de servidor)',
-        'Proxy seguro para listas IPTV (.m3u / .m3u8) sin bloqueos CORS',
-        'Zona Privada (+18) aislada con PIN de 4 dígitos y gestor propio',
+        'TV en Vivo incorpora el directorio mundial de señales públicas con filtros dinámicos por país y catálogo.',
+        'Modo Cine amplía sus estanterías con próximos lanzamientos, cartelera, títulos populares y series en emisión.',
+        'Los catálogos admiten paginación para recorrer más resultados sin limitarse a la primera página.',
+        'Acerca de MILTVPLUS incorpora información desplegable sobre funciones, privacidad, seguridad y compatibilidad.',
+        'Dispositivos y Almacenamiento añade solicitud de persistencia y controles de caché propios.',
+        'Se sustituyeron señales destacadas bloqueadas por fuentes públicas con manifiestos HLS comprobados.',
       ],
     });
   });
