@@ -1,0 +1,43 @@
+{
+  "name": "miltvplus-desktop",
+  "version": "2.6.0",
+  "private": true,
+  "description": "MILTVPLUS para Windows",
+  "main": "main.cjs",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "electron-updater": "6.6.2"
+  },
+  "devDependencies": {
+    "electron": "39.2.3",
+    "electron-builder": "26.0.12"
+  },
+  "build": {
+    "appId": "com.playforja.miltvplus.desktop",
+    "productName": "MILTVPLUS",
+    "asar": true,
+    "directories": { "output": "release" },
+    "files": ["main.cjs", "package.json", "node_modules/**/*"],
+    "extraResources": [
+      { "from": "../dist", "to": "dist", "filter": ["**/*"] },
+      { "from": "server.mjs", "to": "server.mjs" }
+    ],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "artifactName": "MILTVPLUS-Setup-${version}-x64.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "MILTVPLUS",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "differentialPackage": false
+    },
+    "publish": [{ "provider": "github", "owner": "PLAYFORJA", "repo": "MILTVPLUS", "releaseType": "release" }]
+  }
+}
