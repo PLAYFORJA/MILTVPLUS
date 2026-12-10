@@ -374,7 +374,7 @@ async function createApp() {
         return;
       }
 
-      const manifestLines = manifestText.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+      const manifestLines = manifestText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
       const firstUri = manifestLines.find((line) => !line.startsWith('#'));
       const isMasterPlaylist = manifestLines.some((line) => line.startsWith('#EXT-X-STREAM-INF'));
       let childCorsAllowed: boolean | null = null;
@@ -388,7 +388,7 @@ async function createApp() {
         if (childResponse.ok) {
           const childText = await childResponse.text();
           if (childText.trimStart().startsWith('#EXTM3U')) {
-            const childLines = childText.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+            const childLines = childText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
             const segmentUri = childLines.find((line) => !line.startsWith('#'));
             if (segmentUri) {
               const segmentResult = await fetchResource(new URL(segmentUri, childResult.finalUrl), true);
