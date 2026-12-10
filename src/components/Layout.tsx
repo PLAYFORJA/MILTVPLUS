@@ -3,6 +3,7 @@ import { NavTab } from '../types/tv';
 import { OfflineIndicator } from './OfflineIndicator';
 import { Sidebar } from './Sidebar';
 import { TopUtilityBar } from './TopUtilityBar';
+import { DeviceProfile } from '../utils/deviceProfile';
 
 const TV_FOCUSABLE_SELECTOR =
   'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -91,6 +92,8 @@ interface LayoutProps {
   pageTitle?: string;
   onOpenAccount: () => void;
   remoteNavigationHints: boolean;
+  deviceProfile: DeviceProfile;
+  onOpenGuide: () => void;
   children: React.ReactNode;
 }
 
@@ -101,21 +104,21 @@ export const Layout: React.FC<LayoutProps> = ({
   pageTitle,
   onOpenAccount,
   remoteNavigationHints,
+  deviceProfile,
+  onOpenGuide,
   children,
 }) => {
   React.useEffect(() => {
-    const userAgent = navigator.userAgent;
-    const isTvRemote = /Android TV|GoogleTV|BRAVIA|AFT|SMART-TV|Tizen|webOS/i.test(userAgent);
-    if (!isTvRemote) return;
+    if (!deviceProfile.isTv) return;
 
     const firstMainControl = document.querySelector<HTMLElement>(
       '[data-main-viewport] button:not([disabled]), [data-main-viewport] a[href], [data-main-viewport] input:not([disabled]), [data-main-viewport] [tabindex]:not([tabindex="-1"])'
     );
     firstMainControl?.focus();
-  }, [activeTab]);
+  }, [activeTab, deviceProfile.isTv]);
 
   return (
-    <div className="miltv-bg flex min-h-screen w-full text-[var(--text-primary)]">
+    <div className="miltv-bg flex min-h-screen w-full text-[var(--text-primary)]" data-device-kind={deviceProfile.kind} data-performance-mode={deviceProfile.performanceMode}>
       <Sidebar activeTab={activeTab} onSelectTab={onSelectTab} />
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -123,6 +126,7 @@ export const Layout: React.FC<LayoutProps> = ({
           username={username}
           pageTitle={pageTitle}
           onOpenAccount={onOpenAccount}
+          onOpenGuide={onOpenGuide}
         />
 
         {remoteNavigationHints && (
