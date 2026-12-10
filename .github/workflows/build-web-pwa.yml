@@ -58,6 +58,21 @@ jobs:
           find public/assets -maxdepth 1 -name 'index-*.css' -print -quit | grep -q .
           echo "PWA and Vercel Express output verified successfully."
 
+      - name: Smoke test Express API
+        run: |
+          NODE_ENV=production PORT=3100 npx tsx server.ts > /tmp/miltvplus-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:3100/api/app/version | grep -q '"version":"2.4.0"'; then
+              echo "Express API smoke test passed."
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/miltvplus-server.log
+          exit 1
+
       - name: Upload web preview artifact
         uses: actions/upload-artifact@v4
         with:
