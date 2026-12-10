@@ -28,6 +28,8 @@ import {
   removeRegisteredDeviceSupabase,
   saveNotificationPreferencesSupabase,
   savePlaybackPreferencesSupabase,
+  registerWebPushSubscriptionSupabase,
+  removeWebPushSubscriptionSupabase,
 } from '../lib/supabase';
 
 type ExtendedSettingsView = Extract<SettingsSubView, 'reproduccion' | 'notificaciones' | 'dispositivos'>;
@@ -91,6 +93,10 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
   const [isRequestingPersistence, setIsRequestingPersistence] = useState(false);
   const [showCacheConfirmation, setShowCacheConfirmation] = useState(false);
   const [isClearingCache, setIsClearingCache] = useState(false);
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushMessage, setPushMessage] = useState<string | null>(null);
+  const pushPublicKey = import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY as string | undefined;
 
   const refreshStorageUsage = useCallback(async () => {
     try {
@@ -150,6 +156,64 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
 
     return () => { cancelled = true; };
   }, [view, isSignedIn, refreshStorageUsage]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (view === 'notificaciones' && 'serviceWorker' in navigator) {
+      void navigator.serviceWorker.ready
+        .then((registration) => registration.pushManager.getSubscription())
+        .then((subscription) => { if (!cancelled) setPushEnabled(Boolean(subscription)); })
+        .catch(() => { if (!cancelled) setPushEnabled(false); });
+    }
+    return () => { cancelled = true; };
+  }, [view]);
+
+  const handleEnablePush = async () => {
+    if (!isSignedIn) {
+      setErrorMessage('Iniciá sesión para vincular las notificaciones a tu cuenta.');
+      return;
+    }
+    if (!('Notification' in window)) {
+      setErrorMessage('Este navegador no admite notificaciones web.');
+      return;
+    }
+    if (!pushPublicKey) {
+      setErrorMessage('La clave pública VAPID todavía no está configurada en el entorno de publicación.');
+      return;
+    }
+    setPushBusy(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    setPushMessage(null);
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') throw new Error(permission === 'denied'
+        ? 'Bloqueaste las notificaciones para este sitio. Habilitalas desde los permisos del navegador.'
+        : 'No se concedió permiso para mostrar notificaciones.');
+      await registerWebPushSubscriptionSupabase(pushPublicKey);
+      setPushEnabled(true);
+      setPushMessage('Este dispositivo quedó suscripto y vinculado a tu cuenta. El envío de avisos del servidor requiere configurar las claves privadas VAPID.');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'No se pudo activar la suscripción push.');
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const handleDisablePush = async () => {
+    setPushBusy(true);
+    setErrorMessage(null);
+    setPushMessage(null);
+    try {
+      await removeWebPushSubscriptionSupabase();
+      setPushEnabled(false);
+      setPushMessage('La suscripción push de este navegador fue cancelada.');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'No se pudo cancelar la suscripción push.');
+    } finally {
+      setPushBusy(false);
+    }
+  };
 
   const handleRequestPersistentStorage = async () => {
     if (!navigator.storage?.persist) {
@@ -396,8 +460,24 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
                 />
               </div>
             ))}
+            <div className="miltv-card space-y-3 rounded-2xl p-5">
+              <div>
+                <div className="text-sm font-bold text-[var(--text-primary)]">Notificaciones push en este dispositivo</div>
+                <p className="text-xs text-[var(--text-secondary)]">Solicita permiso del navegador y registra una suscripción segura asociada a tu cuenta.</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={pushBusy || pushEnabled || !isSignedIn} onClick={() => void handleEnablePush()} className="tv-focus rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                  {pushBusy ? 'Procesando…' : pushEnabled ? 'Suscripción activa en este dispositivo' : 'Activar notificaciones push'}
+                </button>
+                {pushEnabled && <button type="button" disabled={pushBusy} onClick={() => void handleDisablePush()} className="tv-focus rounded-xl border border-rose-400/40 px-4 py-2 text-xs font-semibold text-rose-200 disabled:opacity-50">Desactivar en este dispositivo</button>}
+              </div>
+              {pushMessage && <p className="text-xs text-emerald-200">{pushMessage}</p>}
+              <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                Permiso del navegador: {typeof Notification === 'undefined' ? 'no compatible' : Notification.permission}. {pushEnabled ? 'La suscripción se guardó en Supabase.' : 'La suscripción aún no está activa.'}
+              </p>
+            </div>
             <p className="rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-xs text-amber-200">
-              Estas opciones guardan tus preferencias. El envío automático de notificaciones push todavía requiere configurar el servicio de entrega.
+              Las preferencias y las suscripciones ya pueden guardarse. El envío de avisos reales desde el servidor todavía requiere configurar las claves privadas VAPID y desplegar el emisor de notificaciones.
             </p>
           </div>
         )}
