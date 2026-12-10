@@ -69,7 +69,7 @@ export async function signUpWithSupabase(
   // from the client (the users table is intentionally read-only to clients).
 
   return {
-    userId,
+    userId: data.user?.id,
     email: data.user?.email,
     needsConfirmation: !data.session,
   };
