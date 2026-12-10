@@ -116,7 +116,7 @@ export const CineView: React.FC<CineViewProps> = ({
     description: `${item.kind} · ${item.duration}`,
     logoUrl: item.posterUrl,
     streamUrl: item.streamUrl,
-    isAdult: false,
+    isAdult: Boolean(item.isAdult),
   });
 
   const handlePlayFullscreen = (item: CineItem) => {
