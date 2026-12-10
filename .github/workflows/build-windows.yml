@@ -10,14 +10,13 @@ on:
   pull_request:
     branches:
       - fix/secure-parental-pin
-  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build-windows:
-    name: Build Windows x64 NSIS installer
+  validate-windows-runtime:
+    name: Validate Windows desktop runtime
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -40,43 +39,92 @@ jobs:
       - name: Build MILTVPLUS web runtime
         env:
           VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
-          VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: npm run build
 
       - name: Bundle local Express API for desktop
         run: npx esbuild server.ts --bundle --platform=node --format=esm --external:vite --outfile=desktop/server.mjs
 
+      - name: Validate desktop packaging dependencies
+        run: npm install --prefix desktop --no-audit --no-fund
+
+  publish-signed-windows-release:
+    name: Sign and publish Windows x64 release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: validate-windows-runtime
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install application dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build MILTVPLUS web runtime
+        env:
+          VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: npm run build
+
+      - name: Bundle local Express API for desktop
+        run: npx esbuild server.ts --bundle --platform=node --format=esm --external:vite --outfile=desktop/server.mjs
+
+      - name: Install desktop packaging dependencies
+        run: npm install --prefix desktop --no-audit --no-fund
+
+      - name: Require and validate the publisher certificate
+        shell: pwsh
+        env:
+          WINDOWS_CSC_PFX_BASE64: ${{ secrets.WINDOWS_CSC_PFX_BASE64 }}
+          WINDOWS_CSC_PFX_PASSWORD: ${{ secrets.WINDOWS_CSC_PFX_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CSC_PFX_BASE64) -or [string]::IsNullOrWhiteSpace($env:WINDOWS_CSC_PFX_PASSWORD)) {
+            throw "Release bloqueada: faltan WINDOWS_CSC_PFX_BASE64 y/o WINDOWS_CSC_PFX_PASSWORD. No se publicaran binarios sin firma."
+          }
+          $bytes = [Convert]::FromBase64String($env:WINDOWS_CSC_PFX_BASE64)
+          $certPath = Join-Path $env:RUNNER_TEMP "miltvplus-code-signing.pfx"
+          [IO.File]::WriteAllBytes($certPath, $bytes)
+          $securePassword = ConvertTo-SecureString $env:WINDOWS_CSC_PFX_PASSWORD -AsPlainText -Force
+          $cert = Get-PfxCertificate -FilePath $certPath -Password $securePassword
+          if (-not $cert) { throw "No se pudo leer el certificado PFX." }
+          if ($cert.NotAfter -le (Get-Date)) { throw "El certificado de firma esta vencido." }
+          $hasCodeSigning = $cert.Extensions | Where-Object {
+            $_.Oid.Value -eq "2.5.29.37" -and $_.Format(0) -match "Code Signing"
+          }
+          if (-not $hasCodeSigning) { throw "El certificado no declara el uso extendido Code Signing." }
+          "WIN_CSC_LINK=$certPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "WIN_CSC_KEY_PASSWORD=$env:WINDOWS_CSC_PFX_PASSWORD" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "Certificado preparado para firma. Subject: $($cert.Subject); vence: $($cert.NotAfter.ToString('yyyy-MM-dd'))."
+
       - name: Set desktop release version from tag
-        if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
           $version = $env:GITHUB_REF_NAME.Substring(1)
           npm pkg set version=$version --prefix desktop
 
-      - name: Install desktop packaging dependencies
-        run: npm install --prefix desktop --no-audit --no-fund
-
-      - name: Build Windows installer
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-        working-directory: desktop
-        run: npx electron-builder --win nsis --x64 --publish never
-
-      - name: Build and publish release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Build, sign, verify and publish
         working-directory: desktop
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
         run: npx electron-builder --win nsis --x64 --publish always
 
-      - name: Upload Windows installer for testing
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: MILTVPLUS-Windows-x64-Installer
-          path: |
-            desktop/release/*.exe
-            desktop/release/*.blockmap
-          if-no-files-found: error
-          retention-days: 30
+      - name: Verify Authenticode signatures on every Windows executable
+        shell: pwsh
+        run: |
+          $executables = Get-ChildItem -Path "desktop/release" -Recurse -File -Filter "*.exe"
+          if (-not $executables -or $executables.Count -lt 2) {
+            throw "No se encontraron el instalador y el ejecutable de MILTVPLUS para verificar."
+          }
+          foreach ($file in $executables) {
+            $signature = Get-AuthenticodeSignature -FilePath $file.FullName
+            if ($signature.Status -ne "Valid" -or -not $signature.SignerCertificate) {
+              throw "Firma Authenticode invalida o ausente: $($file.FullName) ($($signature.Status))"
+            }
+            Write-Host "Firma valida: $($file.Name) — $($signature.SignerCertificate.Subject)"
+          }
