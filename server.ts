@@ -43,13 +43,20 @@ const GENRE_NAME_MAP: Record<number, string> = {
 
 const CATEGORY_TO_TMDB_PATH: Record<string, string> = {
   Todo: '/trending/all/week?language=es-MX',
+  'Más populares': '/movie/popular?language=es-MX',
+  'Mejor valoradas': '/movie/top_rated?language=es-MX',
+  'En cartelera': '/movie/now_playing?language=es-MX',
+  Estrenos: '/movie/now_playing?language=es-MX',
+  'Próximamente': '/movie/upcoming?language=es-MX',
   Acción: '/discover/movie?language=es-MX&sort_by=popularity.desc&with_genres=28',
   'Ciencia Ficción': '/discover/movie?language=es-MX&sort_by=popularity.desc&with_genres=878',
   Comedia: '/discover/movie?language=es-MX&sort_by=popularity.desc&with_genres=35',
   Terror: '/discover/movie?language=es-MX&sort_by=popularity.desc&with_genres=27',
-  Series: '/tv/popular?language=es-MX',
-  Estrenos: '/movie/now_playing?language=es-MX',
   Documentales: '/discover/movie?language=es-MX&sort_by=popularity.desc&with_genres=99',
+  Series: '/tv/popular?language=es-MX',
+  'Series mejor valoradas': '/tv/top_rated?language=es-MX',
+  'Series en emisión': '/tv/on_the_air?language=es-MX',
+  'Series estrenadas hoy': '/tv/airing_today?language=es-MX',
 };
 
 interface TmdbRawResult {
@@ -278,19 +285,22 @@ async function createApp() {
     const rawSearch = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 80) : '';
 
     try {
+      const requestedPage = typeof req.query.page === 'string' ? Number.parseInt(req.query.page, 10) : 1;
+      const page = Number.isFinite(requestedPage) ? Math.min(500, Math.max(1, requestedPage)) : 1;
       let endpoint = CATEGORY_TO_TMDB_PATH[rawCategory] || CATEGORY_TO_TMDB_PATH.Todo;
       if (rawSearch.length > 0) {
         endpoint = `/search/multi?language=es-MX&include_adult=false&query=${encodeURIComponent(rawSearch)}`;
       }
+      endpoint += endpoint.includes('?') ? `&page=${page}` : `?page=${page}`;
 
-      const data = await fetchTmdbJson<{ results?: TmdbRawResult[] }>(endpoint);
+      const data = await fetchTmdbJson<{ results?: TmdbRawResult[]; total_pages?: number }>(endpoint);
       const forcedKind = rawCategory === 'Series' ? 'Serie' : undefined;
       const items = (data.results || [])
         .filter((row) => row.media_type !== 'person' && !row.adult && (row.poster_path || row.backdrop_path))
         .slice(0, 20)
         .map((row, idx) => mapTmdbItem(row, idx, forcedKind));
 
-      res.json({ configured: true, items });
+      res.json({ configured: true, items, hasMore: page < (data.total_pages || 1), page });
     } catch {
       res.status(502).json({
         configured: true,
