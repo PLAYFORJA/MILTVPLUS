@@ -159,7 +159,7 @@ export function App() {
       await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
       if (cancelled) return;
       setStartupProgress(100);
-      setStartupStatus('MILTVPLUS está lista');
+      setStartupStatus(navigator.onLine ? 'MILTVPLUS está lista' : 'Lista en modo local; sincronizará al reconectar');
       // Keep the completed 100% state visible long enough to be perceived; all startup tasks are already finished.
       await new Promise<void>((resolve) => window.setTimeout(resolve, 450));
       if (cancelled) return;
