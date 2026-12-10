@@ -1418,55 +1418,140 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   if (subView === 'acerca') {
     const aboutSections = [
       {
-        title: 'Qué es MILTVPLUS',
+        title: "Identidad y propósito",
         icon: <Info className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: 'MILTVPLUS reúne televisión en vivo, un catálogo de películas y series, favoritos, perfiles y herramientas de personalización en una misma experiencia. La interfaz está diseñada con navegación clara, controles accesibles y una identidad visual oscura con acentos azul eléctrico y violeta.',
+        body: "MILTVPLUS es una aplicación de entretenimiento que organiza señales de televisión en vivo, información de películas y series, favoritos, perfiles y herramientas de administración. Su objetivo es reunir la navegación y el acceso a fuentes de contenido en una interfaz única, manteniendo separadas las funciones generales y la Zona Privada.\n\nLa aplicación no es una emisora de televisión ni produce por sí misma las señales de terceros. Cada transmisión depende de su titular, de la autorización de acceso, de la disponibilidad técnica y de las condiciones de uso de la fuente original.",
       },
       {
-        title: 'Televisión en vivo y listas',
+        title: "Navegación principal",
+        icon: <Tv className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "La navegación principal divide la experiencia en Inicio, TV en Vivo, Modo Cine, Favoritos, Zona Privada y Configuración. Inicio funciona como acceso rápido a secciones y elementos destacados; TV en Vivo se centra en señales lineales; Modo Cine organiza fichas de películas y series; Favoritos reúne elementos guardados.\n\nLa Zona Privada tiene un acceso separado y protegido por control parental. Configuración concentra la cuenta, privacidad, apariencia, controles, preferencias regionales, reproducción, notificaciones, dispositivos, actualizaciones e información del producto.",
+      },
+      {
+        title: "Directorio de televisión pública",
         icon: <Globe className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: 'La sección TV en Vivo organiza canales por país, categoría e idioma, permite buscar, marcar favoritos e importar listas M3U propias. Los canales se reproducen desde la dirección pública o autorizada que provee cada señal. La disponibilidad, calidad, geobloqueos y continuidad dependen del emisor y de la conexión; una señal puede dejar de estar disponible sin previo aviso.',
+        body: "TV en Vivo puede consultar directorios comunitarios de listas M3U públicas, incluidos índices mundiales y listas por país o categoría. Esos directorios describen fuentes publicadas por terceros; su cantidad cambia con el tiempo y no significa que cada entrada esté disponible, autorizada en todos los territorios o probada en todos los dispositivos.\n\nLa aplicación debe distinguir entre una entrada encontrada en un directorio y una señal reproducible. Un listado descargado correctamente no certifica que el manifiesto, los segmentos, el audio o los subtítulos puedan cargarse desde el navegador.",
       },
       {
-        title: 'Modo Cine: películas y series',
-        icon: <PlayCircle className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: 'Modo Cine presenta fichas de películas y series con póster, sinopsis, año, géneros, valoración, reparto y avances cuando esos datos están disponibles. Incluye tendencias, títulos populares, mejor valorados, estrenos en cartelera y próximos lanzamientos. La ficha informativa no implica que MILTVPLUS tenga derechos de exhibición ni una fuente de reproducción para cada título.',
+        title: "Países e idiomas de las señales",
+        icon: <Globe className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "El filtro Por País permite recorrer las listas nacionales disponibles y, cuando el directorio informa el país de una señal, agrupar resultados dinámicamente. Los nombres pueden provenir de códigos regionales o de los metadatos que publica la lista, por lo que pueden existir variantes, datos incompletos o canales clasificados como Global.\n\nEl idioma de una transmisión no siempre coincide con el país del emisor. La aplicación muestra los metadatos disponibles, pero no puede garantizar que una señal conserve su idioma, programación o disponibilidad regional en cada momento.",
       },
       {
-        title: 'Favoritos, perfiles e historial',
-        icon: <Users className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: 'Los favoritos permiten volver rápidamente a canales y títulos guardados. Los perfiles ayudan a separar preferencias de uso dentro de la cuenta. El historial registra elementos reproducidos cuando la función está disponible y puede borrarse desde las opciones de privacidad. La sincronización entre dispositivos requiere iniciar sesión.',
+        title: "Categorías de televisión",
+        icon: <Sliders className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "Las listas por categoría pueden incluir noticias, deportes, películas, series, entretenimiento, documentales, programación infantil, música, cocina, viajes, ciencia, educación, negocios, clima, televisión clásica y motor. Las categorías se construyen a partir de las etiquetas declaradas por cada fuente.\n\nUna categoría describe el tipo de programación indicado por el directorio; no constituye una revisión editorial del contenido ni una garantía de que todos los canales de esa lista estén transmitiendo en directo.",
       },
       {
-        title: 'Zona Privada y control parental',
-        icon: <Lock className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: 'La Zona Privada +18 está separada de las secciones generales y protegida por un PIN parental. El acceso se vuelve a bloquear al cerrar sesión o cambiar de cuenta. El control parental es una barrera de acceso dentro de la aplicación; no sustituye los controles del sistema operativo, del proveedor de contenidos ni la supervisión de adultos responsables.',
+        title: "Búsqueda y exploración de canales",
+        icon: <undefined className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "La búsqueda de TV en Vivo permite localizar señales por nombre, país, grupo o descripción dentro de la lista cargada. Los resultados se presentan de forma progresiva para evitar renderizar miles de tarjetas a la vez y facilitar la navegación con pantallas pequeñas o controles remotos.\n\nEl buscador trabaja sobre los datos recibidos. Si una lista externa está caída, incompleta o no se puede descargar, la búsqueda no puede recuperar canales que nunca llegaron al dispositivo.",
       },
       {
-        title: 'Seguridad de la cuenta',
+        title: "Importación de listas M3U",
+        icon: <Database className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "MILTVPLUS permite incorporar una lista M3U mediante una dirección o un archivo compatible. El analizador interpreta entradas EXTINF, nombres, grupos, países, logotipos y direcciones de reproducción, y evita repetir una misma dirección dentro de la lista procesada.\n\nLa importación no convierte una fuente privada en pública ni concede derechos de distribución. Solo deben agregarse listas propias, autorizadas o publicadas legítimamente. Algunas listas contienen cabeceras especiales, restricciones geográficas o direcciones HTTP que los navegadores seguros no pueden utilizar.",
+      },
+      {
+        title: "Fuentes públicas y derechos de contenido",
         icon: <ShieldCheck className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: 'MILTVPLUS permite administrar el acceso a la cuenta, cambiar la contraseña, proteger el PIN parental y revisar los dispositivos registrados. Los datos de cada cuenta se aíslan mediante controles de acceso. La autenticación en dos pasos todavía no está disponible como función activa y no debe considerarse habilitada.',
+        body: "La prioridad del catálogo público es enlazar señales gratuitas que el emisor o una fuente autorizada permite consultar. La presencia de una dirección en un índice de terceros no demuestra por sí sola que el titular haya autorizado su redistribución, ni que la señal sea gratuita en todos los países.\n\nMILTVPLUS no debe presentar como oficial, libre o legal una fuente cuya procedencia no se haya comprobado. Si el titular cambia la dirección, limita el acceso, retira la emisión o solicita que deje de utilizarse, la entrada debe revisarse y retirarse cuando corresponda.",
       },
       {
-        title: 'Privacidad y datos',
+        title: "Reproducción de TV en Vivo",
+        icon: <PlayCircle className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "El reproductor utiliza HLS cuando el dispositivo y la señal ofrecen compatibilidad. Para reproducir una emisión, el navegador necesita acceder al manifiesto y a los segmentos de video y audio; también debe poder resolver las solicitudes entre dominios que exige el proveedor.\n\nUna respuesta HTTP correcta del manifiesto no garantiza la reproducción completa. Los bloqueos CORS, los certificados, los geobloqueos, las cabeceras requeridas, las restricciones del emisor, los segmentos vencidos y la conexión del usuario pueden impedir que una señal se vea.",
+      },
+      {
+        title: "Controles del reproductor",
+        icon: <undefined className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "El reproductor incluye reproducción y pausa, volumen, silencio, pantalla completa, selección de calidad cuando el flujo publica niveles, pistas de audio y subtítulos cuando existen, cambio de servidor si se configuraron alternativas y navegación entre canales.\n\nLos controles dependientes de la fuente solo se habilitan cuando esa fuente entrega los datos necesarios. Por ejemplo, no se puede elegir una pista de subtítulos que el emisor no publica, ni forzar una resolución que no exista en el manifiesto HLS.",
+      },
+      {
+        title: "Preferencias de reproducción",
+        icon: <Settings className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "En Configuración se pueden guardar preferencias de calidad, subtítulos, idioma de audio, velocidad y reproducción automática. La calidad automática deja que HLS seleccione un nivel; las opciones manuales eligen un nivel disponible que no supere la resolución solicitada.\n\nLa velocidad, el idioma y los subtítulos dependen de las capacidades del flujo y del dispositivo. Guardar una preferencia no crea una pista de audio, no añade subtítulos y no aumenta la calidad original de una señal.",
+      },
+      {
+        title: "Favoritos",
+        icon: <Star className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "Los favoritos permiten conservar accesos rápidos a canales y elementos del catálogo. La selección se identifica por el elemento guardado y se puede quitar desde la tarjeta o desde la sección Favoritos. Cuando el usuario inicia sesión y la sincronización está disponible, la aplicación puede mantener esos datos asociados a su cuenta.\n\nUn favorito guarda una referencia al elemento, no una copia del video ni una garantía de que su fuente seguirá activa. Si el proveedor cambia la dirección o retira la emisión, el elemento guardado puede requerir actualización.",
+      },
+      {
+        title: "Historial de reproducción",
+        icon: <History className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "El historial registra los elementos que el usuario selecciona para reproducir, junto con su nombre, identificador, dirección disponible y fecha. Desde Privacidad se puede consultar la actividad reciente y borrar el historial guardado.\n\nEl registro de una selección no equivale a confirmar que el video llegó a reproducirse correctamente durante un tiempo determinado. La aplicación debe diferenciar entre iniciar un intento de reproducción y confirmar que el reproductor recibió contenido.",
+      },
+      {
+        title: "Modo Cine: catálogo informativo",
+        icon: <PlayCircle className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "Modo Cine consulta un catálogo de metadatos para presentar películas y series con título, póster, sinopsis, año, géneros, valoración, reparto y otros datos cuando el proveedor los publica. Las estanterías pueden incluir tendencias, popularidad, títulos mejor valorados, películas en cartelera, próximos estrenos y series en emisión.\n\nEl catálogo es informativo. Una ficha, un póster, una valoración o un tráiler no significan que exista una fuente de película o episodio reproducible dentro de MILTVPLUS.",
+      },
+      {
+        title: "Películas, series y disponibilidad de video",
+        icon: <Tv className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "Las fichas de películas y series describen obras y temporadas, pero la reproducción requiere una fuente audiovisual independiente y autorizada. La aplicación no debe mostrar una película como disponible para ver si solo posee los datos descriptivos del catálogo.\n\nCuando no hay una fuente de video habilitada, la interfaz debe indicarlo claramente y no simular un botón de reproducción funcional. La disponibilidad de contenido depende de acuerdos, licencias, región y de los servicios que el titular permita integrar.",
+      },
+      {
+        title: "Zona Privada +18",
+        icon: <Lock className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "Zona Privada es un espacio separado de la navegación general para contenido destinado exclusivamente a personas adultas. La entrada se controla mediante un PIN parental y la sesión de acceso se bloquea al cerrar sesión o cambiar de usuario.\n\nLa protección de MILTVPLUS es un control interno de la aplicación. No reemplaza los controles parentales del dispositivo, la supervisión de responsables ni las obligaciones legales sobre clasificación por edades. El catálogo +18 también necesita fuentes legítimas y autorizadas; la puerta de acceso no crea contenido.",
+      },
+      {
+        title: "PIN y protección parental",
+        icon: <KeyRound className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "El PIN parental se configura y verifica mediante operaciones protegidas del servidor. La aplicación no debe revelar, imprimir ni almacenar el PIN en texto claro. Los intentos incorrectos pueden activar un período de bloqueo para reducir intentos repetidos.\n\nPara desactivar la protección se solicita el PIN actual y se valida la operación en el servidor. Si la cuenta no tiene la sesión necesaria o el servicio no responde, el cambio debe rechazarse y la protección debe permanecer activa.",
+      },
+      {
+        title: "Cuentas y perfiles",
+        icon: <Users className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "La sección Cuentas permite iniciar sesión o registrarse cuando la autenticación está configurada, actualizar datos básicos, cambiar la contraseña y administrar perfiles locales. Un perfil ayuda a organizar el uso dentro de la aplicación, pero no equivale automáticamente a una cuenta independiente con credenciales y permisos propios.\n\nLa sincronización entre dispositivos depende de iniciar sesión y de que el servicio de cuenta esté disponible. Los cambios locales pueden permanecer en el dispositivo cuando no existe una sesión autenticada, y no deben presentarse como sincronizados hasta recibir confirmación.",
+      },
+      {
+        title: "Privacidad y datos locales",
         icon: <Eye className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: 'La aplicación ofrece controles para administrar preferencias, historial, favoritos y datos locales. En esta versión no se recopilan ni envían métricas de reproducción. La información necesaria para iniciar sesión y sincronizar datos se procesa para prestar esas funciones. Podés cerrar sesión y borrar el historial o la caché local desde Configuración.',
+        body: "Privacidad reúne opciones relacionadas con la actividad reciente, el control de acceso a contenido y los datos almacenados en el dispositivo. El usuario puede borrar el historial y limpiar las cachés de la aplicación desde las opciones correspondientes.\n\nLa limpieza de caché no debe confundirse con la eliminación de una cuenta, la revocación de sesiones remotas ni la supresión de datos que un proveedor externo conserva. Cada acción debe explicar qué datos afecta y qué datos quedan fuera de su alcance.",
       },
       {
-        title: 'Reproducción y compatibilidad',
-        icon: <MonitorSmartphone className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: 'El reproductor utiliza tecnología HLS cuando el flujo y el dispositivo son compatibles, con controles de reproducción, volumen, pantalla completa y recuperación ante errores. La aplicación web instalable y Android son los objetivos multiplataforma actuales. Las versiones específicas para Samsung Tizen, LG webOS, Windows y otros entornos requieren adaptación y pruebas propias antes de anunciar compatibilidad certificada.',
+        title: "Apariencia y accesibilidad",
+        icon: <Sun className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "Apariencia permite seleccionar los temas visuales disponibles, el modo claro u oscuro, el tamaño de texto y los efectos visuales. Estos ajustes se guardan como preferencias de la aplicación y modifican la presentación de los componentes compatibles.\n\nLa navegación conserva la identidad oscura de MILTVPLUS y sus acentos luminosos. El tamaño de texto y el modo de pantalla pueden variar según la plataforma, el navegador y las reglas de accesibilidad del sistema operativo.",
       },
       {
-        title: 'Notificaciones, dispositivos y almacenamiento',
+        title: "Idioma, país y zona horaria",
+        icon: <Globe className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "La sección regional guarda el idioma preferido, el país principal y la zona horaria elegida. El país y la zona horaria pueden orientar la presentación de datos regionales y horarios cuando una función los utiliza.\n\nEn esta versión, la interfaz completa todavía se presenta en español; cambiar el campo de idioma no significa que todas las pantallas, mensajes y catálogos estén traducidos. Esa preferencia no debe anunciarse como una traducción integral hasta que exista una localización verificada.",
+      },
+      {
+        title: "Notificaciones",
         icon: <Bell className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: 'Podés configurar tus preferencias de avisos, consultar el espacio estimado utilizado por la aplicación, actualizar la medición y limpiar las cachés propias de MILTVPLUS. Las preferencias de notificaciones se guardan, pero el envío automático de avisos push depende de que se habilite el servicio de entrega. Quitar un dispositivo de la lista elimina su registro, pero no revoca por sí solo una sesión abierta en ese equipo.',
+        body: "La sección Notificaciones guarda las preferencias sobre estrenos, películas, series, recordatorios, actualizaciones y actividad de cuenta. Esas opciones indican qué tipos de avisos desea recibir el usuario y pueden conservarse localmente o sincronizarse con su cuenta.\n\nGuardar preferencias no significa que el dispositivo vaya a recibir una notificación push. Para entregar avisos se necesita un servicio de envío, permisos del sistema, un registro válido del dispositivo y una tarea que genere cada aviso; si falta alguno de esos elementos, el envío no está activo.",
       },
       {
-        title: 'Actualizaciones y catálogo',
-        icon: <RefreshCw className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: 'MILTVPLUS consulta la versión disponible y muestra las novedades comunicadas por el equipo de desarrollo. Los datos descriptivos de películas y series se obtienen de TMDB cuando el servicio responde. Este producto utiliza la API de TMDB, pero no está avalado ni certificado por TMDB. Los estrenos y próximos lanzamientos se muestran según la información de catálogo disponible y pueden variar por región.',
+        title: "Dispositivos registrados",
+        icon: <MonitorSmartphone className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "La sección de dispositivos muestra los equipos que se registraron al iniciar sesión, su plataforma, última actividad y si corresponde al equipo actual. El usuario puede quitar un registro de la lista cuando la operación está disponible.\n\nQuitar un registro no cierra por sí solo la sesión que permanece abierta en otro dispositivo ni revoca tokens de acceso. La revocación remota requiere una operación específica de sesiones y debe confirmarse antes de anunciarse como disponible.",
       },
+      {
+        title: "Almacenamiento y caché",
+        icon: <Database className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "La aplicación puede consultar la cuota de almacenamiento del navegador cuando la plataforma ofrece esa API, solicitar almacenamiento persistente y borrar las cachés propias de la PWA. La medición es una estimación del navegador y puede incluir recursos compartidos o datos que no pertenecen exclusivamente a MILTVPLUS.\n\nLa limpieza de caché puede provocar que imágenes, listas y recursos se descarguen nuevamente. No debe eliminar las credenciales de la cuenta ni datos ajenos a las cachés identificadas de la aplicación.",
+      },
+      {
+        title: "Actualizaciones de la aplicación",
+        icon: <RefreshCw className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "La pantalla Actualizaciones consulta la versión publicada, muestra el tipo de cambio, el resumen, la fecha y las notas de versión. En la web instalable, el navegador descarga los nuevos recursos mediante el Service Worker y la activación de una versión pendiente requiere el consentimiento del usuario cuando el mecanismo de actualización está disponible.\n\nLa actualización de una PWA no instala automáticamente una APK Android. Android necesita un paquete firmado, una versión compatible y un canal de distribución válido. Un APK de depuración sirve para pruebas y no debe ofrecerse como instalador de actualización para usuarios finales.",
+      },
+      {
+        title: "Compatibilidad y plataformas",
+        icon: <MonitorSmartphone className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "La aplicación web puede utilizarse en navegadores compatibles y puede instalarse como PWA cuando el navegador y el sistema lo permiten. Android dispone de un proyecto basado en Capacitor, pero cada versión distribuible necesita compilación, firma y pruebas en equipos reales.\n\nWindows puede ejecutar la PWA en navegadores compatibles. Samsung Tizen y LG webOS requieren adaptación y validación específicas; no se consideran plataformas certificadas solo porque la página web se abra en un navegador. La compatibilidad real se comunica por dispositivo y versión probada.",
+      },
+      {
+        title: "Estado del servicio y límites conocidos",
+        icon: <ShieldCheck className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "La disponibilidad de los catálogos, señales y funciones depende de servicios externos, conectividad, permisos y compatibilidad del dispositivo. Las fuentes públicas pueden cambiar sin aviso, bloquear determinadas regiones o dejar de emitir; por eso el estado de cada señal debe comprobarse y no inferirse del tamaño de la lista.\n\nMILTVPLUS debe informar de forma visible cuando una función esté en desarrollo, dependa de un proveedor o no esté disponible. La aplicación no debe mostrar contenido ficticio, atribuir licencias inexistentes ni presentar como finalizada una función que no haya superado pruebas reales.",
+      }
     ];
 
     return (
@@ -1475,7 +1560,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <BackHeader
             icon={<Info className="h-6 w-6" />}
             title="Acerca de MILTVPLUS"
-            subtitle="Información completa sobre funciones, experiencia, seguridad y privacidad"
+            subtitle="25 temas detallados sobre funciones, contenido, seguridad y límites reales"
           />
 
           <div className="miltv-card rounded-2xl border border-[var(--border-neon)]/70 p-5 space-y-2">
@@ -1528,7 +1613,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <span className="flex-1 font-display text-sm font-bold text-[var(--text-primary)]">{section.title}</span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-[var(--accent-cyan)] transition-transform group-open:rotate-90" />
                 </summary>
-                <p className="mt-4 border-t border-[var(--border-subtle)] pt-4 pl-[52px] text-xs leading-6 text-[var(--text-secondary)]">
+                <p className="mt-4 whitespace-pre-line border-t border-[var(--border-subtle)] pt-4 pl-[52px] text-xs leading-6 text-[var(--text-secondary)]">
                   {section.body}
                 </p>
               </details>
