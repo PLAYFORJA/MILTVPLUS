@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Globe, Loader2, Plus, Search, Star, Tv } from 'lucide-react';
 import {
   CATEGORY_PLAYLISTS,
@@ -85,6 +85,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   const [showSearchBar, setShowSearchBar] = useState(false);
   const [visibleLimit, setVisibleLimit] = useState(25);
   const [failedLogos, setFailedLogos] = useState<Record<string, boolean>>({});
+  const hasAutoLoadedAllRef = useRef(false);
 
   const publicBaseChannels = useMemo(
     () => baseChannels.filter((ch) => !ch.isAdult),
@@ -173,6 +174,14 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     }
   };
 
+  useEffect(() => {
+    if (initialFilterGroup || hasAutoLoadedAllRef.current) return;
+    const worldPlaylist = GLOBAL_PLAYLISTS.find((playlist) => playlist.id === 'world-all');
+    if (!worldPlaylist) return;
+    hasAutoLoadedAllRef.current = true;
+    void handleLoadPlaylist(worldPlaylist);
+  }, [handleLoadPlaylist, initialFilterGroup]);
+
   const activePool = useMemo(() => {
     if (activePill === 'Todos' && !selectedPlaylist) {
       return publicBaseChannels;
@@ -180,7 +189,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
 
     if (activePill === 'Por País') {
       if (selectedPlaylist && loadedChannels.length > 0) {
-        return loadedChannels;
+        return loadedChannels.filter((channel) => !channel.isAdult);
       }
       return publicBaseChannels;
     }
@@ -198,7 +207,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     });
 
     if (loadedChannels.length > 0) {
-      const taggedLoaded = loadedChannels.map((ch) => ({
+      const taggedLoaded = loadedChannels.filter((channel) => !channel.isAdult).map((ch) => ({
         ...ch,
         description: ch.description || `${ch.group}${ch.country ? ` · ${ch.country}` : ''}`,
       }));
