@@ -968,7 +968,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           />
 
           <div className="space-y-3">
-            <MfaSettingsPanel isSignedIn={account.signedIn} />
+            <MfaSettingsPanel isSignedIn={account.signedIn} onMfaVerified={onAuthSessionChanged} />
 
             {/* Privacidad de datos */}
             <div className="miltv-card rounded-2xl">
