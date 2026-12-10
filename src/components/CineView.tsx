@@ -116,7 +116,7 @@ export const CineView: React.FC<CineViewProps> = ({
   const gridItems = useMemo(() => {
     if (!currentFeatured) return tmdbItems;
     if (activeFilter === 'Todo' && !searchQuery.trim()) {
-      return tmdbItems.filter((item) => item.id !== currentFeatured.id).slice(0, 15);
+      return tmdbItems.filter((item) => item.id !== currentFeatured.id);
     }
     return tmdbItems;
   }, [activeFilter, currentFeatured, searchQuery, tmdbItems]);
