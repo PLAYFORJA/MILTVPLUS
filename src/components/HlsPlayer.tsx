@@ -426,7 +426,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
       const activeEl = document.activeElement as HTMLElement | null;
       const tag = activeEl?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-      if (activeEl?.closest('[data-sidebar]')) return;
+      if (activeEl?.closest('[data-sidebar], [role="dialog"], [aria-modal="true"]')) return;
 
       if (e.key === 'ChannelUp' || e.key === 'PageUp' || e.key === 'MediaTrackPrevious') {
         e.preventDefault();
