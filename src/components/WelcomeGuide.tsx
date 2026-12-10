@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Check, Clock3, Film, Gamepad2, Globe, Home, Monitor, ShieldCheck, Settings, Sparkles, Star, Tv, UserRound, X } from 'lucide-react';
 import type { DeviceProfile } from '../utils/deviceProfile';
 import type { NavTab, SettingsSubView } from '../types/tv';
@@ -45,7 +45,22 @@ const GUIDE_STEPS: {
 
 export const WelcomeGuide: React.FC<WelcomeGuideProps> = ({ deviceProfile, onClose, onNavigate }) => {
   const [step, setStep] = useState(0);
+  const sectionRef = useRef<HTMLElement | null>(null);
   const current = GUIDE_STEPS[step];
+
+  const handleGuideKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    const controls = Array.from(sectionRef.current?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') || []);
+    if (controls.length === 0) return;
+    const currentButton = (event.target as HTMLElement).closest('button');
+    const currentIndex = currentButton ? controls.indexOf(currentButton) : -1;
+    const backwards = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
+    const nextIndex = currentIndex < 0
+      ? 0
+      : (currentIndex + (backwards ? -1 : 1) + controls.length) % controls.length;
+    event.preventDefault();
+    controls[nextIndex]?.focus();
+  };
   const Icon = current.icon;
 
   useEffect(() => {
@@ -62,7 +77,7 @@ export const WelcomeGuide: React.FC<WelcomeGuideProps> = ({ deviceProfile, onClo
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#020612]/90 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="miltv-guide-title">
-      <section className="miltv-panel relative w-full max-w-2xl rounded-3xl p-6 shadow-[var(--glow-active)] sm:p-8">
+      <section ref={sectionRef} onKeyDown={handleGuideKeyDown} className="miltv-panel relative w-full max-w-2xl rounded-3xl p-6 shadow-[var(--glow-active)] sm:p-8">
         <button type="button" onClick={onClose} aria-label="Cerrar guía" className="tv-focus absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-white/15 text-slate-300 hover:bg-white/10"><X className="h-4 w-4" /></button>
         <div className="mb-6 flex items-center gap-3 pr-10">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-neon)] bg-[#06183b]"><BookOpen className="h-5 w-5 text-[var(--accent-cyan)]" /></div>
