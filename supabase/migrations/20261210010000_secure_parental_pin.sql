@@ -20,7 +20,12 @@ where parental_pin ~ '^[0-9]{4}$'
   and parental_pin <> '1818'
 on conflict (user_id) do nothing;
 
-create or replace function public.set_parental_pin(p_pin text)
+drop function if exists public.set_parental_pin(text, text);
+
+create or replace function public.set_parental_pin(
+  p_pin text,
+  p_current_pin text default null
+)
 returns boolean
 language plpgsql
 security definer
@@ -28,13 +33,60 @@ set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
+  v_pin_hash text;
+  v_failed_attempts integer;
+  v_locked_until timestamptz;
 begin
-  if v_user_id is null then raise exception 'Authentication required'; end if;
-  if p_pin is null or p_pin !~ '^[0-9]{4}$' then raise exception 'PIN must contain exactly four digits'; end if;
-  insert into public.parental_pin_credentials (user_id, pin_hash, failed_attempts, locked_until, updated_at)
-  values (v_user_id, extensions.crypt(p_pin, extensions.gen_salt('bf', 12)), 0, null, now())
-  on conflict (user_id) do update
-    set pin_hash = excluded.pin_hash, failed_attempts = 0, locked_until = null, updated_at = now();
+  if v_user_id is null then
+    raise exception 'Authentication required';
+  end if;
+  if p_pin is null or p_pin !~ '^[0-9]{4}$' then
+    raise exception 'PIN must contain exactly four digits';
+  end if;
+
+  select pin_hash, failed_attempts, locked_until
+    into v_pin_hash, v_failed_attempts, v_locked_until
+    from public.parental_pin_credentials
+    where user_id = v_user_id
+    for update;
+
+  if found then
+    if v_locked_until is not null and v_locked_until > now() then
+      return false;
+    end if;
+
+    if p_current_pin is null or p_current_pin !~ '^[0-9]{4}$' then
+      v_failed_attempts := v_failed_attempts + 1;
+    elsif extensions.crypt(p_current_pin, v_pin_hash) <> v_pin_hash then
+      v_failed_attempts := v_failed_attempts + 1;
+    else
+      update public.parental_pin_credentials
+        set pin_hash = extensions.crypt(p_pin, extensions.gen_salt('bf', 12)),
+            failed_attempts = 0,
+            locked_until = null,
+            updated_at = now()
+        where user_id = v_user_id;
+      return true;
+    end if;
+
+    update public.parental_pin_credentials
+      set failed_attempts = v_failed_attempts,
+          locked_until = case
+            when v_failed_attempts >= 5 then now() + interval '15 minutes'
+            else null
+          end,
+          updated_at = now()
+      where user_id = v_user_id;
+    return false;
+  end if;
+
+  insert into public.parental_pin_credentials
+    (user_id, pin_hash, failed_attempts, locked_until, updated_at)
+  values (
+    v_user_id,
+    extensions.crypt(p_pin, extensions.gen_salt('bf', 12)),
+    0, null, now()
+  );
   return true;
 end;
 $$;
@@ -91,10 +143,10 @@ begin
 end;
 $$;
 
-revoke all on function public.set_parental_pin(text) from public, anon;
+revoke all on function public.set_parental_pin(text, text) from public, anon;
 revoke all on function public.has_parental_pin() from public, anon;
 revoke all on function public.verify_parental_pin(text) from public, anon;
-grant execute on function public.set_parental_pin(text) to authenticated;
+grant execute on function public.set_parental_pin(text, text) to authenticated;
 grant execute on function public.has_parental_pin() to authenticated;
 grant execute on function public.verify_parental_pin(text) to authenticated;
 
