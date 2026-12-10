@@ -374,29 +374,35 @@ async function createApp() {
         return;
       }
 
-      const manifestLines = manifestText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      const manifestLines = manifestText.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
       const firstUri = manifestLines.find((line) => !line.startsWith('#'));
+      const isMasterPlaylist = manifestLines.some((line) => line.startsWith('#EXT-X-STREAM-INF'));
       let childCorsAllowed: boolean | null = null;
       let segmentCorsAllowed: boolean | null = null;
 
-      if (firstUri) {
+      if (firstUri && isMasterPlaylist) {
         const childResult = await fetchResource(new URL(firstUri, manifestResult.finalUrl));
         const childResponse = childResult.response;
-        childCorsAllowed = (childResponse.headers.get('access-control-allow-origin') || '') === '*' ||
-          childResponse.headers.get('access-control-allow-origin') === origin;
+        const childCors = childResponse.headers.get('access-control-allow-origin') || '';
+        childCorsAllowed = childCors === '*' || childCors === origin;
         if (childResponse.ok) {
           const childText = await childResponse.text();
           if (childText.trimStart().startsWith('#EXTM3U')) {
-            const childLines = childText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+            const childLines = childText.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
             const segmentUri = childLines.find((line) => !line.startsWith('#'));
             if (segmentUri) {
               const segmentResult = await fetchResource(new URL(segmentUri, childResult.finalUrl), true);
-              segmentCorsAllowed = (segmentResult.response.headers.get('access-control-allow-origin') || '') === '*' ||
-                segmentResult.response.headers.get('access-control-allow-origin') === origin;
+              const segmentCors = segmentResult.response.headers.get('access-control-allow-origin') || '';
+              segmentCorsAllowed = segmentCors === '*' || segmentCors === origin;
               await segmentResult.response.body?.cancel();
             }
           }
         }
+      } else if (firstUri) {
+        const segmentResult = await fetchResource(new URL(firstUri, manifestResult.finalUrl), true);
+        const segmentCors = segmentResult.response.headers.get('access-control-allow-origin') || '';
+        segmentCorsAllowed = segmentCors === '*' || segmentCors === origin;
+        await segmentResult.response.body?.cancel();
       }
 
       const corsChecks = [corsAllowed, childCorsAllowed, segmentCorsAllowed].filter((value) => value !== null);
