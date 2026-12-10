@@ -198,11 +198,19 @@ export function App() {
   const handleAddCustomChannels = useCallback((channels: Channel[]) => {
     if (channels.length === 0) return;
     setState((prev) => {
-      const existingUrls = new Set(prev.customChannels.map((c) => c.streamUrl));
-      const existingIds = new Set(prev.customChannels.map((c) => c.id));
-      const uniqueNew = channels.filter(
-        (ch) => !existingUrls.has(ch.streamUrl) && !existingIds.has(ch.id)
+      const existingUrls = new Set(
+        [...FREE_TEST_CHANNELS, ...prev.customChannels].map((channel) => channel.streamUrl.trim())
       );
+      const existingIds = new Set(
+        [...FREE_TEST_CHANNELS, ...prev.customChannels].map((channel) => channel.id)
+      );
+      const uniqueNew = channels.filter((channel) => {
+        const streamUrl = channel.streamUrl.trim();
+        if (existingUrls.has(streamUrl) || existingIds.has(channel.id)) return false;
+        existingUrls.add(streamUrl);
+        existingIds.add(channel.id);
+        return true;
+      });
       if (uniqueNew.length === 0) return prev;
       saveCustomChannelsSupabase(uniqueNew);
       return {
