@@ -13,6 +13,7 @@ import { CINE_CATALOG, FREE_TEST_CHANNELS } from './data/playlists';
 import {
   clearHistorySupabase,
   deleteCustomChannelSupabase,
+  loadAndRegisterCurrentDeviceSupabase,
   loadPersistedState,
   PersistedAppState,
   recordWatchHistorySupabase,
@@ -84,6 +85,11 @@ export function App() {
     if (authEpochRef.current !== authEpoch) return;
     setState(loaded);
     setHydrated(true);
+    if (loaded.account.signedIn) {
+      void loadAndRegisterCurrentDeviceSupabase().catch((error) => {
+        console.error('[MILTVPLUS] No se pudo registrar este dispositivo:', error);
+      });
+    }
   }, []);
 
   useEffect(() => {
