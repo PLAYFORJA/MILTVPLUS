@@ -39,6 +39,8 @@ import {
   updatePasswordSupabase,
   setParentalPinSupabase,
   setParentalLockEnabledSupabase,
+  sendPasswordRecoverySupabase,
+  updateAccountEmailSupabase,
   supabase,
 } from '../lib/supabase';
 import {
@@ -160,6 +162,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [authUsername, setAuthUsername] = useState('');
   const [authMessage, setAuthMessage] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
+  const [profileStatus, setProfileStatus] = useState<string | null>(null);
   const [loginMfaChallenge, setLoginMfaChallenge] = useState<{ factorId: string; challengeId: string } | null>(null);
   const [loginMfaCode, setLoginMfaCode] = useState('');
   const [loginMfaLoading, setLoginMfaLoading] = useState(false);
@@ -179,10 +182,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isCheckingDisablePin, setIsCheckingDisablePin] = useState(false);
   const [showLocalResetConfirmation, setShowLocalResetConfirmation] = useState(false);
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draftName.trim()) return;
-    const nextEmail = draftEmail.trim() || account.email;
+    const requestedEmail = draftEmail.trim() || account.email;
+    let nextEmail = requestedEmail;
+    setProfileStatus(null);
+    if (account.signedIn && requestedEmail.toLowerCase() !== account.email.toLowerCase()) {
+      const result = await updateAccountEmailSupabase(requestedEmail);
+      if (result.error) {
+        setProfileStatus(result.error);
+        return;
+      }
+      nextEmail = account.email;
+      setProfileStatus('Solicitamos el cambio de correo. Revisá la bandeja del correo nuevo y confirmá el enlace; la cuenta conservará el correo actual hasta completar esa confirmación.');
+    }
     onUpdateAccount({
       ...account,
       username: draftName.trim(),
@@ -311,6 +325,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setShowAuthForm(false);
     setAuthPassword('');
     onAuthSessionChanged();
+  };
+
+  const handlePasswordRecovery = async () => {
+    setAuthLoading(true);
+    setAuthMessage(null);
+    const result = await sendPasswordRecoverySupabase(authEmail);
+    setAuthLoading(false);
+    setAuthMessage(result.error || 'Si el correo está registrado, Supabase enviará un enlace para recuperar la contraseña. Revisá también la carpeta de spam.');
   };
 
   const handleAddProfile = (e: React.FormEvent) => {
@@ -597,6 +619,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   Usuario: {account.username}
                 </div>
                 <div className="text-xs text-[var(--text-secondary)]">{account.email}</div>
+                {profileStatus && <p role="status" className="mt-2 max-w-xl text-xs text-amber-200">{profileStatus}</p>}
                 <button
                   type="button"
                   onClick={() => {
@@ -723,8 +746,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           ? 'Entrar con Supabase'
                           : 'Registrarme en Supabase'}
                     </button>
+                    {authMode === 'login' && (
+                      <button type="button" disabled={authLoading || !authEmail.trim()} onClick={() => void handlePasswordRecovery()} className="rounded-xl border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] disabled:opacity-50">
+                        {authLoading ? 'Procesando…' : 'Olvidé mi contraseña'}
+                      </button>
+                    )}
                     {authMessage && (
-                      <p className="text-xs font-medium text-[var(--accent-cyan)]">{authMessage}</p>
+                      <p role="status" className="w-full text-xs font-medium text-[var(--accent-cyan)]">{authMessage}</p>
                     )}
                   </div>
                 </form>
