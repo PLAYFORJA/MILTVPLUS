@@ -291,6 +291,141 @@ async function createApp() {
     }
   });
 
+  app.get('/api/iptv/health', async (req: Request, res: Response) => {
+    const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+    if (!rawUrl || rawUrl.length > 1000) {
+      res.status(400).json({ error: 'URL de señal inválida.' });
+      return;
+    }
+
+    const allowedHost = (host: string) => {
+      const value = host.toLowerCase();
+      return value === 'dwamdstream104.akamaized.net' ||
+        value === 'd2e1asnsl7br7b.cloudfront.net' ||
+        value === 'prepublish.f.qaotic.net' ||
+        value === 'stream-gtlc.telecentro.net.ar' ||
+        value === 'online.coopmorteros.coop' ||
+        value.endsWith('.akamaized.net') ||
+        value.endsWith('.cloudfront.net') ||
+        value.endsWith('.qaotic.net') ||
+        value.endsWith('.telecentro.net.ar') ||
+        value.endsWith('.coopmorteros.coop');
+    };
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 9000);
+    try {
+      let currentUrl = await assertSafePublicHttpUrl(rawUrl);
+      if (currentUrl.protocol !== 'https:' || !allowedHost(currentUrl.hostname)) {
+        res.status(403).json({ error: 'La comprobación solo admite las señales públicas destacadas configuradas.' });
+        return;
+      }
+
+      const origin = `${req.get('x-forwarded-proto') || 'https'}://${req.get('host')}`;
+      const fetchResource = async (initialUrl: URL, range = false) => {
+        let target = initialUrl;
+        for (let hop = 0; hop < 4; hop += 1) {
+          target = await assertSafePublicHttpUrl(target.toString());
+          if (target.protocol !== 'https:' || !allowedHost(target.hostname)) {
+            throw new Error('REDIRECT_HOST_NOT_ALLOWED');
+          }
+          const response = await fetch(target.toString(), {
+            redirect: 'manual',
+            signal: controller.signal,
+            headers: {
+              Accept: 'application/vnd.apple.mpegurl, audio/mpegurl, video/mp2t, */*',
+              ...(range ? { Range: 'bytes=0-1023' } : {}),
+            },
+          });
+          if (response.status >= 300 && response.status < 400) {
+            const location = response.headers.get('location');
+            if (!location) throw new Error('REDIRECT_WITHOUT_LOCATION');
+            target = new URL(location, target);
+            continue;
+          }
+          return { response, finalUrl: target };
+        }
+        throw new Error('TOO_MANY_REDIRECTS');
+      };
+
+      const manifestResult = await fetchResource(currentUrl);
+      const manifestResponse = manifestResult.response;
+      if (!manifestResponse.ok) {
+        res.status(200).json({
+          playable: false,
+          stage: 'manifest',
+          httpStatus: manifestResponse.status,
+          error: 'El emisor no entregó el manifiesto HLS.',
+        });
+        return;
+      }
+
+      const manifestText = await manifestResponse.text();
+      const manifestCors = manifestResponse.headers.get('access-control-allow-origin') || '';
+      const corsAllowed = manifestCors === '*' || manifestCors === origin;
+      if (!manifestText.trimStart().startsWith('#EXTM3U')) {
+        res.status(200).json({
+          playable: false,
+          stage: 'manifest',
+          httpStatus: manifestResponse.status,
+          corsAllowed,
+          error: 'La dirección respondió, pero no contiene un manifiesto HLS válido.',
+        });
+        return;
+      }
+
+      const manifestLines = manifestText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      const firstUri = manifestLines.find((line) => !line.startsWith('#'));
+      let childCorsAllowed: boolean | null = null;
+      let segmentCorsAllowed: boolean | null = null;
+
+      if (firstUri) {
+        const childResult = await fetchResource(new URL(firstUri, manifestResult.finalUrl));
+        const childResponse = childResult.response;
+        childCorsAllowed = (childResponse.headers.get('access-control-allow-origin') || '') === '*' ||
+          childResponse.headers.get('access-control-allow-origin') === origin;
+        if (childResponse.ok) {
+          const childText = await childResponse.text();
+          if (childText.trimStart().startsWith('#EXTM3U')) {
+            const childLines = childText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+            const segmentUri = childLines.find((line) => !line.startsWith('#'));
+            if (segmentUri) {
+              const segmentResult = await fetchResource(new URL(segmentUri, childResult.finalUrl), true);
+              segmentCorsAllowed = (segmentResult.response.headers.get('access-control-allow-origin') || '') === '*' ||
+                segmentResult.response.headers.get('access-control-allow-origin') === origin;
+              await segmentResult.response.body?.cancel();
+            }
+          }
+        }
+      }
+
+      const corsChecks = [corsAllowed, childCorsAllowed, segmentCorsAllowed].filter((value) => value !== null);
+      const playable = manifestResponse.ok && corsChecks.every(Boolean) && segmentCorsAllowed !== false;
+      res.setHeader('Cache-Control', 'no-store, max-age=0');
+      res.status(200).json({
+        playable,
+        stage: 'complete',
+        manifestHttpStatus: manifestResponse.status,
+        cors: {
+          manifest: corsAllowed,
+          childPlaylist: childCorsAllowed,
+          firstSegment: segmentCorsAllowed,
+        },
+        error: playable ? null : 'La fuente responde, pero no todas las respuestas permiten acceso CORS desde MILTVPLUS.',
+      });
+    } catch (error) {
+      res.status(200).json({
+        playable: false,
+        stage: 'request',
+        error: error instanceof Error && error.name === 'AbortError'
+          ? 'La fuente tardó demasiado en responder.'
+          : 'No se pudo comprobar el manifiesto y sus recursos HLS.',
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+  });
+
   app.get('/api/tmdb/status', (_req: Request, res: Response) => {
     const { token, apiKey } = getTmdbAuth();
     res.json({ configured: Boolean(token || apiKey) });
