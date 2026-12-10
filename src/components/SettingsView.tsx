@@ -20,6 +20,8 @@ import {
   Moon,
   Pencil,
   RefreshCw,
+  Search,
+  Volume2,
   Settings,
   Shield,
   ShieldCheck,
@@ -1560,7 +1562,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <BackHeader
             icon={<Info className="h-6 w-6" />}
             title="Acerca de MILTVPLUS"
-            subtitle="25 temas detallados sobre funciones, contenido, seguridad y límites reales"
+            subtitle="27 temas detallados sobre funciones, contenido, seguridad y límites reales"
           />
 
           <div className="miltv-card rounded-2xl border border-[var(--border-neon)]/70 p-5 space-y-2">
