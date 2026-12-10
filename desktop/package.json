@@ -48,7 +48,8 @@
       ],
       "artifactName": "MILTVPLUS-Setup-${version}-x64.${ext}",
       "forceCodeSigning": false,
-      "verifyUpdateCodeSignature": false
+      "verifyUpdateCodeSignature": false,
+      "signExecutable": false
     },
     "nsis": {
       "oneClick": false,
