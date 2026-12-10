@@ -23,7 +23,7 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
       return;
     }
     if (pin !== expectedPin) {
-      setError(`PIN incorrecto (predeterminado: ${expectedPin === '1818' ? '1818' : 'configurado'}).`);
+      setError('PIN incorrecto. Intentá nuevamente.');
       setPin('');
       return;
     }
@@ -48,7 +48,7 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
                 Bloqueo de Contenido · +18
               </h2>
               <p className="text-xs text-[var(--text-secondary)]">
-                Introduce el PIN parental (predeterminado: <span className="font-mono">1818</span>)
+                Introduce el PIN parental configurado en los ajustes de privacidad.
               </p>
             </div>
           </div>
