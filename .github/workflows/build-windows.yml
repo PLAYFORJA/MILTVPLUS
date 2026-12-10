@@ -53,7 +53,7 @@ jobs:
         run: npm run build
 
       - name: Bundle local Express API for desktop
-        run: npx esbuild server.ts --bundle --platform=node --format=esm --external:vite --external:debug --outfile=desktop/server.mjs
+        run: npx esbuild server.ts --bundle --platform=node --format=cjs --external:vite --outfile=desktop/server.cjs
 
       - name: Install desktop packaging dependencies
         run: npm install --prefix desktop --no-audit --no-fund
@@ -71,7 +71,7 @@ jobs:
           $installer = Get-ChildItem -Path "desktop/release" -Filter "MILTVPLUS-Setup-*.exe" -File | Select-Object -First 1
           $appExe = "desktop/release/win-unpacked/MILTVPLUS.exe"
           $resources = (Resolve-Path "desktop/release/win-unpacked/resources").Path
-          $serverBundle = Join-Path $resources "server.mjs"
+          $serverBundle = Join-Path $resources "server.cjs"
           $indexHtml = Join-Path $resources "dist/index.html"
           $appUpdateConfig = Join-Path $resources "app-update.yml"
           if (-not $installer) { throw "No se genero el instalador NSIS de MILTVPLUS." }
@@ -92,9 +92,9 @@ jobs:
           $env:PORT = "4179"
           $stdout = Join-Path $env:RUNNER_TEMP "miltvplus-desktop-api.stdout.log"
           $stderr = Join-Path $env:RUNNER_TEMP "miltvplus-desktop-api.stderr.log"
-          $smokeScript = Join-Path $resources "miltvplus-smoke-server.mjs"
+          $smokeScript = Join-Path $resources "miltvplus-smoke-server.cjs"
           @'
-          import { default as app } from "./server.mjs";
+          const { default: app } = require("./server.cjs");
           const port = Number(process.env.PORT || 4179);
           app.listen(port, "127.0.0.1", () => {
             console.log(`MILTVPLUS smoke-test server listening on 127.0.0.1:${port}`);
@@ -186,7 +186,7 @@ jobs:
         run: npm run build
 
       - name: Bundle local Express API for desktop
-        run: npx esbuild server.ts --bundle --platform=node --format=esm --external:vite --external:debug --outfile=desktop/server.mjs
+        run: npx esbuild server.ts --bundle --platform=node --format=cjs --external:vite --outfile=desktop/server.cjs
 
       - name: Install desktop packaging dependencies
         run: npm install --prefix desktop --no-audit --no-fund
