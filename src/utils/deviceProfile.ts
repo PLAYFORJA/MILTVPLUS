@@ -24,7 +24,7 @@ export function detectDeviceProfile(): DeviceProfile {
   const isAndroid = /android/i.test(ua);
   const isFireTv = /fire ?tv|aft[a-z0-9]+/i.test(ua);
   const isTv = isFireTv || /android tv|google.?tv|googletv|bravia|smart[- ]?tv|tizen|web0s|webos|hbbtv|appletv/i.test(ua);
-  const isTablet = /ipad|tablet|playbook|silk/i.test(ua) || (isAndroid && !/mobile/i.test(ua) && touch);
+  const isTablet = /ipad|tablet|playbook|silk/i.test(ua) || (platform === 'MacIntel' && navigator.maxTouchPoints > 1) || (isAndroid && !/mobile/i.test(ua) && touch);
   const isMobile = !isTablet && (/mobile|iphone|ipod|windows phone/i.test(ua) || (isAndroid && /mobile/i.test(ua)));
   const kind: DeviceKind = isFireTv
     ? 'android-tv-box'
