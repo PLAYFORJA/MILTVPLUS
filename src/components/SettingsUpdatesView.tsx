@@ -47,7 +47,6 @@ export const SettingsUpdatesView: React.FC = () => {
   }, []);
 
   const checkForUpdates = useCallback(async () => {
-    if (checking) return;
     setChecking(true);
     setError(null);
     setTermsAccepted(false);
@@ -85,7 +84,7 @@ export const SettingsUpdatesView: React.FC = () => {
     } finally {
       setChecking(false);
     }
-  }, [checking, detectWaitingWorker]);
+  }, [detectWaitingWorker]);
 
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
