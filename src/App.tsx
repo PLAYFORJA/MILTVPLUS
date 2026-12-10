@@ -87,11 +87,23 @@ export function App() {
     hydrateFromStorageAndCloud();
     if (!supabase) return;
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_OUT' || event === 'SIGNED_IN') {
+      if (event === 'SIGNED_OUT') {
         setIsAdultUnlocked(false);
         setPendingAdultAction(null);
+        setActiveChannel(FREE_TEST_CHANNELS[0]);
+        setTheaterFavoriteChannel(null);
+        setState(DEFAULT_PERSISTED_STATE);
+        setHydrated(true);
+        return;
       }
-      hydrateFromStorageAndCloud();
+      if (event === 'SIGNED_IN') {
+        setIsAdultUnlocked(false);
+        setPendingAdultAction(null);
+        // Defer Supabase reads until the auth callback releases its internal lock.
+        window.setTimeout(() => {
+          void hydrateFromStorageAndCloud();
+        }, 0);
+      }
     });
     return () => {
       sub.subscription.unsubscribe();
