@@ -317,8 +317,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setUpdateCheckedMsg(null);
     setUpdateStepLabel('Consultando versión del servidor (/api/app/version)...');
 
+    let versionLabel = '2.4.0';
+    let m3uStatus: 'ok' | 'empty' | 'error' = 'error';
+    let tmdbStatus: 'ok' | 'not_configured' | 'error' = 'error';
+    let serviceWorkerStatus: 'updated' | 'not_available' | 'error' = 'not_available';
+    let detectedChannelsCount = 0;
+    let consultedTitlesCount = 0;
+
     try {
-      let versionLabel = '2.4.0';
       const verRes = await fetch('/api/app/version');
       if (verRes.ok) {
         const verData = (await verRes.json()) as {
@@ -331,54 +337,86 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       }
 
       setUpdateProgress(42);
-      setUpdateStepLabel('Sincronizando señales IPTV en español (.m3u)...');
-      let syncedChannelsCount = 0;
+      setUpdateStepLabel('Consultando señales IPTV en español (.m3u)...');
       try {
         const m3uRes = await fetch(
           `/api/iptv/playlist?url=${encodeURIComponent('https://iptv-org.github.io/iptv/languages/spa.m3u')}`
         );
-        if (m3uRes.ok) {
-          const m3uText = await m3uRes.text();
-          const parsed = parseM3uPlaylist(m3uText, 'Entretenimiento', 'Global').slice(0, 25);
-          if (parsed.length > 0) {
-            onSyncChannels(parsed);
-            syncedChannelsCount = parsed.length;
-          }
+        if (!m3uRes.ok) throw new Error(`HTTP ${m3uRes.status}`);
+        const m3uText = await m3uRes.text();
+        const parsed = parseM3uPlaylist(m3uText, 'Entretenimiento', 'Global').slice(0, 25);
+        if (parsed.length === 0) {
+          m3uStatus = 'empty';
+        } else {
+          onSyncChannels(parsed);
+          detectedChannelsCount = parsed.length;
+          m3uStatus = 'ok';
         }
       } catch {
-        // Continue with TMDB sync even if remote M3U CDN is unreachable
+        m3uStatus = 'error';
       }
 
       setUpdateProgress(75);
-      setUpdateStepLabel('Sincronizando catálogo de películas y series con TMDB API...');
-      let syncedMoviesCount = 0;
+      setUpdateStepLabel('Consultando catálogo de películas y series con TMDB API...');
       try {
         const tmdbRes = await fetchTmdbCatalog('Todo');
-        syncedMoviesCount = tmdbRes.items.length;
+        if (!tmdbRes.configured) {
+          tmdbStatus = 'not_configured';
+        } else {
+          consultedTitlesCount = tmdbRes.items.length;
+          tmdbStatus = 'ok';
+        }
       } catch {
-        // Non-blocking
+        tmdbStatus = 'error';
       }
 
       setUpdateProgress(92);
       setUpdateStepLabel('Verificando Service Worker PWA...');
-      if ('serviceWorker' in navigator) {
-        const reg = await navigator.serviceWorker.getRegistration();
-        if (reg) {
-          await reg.update();
+      try {
+        if ('serviceWorker' in navigator) {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg) {
+            await reg.update();
+            serviceWorkerStatus = 'updated';
+          }
         }
+      } catch {
+        serviceWorkerStatus = 'error';
       }
 
-      setUpdateProgress(100);
-      setUpdateStepLabel('Sincronización completada');
       const nowTime = new Date().toLocaleTimeString('es-ES', {
         hour: '2-digit',
         minute: '2-digit',
       });
+      const details = [
+        m3uStatus === 'ok'
+          ? `${detectedChannelsCount} canales IPTV válidos encontrados`
+          : m3uStatus === 'empty'
+            ? 'la lista IPTV no devolvió canales válidos'
+            : 'la lista IPTV no se pudo consultar',
+        tmdbStatus === 'ok'
+          ? `${consultedTitlesCount} títulos TMDB consultados`
+          : tmdbStatus === 'not_configured'
+            ? 'TMDB requiere el token privado del servidor'
+            : 'TMDB no está disponible',
+        serviceWorkerStatus === 'updated'
+          ? 'PWA verificada'
+          : serviceWorkerStatus === 'error'
+            ? 'no se pudo verificar la PWA'
+            : 'PWA no disponible en este entorno',
+      ];
+      const hasWarnings =
+        m3uStatus !== 'ok' || tmdbStatus !== 'ok' || serviceWorkerStatus === 'error';
+      setUpdateProgress(100);
+      setUpdateStepLabel(hasWarnings ? 'Verificación finalizada con avisos' : 'Verificación completada');
       setUpdateCheckedMsg(
-        `v${versionLabel} verificada (${nowTime}) · ${syncedChannelsCount} canales M3U y ${syncedMoviesCount} títulos TMDB sincronizados.`
+        `v${versionLabel} · ${hasWarnings ? 'Resultado parcial' : 'Todo correcto'} (${nowTime}) · ${details.join(' · ')}.`
       );
     } catch {
-      setUpdateCheckedMsg('No se pudo completar la sincronización con el servidor.');
+      setUpdateStepLabel('No se pudo completar la verificación');
+      setUpdateCheckedMsg(
+        'No se pudo consultar la versión del servidor. Revisá la conexión y volvé a intentar.'
+      );
     } finally {
       setIsUpdatingApp(false);
     }
