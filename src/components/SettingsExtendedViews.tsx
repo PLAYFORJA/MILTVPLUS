@@ -2,11 +2,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Bell,
-  Check,
   HardDrive,
   Laptop,
   Loader2,
-  Monitor,
   MonitorSmartphone,
   PlayCircle,
   RefreshCw,
