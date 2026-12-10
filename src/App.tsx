@@ -96,6 +96,7 @@ export function App() {
     const authEpoch = authEpochRef.current;
     const loaded = await loadPersistedState(DEFAULT_PERSISTED_STATE);
     if (authEpochRef.current !== authEpoch) return;
+    stateRef.current = loaded;
     setState(loaded);
     setCloudReady(true);
     setHydrated(true);
@@ -124,6 +125,7 @@ export function App() {
         console.error('[MILTVPLUS] No se pudo leer la configuración local:', error);
       }
       if (cancelled) return;
+      stateRef.current = localState;
       setState(localState);
       setHydrated(true);
       setStartupProgress(42);
@@ -147,9 +149,10 @@ export function App() {
       if (supabase) {
         const localSnapshot = JSON.stringify(localState);
         const startupAuthEpoch = authEpochRef.current;
-        void loadPersistedState(DEFAULT_PERSISTED_STATE).then((cloudState) => {
+        void loadPersistedState(DEFAULT_PERSISTED_STATE, { strictCloud: true }).then((cloudState) => {
           if (cancelled || authEpochRef.current !== startupAuthEpoch) return;
           if (JSON.stringify(stateRef.current) === localSnapshot) {
+            stateRef.current = cloudState;
             setState(cloudState);
             setCloudReady(true);
             if (cloudState.account.signedIn) {
