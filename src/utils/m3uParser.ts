@@ -1,4 +1,5 @@
 import { Channel } from '../types/tv';
+import { getCountryName } from '../data/countries';
 
 export function isValidStreamUrl(rawUrl: string): boolean {
   try {
@@ -65,7 +66,7 @@ export function parseM3uPlaylist(
       pendingMeta = {
         name: name || `Canal ${index}`,
         group,
-        country: countryMatch?.[1]?.trim() || fallbackCountry,
+        country: getCountryName(countryMatch?.[1]?.trim(), fallbackCountry),
         logoUrl: safeLogo,
         isAdult,
         requiresExternalHeaders: /(?:http-user-agent|http-referrer)=/i.test(line),

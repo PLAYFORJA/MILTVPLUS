@@ -1,5 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Layout } from './components/Layout';
+import { StartupScreen } from './components/StartupScreen';
+import { WelcomeGuide } from './components/WelcomeGuide';
+import { detectDeviceProfile, type DeviceProfile } from './utils/deviceProfile';
 
 const CineView = lazy(() => import('./components/CineView').then((module) => ({ default: module.CineView })));
 const FavoritesView = lazy(() => import('./components/FavoritesView').then((module) => ({ default: module.FavoritesView })));
@@ -75,6 +78,11 @@ export function App() {
   const [showImportModal, setShowImportModal] = useState(false);
   const [theaterFavoriteChannel, setTheaterFavoriteChannel] = useState<Channel | null>(null);
   const authEpochRef = useRef(0);
+  const [deviceProfile, setDeviceProfile] = useState<DeviceProfile | null>(null);
+  const [startupProgress, setStartupProgress] = useState(0);
+  const [startupStatus, setStartupStatus] = useState('Iniciando motor de arranque…');
+  const [startupComplete, setStartupComplete] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
 
   const handleVerifyParentalPin = useCallback(
     (pin: string) => verifyParentalPinSupabase(pin),
@@ -95,7 +103,55 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    hydrateFromStorageAndCloud();
+    let cancelled = false;
+    const startApplication = async () => {
+      setStartupStatus('Detectando el dispositivo y sus capacidades…');
+      const detected = detectDeviceProfile();
+      if (cancelled) return;
+      setDeviceProfile(detected);
+      document.documentElement.dataset.performanceMode = detected.performanceMode;
+      setStartupProgress(18);
+
+      setStartupStatus('Cargando tus preferencias y preparando la sesión…');
+      let usedLocalFallback = false;
+      try {
+        const loaded = await loadPersistedState(DEFAULT_PERSISTED_STATE);
+        if (cancelled) return;
+        setState(loaded);
+        if (loaded.account.signedIn) {
+          void loadAndRegisterCurrentDeviceSupabase().catch((error) => {
+            console.error('[MILTVPLUS] No se pudo registrar este dispositivo:', error);
+          });
+        }
+      } catch (error) {
+        usedLocalFallback = true;
+        console.error('[MILTVPLUS] Inicio con configuración local por un error de carga:', error);
+        if (cancelled) return;
+        setState(DEFAULT_PERSISTED_STATE);
+      }
+      if (cancelled) return;
+      setHydrated(true);
+      setStartupProgress(78);
+      setStartupStatus('Preparando navegación y experiencia visual…');
+      await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+      if (cancelled) return;
+      setStartupProgress(100);
+      setStartupStatus(usedLocalFallback ? 'Lista en modo local; sincronización no disponible' : 'MILTVPLUS está lista');
+      // Keep the completed 100% state visible long enough to be perceived; all startup tasks are already finished.
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 450));
+      if (cancelled) return;
+      setStartupComplete(true);
+      try {
+        if (window.localStorage.getItem('miltvplus_guide_seen_v1') !== '1') setShowGuide(true);
+      } catch {
+        setShowGuide(true);
+      }
+    };
+    void startApplication();
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
     if (!supabase) return;
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
@@ -257,6 +313,10 @@ export function App() {
           ? 'Zona Privada (+18)'
           : undefined;
 
+  if (!startupComplete || !deviceProfile) {
+    return <StartupScreen progress={startupProgress} status={startupStatus} deviceLabel={deviceProfile?.label ?? 'Analizando…'} />;
+  }
+
   return (
     <Suspense
       fallback={
@@ -270,6 +330,8 @@ export function App() {
       <>
       <Layout
         activeTab={activeTab}
+        deviceProfile={deviceProfile}
+        onOpenGuide={() => setShowGuide(true)}
         onSelectTab={(tab) => {
           setActiveTab(tab);
           if (tab === 'tv') {
@@ -531,6 +593,23 @@ export function App() {
             }
           }}
           onClose={() => setShowImportModal(false)}
+        />
+      )}
+      {showGuide && deviceProfile && (
+        <WelcomeGuide
+          deviceProfile={deviceProfile}
+          onClose={() => {
+            setShowGuide(false);
+            try { window.localStorage.setItem('miltvplus_guide_seen_v1', '1'); } catch { /* Storage can be disabled. */ }
+          }}
+          onNavigate={(tab) => {
+            setActiveTab(tab);
+            if (tab === 'tv') setTvInitialGroup(null);
+            if (tab === 'cine') setCineInitialCategory('Todo');
+            if (tab === 'config') setSettingsSubView('menu');
+            setShowGuide(false);
+            try { window.localStorage.setItem('miltvplus_guide_seen_v1', '1'); } catch { /* Storage can be disabled. */ }
+          }}
         />
       )}
       </>

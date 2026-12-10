@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { User } from 'lucide-react';
+import { CircleHelp, User } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface TopUtilityBarProps {
   username: string;
   pageTitle?: string;
   onOpenAccount: () => void;
+  onOpenGuide: () => void;
 }
 
 function formatDateSpanish(date: Date): { time: string; dateStr: string } {
@@ -38,6 +39,7 @@ export const TopUtilityBar: React.FC<TopUtilityBarProps> = ({
   username,
   pageTitle,
   onOpenAccount,
+  onOpenGuide,
 }) => {
   const [now, setNow] = useState(() => new Date());
 
@@ -63,6 +65,7 @@ export const TopUtilityBar: React.FC<TopUtilityBarProps> = ({
       )}
 
       <div className="ml-auto flex items-center gap-4">
+        <button type="button" onClick={onOpenGuide} title="Abrir guía de MILTVPLUS" aria-label="Abrir guía de MILTVPLUS" className="tv-focus flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-neon)] bg-[#06183b] text-[var(--accent-cyan)] hover:bg-white/10"><CircleHelp className="h-4 w-4" /></button>
         <PWAInstallButton />
 
         <div className="text-right leading-tight">

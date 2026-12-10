@@ -171,3 +171,19 @@ textarea:focus-visible {
   background: rgba(0, 163, 255, 0.35);
   border-radius: 999px;
 }
+
+
+/* Low-power profile: preserve MILTVPLUS neon identity while reducing GPU-heavy blur. */
+[data-performance-mode="lite"] .miltv-panel,
+[data-performance-mode="lite"] .miltv-card {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+[data-performance-mode="lite"] .miltv-panel {
+  box-shadow: 0 0 10px rgba(0, 163, 255, 0.12);
+}
+
+[data-performance-mode="lite"] .miltv-card {
+  box-shadow: 0 0 8px rgba(0, 163, 255, 0.08);
+}

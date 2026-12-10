@@ -1,4 +1,5 @@
 import { Channel, CineItem, PlaylistSource } from '../types/tv';
+import { COUNTRIES } from './countries';
 
 // Fuentes públicas configuradas. La disponibilidad, CORS y geobloqueos pueden variar.
 export const FEATURED_PUBLIC_CHANNELS: Channel[] = [
@@ -54,27 +55,12 @@ export const GLOBAL_PLAYLISTS: PlaylistSource[] = [
   { id: 'world-language', label: 'Agrupadas por idioma', url: 'https://iptv-org.github.io/iptv/index.language.m3u', scope: 'global' },
 ];
 
-export const COUNTRY_PLAYLISTS: PlaylistSource[] = [
-  { id: 'es', label: 'España', url: 'https://iptv-org.github.io/iptv/countries/es.m3u', scope: 'country' },
-  { id: 'mx', label: 'México', url: 'https://iptv-org.github.io/iptv/countries/mx.m3u', scope: 'country' },
-  { id: 'us', label: 'Estados Unidos', url: 'https://iptv-org.github.io/iptv/countries/us.m3u', scope: 'country' },
-  { id: 'uk', label: 'Reino Unido', url: 'https://iptv-org.github.io/iptv/countries/uk.m3u', scope: 'country' },
-  { id: 'br', label: 'Brasil', url: 'https://iptv-org.github.io/iptv/countries/br.m3u', scope: 'country' },
-  { id: 'fr', label: 'Francia', url: 'https://iptv-org.github.io/iptv/countries/fr.m3u', scope: 'country' },
-  { id: 'de', label: 'Alemania', url: 'https://iptv-org.github.io/iptv/countries/de.m3u', scope: 'country' },
-  { id: 'it', label: 'Italia', url: 'https://iptv-org.github.io/iptv/countries/it.m3u', scope: 'country' },
-  { id: 'pt', label: 'Portugal', url: 'https://iptv-org.github.io/iptv/countries/pt.m3u', scope: 'country' },
-  { id: 'ca', label: 'Canadá', url: 'https://iptv-org.github.io/iptv/countries/ca.m3u', scope: 'country' },
-  { id: 'au', label: 'Australia', url: 'https://iptv-org.github.io/iptv/countries/au.m3u', scope: 'country' },
-  { id: 'nz', label: 'Nueva Zelanda', url: 'https://iptv-org.github.io/iptv/countries/nz.m3u', scope: 'country' },
-  { id: 'ie', label: 'Irlanda', url: 'https://iptv-org.github.io/iptv/countries/ie.m3u', scope: 'country' },
-  { id: 'nl', label: 'Países Bajos', url: 'https://iptv-org.github.io/iptv/countries/nl.m3u', scope: 'country' },
-  { id: 'za', label: 'Sudáfrica', url: 'https://iptv-org.github.io/iptv/countries/za.m3u', scope: 'country' },
-  { id: 'in', label: 'India', url: 'https://iptv-org.github.io/iptv/countries/in.m3u', scope: 'country' },
-  { id: 'jp', label: 'Japón', url: 'https://iptv-org.github.io/iptv/countries/jp.m3u', scope: 'country' },
-  { id: 'kr', label: 'Corea del Sur', url: 'https://iptv-org.github.io/iptv/countries/kr.m3u', scope: 'country' },
-  { id: 'ph', label: 'Filipinas', url: 'https://iptv-org.github.io/iptv/countries/ph.m3u', scope: 'country' },
-];
+export const COUNTRY_PLAYLISTS: PlaylistSource[] = COUNTRIES.map((country) => ({
+  id: country.code,
+  label: country.name,
+  url: `https://iptv-org.github.io/iptv/countries/${country.code}.m3u`,
+  scope: 'country',
+}));
 
 export const CATEGORY_PLAYLISTS: PlaylistSource[] = [
   { id: 'news', label: 'Noticias', url: 'https://iptv-org.github.io/iptv/categories/news.m3u', scope: 'category' },

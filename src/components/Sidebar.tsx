@@ -67,6 +67,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
                   }}
                   type="button"
                   aria-current={isActive ? 'page' : undefined}
+                  data-guide={`nav-${item.id}`}
                   onClick={() => onSelectTab(item.id)}
                   onKeyDown={(e) => handleKeyDown(index, e)}
                   className={`tv-focus flex w-full items-center gap-3.5 rounded-xl px-4 py-3 text-left text-sm font-semibold transition-all duration-150 whitespace-nowrap ${
@@ -101,6 +102,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
               key={item.id}
               type="button"
               aria-current={isActive ? 'page' : undefined}
+              data-guide={`nav-${item.id}`}
               onClick={() => onSelectTab(item.id)}
               className={`flex flex-col items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition ${
                 isActive ? 'miltv-active-btn text-white' : 'text-[var(--text-secondary)]'
