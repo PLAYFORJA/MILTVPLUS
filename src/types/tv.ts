@@ -102,7 +102,7 @@ export interface CineItem {
   categories: string[];
   duration: string;
   ageRating: string;
-  qualityBadge: '4K' | 'HD';
+  qualityBadge: '4K' | 'HD' | 'TMDB';
   techTags: string[];
   rating?: number;
   cast: string[];
