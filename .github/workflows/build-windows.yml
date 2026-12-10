@@ -211,11 +211,24 @@ jobs:
       - name: Validate Electron main process syntax
         run: node --check desktop/main.cjs
 
-      - name: Build unsigned installer and upload draft release
+      - name: Validate Windows signing secrets
+        env:
+          WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_BASE64)) { throw "Falta WINDOWS_CERTIFICATE_BASE64. No se publicaran instaladores sin firma comercial." }
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) { throw "Falta WINDOWS_CERTIFICATE_PASSWORD." }
+
+      - name: Build signed installer and upload draft release
         working-directory: desktop
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-builder --win nsis --x64 --publish always
+          CSC_LINK: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          npm pkg set build.win.forceCodeSigning=true
+          npx electron-builder --win nsis --x64 --publish always
 
       - name: Verify release package and update metadata
         shell: pwsh
@@ -233,14 +246,15 @@ jobs:
             throw "El manifiesto de actualizacion no contiene hash SHA-512 y tamano."
           }
           $updateConfigText = Get-Content $updateConfig -Raw
-          if ($updateConfigText -notmatch "provider:[ ]*github" -or $updateConfigText -notmatch "verifyUpdateCodeSignature:[ ]*false") {
-            throw "El paquete de lanzamiento no esta configurado para actualizarse desde GitHub sin firma Authenticode."
+          if ($updateConfigText -notmatch "provider:[ ]*github" -or $updateConfigText -match "verifyUpdateCodeSignature:[ ]*false") {
+            throw "El paquete no exige verificacion de firma Authenticode para actualizaciones."
           }
           $releaseSignature = Get-AuthenticodeSignature -FilePath $installer.FullName
-          if ($releaseSignature.Status -ne "NotSigned") {
-            throw "Se esperaba un instalador sin firma Authenticode comercial; estado: $($releaseSignature.Status)."
+          $applicationSignature = Get-AuthenticodeSignature -FilePath $application
+          if ($releaseSignature.Status -ne "Valid" -or $applicationSignature.Status -ne "Valid") {
+            throw "El instalador y el ejecutable deben tener firma Authenticode valida. Instalador: $($releaseSignature.Status); app: $($applicationSignature.Status)."
           }
-          Write-Host "Instalador sin firma comercial, app-update.yml y manifiesto SHA-512 verificados."
+          Write-Host "Firmas Authenticode validas, app-update.yml y manifiesto SHA-512 verificados."
 
       - name: Publish verified package
         shell: pwsh
