@@ -15,7 +15,7 @@ Desde la raíz del repositorio:
 ```bash
 npm ci
 npm run build
-npx esbuild server.ts --bundle --platform=node --format=esm --packages=bundle --external:vite --outfile=desktop/server.mjs
+npx esbuild server.ts --bundle --platform=node --format=esm --external:vite --outfile=desktop/server.mjs
 npm install --prefix desktop
 cd desktop
 npx electron-builder --win nsis --x64 --publish never
