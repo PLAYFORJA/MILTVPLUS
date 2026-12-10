@@ -22,7 +22,7 @@ cpSync(dist, tizenDir, { recursive: true });
 cpSync(dist, webosDir, { recursive: true });
 cpSync(path.join(root, 'tv', 'tizen', 'config.xml'), path.join(tizenDir, 'config.xml'));
 cpSync(path.join(root, 'tv', 'webos', 'appinfo.json'), path.join(webosDir, 'appinfo.json'));
-cpSync(path.join(root, 'public', 'icon.svg'), path.join(tizenDir, 'icon.svg'));
+cpSync(path.join(root, 'public', 'pwa-192x192.png'), path.join(tizenDir, 'icon.png'));
 cpSync(path.join(root, 'public', 'pwa-192x192.png'), path.join(webosDir, 'icon.png'));
 cpSync(path.join(root, 'public', 'pwa-512x512.png'), path.join(webosDir, 'largeicon.png'));
 cpSync(path.join(root, 'public', 'tv-remote.js'), path.join(tizenDir, 'tv-remote.js'));
