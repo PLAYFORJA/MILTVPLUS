@@ -206,8 +206,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         setProfileStatus(result.error);
         return;
       }
-      nextEmail = account.email;
-      setProfileStatus('Solicitamos el cambio de correo. Revisá la bandeja del correo nuevo y confirmá el enlace; la cuenta conservará el correo actual hasta completar esa confirmación.');
+      if (result.confirmationSent) {
+        nextEmail = account.email;
+        setProfileStatus('Solicitamos el cambio de correo. Revisá la bandeja del correo nuevo y confirmá el enlace; la cuenta conservará el correo actual hasta completar esa confirmación.');
+      } else {
+        nextEmail = requestedEmail;
+        setProfileStatus('El correo de la cuenta se actualizó correctamente.');
+      }
     }
     onUpdateAccount({
       ...account,
