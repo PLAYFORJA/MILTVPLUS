@@ -318,6 +318,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setUpdateStepLabel('Consultando versión del servidor (/api/app/version)...');
 
     let versionLabel = '2.4.0';
+    let versionStatus: 'ok' | 'error' = 'error';
     let m3uStatus: 'ok' | 'empty' | 'error' = 'error';
     let tmdbStatus: 'ok' | 'not_configured' | 'error' = 'error';
     let serviceWorkerStatus: 'updated' | 'not_available' | 'error' = 'not_available';
@@ -333,6 +334,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           releaseNotes: string[];
         };
         versionLabel = verData.version;
+        versionStatus = 'ok';
         setAppVersionInfo(verData);
       }
 
@@ -389,6 +391,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         minute: '2-digit',
       });
       const details = [
+        versionStatus === 'ok' ? 'versión del servidor verificada' : 'versión del servidor no verificada',
         m3uStatus === 'ok'
           ? `${detectedChannelsCount} canales IPTV válidos encontrados`
           : m3uStatus === 'empty'
@@ -406,7 +409,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             : 'PWA no disponible en este entorno',
       ];
       const hasWarnings =
-        m3uStatus !== 'ok' || tmdbStatus !== 'ok' || serviceWorkerStatus === 'error';
+        versionStatus !== 'ok' || m3uStatus !== 'ok' || tmdbStatus !== 'ok' || serviceWorkerStatus !== 'updated';
       setUpdateProgress(100);
       setUpdateStepLabel(hasWarnings ? 'Verificación finalizada con avisos' : 'Verificación completada');
       setUpdateCheckedMsg(
