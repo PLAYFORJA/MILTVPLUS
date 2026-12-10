@@ -120,7 +120,14 @@ function mapTmdbItem(row: TmdbRawResult, index: number, forcedKind?: 'Película'
 
   const categories = ['Todo', ...genreNames];
   if (isSeries) categories.push('Series');
-  if (Number(year) >= 2025) categories.push('Estrenos');
+  if (rawDate) {
+    const releaseDate = new Date(`${rawDate}T00:00:00Z`);
+    if (!Number.isNaN(releaseDate.getTime())) {
+      const daysFromRelease = (Date.now() - releaseDate.getTime()) / 86400000;
+      if (daysFromRelease < 0) categories.push('Próximamente');
+      else if (daysFromRelease <= 60) categories.push('Estrenos');
+    }
+  }
 
   return {
     id: `tmdb-${mediaType}-${row.id}`,
