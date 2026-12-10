@@ -72,17 +72,6 @@ export const FREE_TEST_CHANNELS: Channel[] = [
     streamUrl: 'https://rtvelivestream.rtve.es/rtvesec/clan/clan_main.m3u8',
     description: 'Infantil - Animación en Vivo',
   },
-  {
-    id: 'featured-adult-nocturno',
-    name: 'Nocturno Cinema (+18)',
-    logoText: '+18',
-    logoBg: 'linear-gradient(135deg, #3b0724 0%, #180310 100%)',
-    group: '+18',
-    country: 'Privado',
-    streamUrl: '',
-    isAdult: true,
-    description: 'Sin fuente configurada. Importá una lista privada .m3u o .m3u8.',
-  },
 ];
 
 export const CINE_CATALOG: CineItem[] = [
