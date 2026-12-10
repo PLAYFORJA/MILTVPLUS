@@ -54,7 +54,7 @@ const DEFAULT_PERSISTED_STATE: PersistedAppState = {
     country: 'Argentina',
     timezone: 'America/Argentina/Buenos_Aires',
   },
-  favorites: [FREE_TEST_CHANNELS[0], FREE_TEST_CHANNELS[4]].filter(Boolean),
+  favorites: [],
   history: [],
   customChannels: [],
 };
