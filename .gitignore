@@ -136,3 +136,8 @@ app.*.symbols
 /public/workbox-*.js
 /public/assets/index-*.js
 /public/assets/index-*.css
+
+# Windows desktop packaging output
+/desktop/node_modules/
+/desktop/release/
+/desktop/server.mjs
