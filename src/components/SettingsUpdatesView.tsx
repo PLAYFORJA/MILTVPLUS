@@ -37,6 +37,7 @@ export const SettingsUpdatesView: React.FC = () => {
   const [waitingAvailable, setWaitingAvailable] = useState(false);
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
   const waitingWorkerRef = useRef<ServiceWorker | null>(null);
+  const observedRegistrationRef = useRef<ServiceWorkerRegistration | null>(null);
 
   const detectWaitingWorker = useCallback((registration: ServiceWorkerRegistration) => {
     if (registration.waiting && navigator.serviceWorker.controller) {
@@ -68,6 +69,13 @@ export const SettingsUpdatesView: React.FC = () => {
         return;
       }
       registrationRef.current = registration;
+      if (observedRegistrationRef.current !== registration) {
+        registration.addEventListener('updatefound', () => {
+          const installingWorker = registration.installing;
+          installingWorker?.addEventListener('statechange', () => detectWaitingWorker(registration));
+        });
+        observedRegistrationRef.current = registration;
+      }
       await registration.update();
       detectWaitingWorker(registration);
 
