@@ -937,9 +937,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           >
                             <span>{item.channelName}</span>
                             <span className="font-mono text-[11px] text-slate-400">
-                              {new Date(item.watchedAt).toLocaleTimeString('es-ES', {
+                              {new Date(item.watchedAt).toLocaleTimeString('es-AR', {
                                 hour: '2-digit',
                                 minute: '2-digit',
+                                timeZone: controls.timezone,
                               })}
                             </span>
                           </li>
@@ -1558,7 +1559,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {
         title: "Idioma, país y zona horaria",
         icon: <Globe className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "La sección regional guarda el idioma preferido, el país principal y la zona horaria elegida. El país y la zona horaria pueden orientar la presentación de datos regionales y horarios cuando una función los utiliza.\n\nEn esta versión, la interfaz completa todavía se presenta en español; cambiar el campo de idioma no significa que todas las pantallas, mensajes y catálogos estén traducidos. Esa preferencia no debe anunciarse como una traducción integral hasta que exista una localización verificada.",
+        body: "La sección regional guarda el idioma preferido, el país principal y la zona horaria elegida. La zona horaria seleccionada se utiliza al mostrar las horas del historial. El país principal queda guardado como preferencia; todavía no cambia automáticamente la lista de canales ni la región de todas las pantallas.\n\nEn esta versión, la interfaz completa todavía se presenta en español; cambiar el campo de idioma no significa que todas las pantallas, mensajes y catálogos estén traducidos. Esa preferencia no debe anunciarse como una traducción integral hasta que exista una localización verificada.",
       },
       {
         title: "Notificaciones",
