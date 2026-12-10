@@ -15,12 +15,19 @@ interface CineViewProps {
 
 const CINE_FILTERS = [
   'Todo',
+  'Más populares',
+  'Mejor valoradas',
+  'En cartelera',
+  'Próximamente',
+  'Estrenos',
+  'Series',
+  'Series mejor valoradas',
+  'Series en emisión',
+  'Series estrenadas hoy',
   'Acción',
   'Ciencia Ficción',
   'Comedia',
   'Terror',
-  'Series',
-  'Estrenos',
   'Documentales',
 ] as const;
 
@@ -37,6 +44,8 @@ export const CineView: React.FC<CineViewProps> = ({
   const [tmdbConfigured, setTmdbConfigured] = useState(true);
   const [tmdbError, setTmdbError] = useState<string | null>(null);
   const [isLoadingTmdb, setIsLoadingTmdb] = useState(true);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [bannerIndex, setBannerIndex] = useState(0);
@@ -56,11 +65,14 @@ export const CineView: React.FC<CineViewProps> = ({
       setIsLoadingTmdb(true);
       setTmdbError(null);
       try {
-        const data = await fetchTmdbCatalog(activeFilter, searchQuery, controller.signal);
+        const data = await fetchTmdbCatalog(activeFilter, searchQuery, page, controller.signal);
         if (!controller.signal.aborted) {
           setTmdbConfigured(data.configured);
-          setTmdbItems(data.items);
-          setBannerIndex(0);
+          setTmdbItems((previous) => page === 1
+            ? data.items
+            : [...previous, ...data.items.filter((item) => !previous.some((existing) => existing.id === item.id))]);
+          setHasMore(data.hasMore);
+          if (page === 1) setBannerIndex(0);
           if (!data.configured) {
             setTmdbError('TMDB_API_READ_TOKEN no está configurado en el servidor.');
           } else if (data.error) {
@@ -69,7 +81,8 @@ export const CineView: React.FC<CineViewProps> = ({
         }
       } catch {
         if (!controller.signal.aborted) {
-          setTmdbItems([]);
+          if (page === 1) setTmdbItems([]);
+          setHasMore(false);
           setTmdbError('No se pudo conectar con The Movie Database (TMDB).');
         }
       } finally {
@@ -83,7 +96,7 @@ export const CineView: React.FC<CineViewProps> = ({
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [activeFilter, searchQuery, reloadNonce]);
+  }, [activeFilter, searchQuery, page, reloadNonce]);
 
   const featuredSlides = useMemo(() => {
     const featured = tmdbItems.filter((c) => c.isFeatured);
@@ -299,6 +312,7 @@ export const CineView: React.FC<CineViewProps> = ({
                 onClick={() => {
                   setActiveFilter(filter);
                   setSearchQuery('');
+                  setPage(1);
                 }}
                 className={`tv-focus rounded-full px-5 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition ${
                   active
@@ -332,7 +346,7 @@ export const CineView: React.FC<CineViewProps> = ({
           <input
             type="search"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
             placeholder="Buscar películas o series reales en TMDB..."
             autoFocus
             className="flex-1 bg-transparent text-sm text-white placeholder:text-slate-400 focus:outline-none"
@@ -443,6 +457,21 @@ export const CineView: React.FC<CineViewProps> = ({
             );
           })}
         </div>
+      )}
+
+      {hasMore && !isLoadingTmdb && !searchQuery.trim() && (
+        <div className="flex justify-center pt-2">
+          <button
+            type="button"
+            onClick={() => setPage((current) => current + 1)}
+            className="tv-focus rounded-xl border border-[var(--border-neon)] bg-[#071534]/85 px-6 py-3 text-sm font-bold text-white transition hover:border-[var(--accent-cyan)] hover:shadow-[var(--glow-active)]"
+          >
+            Cargar más títulos
+          </button>
+        </div>
+      )}
+      {isLoadingTmdb && page > 1 && (
+        <p className="text-center text-xs text-[var(--text-secondary)]">Cargando más títulos del catálogo…</p>
       )}
 
       {/* Required TMDB Attribution Footer */}
