@@ -13,7 +13,7 @@ const ZonaPrivadaView = lazy(() => import('./components/ZonaPrivadaView').then((
 import { CINE_CATALOG, FEATURED_PUBLIC_CHANNELS } from './data/playlists';
 import {
   clearHistorySupabase,
-  clearLocalAppCache,
+  resetLocalPersistedState,
   deleteCustomChannelSupabase,
   loadAndRegisterCurrentDeviceSupabase,
   loadPersistedState,
@@ -283,6 +283,7 @@ export function App() {
           }
         }}
         username={state.account.username}
+        remoteNavigationHints={state.controls.remoteNavigationHints}
         pageTitle={pageTitle}
         onOpenAccount={() => {
           setActiveTab('config');
@@ -467,8 +468,8 @@ export function App() {
               clearHistorySupabase();
               setState((prev) => ({ ...prev, history: [] }));
             }}
-            onClearAllCache={async () => {
-              clearLocalAppCache();
+            onResetLocalData={async () => {
+              resetLocalPersistedState();
               await hydrateFromStorageAndCloud();
             }}
             onSyncChannels={handleAddCustomChannels}

@@ -90,6 +90,7 @@ interface LayoutProps {
   username: string;
   pageTitle?: string;
   onOpenAccount: () => void;
+  remoteNavigationHints: boolean;
   children: React.ReactNode;
 }
 
@@ -99,6 +100,7 @@ export const Layout: React.FC<LayoutProps> = ({
   username,
   pageTitle,
   onOpenAccount,
+  remoteNavigationHints,
   children,
 }) => {
   React.useEffect(() => {
@@ -122,6 +124,16 @@ export const Layout: React.FC<LayoutProps> = ({
           pageTitle={pageTitle}
           onOpenAccount={onOpenAccount}
         />
+
+        {remoteNavigationHints && (
+          <div
+            role="status"
+            className="mx-4 mt-2 rounded-xl border border-[var(--border-neon)]/60 bg-[#071534]/90 px-4 py-2 text-[10px] leading-relaxed text-[var(--text-secondary)] sm:mx-7"
+          >
+            <span className="font-bold text-[var(--accent-cyan)]">CONTROL REMOTO:</span>
+            {' '}Flechas para mover el foco · Enter para seleccionar · En TV en Vivo, CH+ / CH− o Page Up / Page Down para cambiar de canal.
+          </div>
+        )}
 
         <main
           data-main-viewport

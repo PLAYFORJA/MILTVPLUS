@@ -90,7 +90,7 @@ export interface PersistedAppState {
 const LOCAL_STORAGE_KEY = 'miltvplus_app_state_v3';
 
 /** Removes only MILTVPLUS's cached app snapshot; keeps the Supabase Auth session intact. */
-export function clearLocalAppCache(): void {
+export function resetLocalPersistedState(): void {
   try {
     window.localStorage.removeItem(LOCAL_STORAGE_KEY);
   } catch {

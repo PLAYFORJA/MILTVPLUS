@@ -9,6 +9,17 @@ export function isValidStreamUrl(rawUrl: string): boolean {
   }
 }
 
+function isBrowserPlayableStreamUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    // A secure MILTVPLUS page cannot load HTTP media because browsers block mixed content.
+    if (parsed.protocol !== 'https:') return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function parseM3uPlaylist(
   content: string,
   fallbackGroup = 'En Vivo',
@@ -23,6 +34,7 @@ export function parseM3uPlaylist(
     country: string;
     logoUrl?: string;
     isAdult: boolean;
+    requiresExternalHeaders: boolean;
   } | null = null;
 
   let index = 1;
@@ -56,9 +68,19 @@ export function parseM3uPlaylist(
         country: countryMatch?.[1]?.trim() || fallbackCountry,
         logoUrl: safeLogo,
         isAdult,
+        requiresExternalHeaders: /(?:http-user-agent|http-referrer)=/i.test(line),
       };
-    } else if (!line.startsWith('#') && isValidStreamUrl(line)) {
+    } else if (line.startsWith('#EXTVLCOPT:')) {
+      if (pendingMeta && /(?:http-user-agent|http-referrer)=/i.test(line)) {
+        pendingMeta.requiresExternalHeaders = true;
+      }
+    } else if (!line.startsWith('#') && isBrowserPlayableStreamUrl(line)) {
       const streamUrl = line.trim();
+      if (pendingMeta?.requiresExternalHeaders) {
+        // Browsers cannot set VLC-specific User-Agent or Referer headers on HLS requests.
+        pendingMeta = null;
+        continue;
+      }
       const parsedUrl = new URL(streamUrl);
       parsedUrl.hash = '';
       const dedupeKey = parsedUrl.toString();
