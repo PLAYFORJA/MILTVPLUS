@@ -77,7 +77,15 @@ export async function signUpWithSupabase(
 
 export async function signOutSupabase(): Promise<void> {
   if (!supabase) return;
-  await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut();
+  if (error) throw error;
+  // Do not leave the previous account's cached profile, favorites or settings
+  // available on this device after a successful sign-out.
+  try {
+    window.localStorage.removeItem(LOCAL_STORAGE_KEY);
+  } catch {
+    // Storage may be unavailable; the Supabase session is still signed out.
+  }
 }
 
 export async function updatePasswordSupabase(
