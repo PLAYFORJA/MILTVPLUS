@@ -1,0 +1,193 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Loader2, ShieldCheck, Trash2 } from 'lucide-react';
+import { supabase } from '../lib/supabase';
+
+interface TotpFactor {
+  id: string;
+  friendly_name?: string;
+  status: 'verified' | 'unverified';
+}
+
+interface Enrollment {
+  id: string;
+  qrCode: string;
+  secret: string;
+}
+
+export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean }> = ({ isSignedIn }) => {
+  const [factors, setFactors] = useState<TotpFactor[]>([]);
+  const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
+  const [code, setCode] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [assurance, setAssurance] = useState<'aal1' | 'aal2' | 'unknown'>('unknown');
+
+  const refresh = useCallback(async () => {
+    if (!supabase || !isSignedIn) return;
+    const [{ data: factorData, error: factorError }, { data: levelData, error: levelError }] = await Promise.all([
+      supabase.auth.mfa.listFactors(),
+      supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+    ]);
+    if (factorError) throw factorError;
+    if (levelError) throw levelError;
+    setFactors((factorData.totp || []).map((factor) => ({
+      id: factor.id,
+      friendly_name: factor.friendly_name || undefined,
+      status: factor.status as 'verified' | 'unverified',
+    })));
+    setAssurance(levelData.currentLevel === 'aal2' ? 'aal2' : 'aal1');
+  }, [isSignedIn]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!isSignedIn) {
+      setFactors([]);
+      setAssurance('unknown');
+      return;
+    }
+    setLoading(true);
+    void refresh()
+      .catch(() => { if (!cancelled) setError('No se pudo consultar el estado MFA. Verificá la configuración de Auth en Supabase.'); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [isSignedIn, refresh]);
+
+  const handleEnroll = async () => {
+    if (!supabase) return;
+    setLoading(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const { data, error: enrollError } = await supabase.auth.mfa.enroll({
+        factorType: 'totp',
+        friendlyName: 'MILTVPLUS · Aplicación autenticadora',
+      });
+      if (enrollError) throw enrollError;
+      setEnrollment({
+        id: data.id,
+        qrCode: data.totp.qr_code,
+        secret: data.totp.secret,
+      });
+      setCode('');
+      setMessage('Escaneá el QR con Google Authenticator, Microsoft Authenticator, 1Password o una app TOTP compatible.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo iniciar el alta de MFA.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyEnrollment = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!supabase || !enrollment || !/^\\d{6}$/.test(code)) {
+      setError('Ingresá el código de seis dígitos de tu aplicación autenticadora.');
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: enrollment.id });
+      if (challengeError) throw challengeError;
+      const { error: verifyError } = await supabase.auth.mfa.verify({
+        factorId: enrollment.id,
+        challengeId: challenge.id,
+        code,
+      });
+      if (verifyError) throw verifyError;
+      setEnrollment(null);
+      setCode('');
+      setMessage('MFA activado y verificado. Tu sesión alcanzó el nivel de seguridad AAL2.');
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo verificar el código. Revisá la hora del teléfono e intentá de nuevo.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRemove = async (factorId: string) => {
+    if (!supabase) return;
+    setLoading(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const { error: removeError } = await supabase.auth.mfa.unenroll({ factorId });
+      if (removeError) throw removeError;
+      setMessage('El segundo factor se quitó de esta cuenta.');
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo quitar el segundo factor. Es posible que debas verificar MFA primero.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!isSignedIn) {
+    return (
+      <div className="miltv-card rounded-2xl p-5">
+        <div className="flex items-center gap-3">
+          <ShieldCheck className="h-6 w-6 text-[var(--accent-cyan)]" />
+          <div>
+            <div className="text-sm font-bold text-[var(--text-primary)]">Autenticación de dos factores (TOTP)</div>
+            <p className="text-xs text-[var(--text-secondary)]">Iniciá sesión para activar un segundo factor real en tu cuenta.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <section className="miltv-card space-y-4 rounded-2xl p-5" aria-live="polite">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <ShieldCheck className="h-6 w-6 text-[var(--accent-cyan)]" />
+          <div>
+            <h3 className="text-sm font-bold text-[var(--text-primary)]">Verificación en dos pasos (MFA)</h3>
+            <p className="text-xs text-[var(--text-secondary)]">Códigos temporales de una app autenticadora (TOTP).</p>
+          </div>
+        </div>
+        <span className={`rounded-full border px-3 py-1 text-[10px] font-bold ${factors.some((factor) => factor.status === 'verified') ? 'border-emerald-400/40 text-emerald-200' : 'border-amber-400/40 text-amber-200'}`}>
+          {loading ? 'Comprobando…' : factors.some((factor) => factor.status === 'verified') ? `Activo · ${assurance.toUpperCase()}` : 'No activado'}
+        </span>
+      </div>
+
+      {factors.filter((factor) => factor.status === 'verified').map((factor) => (
+        <div key={factor.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] p-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-[var(--text-primary)]">{factor.friendly_name || 'Aplicación autenticadora'}</p>
+            <p className="text-[11px] text-[var(--text-secondary)]">Segundo factor verificado en Supabase Auth.</p>
+          </div>
+          <button type="button" disabled={loading || assurance !== 'aal2'} onClick={() => void handleRemove(factor.id)} className="tv-focus inline-flex items-center gap-2 rounded-lg border border-rose-400/40 px-3 py-2 text-xs font-semibold text-rose-200 disabled:opacity-50">
+            <Trash2 className="h-3.5 w-3.5" /> Quitar factor
+          </button>
+        </div>
+      ))}
+
+      {enrollment ? (
+        <form onSubmit={handleVerifyEnrollment} className="space-y-3 rounded-xl border border-[var(--border-subtle)] p-4">
+          <p className="text-xs text-[var(--text-secondary)]">1. Escaneá este QR desde tu app autenticadora. 2. Ingresá el código actual para confirmar el alta.</p>
+          {enrollment.qrCode.startsWith('data:image/') && <img src={enrollment.qrCode} alt="Código QR para configurar MFA" className="mx-auto h-48 w-48 rounded-lg bg-white p-2" />}
+          <div className="break-all rounded-lg bg-black/20 p-3 text-[11px] text-[var(--text-secondary)]">
+            <span className="font-semibold text-[var(--text-primary)]">Clave manual:</span> {enrollment.secret}
+          </div>
+          <input value={code} onChange={(event) => setCode(event.target.value.replace(/\\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="Código de 6 dígitos" className="w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-center font-mono text-lg tracking-[0.3em] text-white" />
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={loading || code.length !== 6} className="rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{loading ? 'Verificando…' : 'Verificar y activar MFA'}</button>
+            <button type="button" onClick={() => { setEnrollment(null); setCode(''); }} className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs text-[var(--text-secondary)]">Cancelar alta</button>
+          </div>
+        </form>
+      ) : factors.every((factor) => factor.status !== 'verified') ? (
+        <button type="button" disabled={loading} onClick={() => void handleEnroll()} className="tv-focus rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+          {loading ? <><Loader2 className="mr-2 inline h-3.5 w-3.5 animate-spin" /> Preparando…</> : 'Configurar app autenticadora'}
+        </button>
+      ) : (
+        <p className="text-xs text-[var(--text-secondary)]">El segundo factor está registrado. En este momento la sesión informa {assurance.toUpperCase()}.</p>
+      )}
+
+      {message && <p className="rounded-lg border border-emerald-400/30 bg-emerald-400/5 p-3 text-xs text-emerald-200">{message}</p>}
+      {error && <p role="alert" className="rounded-lg border border-rose-400/30 bg-rose-400/5 p-3 text-xs text-rose-200">{error}</p>}
+      <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">Guardá la app autenticadora en un dispositivo seguro. La app no almacena el secreto TOTP en el perfil ni marca MFA como activo hasta que Supabase verifica el primer código.</p>
+    </section>
+  );
+};
