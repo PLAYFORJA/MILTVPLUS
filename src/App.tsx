@@ -238,6 +238,27 @@ export function App() {
         {activeTab === 'inicio' && (
           <HomeView
             favoritesCount={state.favorites.length}
+            featuredChannels={allBaseChannels.filter((channel) => !channel.isAdult)}
+            onPlayFeaturedChannel={(channel) => {
+              handlePlayChannel(channel);
+              setActiveTab('tv');
+            }}
+            onOpenCine={() => {
+              setCineInitialCategory('Todo');
+              setActiveTab('cine');
+            }}
+            onOpenSports={() => {
+              setTvInitialGroup('Deportes');
+              setActiveTab('tv');
+            }}
+            onOpenKids={() => {
+              setTvInitialGroup('Infantil');
+              setActiveTab('tv');
+            }}
+            onOpenMusic={() => {
+              setTvInitialGroup('Música');
+              setActiveTab('tv');
+            }}
             parentalPin={state.privacy.parentalPin}
             parentalLockEnabled={state.privacy.parentalLockEnabled}
             isAdultUnlocked={isAdultUnlocked}
@@ -324,6 +345,27 @@ export function App() {
           ) : (
             <HomeView
               favoritesCount={state.favorites.length}
+              featuredChannels={allBaseChannels.filter((channel) => !channel.isAdult)}
+              onPlayFeaturedChannel={(channel) => {
+                handlePlayChannel(channel);
+                setActiveTab('tv');
+              }}
+              onOpenCine={() => {
+                setCineInitialCategory('Todo');
+                setActiveTab('cine');
+              }}
+              onOpenSports={() => {
+                setTvInitialGroup('Deportes');
+                setActiveTab('tv');
+              }}
+              onOpenKids={() => {
+                setTvInitialGroup('Infantil');
+                setActiveTab('tv');
+              }}
+              onOpenMusic={() => {
+                setTvInitialGroup('Música');
+                setActiveTab('tv');
+              }}
               parentalPin={state.privacy.parentalPin}
               parentalLockEnabled={state.privacy.parentalLockEnabled}
               isAdultUnlocked={isAdultUnlocked}
