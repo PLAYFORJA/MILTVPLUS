@@ -283,6 +283,7 @@ export function App() {
           }
         }}
         username={state.account.username}
+        remoteNavigationHints={state.controls.remoteNavigationHints}
         pageTitle={pageTitle}
         onOpenAccount={() => {
           setActiveTab('config');
