@@ -187,6 +187,10 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
 
   const handlePillClick = (pill: (typeof LIVE_PILL_FILTERS)[number]) => {
     if (pill.id === 'Cargar listas M3U') {
+      setActivePill('Todos');
+      setSelectedPlaylist(null);
+      setSelectedCountry(null);
+      setLoadedChannels([]);
       onOpenImportModal();
       return;
     }
@@ -206,11 +210,6 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       }
     }
   };
-
-  const availableCountries = useMemo(() => {
-    return Array.from(new Set(loadedChannels.map((channel) => channel.country).filter((country): country is string => Boolean(country))))
-      .sort((a, b) => getCountryLabel(a).localeCompare(getCountryLabel(b), 'es'));
-  }, [loadedChannels]);
 
   const activePool = useMemo(() => {
     if (selectedPlaylist?.scope === 'country') {

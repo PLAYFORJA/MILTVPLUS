@@ -56,8 +56,8 @@ export const ImportM3uModal: React.FC<ImportM3uModalProps> = ({ onImportChannels
   const handleImport = async (event: React.FormEvent) => {
     event.preventDefault();
     const cleaned = remoteUrl.trim();
-    if (!isValidStreamUrl(cleaned)) {
-      setError('Ingresá una URL válida que comience con https:// o http://.');
+    if (!isValidStreamUrl(cleaned) || new URL(cleaned).protocol !== 'https:') {
+      setError('Ingresá una URL HTTPS válida para evitar bloqueos de contenido mixto.');
       return;
     }
 
@@ -139,7 +139,7 @@ export const ImportM3uModal: React.FC<ImportM3uModalProps> = ({ onImportChannels
             <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-400" />
             <div>
               <h3 className="font-display text-base font-bold text-white">Importación completada</h3>
-              <p className="mt-1 text-sm text-slate-300">{importedCount.toLocaleString('es-AR')} canales agregados y verificados en su estructura.</p>
+              <p className="mt-1 text-sm text-slate-300">{importedCount.toLocaleString('es-AR')} canales agregados. Se verificaron el formato, los enlaces HTTPS y los duplicados.</p>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-slate-800"><div className="h-full w-full rounded-full bg-gradient-to-r from-[#2589FF] to-[#00E5FF]" /></div>
             <button type="button" onClick={onClose} className="w-full rounded-xl miltv-active-btn px-5 py-3 text-sm font-semibold text-white">Listo</button>

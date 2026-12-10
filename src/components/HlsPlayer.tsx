@@ -20,6 +20,12 @@ import {
 import { Channel } from '../types/tv';
 import { DEFAULT_PLAYBACK_PREFERENCES, loadPlaybackPreferencesSupabase, PlaybackPreferences } from '../lib/supabase';
 
+function isLowPowerPlaybackDevice(): boolean {
+  const threads = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
+  const memory = (typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory : undefined) || 8;
+  return threads <= 2 || memory <= 4;
+}
+
 interface HlsPlayerProps {
   channel?: Channel | null;
   url?: string;
@@ -132,7 +138,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
 
     const targetHeight = playbackPreferences.playbackQuality === 'auto'
       ? 0
-      : Number.parseInt(playbackPreferences.playbackQuality, 10);
+      : Math.min(Number.parseInt(playbackPreferences.playbackQuality, 10), isLowPowerPlaybackDevice() ? 720 : 1080);
     const matchingLevels = hls.levels
       .map((level, index) => ({ index, height: level.height || 0 }))
       .filter((level) => targetHeight > 0 && level.height > 0 && level.height <= targetHeight)
@@ -233,9 +239,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
       activeStreamUrl.includes('.m3u8') || !/\.(mp4|webm|ogg)(\?|$)/i.test(activeStreamUrl);
 
     if (isHlsStream && Hls.isSupported()) {
-      const hardwareThreads = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
-      const deviceMemory = (typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory : undefined) || 8;
-      const lowPowerDevice = hardwareThreads <= 2 || deviceMemory <= 4;
+      const lowPowerDevice = isLowPowerPlaybackDevice();
       const hls = new Hls({
         enableWorker: true,
         lowLatencyMode: false,
