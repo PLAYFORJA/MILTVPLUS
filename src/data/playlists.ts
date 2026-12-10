@@ -10,7 +10,7 @@ export const FEATURED_PUBLIC_CHANNELS: Channel[] = [
     group: 'Noticias',
     country: 'Alemania',
     streamUrl: 'https://dwamdstream104.akamaized.net/hls/live/2015530/dwstream104/index.m3u8',
-    description: 'Señal informativa pública · HLS verificado',
+    description: 'Señal informativa pública · disponibilidad sujeta al emisor',
   },
   {
     id: 'featured-cna',
@@ -20,7 +20,7 @@ export const FEATURED_PUBLIC_CHANNELS: Channel[] = [
     group: 'Noticias',
     country: 'Singapur',
     streamUrl: 'https://d2e1asnsl7br7b.cloudfront.net/7782e205e72f43aeb4a48ec97f66ebbe/index.m3u8',
-    description: 'Noticias internacionales · HLS verificado',
+    description: 'Noticias internacionales · disponibilidad sujeta al emisor',
   },
   {
     id: 'featured-america-tv',
@@ -30,27 +30,7 @@ export const FEATURED_PUBLIC_CHANNELS: Channel[] = [
     group: 'Entretenimiento',
     country: 'Argentina',
     streamUrl: 'https://prepublish.f.qaotic.net/a07/americahls-100056/playlist_720p.m3u8',
-    description: 'Señal argentina listada en el catálogo público · HLS verificado',
-  },
-  {
-    id: 'featured-canal-3-arroyito',
-    name: 'Canal 3 Arroyito',
-    logoText: 'C3',
-    logoBg: 'linear-gradient(135deg, #164b78 0%, #06162b 100%)',
-    group: 'General',
-    country: 'Argentina',
-    streamUrl: 'https://envivo.cespalarroyito.coop/live/Canal3Arroyito.m3u8',
-    description: 'Señal local de Arroyito · HLS verificado',
-  },
-  {
-    id: 'featured-canal-7-neuquen',
-    name: 'Canal 7 Neuquén',
-    logoText: 'C7',
-    logoBg: 'linear-gradient(135deg, #164b78 0%, #06162b 100%)',
-    group: 'General',
-    country: 'Argentina',
-    streamUrl: 'https://stream.arcast.live/c7nq/ngrp:c7nq_all/playlist.m3u8',
-    description: 'Señal regional de Neuquén · HLS verificado',
+    description: 'Señal argentina listada en el catálogo público · disponibilidad sujeta al emisor',
   },
   {
     id: 'featured-canal-26',
@@ -60,7 +40,7 @@ export const FEATURED_PUBLIC_CHANNELS: Channel[] = [
     group: 'Noticias',
     country: 'Argentina',
     streamUrl: 'https://stream-gtlc.telecentro.net.ar/hls/canal26hls/main.m3u8',
-    description: 'Noticias de Argentina · HLS verificado',
+    description: 'Noticias de Argentina · disponibilidad sujeta al emisor',
   },
   {
     id: 'featured-canal-50-morteros',
@@ -70,7 +50,7 @@ export const FEATURED_PUBLIC_CHANNELS: Channel[] = [
     group: 'General',
     country: 'Argentina',
     streamUrl: 'https://online.coopmorteros.coop/canal50/vivo.m3u8',
-    description: 'Señal local de Morteros · HLS verificado',
+    description: 'Señal local de Morteros · disponibilidad sujeta al emisor',
   },
 ];
 
