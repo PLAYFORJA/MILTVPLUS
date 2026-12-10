@@ -157,6 +157,32 @@ export async function signOutSupabase(): Promise<void> {
   }
 }
 
+export async function sendPasswordRecoverySupabase(email: string): Promise<{ error?: string }> {
+  if (!supabase) return { error: 'Supabase no está configurado.' };
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+    return { error: 'Ingresá un correo electrónico válido para recuperar la contraseña.' };
+  }
+  const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+    redirectTo: window.location.origin,
+  });
+  return error ? { error: error.message } : {};
+}
+
+export async function updateAccountEmailSupabase(email: string): Promise<{ error?: string; confirmationSent?: boolean }> {
+  if (!supabase) return { error: 'Supabase no está configurado.' };
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+    return { error: 'Ingresá un correo electrónico válido.' };
+  }
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) return { error: 'No se pudo comprobar la sesión actual.' };
+  if (!sessionData.session) return { error: 'Iniciá sesión para cambiar el correo de tu cuenta.' };
+  const { data, error } = await supabase.auth.updateUser({ email: normalizedEmail });
+  if (error) return { error: error.message };
+  return { confirmationSent: data.user?.email !== normalizedEmail };
+}
+
 export async function updatePasswordSupabase(
   newPassword: string
 ): Promise<{ error?: string }> {
