@@ -256,8 +256,4 @@ jobs:
           }
           Write-Host "Firmas Authenticode validas, app-update.yml y manifiesto SHA-512 verificados."
 
-      - name: Publish verified package
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release edit $env:GITHUB_REF_NAME --draft=false --repo PLAYFORJA/MILTVPLUS
+      # Keep the verified signed release as a draft. Publishing publicly requires an explicit owner decision.
