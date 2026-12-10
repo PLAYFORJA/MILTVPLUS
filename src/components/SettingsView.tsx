@@ -761,22 +761,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               type="button"
               onClick={async () => {
                 if (account.signedIn) {
-                  await signOutSupabase();
-                  onUpdateAccount({
-                    ...account,
-                    authUserId: null,
-                    signedIn: false,
-                  });
-                  if (isSupabaseConfigured) {
-                    setShowAuthForm(true);
+                  try {
+                    await signOutSupabase();
+                    onUpdateAccount({
+                      ...account,
+                      authUserId: null,
+                      signedIn: false,
+                    });
+                    setAuthMessage('Sesión cerrada correctamente.');
+                    if (isSupabaseConfigured) setShowAuthForm(true);
+                    onAuthSessionChanged();
+                  } catch {
+                    setAuthMessage('No se pudo cerrar la sesión. Inténtalo nuevamente.');
                   }
                 } else {
-                  onUpdateAccount({
-                    ...account,
-                    signedIn: true,
-                  });
+                  // Opening the login form must never simulate an authenticated session.
                   if (isSupabaseConfigured) {
+                    setAuthMode('login');
                     setShowAuthForm(true);
+                  } else {
+                    setAuthMessage('Configura Supabase para iniciar sesión.');
                   }
                 }
               }}
