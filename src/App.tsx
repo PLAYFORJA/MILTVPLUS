@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Layout } from './components/Layout';
 import { StartupScreen } from './components/StartupScreen';
 import { WelcomeGuide } from './components/WelcomeGuide';
-import { detectDeviceProfile, DeviceProfile } from './utils/deviceProfile';
+import { detectDeviceProfile, type DeviceProfile } from './utils/deviceProfile';
 
 const CineView = lazy(() => import('./components/CineView').then((module) => ({ default: module.CineView })));
 const FavoritesView = lazy(() => import('./components/FavoritesView').then((module) => ({ default: module.FavoritesView })));
@@ -113,6 +113,7 @@ export function App() {
       setStartupProgress(18);
 
       setStartupStatus('Cargando tus preferencias y preparando la sesión…');
+      let usedLocalFallback = false;
       try {
         const loaded = await loadPersistedState(DEFAULT_PERSISTED_STATE);
         if (cancelled) return;
@@ -123,6 +124,7 @@ export function App() {
           });
         }
       } catch (error) {
+        usedLocalFallback = true;
         console.error('[MILTVPLUS] Inicio con configuración local por un error de carga:', error);
         if (cancelled) return;
         setState(DEFAULT_PERSISTED_STATE);
@@ -134,7 +136,7 @@ export function App() {
       await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
       if (cancelled) return;
       setStartupProgress(100);
-      setStartupStatus('MILTVPLUS está lista');
+      setStartupStatus(usedLocalFallback ? 'Lista en modo local; sincronización no disponible' : 'MILTVPLUS está lista');
       setStartupComplete(true);
       try {
         if (window.localStorage.getItem('miltvplus_guide_seen_v1') !== '1') setShowGuide(true);
