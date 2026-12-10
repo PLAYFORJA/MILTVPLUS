@@ -121,8 +121,8 @@ jobs:
             if (-not $apiResponse -or $apiResponse.version -ne $expectedVersion) {
               throw "La API local empaquetada no respondio con la version esperada ($expectedVersion)."
             }
-            $home = Invoke-WebRequest -Uri "http://127.0.0.1:4179/" -TimeoutSec 10
-            if ($home.StatusCode -ne 200 -or $home.Content -notmatch 'id="root"') {
+            $homeResponse = Invoke-WebRequest -Uri "http://127.0.0.1:4179/" -TimeoutSec 10
+            if ($homeResponse.StatusCode -ne 200 -or $homeResponse.Content -notmatch 'id="root"') {
               throw "La interfaz web empaquetada no se sirvio correctamente."
             }
             $assetFile = Get-ChildItem -Path (Join-Path $resources "dist/assets") -Filter "index-*.js" -File | Select-Object -First 1
