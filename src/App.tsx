@@ -262,6 +262,17 @@ export function App() {
         setHydrated(true);
         return;
       }
+      if (event === 'PASSWORD_RECOVERY') {
+        authEpochRef.current += 1;
+        const authEpoch = authEpochRef.current;
+        try { window.localStorage.setItem('miltvplus_password_recovery_pending_v1', '1'); } catch { /* Session event still navigates to account settings. */ }
+        setActiveTab('config');
+        setSettingsSubView('cuentas');
+        window.setTimeout(() => {
+          if (authEpochRef.current === authEpoch) void hydrateFromStorageAndCloud();
+        }, 0);
+        return;
+      }
       if (event === 'SIGNED_IN') {
         authEpochRef.current += 1;
         const authEpoch = authEpochRef.current;
