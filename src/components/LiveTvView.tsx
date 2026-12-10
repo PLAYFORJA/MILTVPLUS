@@ -164,9 +164,8 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       return;
     }
     setActivePill('Todos');
-    setSelectedPlaylist(null);
-    setLoadedChannels([]);
-    setPlaylistNotice(null);
+    const worldPlaylist = GLOBAL_PLAYLISTS.find((playlist) => playlist.id === 'world-all');
+    if (worldPlaylist) void handleLoadPlaylist(worldPlaylist);
   }, [handleLoadPlaylist, initialFilterGroup]);
 
   const handlePillClick = (pill: (typeof LIVE_PILL_FILTERS)[number]) => {
