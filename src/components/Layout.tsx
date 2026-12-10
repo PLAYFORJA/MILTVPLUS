@@ -3,7 +3,7 @@ import { NavTab } from '../types/tv';
 import { OfflineIndicator } from './OfflineIndicator';
 import { Sidebar } from './Sidebar';
 import { TopUtilityBar } from './TopUtilityBar';
-import { DeviceProfile } from '../utils/deviceProfile';
+import type { DeviceProfile } from '../utils/deviceProfile';
 
 const TV_FOCUSABLE_SELECTOR =
   'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -109,13 +109,13 @@ export const Layout: React.FC<LayoutProps> = ({
   children,
 }) => {
   React.useEffect(() => {
-    if (!deviceProfile.isTv) return;
+    if (!deviceProfile.isTv && deviceProfile.kind !== 'android-tv-box') return;
 
     const firstMainControl = document.querySelector<HTMLElement>(
       '[data-main-viewport] button:not([disabled]), [data-main-viewport] a[href], [data-main-viewport] input:not([disabled]), [data-main-viewport] [tabindex]:not([tabindex="-1"])'
     );
     firstMainControl?.focus();
-  }, [activeTab, deviceProfile.isTv]);
+  }, [activeTab, deviceProfile.isTv, deviceProfile.kind]);
 
   return (
     <div className="miltv-bg flex min-h-screen w-full text-[var(--text-primary)]" data-device-kind={deviceProfile.kind} data-performance-mode={deviceProfile.performanceMode}>
