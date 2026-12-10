@@ -32,6 +32,9 @@ jobs:
       - name: TypeScript validation
         run: npx tsc --noEmit
 
+      - name: ESLint validation
+        run: npm run lint
+
       - name: Build web PWA and Vercel Express assets
         env:
           VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
