@@ -77,7 +77,7 @@ jobs:
           expected_version="$(node -e "console.log(JSON.parse(require('fs').readFileSync('package.json', 'utf8')).version)")"
           for attempt in $(seq 1 45); do
             response="$(curl -fsS http://127.0.0.1:3100/api/app/version 2>/dev/null || true)"
-            if printf '%s' "$response" | grep -q "\"version\":\"\${expected_version}\""; then
+            if printf '%s' "$response" | grep -q "\"version\":\"${expected_version}\""; then
               echo "Express API smoke test passed for version ${expected_version}."
               exit 0
             fi
