@@ -95,7 +95,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   const [levels, setLevels] = useState<{ index: number; label: string }[]>([]);
   const [currentLevel, setCurrentLevel] = useState<number>(-1);
   const [reloadNonce, setReloadNonce] = useState(0);
-  const [progressPct, setProgressPct] = useState(78);
+  const [progressPct, setProgressPct] = useState(0);
   const [duration, setDuration] = useState(0);
 
   useEffect(() => {
@@ -158,7 +158,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     setIsBuffering(true);
     setLevels([]);
     setCurrentLevel(-1);
-    setProgressPct(isLive ? 78 : 0);
+    setProgressPct(0);
 
     if (hlsRef.current) {
       hlsRef.current.destroy();
@@ -396,7 +396,8 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
               setDuration(vid.duration);
               setProgressPct(Math.min(100, (vid.currentTime / vid.duration) * 100));
             } else {
-              setProgressPct(82);
+              // Live streams have no finite VOD timeline; never show fabricated progress.
+              setProgressPct(0);
             }
           }}
           onPlaying={() => {
