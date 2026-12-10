@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Globe, Loader2, Plus, Search, Star, Tv } from 'lucide-react';
+import { Globe, Loader2, Plus, RefreshCw, Search, Star, Tv } from 'lucide-react';
 import {
   CATEGORY_PLAYLISTS,
   COUNTRY_PLAYLISTS,
@@ -97,6 +97,8 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   const [showSearchBar, setShowSearchBar] = useState(false);
   const [visibleLimit, setVisibleLimit] = useState(25);
   const [failedLogos, setFailedLogos] = useState<Record<string, boolean>>({});
+  const [featuredHealth, setFeaturedHealth] = useState<Record<string, 'checking' | 'ready' | 'unavailable' | 'unknown'>>({});
+  const [isCheckingFeaturedHealth, setIsCheckingFeaturedHealth] = useState(false);
   const hasAutoLoadedAllRef = useRef(false);
 
   const publicBaseChannels = useMemo(
@@ -108,6 +110,33 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     if (activeChannel && !activeChannel.isAdult) return activeChannel;
     return publicBaseChannels[0] || null;
   }, [activeChannel, publicBaseChannels]);
+
+  // Keep the four curated public signals visible before the large community directory.
+  // The health endpoint checks the HLS manifest, CORS headers and first media segment.
+  const featuredPublicChannels = useMemo(
+    () => publicBaseChannels.filter((channel) => channel.id.startsWith('featured-')),
+    [publicBaseChannels]
+  );
+
+  const checkFeaturedHealth = useCallback(async () => {
+    setIsCheckingFeaturedHealth(true);
+    const results = await Promise.all(featuredPublicChannels.map(async (channel) => {
+      try {
+        const response = await fetch(`/api/iptv/health?url=${encodeURIComponent(channel.streamUrl)}`, { cache: 'no-store' });
+        if (!response.ok) return [channel.id, 'unknown'] as const;
+        const result = await response.json() as { playable?: boolean };
+        return [channel.id, result.playable ? 'ready' : 'unavailable'] as const;
+      } catch {
+        return [channel.id, 'unknown'] as const;
+      }
+    }));
+    setFeaturedHealth(Object.fromEntries(results));
+    setIsCheckingFeaturedHealth(false);
+  }, [featuredPublicChannels]);
+
+  useEffect(() => {
+    void checkFeaturedHealth();
+  }, [checkFeaturedHealth]);
 
   const handleLoadPlaylist = useCallback(async (source: PlaylistSource) => {
     setSelectedPlaylist(source);
@@ -275,6 +304,74 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
           onNext={() => handleStep(1)}
         />
       )}
+
+      <section className="miltv-panel space-y-3 rounded-2xl p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-base font-bold text-white">Canales públicos destacados</h2>
+            <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+              Señales gratuitas configuradas para acceso directo. Se comprueban manifiesto HLS, CORS y primer segmento antes de mostrarlas como accesibles.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void checkFeaturedHealth()}
+            disabled={isCheckingFeaturedHealth}
+            className="tv-focus inline-flex items-center gap-2 rounded-xl border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isCheckingFeaturedHealth ? 'animate-spin' : ''}`} />
+            {isCheckingFeaturedHealth ? 'Comprobando…' : 'Comprobar señales'}
+          </button>
+        </div>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {featuredPublicChannels.map((channel) => {
+            const status = featuredHealth[channel.id] || 'checking';
+            const isFavorite = favoriteIds.includes(channel.id);
+            return (
+              <div key={channel.id} className="miltv-card flex min-w-0 items-center gap-3 rounded-xl border border-[var(--border-neon)]/50 p-3">
+                <button
+                  type="button"
+                  onClick={() => onSelectChannel(channel)}
+                  aria-label={`Reproducir ${channel.name}`}
+                  className="tv-focus flex min-w-0 flex-1 items-center gap-3 text-left"
+                >
+                  <div className="flex h-10 w-12 shrink-0 items-center justify-center">
+                    <ChannelBrandMark
+                      channel={channel}
+                      failedLogo={failedLogos[channel.id]}
+                      onImageError={() => setFailedLogos((previous) => ({ ...previous, [channel.id]: true }))}
+                    />
+                  </div>
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs font-bold text-white">{channel.name}</span>
+                    <span className="mt-0.5 block truncate text-[10px] text-[var(--text-secondary)]">{channel.country} · {channel.group}</span>
+                    <span className={`mt-1 inline-flex rounded-full border px-2 py-0.5 text-[9px] font-semibold ${
+                      status === 'ready'
+                        ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-200'
+                        : status === 'unavailable'
+                          ? 'border-rose-400/40 bg-rose-400/10 text-rose-200'
+                          : 'border-amber-400/40 bg-amber-400/10 text-amber-100'
+                    }`}>
+                      {status === 'ready' ? 'Señal accesible' : status === 'unavailable' ? 'No accesible' : status === 'checking' ? 'Comprobando' : 'Sin verificar'}
+                    </span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onToggleFavorite(channel)}
+                  aria-label={isFavorite ? `Quitar ${channel.name} de favoritos` : `Agregar ${channel.name} a favoritos`}
+                  className={`tv-focus rounded-lg p-2 ${isFavorite ? 'text-amber-400' : 'text-slate-400 hover:text-amber-300'}`}
+                >
+                  <Star className={`h-4 w-4 ${isFavorite ? 'fill-current' : ''}`} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+        <p className="text-[10px] leading-relaxed text-[var(--text-secondary)]">
+          Esta comprobación técnica no garantiza que todos los dispositivos, regiones o conexiones puedan reproducir cada señal. El estado puede cambiar en cualquier momento.
+        </p>
+      </section>
 
       <div className="rounded-xl border border-sky-400/30 bg-sky-400/5 px-4 py-3 text-xs leading-relaxed text-sky-100">
         El directorio puede incluir señales que cambian o dejan de emitir. MILTVPLUS omite enlaces HTTP inseguros y listas que exigen cabeceras exclusivas de reproductores externos; una entrada encontrada no se considera reproducible hasta que el manifiesto y sus segmentos puedan cargarse correctamente.
