@@ -32,13 +32,13 @@ jobs:
       - name: TypeScript validation
         run: npx tsc --noEmit
 
-      - name: Build web PWA
+      - name: Build web PWA and Vercel Express assets
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-        run: npm run build
+        run: npm run build:vercel
 
-      - name: Verify PWA output
+      - name: Verify PWA and Vercel output
         run: |
           test -s dist/index.html
           test -s dist/manifest.webmanifest
@@ -48,7 +48,12 @@ jobs:
           test -s dist/pwa-192x192.png
           test -s dist/pwa-512x512.png
           test -s dist/pwa-maskable-512x512.png
-          echo "PWA output verified successfully."
+          test -s public/index.html
+          test -s public/manifest.webmanifest
+          test -s public/sw.js
+          find public/assets -maxdepth 1 -name 'index-*.js' -print -quit | grep -q .
+          find public/assets -maxdepth 1 -name 'index-*.css' -print -quit | grep -q .
+          echo "PWA and Vercel Express output verified successfully."
 
       - name: Upload web preview artifact
         uses: actions/upload-artifact@v4
