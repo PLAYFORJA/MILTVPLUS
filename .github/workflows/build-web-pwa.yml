@@ -1,8 +1,5 @@
 name: Build MILTVPLUS Web PWA
 
-permissions:
-  contents: write
-
 on:
   push:
     branches:
@@ -30,28 +27,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
-
-      - name: Upload regenerated package lockfile for review
-        uses: actions/upload-artifact@v4
-        with:
-          name: MILTVPLUS-package-lock-review
-          path: package-lock.json
-          if-no-files-found: error
-          retention-days: 3
-
-      - name: Commit synchronized package lockfile
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        run: |
-          if ! git diff --quiet -- package-lock.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package-lock.json
-            git commit -m "chore: synchronize npm lockfile"
-            git fetch origin "${GITHUB_HEAD_REF}"
-            git rebase FETCH_HEAD
-            git push origin "HEAD:${GITHUB_HEAD_REF}"
-          fi
+        run: npm ci --no-audit --no-fund
 
       - name: Verify regenerated lockfile with clean install
         run: npm ci --no-audit --no-fund
