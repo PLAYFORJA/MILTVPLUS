@@ -139,6 +139,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     null | 'data' | 'history' | 'block' | 'cookies'
   >('block');
   const [pinDraft, setPinDraft] = useState('');
+  const [currentPinDraft, setCurrentPinDraft] = useState('');
   const [pinUpdated, setPinUpdated] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
   const [showDisablePinForm, setShowDisablePinForm] = useState(false);
@@ -251,12 +252,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       return;
     }
     setPinError(null);
-    const result = await setParentalPinSupabase(pinDraft);
+    const result = await setParentalPinSupabase(pinDraft, currentPinDraft);
     if (result.error) {
       setPinError(result.error);
       return;
     }
     setPinDraft('');
+    setCurrentPinDraft('');
     setPinUpdated(true);
     window.setTimeout(() => setPinUpdated(false), 2500);
   };
@@ -1035,6 +1037,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   )}
                   <form onSubmit={handleSavePin} className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={4}
+                        value={currentPinDraft}
+                        onChange={(e) => {
+                          setCurrentPinDraft(e.target.value.replace(/\\D/g, '').slice(0, 4));
+                          setPinError(null);
+                        }}
+                        placeholder="PIN actual (si ya existe)"
+                        aria-label="PIN parental actual, necesario para cambiarlo"
+                        className="w-40 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]"
+                      />
                       <input
                         type="password"
                         inputMode="numeric"
