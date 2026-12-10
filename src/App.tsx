@@ -734,10 +734,14 @@ export function App() {
             try { window.localStorage.setItem('miltvplus_guide_seen_v1', '1'); } catch { /* Storage can be disabled. */ }
           }}
           onNavigate={(tab, settingsView) => {
-            setActiveTab(tab);
-            if (tab === 'tv') setTvInitialGroup(null);
-            if (tab === 'cine') setCineInitialCategory('Todo');
-            if (tab === 'config') setSettingsSubView(settingsView || 'menu');
+            if (tab === 'zona-privada') {
+              openZonaPrivadaWithGate();
+            } else {
+              setActiveTab(tab);
+              if (tab === 'tv') setTvInitialGroup(null);
+              if (tab === 'cine') setCineInitialCategory('Todo');
+              if (tab === 'config') setSettingsSubView(settingsView || 'menu');
+            }
             setShowGuide(false);
             try { window.localStorage.setItem('miltvplus_guide_seen_v1', '1'); } catch { /* Storage can be disabled. */ }
           }}
