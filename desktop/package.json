@@ -34,8 +34,8 @@
         ]
       },
       {
-        "from": "server.mjs",
-        "to": "server.mjs"
+        "from": "server.cjs",
+        "to": "server.cjs"
       }
     ],
     "win": {
