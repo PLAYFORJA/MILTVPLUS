@@ -34,7 +34,6 @@ export interface PrivacyState {
   twoFactorEnabled: boolean;
   dataAnalyticsEnabled: boolean;
   parentalLockEnabled: boolean;
-  parentalPin: string;
   cookiesAccepted: boolean;
 }
 
