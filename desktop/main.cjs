@@ -2,7 +2,6 @@ const { app, BrowserWindow, dialog, shell } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const fs = require('node:fs');
 const path = require('node:path');
-const { pathToFileURL } = require('node:url');
 
 let mainWindow = null;
 let backendServer = null;
@@ -27,8 +26,8 @@ async function startLocalBackend() {
   process.env.MILTVPLUS_RELEASE_VERSION = app.getVersion();
   process.chdir(process.resourcesPath);
 
-  const serverModule = path.join(process.resourcesPath, 'server.mjs');
-  const { default: apiApp } = await import(pathToFileURL(serverModule).href);
+  const serverModule = path.join(process.resourcesPath, 'server.cjs');
+  const { default: apiApp } = require(serverModule);
 
   backendServer = apiApp.listen(0, '127.0.0.1');
   backendServer.on('error', (error) => writeRuntimeLog('Servidor local', error));
