@@ -34,7 +34,7 @@ const DEFAULT_PERSISTED_STATE: PersistedAppState = {
     signedIn: false,
   },
   privacy: {
-    twoFactorEnabled: true,
+    twoFactorEnabled: false,
     dataAnalyticsEnabled: false,
     parentalLockEnabled: true,
     cookiesAccepted: true,
