@@ -13,6 +13,7 @@ on:
       - 'src/data/countries.ts'
       - 'src/utils/m3uParser.ts'
       - 'scripts/check-iptv-streams.ts'
+      - 'package.json'
       - '.github/workflows/check-iptv-sources.yml'
   schedule:
     - cron: '17 */6 * * *'
