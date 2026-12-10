@@ -326,7 +326,7 @@ grant execute on function public.verify_parental_pin(text) to authenticated;
 grant usage on schema public to authenticated;
 revoke all on public.users, public.profiles, public.favorites, public.app_settings,
   public.parental_pin_credentials, public.watch_history, public.custom_channels
-  from anon, authenticated;
+  from public, anon, authenticated;
 grant select on public.users to authenticated;
 grant select, insert, update, delete on public.profiles, public.favorites,
   public.watch_history, public.custom_channels to authenticated;
