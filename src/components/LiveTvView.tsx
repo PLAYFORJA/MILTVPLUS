@@ -67,6 +67,55 @@ async function fetchPlaylistViaProxyOrDirect(url: string): Promise<string> {
   return await directRes.text();
 }
 
+async function checkHlsStreamInBrowser(rawUrl: string): Promise<boolean> {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 10000);
+
+  try {
+    const fetchPlaylist = async (url: string) => {
+      const response = await fetch(url, {
+        cache: 'no-store',
+        signal: controller.signal,
+        headers: { Accept: 'application/vnd.apple.mpegurl, application/x-mpegURL, */*' },
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const content = await response.text();
+      if (!content.trimStart().startsWith('#EXTM3U')) throw new Error('Manifiesto HLS inválido');
+      return { response, content, url };
+    };
+
+    let playlist = await fetchPlaylist(rawUrl);
+    const lines = playlist.content.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    const isMaster = lines.some((line) => line.startsWith('#EXT-X-STREAM-INF'));
+    if (isMaster) {
+      const variantUrl = lines.find((line) => !line.startsWith('#'));
+      if (!variantUrl) return false;
+      playlist = await fetchPlaylist(new URL(variantUrl, playlist.url).toString());
+    }
+
+    const segmentUrl = playlist.content
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .find((line) => line && !line.startsWith('#'));
+    if (!segmentUrl) return false;
+
+    const segmentResponse = await fetch(new URL(segmentUrl, playlist.url).toString(), {
+      cache: 'no-store',
+      signal: controller.signal,
+      headers: { Range: 'bytes=0-1023' },
+    });
+    if (!segmentResponse.ok) return false;
+    await segmentResponse.body?.cancel();
+    return true;
+  } catch {
+    // Browser fetch enforces CORS, unlike a server-side probe. A successful check
+    // therefore confirms that this browser can access the manifest and first segment.
+    return false;
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
 export const LiveTvView: React.FC<LiveTvViewProps> = ({
   baseChannels,
   activeChannel,
@@ -91,6 +140,8 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   const [failedLogos, setFailedLogos] = useState<Record<string, boolean>>({});
   const [featuredHealth, setFeaturedHealth] = useState<Record<string, 'checking' | 'ready' | 'unavailable' | 'unknown'>>({});
   const [isCheckingFeaturedHealth, setIsCheckingFeaturedHealth] = useState(false);
+  const [channelHealth, setChannelHealth] = useState<Record<string, 'checking' | 'ready' | 'unavailable'>>({});
+  const [checkingChannelIds, setCheckingChannelIds] = useState<string[]>([]);
 
   const publicBaseChannels = useMemo(
     () => baseChannels.filter((ch) => !ch.isAdult),
@@ -124,6 +175,14 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     setFeaturedHealth(Object.fromEntries(results));
     setIsCheckingFeaturedHealth(false);
   }, [featuredPublicChannels]);
+
+  const checkChannelHealth = useCallback(async (channel: Channel) => {
+    setCheckingChannelIds((current) => current.includes(channel.id) ? current : [...current, channel.id]);
+    setChannelHealth((current) => ({ ...current, [channel.id]: 'checking' }));
+    const playable = await checkHlsStreamInBrowser(channel.streamUrl);
+    setChannelHealth((current) => ({ ...current, [channel.id]: playable ? 'ready' : 'unavailable' }));
+    setCheckingChannelIds((current) => current.filter((id) => id !== channel.id));
+  }, []);
 
   useEffect(() => {
     void checkFeaturedHealth();
@@ -541,6 +600,35 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                       {ch.description || `${ch.group}${ch.country ? ` · ${ch.country}` : ''}`}
                     </p>
                   </button>
+                  <div className="mt-3 flex w-full items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
+                    <span className={`text-[9px] font-semibold ${
+                      channelHealth[ch.id] === 'ready'
+                        ? 'text-emerald-300'
+                        : channelHealth[ch.id] === 'unavailable'
+                          ? 'text-rose-300'
+                          : channelHealth[ch.id] === 'checking'
+                            ? 'text-amber-200'
+                            : 'text-slate-400'
+                    }`}>
+                      {channelHealth[ch.id] === 'ready'
+                        ? 'Accesible en este navegador'
+                        : channelHealth[ch.id] === 'unavailable'
+                          ? 'No accesible desde este navegador'
+                          : channelHealth[ch.id] === 'checking'
+                            ? 'Comprobando señal…'
+                            : 'Estado sin verificar'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void checkChannelHealth(ch)}
+                      disabled={checkingChannelIds.includes(ch.id)}
+                      className="tv-focus inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-neon)] px-2 py-1 text-[9px] font-semibold text-white disabled:opacity-50"
+                      aria-label={`Comprobar señal de ${ch.name}`}
+                    >
+                      <RefreshCw className={`h-3 w-3 ${checkingChannelIds.includes(ch.id) ? 'animate-spin' : ''}`} />
+                      Probar
+                    </button>
+                  </div>
                 </div>
               );
             })}
