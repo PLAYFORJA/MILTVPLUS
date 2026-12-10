@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CineView } from './components/CineView';
-import { FavoritesView } from './components/FavoritesView';
-import { HomeView } from './components/HomeView';
-import { HlsPlayer } from './components/HlsPlayer';
-import { ImportM3uModal } from './components/ImportM3uModal';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Layout } from './components/Layout';
-import { LiveTvView } from './components/LiveTvView';
-import { PinGateModal } from './components/PinGateModal';
-import { SettingsView } from './components/SettingsView';
-import { ZonaPrivadaView } from './components/ZonaPrivadaView';
+
+const CineView = lazy(() => import('./components/CineView').then((module) => ({ default: module.CineView })));
+const FavoritesView = lazy(() => import('./components/FavoritesView').then((module) => ({ default: module.FavoritesView })));
+const HomeView = lazy(() => import('./components/HomeView').then((module) => ({ default: module.HomeView })));
+const HlsPlayer = lazy(() => import('./components/HlsPlayer').then((module) => ({ default: module.HlsPlayer })));
+const ImportM3uModal = lazy(() => import('./components/ImportM3uModal').then((module) => ({ default: module.ImportM3uModal })));
+const LiveTvView = lazy(() => import('./components/LiveTvView').then((module) => ({ default: module.LiveTvView })));
+const PinGateModal = lazy(() => import('./components/PinGateModal').then((module) => ({ default: module.PinGateModal })));
+const SettingsView = lazy(() => import('./components/SettingsView').then((module) => ({ default: module.SettingsView })));
+const ZonaPrivadaView = lazy(() => import('./components/ZonaPrivadaView').then((module) => ({ default: module.ZonaPrivadaView })));
 import { CINE_CATALOG, FEATURED_PUBLIC_CHANNELS } from './data/playlists';
 import {
   clearHistorySupabase,
@@ -257,7 +258,16 @@ export function App() {
           : undefined;
 
   return (
-    <>
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#040B1A] px-6 text-sm font-semibold text-white">
+          <span className="rounded-xl border border-[var(--border-neon)] bg-[#071534]/90 px-5 py-4 text-center shadow-[var(--glow-active)]">
+            Preparando tu experiencia MILTVPLUS…
+          </span>
+        </div>
+      }
+    >
+      <>
       <Layout
         activeTab={activeTab}
         onSelectTab={(tab) => {
@@ -522,7 +532,8 @@ export function App() {
           onClose={() => setShowImportModal(false)}
         />
       )}
-    </>
+      </>
+    </Suspense>
   );
 }
 
