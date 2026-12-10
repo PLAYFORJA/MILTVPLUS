@@ -70,7 +70,7 @@ interface SettingsViewProps {
   onUpdateControls: (next: ControlsRegionState) => void;
   history: WatchHistoryEntry[];
   onClearHistory: () => void;
-  onClearAllCache: () => void;
+  onResetLocalData: () => void;
   onSyncChannels: (channels: Channel[]) => void;
   isAdultUnlocked: boolean;
   onToggleAdultLockSession: () => void;
@@ -115,7 +115,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onUpdateControls,
   history,
   onClearHistory,
-  onClearAllCache,
+  onResetLocalData,
   isAdultUnlocked,
   onToggleAdultLockSession,
 }) => {
@@ -162,7 +162,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   // Privacidad interactive states
   const [activePrivacyPanel, setActivePrivacyPanel] = useState<
-    null | 'data' | 'history' | 'block' | 'cookies'
+    null | 'data' | 'history' | 'block' | 'localData'
   >('block');
   const [pinDraft, setPinDraft] = useState('');
   const [currentPinDraft, setCurrentPinDraft] = useState('');
@@ -173,6 +173,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [disablePinError, setDisablePinError] = useState<string | null>(null);
   const [parentalLockError, setParentalLockError] = useState<string | null>(null);
   const [isCheckingDisablePin, setIsCheckingDisablePin] = useState(false);
+  const [showLocalResetConfirmation, setShowLocalResetConfirmation] = useState(false);
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1060,12 +1061,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               )}
             </div>
 
-            {/* Cookies y almacenamiento */}
+            {/* Datos locales y preferencias */}
             <div className="miltv-card rounded-2xl">
               <button
                 type="button"
                 onClick={() =>
-                  setActivePrivacyPanel((p) => (p === 'cookies' ? null : 'cookies'))
+                  setActivePrivacyPanel((p) => (p === 'localData' ? null : 'localData'))
                 }
                 className="tv-focus flex w-full items-center justify-between px-5 py-4 text-left"
               >
@@ -1076,24 +1077,49 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       Cookies y almacenamiento
                     </div>
                     <div className="text-xs text-[var(--text-secondary)]">
-                      Administra tus cookies
+                      Gestiona los datos guardados en este dispositivo
                     </div>
                   </div>
                 </div>
                 <ChevronRight className="h-5 w-5 text-[var(--text-secondary)]" />
               </button>
-              {activePrivacyPanel === 'cookies' && (
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] px-5 py-3.5 text-xs">
-                  <span className="text-[var(--text-secondary)]">
-                    Preferencias guardadas en caché local PWA y listas M3U.
-                  </span>
-                  <button
-                    type="button"
-                    onClick={onClearAllCache}
-                    className="rounded-lg border border-amber-400/50 px-3 py-1.5 font-semibold text-amber-300 hover:bg-amber-500/10"
-                  >
-                    Restablecer caché local
-                  </button>
+              {activePrivacyPanel === 'localData' && (
+                <div className="border-t border-[var(--border-subtle)] px-5 py-3.5 text-xs space-y-3">
+                  <p className="text-[var(--text-secondary)]">
+                    Esta acción elimina la configuración y los datos de sesión guardados localmente por MILTVPLUS. No borra los datos de tu cuenta en la nube ni elimina las cachés técnicas del navegador.
+                  </p>
+                  {!showLocalResetConfirmation ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowLocalResetConfirmation(true)}
+                      className="rounded-lg border border-amber-400/50 px-3 py-1.5 font-semibold text-amber-300 hover:bg-amber-500/10"
+                    >
+                      Restablecer datos locales
+                    </button>
+                  ) : (
+                    <div className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-3 space-y-2">
+                      <p className="text-amber-200">Se perderán las preferencias y datos que solo existan en este dispositivo. Si iniciás sesión, MILTVPLUS volverá a cargar los datos disponibles de tu cuenta.</p>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowLocalResetConfirmation(false);
+                            onResetLocalData();
+                          }}
+                          className="rounded-lg miltv-active-btn px-3 py-1.5 font-semibold text-white"
+                        >
+                          Confirmar restablecimiento
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowLocalResetConfirmation(false)}
+                          className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-[var(--text-secondary)]"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
