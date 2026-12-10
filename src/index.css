@@ -143,7 +143,12 @@
   animation: none !important;
 }
 
-.tv-focus:focus-visible {
+.tv-focus:focus-visible,
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
   outline: 2.5px solid var(--accent-cyan);
   outline-offset: 2px;
   box-shadow: var(--glow-active);
