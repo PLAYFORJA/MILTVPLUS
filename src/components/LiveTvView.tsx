@@ -339,7 +339,11 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             <button
               key={pl.id}
               type="button"
-              onClick={() => void handleLoadPlaylist(pl)}
+              onClick={() => {
+                setActivePill('Todos');
+                setSelectedCountry(null);
+                void handleLoadPlaylist(pl);
+              }}
               className="tv-focus rounded-full border border-[var(--border-subtle)] px-3 py-1 text-xs text-slate-200 hover:border-[var(--border-neon)]"
             >
               {pl.label}
@@ -404,7 +408,11 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   <button
                     key={pl.id}
                     type="button"
-                    onClick={() => void handleLoadPlaylist(pl)}
+                    onClick={() => {
+                setActivePill('Todos');
+                setSelectedCountry(null);
+                void handleLoadPlaylist(pl);
+              }}
                     className={`tv-focus rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                       selectedPlaylist?.id === pl.id
                         ? 'miltv-active-btn text-white'
@@ -423,7 +431,11 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   <button
                     key={pl.id}
                     type="button"
-                    onClick={() => void handleLoadPlaylist(pl)}
+                    onClick={() => {
+                setActivePill('Todos');
+                setSelectedCountry(null);
+                void handleLoadPlaylist(pl);
+              }}
                     className={`tv-focus rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                       selectedPlaylist?.id === pl.id
                         ? 'miltv-active-btn text-white'
