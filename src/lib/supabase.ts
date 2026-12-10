@@ -21,6 +21,31 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(supabaseUrl!, supabaseAnonKey!)
   : null;
 
+export async function verifyParentalPinSupabase(
+  pin: string
+): Promise<{ valid: boolean; error?: string }> {
+  if (!/^\\d{4}$/.test(pin)) return { valid: false, error: 'Ingresá los 4 dígitos del PIN.' };
+  if (!supabase) return { valid: false, error: 'El control parental requiere una cuenta conectada.' };
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError || !sessionData.session) {
+    return { valid: false, error: 'Iniciá sesión para verificar tu PIN parental.' };
+  }
+  const { data, error } = await supabase.rpc('verify_parental_pin', { p_pin: pin });
+  if (error) return { valid: false, error: 'No se pudo verificar el PIN con el servidor.' };
+  return { valid: data === true };
+}
+
+export async function setParentalPinSupabase(pin: string): Promise<{ error?: string }> {
+  if (!/^\\d{4}$/.test(pin)) return { error: 'El PIN debe tener exactamente 4 dígitos numéricos.' };
+  if (!supabase) return { error: 'Conectá tu cuenta para guardar un PIN parental seguro.' };
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError || !sessionData.session) {
+    return { error: 'Iniciá sesión para configurar tu PIN parental.' };
+  }
+  const { error } = await supabase.rpc('set_parental_pin', { p_pin: pin });
+  return error ? { error: 'No se pudo guardar el PIN de forma segura. Verificá que la migración de seguridad esté aplicada.' } : {};
+}
+
 export interface PersistedAppState {
   account: AccountState;
   privacy: PrivacyState;
@@ -107,9 +132,11 @@ export async function loadPersistedState(
     const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<PersistedAppState>;
+      const safePrivacy = { ...(parsed.privacy || {}) } as Partial<PrivacyState> & { parentalPin?: string };
+      delete safePrivacy.parentalPin;
       merged = {
         account: { ...defaults.account, ...parsed.account },
-        privacy: { ...defaults.privacy, ...parsed.privacy },
+        privacy: { ...defaults.privacy, ...safePrivacy },
         appearance: { ...defaults.appearance, ...parsed.appearance },
         controls: { ...defaults.controls, ...parsed.controls },
         favorites: Array.isArray(parsed.favorites) ? parsed.favorites : defaults.favorites,
@@ -130,7 +157,7 @@ export async function loadPersistedState(
       if (user) {
         const [profileRes, prefsRes, favRes, histRes, customRes] = await Promise.all([
           supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
-          supabase.from('app_settings').select('*').eq('user_id', user.id).maybeSingle(),
+          supabase.from('app_settings').select('user_id,theme,screen_mode,font_size,visual_effects,two_factor_enabled,data_analytics_enabled,parental_lock_enabled,cookies_accepted,remote_navigation_hints,auto_play_on_select,language,country,timezone,updated_at').eq('user_id', user.id).maybeSingle(),
           supabase
             .from('favorites')
             .select('*')
@@ -164,7 +191,6 @@ export async function loadPersistedState(
                 twoFactorEnabled: Boolean(prefs.two_factor_enabled),
                 dataAnalyticsEnabled: Boolean(prefs.data_analytics_enabled),
                 parentalLockEnabled: Boolean(prefs.parental_lock_enabled),
-                parentalPin: String(prefs.parental_pin || '1818'),
                 cookiesAccepted: Boolean(prefs.cookies_accepted),
               }
             : merged.privacy,
@@ -259,7 +285,6 @@ export async function savePersistedState(state: PersistedAppState): Promise<void
         two_factor_enabled: state.privacy.twoFactorEnabled,
         data_analytics_enabled: state.privacy.dataAnalyticsEnabled,
         parental_lock_enabled: state.privacy.parentalLockEnabled,
-        parental_pin: state.privacy.parentalPin,
         cookies_accepted: state.privacy.cookiesAccepted,
         remote_navigation_hints: state.controls.remoteNavigationHints,
         auto_play_on_select: state.controls.autoPlayOnSelect,
