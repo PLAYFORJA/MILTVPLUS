@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Check, Gamepad2, Home, Monitor, Settings, Star, Tv, UserRound, X } from 'lucide-react';
-import { DeviceProfile } from '../utils/deviceProfile';
-import { NavTab } from '../types/tv';
+import type { DeviceProfile } from '../utils/deviceProfile';
+import type { NavTab } from '../types/tv';
 
 interface WelcomeGuideProps {
   deviceProfile: DeviceProfile;
