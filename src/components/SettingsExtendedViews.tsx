@@ -86,6 +86,8 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [storageUsage, setStorageUsage] = useState<{ used: number; quota: number; percent: number } | null>(null);
+  const [showCacheConfirmation, setShowCacheConfirmation] = useState(false);
+  const [isClearingCache, setIsClearingCache] = useState(false);
 
   const refreshStorageUsage = useCallback(async () => {
     try {
@@ -140,6 +142,36 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
 
     return () => { cancelled = true; };
   }, [view, isSignedIn, refreshStorageUsage]);
+
+  const handleClearAppCache = async () => {
+    if (!('caches' in window)) {
+      setErrorMessage('Este navegador no permite administrar la caché de la aplicación.');
+      return;
+    }
+    setIsClearingCache(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const cacheNames = await window.caches.keys();
+      const appCacheNames = cacheNames.filter((name) =>
+        name.startsWith('workbox-precache-v2-') ||
+        name.startsWith('workbox-runtime-') ||
+        name === 'google-fonts-cache' ||
+        name === 'gstatic-fonts-cache'
+      );
+      const results = await Promise.all(appCacheNames.map((name) => window.caches.delete(name)));
+      const removed = results.filter(Boolean).length;
+      setStatusMessage(removed > 0
+        ? `Se eliminaron ${removed} cachés de MILTVPLUS. El contenido se volverá a descargar al navegar.`
+        : 'No había cachés de MILTVPLUS para eliminar.');
+      setShowCacheConfirmation(false);
+      await refreshStorageUsage();
+    } catch {
+      setErrorMessage('No se pudo limpiar la caché de MILTVPLUS.');
+    } finally {
+      setIsClearingCache(false);
+    }
+  };
 
   const savePlayback = async (next: PlaybackPreferences) => {
     setPlayback(next);
@@ -368,6 +400,17 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
               <button type="button" onClick={() => void refreshStorageUsage()} className="tv-focus mt-3 inline-flex items-center gap-2 rounded-xl border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-white">
                 <RefreshCw className="h-3.5 w-3.5" /> Actualizar medición
               </button>
+              {!showCacheConfirmation ? (
+                <button type="button" onClick={() => setShowCacheConfirmation(true)} disabled={isClearingCache} className="tv-focus ml-2 mt-3 inline-flex items-center gap-2 rounded-xl border border-rose-500/40 px-3 py-2 text-xs font-semibold text-rose-300 disabled:opacity-50">
+                  <Trash2 className="h-3.5 w-3.5" /> Limpiar caché
+                </button>
+              ) : (
+                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-400/5 p-3">
+                  <span className="mr-auto text-xs text-amber-200">Se borrarán solo las cachés PWA de MILTVPLUS; no se eliminarán tu cuenta ni tus preferencias.</span>
+                  <button type="button" onClick={() => void handleClearAppCache()} disabled={isClearingCache} className="tv-focus rounded-lg miltv-active-btn px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{isClearingCache ? 'Limpiando…' : 'Confirmar'}</button>
+                  <button type="button" onClick={() => setShowCacheConfirmation(false)} disabled={isClearingCache} className="tv-focus rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">Cancelar</button>
+                </div>
+              )}
             </div>
 
             <div className="miltv-card rounded-2xl p-5">
