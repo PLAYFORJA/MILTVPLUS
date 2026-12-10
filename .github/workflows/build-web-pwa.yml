@@ -48,6 +48,22 @@ jobs:
           VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
         run: npm run build:vercel
 
+      - name: Package Smart TV staging archives
+        run: |
+          npm run package:smart-tv
+          test -s tv/build/MILTVPLUS-TizenTV-2.6.0.zip
+          test -s tv/build/MILTVPLUS-webOSTV-2.6.0.zip
+
+      - name: Upload Smart TV staging packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: MILTVPLUS-SmartTV-staging
+          path: |
+            tv/build/MILTVPLUS-TizenTV-*.zip
+            tv/build/MILTVPLUS-webOSTV-*.zip
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Verify PWA and Vercel output
         run: |
           test -s dist/index.html
