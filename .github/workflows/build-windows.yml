@@ -95,13 +95,14 @@ jobs:
           $stdout = Join-Path $env:RUNNER_TEMP "miltvplus-desktop-api.stdout.log"
           $stderr = Join-Path $env:RUNNER_TEMP "miltvplus-desktop-api.stderr.log"
           $smokeScript = Join-Path $resources "miltvplus-smoke-server.mjs"
-          @'
+          $smokeScriptContent = @'
           import { default as app } from "./server.mjs";
           const port = Number(process.env.PORT || 4179);
           app.listen(port, "127.0.0.1", () => {
             console.log(`MILTVPLUS smoke-test server listening on 127.0.0.1:${port}`);
           });
-          '@ | Set-Content -Path $smokeScript -Encoding utf8
+          '@
+          $smokeScriptContent | Set-Content -Path $smokeScript -Encoding utf8
           $serverProcess = Start-Process -FilePath "node" -ArgumentList @($smokeScript) -WorkingDirectory $resources -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr
           try {
             $apiResponse = $null
