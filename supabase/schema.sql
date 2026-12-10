@@ -46,13 +46,20 @@ create table if not exists public.app_settings (
   two_factor_enabled boolean not null default true,
   data_analytics_enabled boolean not null default false,
   parental_lock_enabled boolean not null default true,
-  parental_pin text not null default '1818' check (parental_pin ~ '^[0-9]{4}$'),
   cookies_accepted boolean not null default true,
   remote_navigation_hints boolean not null default true,
   auto_play_on_select boolean not null default true,
   language text not null default 'Español',
   country text not null default 'Argentina',
   timezone text not null default 'America/Argentina/Buenos_Aires',
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.parental_pin_credentials (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  pin_hash text not null,
+  failed_attempts integer not null default 0 check (failed_attempts >= 0),
+  locked_until timestamptz,
   updated_at timestamptz not null default now()
 );
 
@@ -130,6 +137,7 @@ alter table public.users enable row level security;
 alter table public.profiles enable row level security;
 alter table public.favorites enable row level security;
 alter table public.app_settings enable row level security;
+alter table public.parental_pin_credentials enable row level security;
 alter table public.watch_history enable row level security;
 alter table public.custom_channels enable row level security;
 
@@ -171,13 +179,58 @@ create policy "Users manage own custom channels"
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 
+-- PIN hashes are only accessible through authenticated security-definer RPCs.
+revoke all on public.parental_pin_credentials from public, anon, authenticated;
+
+create or replace function public.set_parental_pin(p_pin text) returns boolean language plpgsql security definer set search_path = pg_catalog, public, extensions as $ declare v_user_id uuid := auth.uid(); begin if v_user_id is null then raise exception 'Authentication required'; end if; if p_pin is null or p_pin !~ '^[0-9]{4}
+revoke all on public.users, public.profiles, public.favorites, public.app_settings,
+  public.parental_pin_credentials, public.watch_history, public.custom_channels from anon, authenticated;
+grant select on public.users to authenticated;
+grant select, insert, update, delete on public.profiles, public.favorites,
+  public.watch_history, public.custom_channels to authenticated;
+grant select (user_id, theme, screen_mode, font_size, visual_effects, two_factor_enabled, data_analytics_enabled, parental_lock_enabled, cookies_accepted, remote_navigation_hints, auto_play_on_select, language, country, timezone, updated_at) on public.app_settings to authenticated;
+grant insert (user_id, theme, screen_mode, font_size, visual_effects, two_factor_enabled, data_analytics_enabled, parental_lock_enabled, cookies_accepted, remote_navigation_hints, auto_play_on_select, language, country, timezone, updated_at) on public.app_settings to authenticated;
+grant update (theme, screen_mode, font_size, visual_effects, two_factor_enabled, data_analytics_enabled, parental_lock_enabled, cookies_accepted, remote_navigation_hints, auto_play_on_select, language, country, timezone, updated_at) on public.app_settings to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
+-- Trigger-only functions are not callable as public RPC endpoints.
+revoke execute on function public.handle_new_miltv_user() from public, anon, authenticated;
+ then raise exception 'PIN must contain exactly four digits'; end if; insert into public.parental_pin_credentials(user_id,pin_hash,failed_attempts,locked_until,updated_at) values(v_user_id,extensions.crypt(p_pin,extensions.gen_salt('bf',12)),0,null,now()) on conflict(user_id) do update set pin_hash=excluded.pin_hash,failed_attempts=0,locked_until=null,updated_at=now(); return true; end; $;
+
+create or replace function public.has_parental_pin() returns boolean language sql security definer set search_path = pg_catalog, public as $ select exists(select 1 from public.parental_pin_credentials where user_id=auth.uid()); $;
+
+create or replace function public.verify_parental_pin(p_pin text) returns boolean language plpgsql security definer set search_path = pg_catalog, public, extensions as $ declare v_user_id uuid := auth.uid(); v_pin_hash text; v_failed_attempts integer; v_locked_until timestamptz; begin if v_user_id is null or p_pin is null or p_pin !~ '^[0-9]{4}
+revoke all on public.users, public.profiles, public.favorites, public.app_settings,
+  public.watch_history, public.custom_channels from anon;
+grant select on public.users to authenticated;
+grant select, insert, update, delete on public.profiles, public.favorites,
+  public.watch_history, public.custom_channels to authenticated;
+grant select (user_id, theme, screen_mode, font_size, visual_effects, two_factor_enabled, data_analytics_enabled, parental_lock_enabled, cookies_accepted, remote_navigation_hints, auto_play_on_select, language, country, timezone, updated_at) on public.app_settings to authenticated;
+grant insert (user_id, theme, screen_mode, font_size, visual_effects, two_factor_enabled, data_analytics_enabled, parental_lock_enabled, cookies_accepted, remote_navigation_hints, auto_play_on_select, language, country, timezone, updated_at) on public.app_settings to authenticated;
+grant update (theme, screen_mode, font_size, visual_effects, two_factor_enabled, data_analytics_enabled, parental_lock_enabled, cookies_accepted, remote_navigation_hints, auto_play_on_select, language, country, timezone, updated_at) on public.app_settings to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
+-- Trigger-only functions are not callable as public RPC endpoints.
+revoke execute on function public.handle_new_miltv_user() from public, anon, authenticated;
+ then return false; end if; select pin_hash,failed_attempts,locked_until into v_pin_hash,v_failed_attempts,v_locked_until from public.parental_pin_credentials where user_id=v_user_id for update; if not found or (v_locked_until is not null and v_locked_until>now()) then return false; end if; if extensions.crypt(p_pin,v_pin_hash)=v_pin_hash then update public.parental_pin_credentials set failed_attempts=0,locked_until=null,updated_at=now() where user_id=v_user_id; return true; end if; v_failed_attempts:=v_failed_attempts+1; update public.parental_pin_credentials set failed_attempts=v_failed_attempts,locked_until=case when v_failed_attempts>=5 then now()+interval '15 minutes' else null end,updated_at=now() where user_id=v_user_id; return false; end; $;
+
+revoke all on function public.set_parental_pin(text) from public, anon;
+revoke all on function public.has_parental_pin() from public, anon;
+revoke all on function public.verify_parental_pin(text) from public, anon;
+grant execute on function public.set_parental_pin(text) to authenticated;
+grant execute on function public.has_parental_pin() to authenticated;
+grant execute on function public.verify_parental_pin(text) to authenticated;
+
 -- Explicit Data API privileges. RLS continues to enforce row ownership.
 grant usage on schema public to authenticated;
 revoke all on public.users, public.profiles, public.favorites, public.app_settings,
   public.watch_history, public.custom_channels from anon;
 grant select on public.users to authenticated;
 grant select, insert, update, delete on public.profiles, public.favorites,
-  public.app_settings, public.watch_history, public.custom_channels to authenticated;
+  public.watch_history, public.custom_channels to authenticated;
+grant select (user_id, theme, screen_mode, font_size, visual_effects, two_factor_enabled, data_analytics_enabled, parental_lock_enabled, cookies_accepted, remote_navigation_hints, auto_play_on_select, language, country, timezone, updated_at) on public.app_settings to authenticated;
+grant insert (user_id, theme, screen_mode, font_size, visual_effects, two_factor_enabled, data_analytics_enabled, parental_lock_enabled, cookies_accepted, remote_navigation_hints, auto_play_on_select, language, country, timezone, updated_at) on public.app_settings to authenticated;
+grant update (theme, screen_mode, font_size, visual_effects, two_factor_enabled, data_analytics_enabled, parental_lock_enabled, cookies_accepted, remote_navigation_hints, auto_play_on_select, language, country, timezone, updated_at) on public.app_settings to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
 
 -- Trigger-only functions are not callable as public RPC endpoints.
