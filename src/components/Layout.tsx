@@ -119,7 +119,7 @@ export const Layout: React.FC<LayoutProps> = ({
 
   return (
     <div className="miltv-bg flex min-h-screen w-full text-[var(--text-primary)]" data-device-kind={deviceProfile.kind} data-performance-mode={deviceProfile.performanceMode}>
-      <Sidebar activeTab={activeTab} onSelectTab={onSelectTab} />
+      <Sidebar activeTab={activeTab} onSelectTab={onSelectTab} onOpenGuide={onOpenGuide} />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <TopUtilityBar

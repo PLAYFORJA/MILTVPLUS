@@ -426,14 +426,38 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
       const activeEl = document.activeElement as HTMLElement | null;
       const tag = activeEl?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-      if (activeEl?.closest('[data-sidebar]')) return;
+      if (activeEl?.closest('[data-sidebar], [role="dialog"], [aria-modal="true"]')) return;
 
-      if (e.key === 'ChannelUp' || e.key === 'PageUp') {
+      if (e.key === 'ChannelUp' || e.key === 'PageUp' || e.key === 'MediaTrackPrevious') {
         e.preventDefault();
         onPrevRef.current?.();
-      } else if (e.key === 'ChannelDown' || e.key === 'PageDown') {
+      } else if (e.key === 'ChannelDown' || e.key === 'PageDown' || e.key === 'MediaTrackNext') {
         e.preventDefault();
         onNextRef.current?.();
+      } else if (e.key === 'MediaPlayPause' || e.key === 'PlayPause') {
+        e.preventDefault();
+        handleTogglePlay();
+      } else if (e.key === 'MediaPlay') {
+        e.preventDefault();
+        if (videoRef.current) safePlay(videoRef.current);
+      } else if (e.key === 'MediaPause' || e.key === 'MediaStop') {
+        e.preventDefault();
+        videoRef.current?.pause();
+        setIsPlaying(false);
+      } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && activeEl?.closest('[data-player-container]')) {
+        const player = activeEl.closest<HTMLElement>('[data-player-container]');
+        const controls = Array.from(player?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') || [])
+          .filter((button) => button.getClientRects().length > 0);
+        const currentButton = activeEl.closest('button');
+        const currentIndex = currentButton ? controls.indexOf(currentButton) : -1;
+        const direction = e.key === 'ArrowRight' ? 1 : -1;
+        const nextIndex = currentIndex < 0
+          ? (direction > 0 ? 0 : controls.length - 1)
+          : Math.max(0, Math.min(controls.length - 1, currentIndex + direction));
+        if (controls[nextIndex]) {
+          e.preventDefault();
+          controls[nextIndex].focus();
+        }
       } else if (e.key === 'ArrowUp' && activeEl?.closest('[data-player-container]')) {
         e.preventDefault();
         onPrevRef.current?.();

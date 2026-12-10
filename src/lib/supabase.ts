@@ -169,7 +169,8 @@ export async function updatePasswordSupabase(
 }
 
 export async function loadPersistedState(
-  defaults: PersistedAppState
+  defaults: PersistedAppState,
+  options: { includeCloud?: boolean; strictCloud?: boolean } = {}
 ): Promise<PersistedAppState> {
   let merged = defaults;
 
@@ -198,7 +199,7 @@ export async function loadPersistedState(
   let hasAuthenticatedSession = false;
   let hasVerifiedServerPreferences = false;
 
-  if (supabase) {
+  if (supabase && options.includeCloud !== false) {
     try {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) throw sessionError;
@@ -311,12 +312,13 @@ export async function loadPersistedState(
     } catch (error) {
       hasVerifiedServerPreferences = false;
       reportSupabaseSyncError('No se pudo cargar el estado de la cuenta', error as { message?: string });
+      if (options.strictCloud) throw error;
     }
   }
 
   // Never trust a cached "parental lock disabled" value unless the server
   // returned the authenticated user's current preference successfully.
-  if (!hasAuthenticatedSession) {
+  if (options.includeCloud !== false && !hasAuthenticatedSession) {
     merged = {
       ...merged,
       account: { ...defaults.account, signedIn: false },
@@ -332,14 +334,14 @@ export async function loadPersistedState(
   return merged;
 }
 
-export async function savePersistedState(state: PersistedAppState): Promise<void> {
+export async function savePersistedState(state: PersistedAppState, syncCloud = true): Promise<void> {
   try {
     window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
   } catch {
     // Ignore storage quota errors
   }
 
-  if (!supabase) return;
+  if (!supabase || !syncCloud) return;
 
   try {
     const { data: sessionData } = await supabase.auth.getSession();
