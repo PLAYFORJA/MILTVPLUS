@@ -1,38 +1,34 @@
 # MILTVPLUS para Windows
 
-El instalador empaqueta la interfaz web compilada y el servidor Express local que atiende las rutas `/api`. No depende de una pestaña del navegador ni de un servidor Vite en desarrollo.
+El paquete de escritorio usa Electron y empaqueta la interfaz compilada junto con el servidor Express local que atiende las rutas `/api`. El instalador NSIS es por usuario y conserva los datos de usuario al actualizar.
 
-## Requisitos de compilación
+## Plataforma objetivo
 
-- Windows 10/11 de 64 bits para el instalador x64.
-- Node.js 24 y npm.
-- Dependencias principales instaladas desde la raíz con `npm ci`.
+- Windows 10/11 de 64 bits (x64).
+- Instalación por usuario, acceso directo de escritorio y menú Inicio.
+- Motor local enlazado solamente a `127.0.0.1`; la ventana no habilita Node.js en el renderer, usa aislamiento de contexto y bloquea navegación fuera del origen local.
 
-## Compilar
+## Compilación y distribución firmada
 
-Desde la raíz del repositorio:
+Las compilaciones de ramas/PR validan TypeScript, ESLint, el build web y el empaquetado del servidor local. **No publican instaladores ejecutables sin firma.**
 
-```bash
-npm ci
-npm run build
-npx esbuild server.ts --bundle --platform=node --format=esm --external:vite --outfile=desktop/server.mjs
-npm install --prefix desktop
-cd desktop
-npx electron-builder --win nsis --x64 --publish never
-```
+Las versiones públicas se publican únicamente con una etiqueta `vX.Y.Z`. El workflow exige un certificado Authenticode de firma de código válido en formato PFX/P12 y comprueba su uso extendido Code Signing y vencimiento. Después firma con electron-builder, verifica Authenticode en el instalador, el ejecutable principal y los binarios nativos incluidos; solo entonces convierte el borrador de GitHub Release en una publicación pública.
 
-El instalador queda en `desktop/release/`.
+Configurar en GitHub → Settings → Secrets and variables → Actions estos secretos:
+
+- `WINDOWS_CSC_PFX_BASE64`: contenido del archivo PFX/P12 codificado en Base64.
+- `WINDOWS_CSC_PFX_PASSWORD`: contraseña del PFX/P12.
+
+No guardar el certificado, la contraseña ni archivos privados en el repositorio. El certificado debe ser emitido por una autoridad certificadora reconocida y estar autorizado para firma de código. La persona o entidad que figura como titular debe coincidir con el editor que se desea mostrar en Windows.
+
+## Advertencias de Windows
+
+Una firma Authenticode válida identifica al editor y permite verificar que el archivo no fue alterado. No garantiza que SmartScreen nunca muestre una advertencia: la reputación de una aplicación nueva se construye con el tiempo. No se eluden ni desactivan las protecciones de Windows.
 
 ## Actualizaciones
 
-La aplicación consulta las versiones publicadas en GitHub Releases mediante `electron-updater`. Cuando detecta una versión posterior, la descarga en segundo plano y solicita reiniciar para aplicarla. También instala la actualización al cerrar la aplicación si el usuario eligió posponer el reinicio.
-
-Para publicar una actualización, crear y enviar una etiqueta Git `vX.Y.Z`. El workflow de Windows compila y publica el instalador y los metadatos de actualización en GitHub Releases. El número de versión de escritorio se toma de la etiqueta.
-
-## Firma y reputación de Windows
-
-El workflow admite un certificado de firma de código en los secretos `WINDOWS_CSC_LINK` y `WINDOWS_CSC_KEY_PASSWORD`. Sin un certificado válido, el instalador de prueba se genera sin firma. SmartScreen puede mostrar una advertencia a pesar de que el proyecto sea legítimo. No se intenta ocultar ni eludir esa protección: para una distribución pública de confianza se necesita firmar el instalador y el ejecutable con un certificado válido y mantener una publicación consistente.
+La aplicación consulta GitHub Releases mediante `electron-updater`. Las versiones posteriores se descargan en segundo plano y se instalan al reiniciar o al cerrar la aplicación. La firma del publicador se valida antes de aceptar el actualizador. Para publicar una versión, crear y enviar una etiqueta `vX.Y.Z`; el workflow solo publica si la firma de todos los binarios se valida.
 
 ## Datos y desinstalación
 
-La instalación es por usuario y no requiere privilegios de administrador de forma predeterminada. Las preferencias y datos locales de la aplicación se mantienen al actualizar y no se eliminan al desinstalar. La actualización reemplaza los archivos de programa; no exige desinstalar manualmente cada versión.
+Las preferencias y datos locales se mantienen al actualizar y no se eliminan al desinstalar. La actualización reemplaza los archivos del programa sin exigir una desinstalación manual.
