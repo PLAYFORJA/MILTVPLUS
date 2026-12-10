@@ -120,11 +120,15 @@ jobs:
       - name: Verify Authenticode signatures on every Windows executable
         shell: pwsh
         run: |
-          $executables = @(Get-ChildItem -Path "desktop/release" -Recurse -File -Filter "*.exe")
-          if ($executables.Count -lt 2) {
-            throw "No se encontraron el instalador y el ejecutable de MILTVPLUS para verificar."
+          $binaries = @(Get-ChildItem -Path "desktop/release" -Recurse -File | Where-Object {
+            $_.Extension -in @(".exe", ".dll", ".node")
+          })
+          $installer = $binaries | Where-Object { $_.Name -like "MILTVPLUS-Setup-*.exe" }
+          $application = $binaries | Where-Object { $_.Name -eq "MILTVPLUS.exe" }
+          if (-not $installer -or -not $application) {
+            throw "Falta el instalador NSIS o el ejecutable principal de MILTVPLUS."
           }
-          foreach ($file in $executables) {
+          foreach ($file in $binaries) {
             $signature = Get-AuthenticodeSignature -FilePath $file.FullName
             if ($signature.Status -ne "Valid" -or -not $signature.SignerCertificate) {
               throw "Firma Authenticode invalida o ausente: $($file.FullName) ($($signature.Status))"
