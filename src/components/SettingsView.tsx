@@ -127,6 +127,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [draftName, setDraftName] = useState(account.username);
   const [draftEmail, setDraftEmail] = useState(account.email);
   const [showPasswordBox, setShowPasswordBox] = useState(false);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem('miltvplus_password_recovery_pending_v1') === '1') {
+        window.localStorage.removeItem('miltvplus_password_recovery_pending_v1');
+        setShowPasswordBox(true);
+        setPasswordStatus('Elegí una nueva contraseña para completar la recuperación de tu cuenta.');
+      }
+    } catch {
+      // The user can still open the password form manually.
+    }
+  }, []);
   const [newPassword, setNewPassword] = useState('');
   const [passwordStatus, setPasswordStatus] = useState<string | null>(null);
   const [showProfilesBox, setShowProfilesBox] = useState(false);
