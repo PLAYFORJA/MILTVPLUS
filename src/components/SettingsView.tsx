@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Bell,
@@ -126,6 +126,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [passwordStatus, setPasswordStatus] = useState<string | null>(null);
   const [showProfilesBox, setShowProfilesBox] = useState(false);
   const [newProfileName, setNewProfileName] = useState('');
+
+  const [appVersionInfo, setAppVersionInfo] = useState<{
+    version: string;
+    buildDate: string;
+    releaseNotes: string[];
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch('/api/app/version', { cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('No se pudo consultar la versión.');
+        return response.json() as Promise<{ version: string; buildDate: string; releaseNotes: string[] }>;
+      })
+      .then((info) => {
+        if (!cancelled) setAppVersionInfo(info);
+      })
+      .catch(() => {
+        if (!cancelled) setAppVersionInfo(null);
+      });
+    return () => { cancelled = true; };
+  }, []);
 
   // Supabase Auth form states
   const [showAuthForm, setShowAuthForm] = useState(false);
