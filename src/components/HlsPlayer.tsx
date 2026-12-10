@@ -307,17 +307,23 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
         setRetryStatus(null);
         setErrorMessage(
           data.type === Hls.ErrorTypes.NETWORK_ERROR
-            ? 'Señal offline — No se pudo conectar con este servidor.'
-            : 'Señal offline — Error al decodificar la transmisión HLS.'
+            ? 'No se pudo descargar el manifiesto o los segmentos. La fuente puede estar offline, geobloqueada o bloquear solicitudes del navegador (CORS).'
+            : 'La fuente respondió, pero el dispositivo no pudo decodificar la transmisión HLS.'
         );
         if (onNextRef.current) {
           setSkipCountdown(5);
         }
       });
     } else if (isHlsStream && videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+      // Safari and compatible TV browsers can play HLS natively.
       videoEl.src = activeStreamUrl;
       if (autoPlay) safePlay(videoEl);
       else setIsBuffering(false);
+    } else if (isHlsStream) {
+      // Do not assign an HLS manifest to a browser that cannot decode it.
+      setIsBuffering(false);
+      setIsPlaying(false);
+      setErrorMessage('Este dispositivo no ofrece soporte HLS compatible. Probá desde un navegador o dispositivo con reproducción HLS.');
     } else {
       videoEl.src = activeStreamUrl;
       if (autoPlay) safePlay(videoEl);
