@@ -8,7 +8,10 @@ export type SettingsSubView =
   | 'controles'
   | 'idioma'
   | 'acerca'
-  | 'actualizaciones';
+  | 'actualizaciones'
+  | 'reproduccion'
+  | 'notificaciones'
+  | 'dispositivos';
 
 export type AppTheme = 'azul-neon' | 'morado' | 'oscuro';
 export type ScreenMode = 'auto' | 'light' | 'dark';
