@@ -284,7 +284,7 @@ async function createApp() {
       const data = await fetchTmdbJson<{ results?: TmdbRawResult[] }>(endpoint);
       const forcedKind = rawCategory === 'Series' ? 'Serie' : undefined;
       const items = (data.results || [])
-        .filter((row) => row.media_type !== 'person' && (row.poster_path || row.backdrop_path))
+        .filter((row) => row.media_type !== 'person' && !row.adult && (row.poster_path || row.backdrop_path))
         .slice(0, 20)
         .map((row, idx) => mapTmdbItem(row, idx, forcedKind));
 
