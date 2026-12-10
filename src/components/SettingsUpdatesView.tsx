@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { PWAInstallButton } from './PWAInstallButton';
 import { AlertCircle, CheckCircle2, Download, Info, RefreshCw, ShieldCheck, Smartphone, Wifi } from 'lucide-react';
 
 const INSTALLED_APP_VERSION = import.meta.env.VITE_APP_VERSION || '2.6.0';
@@ -152,11 +153,14 @@ export const SettingsUpdatesView: React.FC = () => {
               <p className="text-xs text-[var(--text-secondary)]">Versión instalada: {INSTALLED_APP_VERSION}</p>
             </div>
           </div>
-          <button type="button" onClick={() => void checkForUpdates()} disabled={checking || installing}
-            className="tv-focus inline-flex items-center gap-2 rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-60">
-            <RefreshCw className={`h-3.5 w-3.5 ${checking ? 'animate-spin' : ''}`} />
-            {checking ? 'Comprobando…' : 'Buscar actualización'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <PWAInstallButton />
+            <button type="button" onClick={() => void checkForUpdates()} disabled={checking || installing}
+              className="tv-focus inline-flex items-center gap-2 rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-60">
+              <RefreshCw className={`h-3.5 w-3.5 ${checking ? 'animate-spin' : ''}`} />
+              {checking ? 'Comprobando…' : 'Buscar actualización'}
+            </button>
+          </div>
         </div>
 
         <div className="rounded-xl border border-[var(--border-subtle)] bg-black/20 p-3 text-xs text-[var(--text-secondary)]" role="status">
