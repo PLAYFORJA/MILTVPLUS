@@ -429,6 +429,7 @@ export function App() {
             onSyncChannels={handleAddCustomChannels}
             isAdultUnlocked={isAdultUnlocked}
             onToggleAdultLockSession={() => setIsAdultUnlocked(false)}
+            onVerifyParentalPin={handleVerifyParentalPin}
           />
         )}
       </Layout>
