@@ -380,7 +380,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
                 <HardDrive className="h-6 w-6 text-[var(--accent-cyan)]" />
                 <div>
                   <div className="text-sm font-bold text-[var(--text-primary)]">Almacenamiento del navegador</div>
-                  <div className="text-xs text-[var(--text-secondary)]">Medición real del espacio utilizado por este sitio, cuando el navegador la permite.</div>
+                  <div className="text-xs text-[var(--text-secondary)]">Estimación del espacio utilizado por este sitio, cuando el navegador la permite.</div>
                 </div>
               </div>
               {storageUsage ? (
