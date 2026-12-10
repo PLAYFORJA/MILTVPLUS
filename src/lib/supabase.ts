@@ -89,6 +89,10 @@ export interface PersistedAppState {
 
 const LOCAL_STORAGE_KEY = 'miltvplus_app_state_v3';
 
+function reportSupabaseSyncError(operation: string, error: { message?: string } | null | undefined): void {
+  if (error) console.error(`[MILTVPLUS] ${operation}:`, error.message || 'Error desconocido de Supabase');
+}
+
 export async function signInWithSupabase(
   email: string,
   password: string
@@ -148,8 +152,9 @@ export async function updatePasswordSupabase(
   newPassword: string
 ): Promise<{ error?: string }> {
   if (!supabase) return {};
-  const { data: sessionData } = await supabase.auth.getSession();
-  if (!sessionData.session) return {};
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) return { error: 'No se pudo comprobar la sesión actual.' };
+  if (!sessionData.session) return { error: 'Iniciá sesión para cambiar la contraseña.' };
   const { error } = await supabase.auth.updateUser({ password: newPassword });
   return error ? { error: error.message } : {};
 }
@@ -182,10 +187,12 @@ export async function loadPersistedState(
   }
 
   let hasAuthenticatedSession = false;
+  let hasVerifiedServerPreferences = false;
 
   if (supabase) {
     try {
-      const { data: sessionData } = await supabase.auth.getSession();
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
       const user = sessionData.session?.user;
       if (user) {
         hasAuthenticatedSession = true;
@@ -206,8 +213,12 @@ export async function loadPersistedState(
           supabase.from('custom_channels').select('*').eq('user_id', user.id),
         ]);
 
+        const queryError = [profileRes.error, prefsRes.error, favRes.error, histRes.error, customRes.error].find(Boolean);
+        if (queryError) throw queryError;
+
         const prof = profileRes.data;
         const prefs = prefsRes.data;
+        hasVerifiedServerPreferences = Boolean(prefs);
 
         merged = {
           account: {
@@ -279,17 +290,23 @@ export async function loadPersistedState(
             : merged.customChannels,
         };
       }
-    } catch {
-      // Keep local cache if Supabase tables aren't created yet
+    } catch (error) {
+      hasVerifiedServerPreferences = false;
+      reportSupabaseSyncError('No se pudo cargar el estado de la cuenta', error as { message?: string });
     }
   }
 
-  // Never trust a cached "parental lock disabled" value without an active
-  // authenticated session and a server-owned preference row.
+  // Never trust a cached "parental lock disabled" value unless the server
+  // returned the authenticated user's current preference successfully.
   if (!hasAuthenticatedSession) {
     merged = {
       ...merged,
       account: { ...defaults.account, signedIn: false },
+    };
+  }
+  if (!hasAuthenticatedSession || !hasVerifiedServerPreferences) {
+    merged = {
+      ...merged,
       privacy: { ...merged.privacy, parentalLockEnabled: true },
     };
   }
@@ -311,7 +328,7 @@ export async function savePersistedState(state: PersistedAppState): Promise<void
     const userId = sessionData.session?.user?.id;
     if (!userId) return;
 
-    await Promise.all([
+    const results = await Promise.all([
       supabase.from('profiles').upsert({
         id: userId,
         username: state.account.username,
@@ -337,8 +354,9 @@ export async function savePersistedState(state: PersistedAppState): Promise<void
         updated_at: new Date().toISOString(),
       }),
     ]);
-  } catch {
-    // Non-blocking cloud sync
+    results.forEach((result, index) => reportSupabaseSyncError(index === 0 ? 'Sincronización de perfil' : 'Sincronización de preferencias', result.error));
+  } catch (error) {
+    reportSupabaseSyncError('Sincronización de cuenta', error as { message?: string });
   }
 }
 
@@ -353,7 +371,7 @@ export async function syncFavoriteSupabase(
     if (!userId) return;
 
     if (shouldAdd) {
-      await supabase.from('favorites').upsert(
+      const { error } = await supabase.from('favorites').upsert(
         {
           user_id: userId,
           channel_id: channel.id,
@@ -368,15 +386,17 @@ export async function syncFavoriteSupabase(
         },
         { onConflict: 'user_id,channel_id' }
       );
+      reportSupabaseSyncError('Guardar favorito', error);
     } else {
-      await supabase
+      const { error } = await supabase
         .from('favorites')
         .delete()
         .eq('user_id', userId)
         .eq('channel_id', channel.id);
+      reportSupabaseSyncError('Quitar favorito', error);
     }
-  } catch {
-    // Non-blocking sync
+  } catch (error) {
+    reportSupabaseSyncError('Sincronización de favoritos', error as { message?: string });
   }
 }
 
@@ -387,15 +407,16 @@ export async function recordWatchHistorySupabase(entry: WatchHistoryEntry): Prom
     const userId = sessionData.session?.user?.id;
     if (!userId) return;
 
-    await supabase.from('watch_history').insert({
+    const { error } = await supabase.from('watch_history').insert({
       user_id: userId,
       channel_id: entry.channelId,
       channel_name: entry.channelName,
       stream_url: entry.streamUrl || '',
       watched_at: entry.watchedAt,
     });
-  } catch {
-    // Non-blocking telemetry
+    reportSupabaseSyncError('Guardar historial', error);
+  } catch (error) {
+    reportSupabaseSyncError('Guardar historial', error as { message?: string });
   }
 }
 
@@ -405,9 +426,10 @@ export async function clearHistorySupabase(): Promise<void> {
     const { data: sessionData } = await supabase.auth.getSession();
     const userId = sessionData.session?.user?.id;
     if (!userId) return;
-    await supabase.from('watch_history').delete().eq('user_id', userId);
-  } catch {
-    // Non-blocking
+    const { error } = await supabase.from('watch_history').delete().eq('user_id', userId);
+    reportSupabaseSyncError('Limpiar historial', error);
+  } catch (error) {
+    reportSupabaseSyncError('Limpiar historial', error as { message?: string });
   }
 }
 
@@ -417,7 +439,7 @@ export async function saveCustomChannelsSupabase(channels: Channel[]): Promise<v
     const { data: sessionData } = await supabase.auth.getSession();
     const userId = sessionData.session?.user?.id;
     if (!userId) return;
-    await supabase.from('custom_channels').upsert(
+    const { error } = await supabase.from('custom_channels').upsert(
       channels.map((ch) => ({
         id: ch.id,
         user_id: userId,
@@ -428,8 +450,9 @@ export async function saveCustomChannelsSupabase(channels: Channel[]): Promise<v
         is_adult: Boolean(ch.isAdult),
       }))
     );
-  } catch {
-    // Non-blocking
+    reportSupabaseSyncError('Guardar canales personalizados', error);
+  } catch (error) {
+    reportSupabaseSyncError('Guardar canales personalizados', error as { message?: string });
   }
 }
 
@@ -439,13 +462,14 @@ export async function deleteCustomChannelSupabase(channelId: string): Promise<vo
     const { data: sessionData } = await supabase.auth.getSession();
     const userId = sessionData.session?.user?.id;
     if (!userId) return;
-    await supabase
+    const { error } = await supabase
       .from('custom_channels')
       .delete()
       .eq('user_id', userId)
       .eq('id', channelId);
-  } catch {
-    // Non-blocking
+    reportSupabaseSyncError('Eliminar canal personalizado', error);
+  } catch (error) {
+    reportSupabaseSyncError('Eliminar canal personalizado', error as { message?: string });
   }
 }
 
