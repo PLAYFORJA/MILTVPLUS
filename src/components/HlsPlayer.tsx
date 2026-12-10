@@ -18,8 +18,6 @@ import {
 } from 'lucide-react';
 import { Channel } from '../types/tv';
 
-const GLOBAL_BACKUP_STREAM = 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8';
-
 interface HlsPlayerProps {
   channel?: Channel | null;
   url?: string;
@@ -80,7 +78,6 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     const list = [
       effectiveChannel.streamUrl,
       ...(effectiveChannel.fallbackUrls || []),
-      GLOBAL_BACKUP_STREAM,
     ].filter(Boolean);
     return Array.from(new Set(list));
   }, [effectiveChannel]);
@@ -146,7 +143,14 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
 
   useEffect(() => {
     const videoEl = videoRef.current;
-    if (!effectiveChannel || !activeStreamUrl || !videoEl) return;
+    if (!effectiveChannel || !videoEl) return;
+    if (!activeStreamUrl) {
+      setIsBuffering(false);
+      setIsPlaying(false);
+      setRetryStatus(null);
+      setErrorMessage('Este canal o título no tiene una fuente de reproducción configurada.');
+      return;
+    }
 
     setErrorMessage(null);
     setRetryStatus(null);
