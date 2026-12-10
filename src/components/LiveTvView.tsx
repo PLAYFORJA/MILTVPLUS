@@ -363,7 +363,11 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   <button
                     key={pl.id}
                     type="button"
-                    onClick={() => void handleLoadPlaylist(pl)}
+                    onClick={() => {
+                      setActivePill('Por País');
+                      setSelectedCountry(null);
+                      void handleLoadPlaylist(pl);
+                    }}
                     className={`tv-focus rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                       selectedPlaylist?.id === pl.id
                         ? 'miltv-active-btn text-white'
