@@ -29,6 +29,9 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Verify regenerated lockfile with clean install
+        run: npm ci --no-audit --no-fund
+
       - name: TypeScript validation
         run: npx tsc --noEmit
 
@@ -49,6 +52,14 @@ jobs:
           test -s dist/pwa-512x512.png
           test -s dist/pwa-maskable-512x512.png
           echo "PWA output verified successfully."
+
+      - name: Upload regenerated package lockfile for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: MILTVPLUS-package-lock-review
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 3
 
       - name: Upload web preview artifact
         uses: actions/upload-artifact@v4
