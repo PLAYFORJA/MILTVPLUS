@@ -393,7 +393,7 @@ async function createApp() {
             if (segmentUri) {
               const segmentResult = await fetchResource(new URL(segmentUri, childResult.finalUrl), true);
               const segmentCors = segmentResult.response.headers.get('access-control-allow-origin') || '';
-              segmentCorsAllowed = segmentCors === '*' || segmentCors === origin;
+              segmentCorsAllowed = segmentResult.response.ok && (segmentCors === '*' || segmentCors === origin);
               await segmentResult.response.body?.cancel();
             }
           }
@@ -401,11 +401,10 @@ async function createApp() {
       } else if (firstUri) {
         const segmentResult = await fetchResource(new URL(firstUri, manifestResult.finalUrl), true);
         const segmentCors = segmentResult.response.headers.get('access-control-allow-origin') || '';
-        segmentCorsAllowed = segmentCors === '*' || segmentCors === origin;
+        segmentCorsAllowed = segmentResult.response.ok && (segmentCors === '*' || segmentCors === origin);
         await segmentResult.response.body?.cancel();
       }
 
-      const corsChecks = [corsAllowed, childCorsAllowed, segmentCorsAllowed].filter((value) => value !== null);
       const playable = manifestResponse.ok && corsAllowed && childCorsAllowed !== false && segmentCorsAllowed === true;
       res.setHeader('Cache-Control', 'no-store, max-age=0');
       res.status(200).json({
