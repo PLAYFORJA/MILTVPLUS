@@ -30,6 +30,13 @@ export async function verifyParentalPinSupabase(
   if (sessionError || !sessionData.session) {
     return { valid: false, error: 'Iniciá sesión para verificar tu PIN parental.' };
   }
+  const { data: hasPin, error: hasPinError } = await supabase.rpc('has_parental_pin');
+  if (hasPinError) {
+    return { valid: false, error: 'El control parental requiere aplicar la actualización de seguridad del servidor.' };
+  }
+  if (hasPin !== true) {
+    return { valid: false, error: 'Primero configurá tu PIN en Configuración > Privacidad.' };
+  }
   const { data, error } = await supabase.rpc('verify_parental_pin', { p_pin: pin });
   if (error) return { valid: false, error: 'No se pudo verificar el PIN con el servidor.' };
   return { valid: data === true };
