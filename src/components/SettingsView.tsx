@@ -113,7 +113,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   history,
   onClearHistory,
   onClearAllCache,
-  onSyncChannels,
   isAdultUnlocked,
   onToggleAdultLockSession,
 }) => {
