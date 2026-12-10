@@ -120,7 +120,42 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   useEffect(() => {
     playbackPreferencesRef.current = playbackPreferences;
     setIsSubtitlesEnabled(playbackPreferences.subtitlesEnabled);
-    if (videoRef.current) videoRef.current.playbackRate = playbackPreferences.playbackSpeed;
+    if (videoRef.current) {
+      videoRef.current.playbackRate = playbackPreferences.playbackSpeed;
+      Array.from(videoRef.current.textTracks).forEach((track) => {
+        track.mode = playbackPreferences.subtitlesEnabled ? 'showing' : 'hidden';
+      });
+    }
+
+    const hls = hlsRef.current;
+    if (!hls) return;
+
+    const targetHeight = playbackPreferences.playbackQuality === 'auto'
+      ? 0
+      : Number.parseInt(playbackPreferences.playbackQuality, 10);
+    const matchingLevels = hls.levels
+      .map((level, index) => ({ index, height: level.height || 0 }))
+      .filter((level) => targetHeight > 0 && level.height > 0 && level.height <= targetHeight)
+      .sort((a, b) => b.height - a.height);
+    const selectedLevel = targetHeight === 0 ? -1 : matchingLevels[0]?.index ?? 0;
+    hls.currentLevel = selectedLevel;
+    setCurrentLevel(selectedLevel);
+
+    if (playbackPreferences.audioLanguage !== 'Original' && hls.audioTracks.length > 0) {
+      const languageCode = playbackPreferences.audioLanguage === 'Español'
+        ? 'es'
+        : playbackPreferences.audioLanguage === 'English'
+          ? 'en'
+          : 'pt';
+      const index = hls.audioTracks.findIndex((track) => (track.lang || '').toLowerCase().startsWith(languageCode));
+      if (index >= 0) {
+        hls.audioTrack = index;
+        setCurrentAudioTrack(index);
+      }
+    }
+    if (hls.subtitleTracks.length > 0) {
+      hls.subtitleTrack = playbackPreferences.subtitlesEnabled ? 0 : -1;
+    }
   }, [playbackPreferences]);
 
   useEffect(() => {
