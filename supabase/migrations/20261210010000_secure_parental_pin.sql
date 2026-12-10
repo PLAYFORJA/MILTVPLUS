@@ -152,7 +152,7 @@ grant execute on function public.has_parental_pin() to authenticated;
 grant execute on function public.verify_parental_pin(text) to authenticated;
 
 -- The application no longer needs to read or write this legacy plaintext field.
-revoke select, insert, update on public.app_settings from authenticated;
+revoke all on public.app_settings from public, anon, authenticated;
 grant select (
   user_id, theme, screen_mode, font_size, visual_effects, two_factor_enabled,
   data_analytics_enabled, parental_lock_enabled, cookies_accepted,
