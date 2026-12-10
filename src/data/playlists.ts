@@ -158,10 +158,9 @@ export const FREE_TEST_CHANNELS: Channel[] = [
     logoBg: 'linear-gradient(135deg, #3b0724 0%, #180310 100%)',
     group: '+18',
     country: 'Privado',
-    streamUrl: 'https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8',
-    fallbackUrls: ['https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'],
+    streamUrl: '',
     isAdult: true,
-    description: 'Señal exclusiva Zona Privada (+18)',
+    description: 'Sin fuente configurada. Importá una lista privada .m3u o .m3u8.',
   },
 ];
 
@@ -337,8 +336,8 @@ export const CINE_CATALOG: CineItem[] = [
     cast: ['Claire Moreau', 'Damián Ríos'],
     synopsis:
       'Selección nocturna de suspenso psicológico exclusiva para mayores de 18 años protegida por bloqueo parental con PIN.',
-    streamUrl: 'https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8',
-    trailerUrl: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
+    streamUrl: '',
+    trailerUrl: '',
     gradient: 'linear-gradient(155deg, #500724 0%, #1f0410 60%, #080205 100%)',
     artTheme: 'cyber',
     isAdult: true,
