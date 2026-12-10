@@ -52,7 +52,7 @@ const DEFAULT_PERSISTED_STATE: PersistedAppState = {
     country: 'Argentina',
     timezone: 'America/Argentina/Buenos_Aires',
   },
-  favorites: [FREE_TEST_CHANNELS[0], FREE_TEST_CHANNELS[8]].filter(Boolean),
+  favorites: [FREE_TEST_CHANNELS[0], FREE_TEST_CHANNELS[4]].filter(Boolean),
   history: [],
   customChannels: [],
 };
@@ -146,8 +146,8 @@ export function App() {
 
   // Strictly isolated list for Zona Privada (+18)
   const privateChannels = useMemo<Channel[]>(() => {
-    const adultFromChannels = allBaseChannels.filter((ch) => ch.isAdult);
-    const adultFromCine: Channel[] = CINE_CATALOG.filter((item) => item.isAdult).map((item) => ({
+    const adultFromChannels = allBaseChannels.filter((ch) => ch.isAdult && Boolean(ch.streamUrl));
+    const adultFromCine: Channel[] = CINE_CATALOG.filter((item) => item.isAdult && Boolean(item.streamUrl)).map((item) => ({
       id: item.id,
       name: item.title,
       group: '+18',
