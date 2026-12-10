@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Baby, Film, Info, ListPlus, Music2, Play, ShieldCheck, Star, Trophy, Tv } from 'lucide-react';
+import { Baby, Film, Info, Music2, Play, ShieldCheck, Star, Trophy, Tv } from 'lucide-react';
 import { Channel } from '../types/tv';
 import { ChannelBrandMark } from './ChannelBrandMark';
 import { TarjetaAccesoRestringido } from './TarjetaAccesoRestringido';
