@@ -1043,7 +1043,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         maxLength={4}
                         value={currentPinDraft}
                         onChange={(e) => {
-                          setCurrentPinDraft(e.target.value.replace(/\\D/g, '').slice(0, 4));
+                          setCurrentPinDraft(e.target.value.replace(/\D/g, '').slice(0, 4));
                           setPinError(null);
                         }}
                         placeholder="PIN actual (si ya existe)"
