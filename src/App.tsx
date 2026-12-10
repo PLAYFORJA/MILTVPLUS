@@ -146,19 +146,26 @@ export function App() {
       if (cancelled) return;
       setStartupComplete(true);
       if (supabase) {
-        const localSnapshot = JSON.stringify(localState);
         const startupAuthEpoch = authEpochRef.current;
         void loadPersistedState(DEFAULT_PERSISTED_STATE, { strictCloud: true }).then((cloudState) => {
           if (cancelled || authEpochRef.current !== startupAuthEpoch) return;
-          if (JSON.stringify(stateRef.current) === localSnapshot) {
-            stateRef.current = cloudState;
-            setState(cloudState);
-            setCloudReady(true);
-            if (cloudState.account.signedIn) {
-              void loadAndRegisterCurrentDeviceSupabase().catch((error) => {
-                console.error('[MILTVPLUS] No se pudo registrar este dispositivo:', error);
-              });
-            }
+          const currentState = stateRef.current;
+          const mergedCloudState: PersistedAppState = {
+            account: JSON.stringify(currentState.account) !== JSON.stringify(localState.account) ? currentState.account : cloudState.account,
+            privacy: JSON.stringify(currentState.privacy) !== JSON.stringify(localState.privacy) ? currentState.privacy : cloudState.privacy,
+            appearance: JSON.stringify(currentState.appearance) !== JSON.stringify(localState.appearance) ? currentState.appearance : cloudState.appearance,
+            controls: JSON.stringify(currentState.controls) !== JSON.stringify(localState.controls) ? currentState.controls : cloudState.controls,
+            favorites: JSON.stringify(currentState.favorites) !== JSON.stringify(localState.favorites) ? currentState.favorites : cloudState.favorites,
+            history: JSON.stringify(currentState.history) !== JSON.stringify(localState.history) ? currentState.history : cloudState.history,
+            customChannels: JSON.stringify(currentState.customChannels) !== JSON.stringify(localState.customChannels) ? currentState.customChannels : cloudState.customChannels,
+          };
+          stateRef.current = mergedCloudState;
+          setState(mergedCloudState);
+          setCloudReady(true);
+          if (mergedCloudState.account.signedIn) {
+            void loadAndRegisterCurrentDeviceSupabase().catch((error) => {
+              console.error('[MILTVPLUS] No se pudo registrar este dispositivo:', error);
+            });
           }
         }).catch((error) => {
           console.warn('[MILTVPLUS] La sincronización en segundo plano se reintentará al iniciar sesión:', error);
