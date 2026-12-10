@@ -7,12 +7,6 @@ import tseslint from 'typescript-eslint';
 export default tseslint.config(
   { ignores: ['dist', 'dev-dist', 'android'] },
   {
-    files: ['server.ts'],
-    languageOptions: {
-      globals: globals.node,
-    },
-  },
-  {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],
     languageOptions: {
@@ -29,6 +23,12 @@ export default tseslint.config(
         'warn',
         { allowConstantExport: true },
       ],
+    },
+  },
+  {
+    files: ['server.ts'],
+    languageOptions: {
+      globals: { ...globals.browser, ...globals.node },
     },
   }
 );
