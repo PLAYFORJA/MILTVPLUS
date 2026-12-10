@@ -1520,53 +1520,105 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     );
   }
 
-  // 7. SUBSCREEN: ACERCA DE (con estado de Supabase listo para conectar)
+  // 7. SUBSCREEN: ACERCA DE
   if (subView === 'acerca') {
+    const aboutSections = [
+      {
+        title: 'Qué es MILTVPLUS',
+        icon: <Info className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: 'MILTVPLUS reúne televisión en vivo, un catálogo de películas y series, favoritos, perfiles y herramientas de personalización en una misma experiencia. La interfaz está diseñada con navegación clara, controles accesibles y una identidad visual oscura con acentos azul eléctrico y violeta.',
+      },
+      {
+        title: 'Televisión en vivo y listas',
+        icon: <Globe className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: 'La sección TV en Vivo organiza canales por país, categoría e idioma, permite buscar, marcar favoritos e importar listas M3U propias. Los canales se reproducen desde la dirección pública o autorizada que provee cada señal. La disponibilidad, calidad, geobloqueos y continuidad dependen del emisor y de la conexión; una señal puede dejar de estar disponible sin previo aviso.',
+      },
+      {
+        title: 'Modo Cine: películas y series',
+        icon: <PlayCircle className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: 'Modo Cine presenta fichas de películas y series con póster, sinopsis, año, géneros, valoración, reparto y avances cuando esos datos están disponibles. Incluye tendencias, títulos populares, mejor valorados, estrenos en cartelera y próximos lanzamientos. La ficha informativa no implica que MILTVPLUS tenga derechos de exhibición ni una fuente de reproducción para cada título.',
+      },
+      {
+        title: 'Favoritos, perfiles e historial',
+        icon: <Users className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: 'Los favoritos permiten volver rápidamente a canales y títulos guardados. Los perfiles ayudan a separar preferencias de uso dentro de la cuenta. El historial registra elementos reproducidos cuando la función está disponible y puede borrarse desde las opciones de privacidad. La sincronización entre dispositivos requiere iniciar sesión.',
+      },
+      {
+        title: 'Zona Privada y control parental',
+        icon: <Lock className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: 'La Zona Privada +18 está separada de las secciones generales y protegida por un PIN parental. El acceso se vuelve a bloquear al cerrar sesión o cambiar de cuenta. El control parental es una barrera de acceso dentro de la aplicación; no sustituye los controles del sistema operativo, del proveedor de contenidos ni la supervisión de adultos responsables.',
+      },
+      {
+        title: 'Seguridad de la cuenta',
+        icon: <ShieldCheck className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: 'MILTVPLUS permite administrar el acceso a la cuenta, cambiar la contraseña, proteger el PIN parental y revisar los dispositivos registrados. Los datos de cada cuenta se aíslan mediante controles de acceso. La autenticación en dos pasos todavía no está disponible como función activa y no debe considerarse habilitada.',
+      },
+      {
+        title: 'Privacidad y datos',
+        icon: <Eye className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: 'La aplicación ofrece controles para administrar preferencias, historial, favoritos y datos locales. En esta versión no se recopilan ni envían métricas de reproducción. La información necesaria para iniciar sesión y sincronizar datos se procesa para prestar esas funciones. Podés cerrar sesión y borrar el historial o la caché local desde Configuración.',
+      },
+      {
+        title: 'Reproducción y compatibilidad',
+        icon: <MonitorSmartphone className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: 'El reproductor utiliza tecnología HLS cuando el flujo y el dispositivo son compatibles, con controles de reproducción, volumen, pantalla completa y recuperación ante errores. La aplicación web instalable y Android son los objetivos multiplataforma actuales. Las versiones específicas para Samsung Tizen, LG webOS, Windows y otros entornos requieren adaptación y pruebas propias antes de anunciar compatibilidad certificada.',
+      },
+      {
+        title: 'Notificaciones, dispositivos y almacenamiento',
+        icon: <Bell className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: 'Podés configurar tus preferencias de avisos, consultar el espacio estimado utilizado por la aplicación, actualizar la medición y limpiar las cachés propias de MILTVPLUS. Las preferencias de notificaciones se guardan, pero el envío automático de avisos push depende de que se habilite el servicio de entrega. Quitar un dispositivo de la lista elimina su registro, pero no revoca por sí solo una sesión abierta en ese equipo.',
+      },
+      {
+        title: 'Actualizaciones y catálogo',
+        icon: <RefreshCw className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: 'MILTVPLUS consulta la versión disponible y muestra las novedades comunicadas por el equipo de desarrollo. Los datos descriptivos de películas y series se obtienen de TMDB cuando el servicio responde. Este producto utiliza la API de TMDB, pero no está avalado ni certificado por TMDB. Los estrenos y próximos lanzamientos se muestran según la información de catálogo disponible y pueden variar por región.',
+      },
+    ];
+
     return (
       <div className="pb-20 md:pb-6">
         <div className="miltv-panel rounded-3xl p-6 sm:p-8 space-y-5">
           <BackHeader
             icon={<Info className="h-6 w-6" />}
             title="Acerca de MILTVPLUS"
-            subtitle="Información de la plataforma PWA y conexión con Supabase"
+            subtitle="Información completa sobre funciones, experiencia, seguridad y privacidad"
           />
 
-          <div className="miltv-card rounded-2xl p-5 space-y-2 text-sm text-[var(--text-secondary)]">
-            <p className="font-semibold text-[var(--text-primary)]">
-              MILTVPLUS · Plataforma Multiplataforma (PWA)
-            </p>
-            <p className="text-xs leading-relaxed">
-              Diseñada para Smart TV, Android TV Box, computadoras, tablets y smartphones con soporte completo para flujos HLS (.m3u8), listas M3U mundiales y navegación con teclado o control remoto.
-            </p>
-          </div>
-
-          <div className="miltv-card rounded-2xl p-5 space-y-2">
-            <div className="flex items-center gap-2.5">
-              <Database className="h-5 w-5 text-[var(--accent-cyan)]" />
-              <span className="font-display text-sm font-bold text-[var(--text-primary)]">
-                Estado de Supabase
-              </span>
-            </div>
-            <p className="text-xs text-[var(--text-secondary)]">
-              {isSupabaseConfigured
-                ? 'Conectado: las variables VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY están activas.'
-                : 'Listo para conectar: añade VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en tu archivo .env y ejecuta supabase/schema.sql en el SQL Editor de Supabase. Mientras tanto, tus datos se guardan en almacenamiento local.'}
-            </p>
-          </div>
-
-          <div className="miltv-card rounded-2xl p-5 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-display text-sm font-bold text-[var(--text-primary)]">
-                Catálogo de Cine y Series (TMDB)
-              </span>
-              <span className="font-display text-xs font-extrabold tracking-widest text-[#01b4e4]">
-                TMDB
-              </span>
+          <div className="miltv-card rounded-2xl border border-[var(--border-neon)]/70 p-5 space-y-2">
+            <div className="flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#071a42] text-[var(--accent-cyan)] shadow-[var(--glow-active)]">
+                <Tv className="h-6 w-6" />
+              </div>
+              <div>
+                <h2 className="font-display text-lg font-extrabold tracking-wide text-white">MILTVPLUS</h2>
+                <p className="text-xs text-[var(--text-secondary)]">Entretenimiento, televisión y control en una sola aplicación</p>
+              </div>
             </div>
             <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-              Los pósters, sinopsis, reparto y tráilers de Modo Cine se consultan de forma segura mediante el proxy del servidor (/api/tmdb/*) usando las variables TMDB_API_READ_TOKEN / TMDB_API_KEY. Este producto utiliza la API de TMDB, pero no está avalado ni certificado por TMDB.
+              Una experiencia multiplataforma en evolución, con TV en Vivo, Modo Cine, Zona Privada, perfiles, favoritos y herramientas para administrar la reproducción y el dispositivo.
             </p>
           </div>
+
+          <div className="space-y-3">
+            {aboutSections.map((section) => (
+              <details key={section.title} className="miltv-card group rounded-2xl border border-[var(--border-neon)]/55 p-4 open:border-[var(--accent-cyan)]/80 open:shadow-[var(--glow-active)]">
+                <summary className="tv-focus flex cursor-pointer list-none items-center gap-3 rounded-lg text-left [&::-webkit-details-marker]:hidden">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#071a42]">
+                    {section.icon}
+                  </span>
+                  <span className="flex-1 font-display text-sm font-bold text-[var(--text-primary)]">{section.title}</span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[var(--accent-cyan)] transition-transform group-open:rotate-90" />
+                </summary>
+                <p className="mt-4 border-t border-[var(--border-subtle)] pt-4 pl-[52px] text-xs leading-6 text-[var(--text-secondary)]">
+                  {section.body}
+                </p>
+              </details>
+            ))}
+          </div>
+
+          <p className="text-center text-[10px] leading-relaxed text-[var(--text-secondary)]">
+            Las funciones y compatibilidades pueden variar según la versión instalada, el dispositivo, la conexión y las fuentes de contenido disponibles.
+          </p>
         </div>
       </div>
     );
