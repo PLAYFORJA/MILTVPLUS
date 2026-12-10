@@ -175,6 +175,24 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    const handleRemoteBack = (event: KeyboardEvent) => {
+      if (!['Escape', 'BrowserBack', 'GoBack', 'Backspace'].includes(event.key)) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (document.querySelector('[role="dialog"], [aria-modal="true"]')) return;
+      if (activeTab === 'config' && settingsSubView !== 'menu') {
+        event.preventDefault();
+        setSettingsSubView('menu');
+      } else if (activeTab !== 'inicio') {
+        event.preventDefault();
+        setActiveTab('inicio');
+      }
+    };
+    window.addEventListener('keydown', handleRemoteBack);
+    return () => window.removeEventListener('keydown', handleRemoteBack);
+  }, [activeTab, settingsSubView]);
+
+  useEffect(() => {
     if (!supabase) return;
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
