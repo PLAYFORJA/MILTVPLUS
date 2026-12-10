@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import {
   ArrowLeft,
+  Bell,
+  PlayCircle,
+  MonitorSmartphone,
   Ban,
   Check,
   ChevronRight,
@@ -49,6 +52,7 @@ import {
 } from '../types/tv';
 import { parseM3uPlaylist } from '../utils/m3uParser';
 import { PWAInstallButton } from './PWAInstallButton';
+import { SettingsExtendedViews } from './SettingsExtendedViews';
 
 interface SettingsViewProps {
   subView: SettingsSubView;
@@ -496,6 +500,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         icon: <Globe className="h-9 w-9" />,
       },
       {
+        id: 'reproduccion',
+        title: 'Reproducción',
+        desc: 'Calidad, subtítulos y audio',
+        icon: <PlayCircle className="h-9 w-9" />,
+      },
+      {
+        id: 'notificaciones',
+        title: 'Notificaciones',
+        desc: 'Preferencias de avisos',
+        icon: <Bell className="h-9 w-9" />,
+      },
+      {
+        id: 'dispositivos',
+        title: 'Dispositivos y Almacenamiento',
+        desc: 'Equipos registrados y espacio',
+        icon: <MonitorSmartphone className="h-9 w-9" />,
+      },
+      {
+        id: 'actualizaciones',
+        title: 'Actualizaciones',
+        desc: 'Versiones y sincronización',
+        icon: <RefreshCw className="h-9 w-9" />,
+      },
+      {
         id: 'acerca',
         title: 'Acerca de',
         desc: 'Información de la app',
@@ -533,26 +561,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={() => onChangeSubView('actualizaciones')}
-            className="tv-focus miltv-card mt-4 flex w-full items-center justify-between gap-4 rounded-2xl px-5 py-4 text-left transition hover:border-[var(--border-neon)]"
-          >
-            <div className="flex items-center gap-3.5">
-              <RefreshCw className="h-6 w-6 text-[var(--accent-cyan)]" />
-              <div>
-                <div className="font-display text-sm font-bold text-[var(--text-primary)]">
-                  Actualizaciones
-                </div>
-                <div className="text-xs text-[var(--text-secondary)]">
-                  Mantén tu app siempre al día
-                </div>
-              </div>
-            </div>
-            <ChevronRight className="h-5 w-5 text-[var(--text-secondary)]" />
-          </button>
         </div>
       </div>
+    );
+  }
+
+  if (subView === 'reproduccion' || subView === 'notificaciones' || subView === 'dispositivos') {
+    return (
+      <SettingsExtendedViews
+        view={subView}
+        isSignedIn={account.signedIn}
+        autoPlayOnSelect={controls.autoPlayOnSelect}
+        onAutoPlayChange={(enabled) => onUpdateControls({ ...controls, autoPlayOnSelect: enabled })}
+        onBack={() => onChangeSubView('menu')}
+      />
     );
   }
 
