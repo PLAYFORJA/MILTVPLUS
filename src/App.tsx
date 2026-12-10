@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CineView } from './components/CineView';
 import { FavoritesView } from './components/FavoritesView';
 import { HomeView } from './components/HomeView';
@@ -71,6 +71,7 @@ export function App() {
   const [pendingAdultAction, setPendingAdultAction] = useState<(() => void) | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
   const [theaterFavoriteChannel, setTheaterFavoriteChannel] = useState<Channel | null>(null);
+  const authEpochRef = useRef(0);
 
   const handleVerifyParentalPin = useCallback(
     (pin: string) => verifyParentalPinSupabase(pin),
@@ -78,7 +79,9 @@ export function App() {
   );
 
   const hydrateFromStorageAndCloud = useCallback(async () => {
+    const authEpoch = authEpochRef.current;
     const loaded = await loadPersistedState(DEFAULT_PERSISTED_STATE);
+    if (authEpochRef.current !== authEpoch) return;
     setState(loaded);
     setHydrated(true);
   }, []);
@@ -88,6 +91,7 @@ export function App() {
     if (!supabase) return;
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
+        authEpochRef.current += 1;
         setIsAdultUnlocked(false);
         setPendingAdultAction(null);
         setActiveChannel(FREE_TEST_CHANNELS[0]);
@@ -97,11 +101,15 @@ export function App() {
         return;
       }
       if (event === 'SIGNED_IN') {
+        authEpochRef.current += 1;
+        const authEpoch = authEpochRef.current;
         setIsAdultUnlocked(false);
         setPendingAdultAction(null);
         // Defer Supabase reads until the auth callback releases its internal lock.
         window.setTimeout(() => {
-          void hydrateFromStorageAndCloud();
+          if (authEpochRef.current === authEpoch) {
+            void hydrateFromStorageAndCloud();
+          }
         }, 0);
       }
     });
