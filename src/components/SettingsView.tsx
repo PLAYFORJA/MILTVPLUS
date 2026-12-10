@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Bell,
@@ -163,6 +163,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     releaseNotes: string[];
   } | null>(null);
 
+  useEffect(() => {
+    let cancelled = false;
+    void fetch('/api/app/version')
+      .then(async (response) => {
+        if (!response.ok) throw new Error('No se pudo consultar la versión.');
+        return response.json() as Promise<{ version: string; buildDate: string; releaseNotes: string[] }>;
+      })
+      .then((info) => {
+        if (!cancelled) setAppVersionInfo(info);
+      })
+      .catch(() => {
+        if (!cancelled) setAppVersionInfo(null);
+      });
+    return () => { cancelled = true; };
+  }, []);
+
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
     if (!draftName.trim()) return;
@@ -322,7 +338,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setUpdateCheckedMsg(null);
     setUpdateStepLabel('Consultando versión del servidor (/api/app/version)...');
 
-    let versionLabel = '2.4.0';
+    let versionLabel = appVersionInfo?.version || '2.5.0';
     let versionStatus: 'ok' | 'error' = 'error';
     let m3uStatus: 'ok' | 'empty' | 'error' = 'error';
     let tmdbStatus: 'ok' | 'not_configured' | 'error' = 'error';
@@ -1598,6 +1614,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
               Una experiencia multiplataforma en evolución, con TV en Vivo, Modo Cine, Zona Privada, perfiles, favoritos y herramientas para administrar la reproducción y el dispositivo.
             </p>
+          </div>
+
+          <div className="miltv-card rounded-2xl border border-[var(--border-neon)]/55 p-4">
+            <div className="flex items-center gap-3">
+              <RefreshCw className="h-5 w-5 text-[var(--accent-cyan)]" />
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-[var(--text-primary)]">Versión de la aplicación</p>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  {appVersionInfo
+                    ? `MILTVPLUS ${appVersionInfo.version} · compilación ${appVersionInfo.buildDate}`
+                    : 'La información de versión se actualizará cuando el servicio responda.'}
+                </p>
+              </div>
+            </div>
+            {appVersionInfo?.releaseNotes?.length ? (
+              <details className="group mt-3 border-t border-[var(--border-subtle)] pt-3">
+                <summary className="tv-focus flex cursor-pointer list-none items-center justify-between text-xs font-semibold text-[var(--accent-cyan)]">
+                  Ver novedades de esta versión
+                  <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" />
+                </summary>
+                <ul className="mt-3 space-y-2 pl-4 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  {appVersionInfo.releaseNotes.map((note) => <li key={note} className="list-disc">{note}</li>)}
+                </ul>
+              </details>
+            ) : null}
           </div>
 
           <div className="space-y-3">
