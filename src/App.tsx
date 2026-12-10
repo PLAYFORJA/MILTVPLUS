@@ -85,7 +85,6 @@ export function App() {
   const [showGuide, setShowGuide] = useState(false);
   const [cloudReady, setCloudReady] = useState(!supabase);
   const stateRef = useRef(state);
-  stateRef.current = state;
 
   const handleVerifyParentalPin = useCallback(
     (pin: string) => verifyParentalPinSupabase(pin),
@@ -141,7 +140,7 @@ export function App() {
       await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
       if (cancelled) return;
       setStartupProgress(100);
-      setStartupStatus(usedLocalFallback ? 'Lista en modo local; sincronización no disponible' : 'MILTVPLUS está lista');
+      setStartupStatus('MILTVPLUS está lista');
       // Keep the completed 100% state visible long enough to be perceived; all startup tasks are already finished.
       await new Promise<void>((resolve) => window.setTimeout(resolve, 450));
       if (cancelled) return;
@@ -206,6 +205,10 @@ export function App() {
       sub.subscription.unsubscribe();
     };
   }, [hydrateFromStorageAndCloud]);
+
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   useEffect(() => {
     if (!hydrated) return;
