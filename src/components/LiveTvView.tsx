@@ -172,17 +172,10 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   const handlePillClick = (pill: (typeof LIVE_PILL_FILTERS)[number]) => {
     setActivePill(pill.id);
     setVisibleLimit(25);
-    if (pill.id === 'Todos') {
-      setSelectedPlaylist(null);
-      setSelectedCountry(null);
-      setLoadedChannels([]);
-      setPlaylistNotice(null);
-      return;
-    }
-    if (pill.id === 'Por País') {
+    if (pill.id === 'Todos' || pill.id === 'Por País') {
       setSelectedCountry(null);
       setPlaylistNotice(null);
-      if (loadedChannels.length === 0) {
+      if (selectedPlaylist?.id !== 'world-all' || loadedChannels.length === 0) {
         const worldPlaylist = GLOBAL_PLAYLISTS.find((playlist) => playlist.id === 'world-all');
         if (worldPlaylist) void handleLoadPlaylist(worldPlaylist);
       }
