@@ -659,6 +659,73 @@ export async function saveNotificationPreferencesSupabase(
   return { synced: true };
 }
 
+function decodeVapidPublicKey(value: string): Uint8Array {
+  const padding = '='.repeat((4 - (value.length % 4)) % 4);
+  const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = window.atob(base64);
+  const output = new Uint8Array(raw.length);
+  for (let index = 0; index < raw.length; index += 1) output[index] = raw.charCodeAt(index);
+  return output;
+}
+
+export async function registerWebPushSubscriptionSupabase(vapidPublicKey: string): Promise<void> {
+  if (!supabase) throw new Error('Supabase no está configurado.');
+  if (!window.isSecureContext || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    throw new Error('Este navegador o dispositivo no admite notificaciones web push seguras.');
+  }
+  if (!vapidPublicKey.trim()) throw new Error('Falta configurar la clave pública VAPID de MILTVPLUS.');
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  const userId = sessionData.session?.user?.id;
+  if (!userId) throw new Error('Iniciá sesión para registrar las notificaciones en tu cuenta.');
+
+  const registration = await navigator.serviceWorker.ready;
+  let subscription = await registration.pushManager.getSubscription();
+  if (!subscription) {
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: decodeVapidPublicKey(vapidPublicKey),
+    });
+  }
+  const payload = subscription.toJSON();
+  const endpoint = payload.endpoint || subscription.endpoint;
+  const p256dh = payload.keys?.p256dh;
+  const auth = payload.keys?.auth;
+  if (!endpoint || !p256dh || !auth) {
+    await subscription.unsubscribe();
+    throw new Error('El navegador devolvió una suscripción push incompleta.');
+  }
+
+  const { error } = await supabase.from('push_subscriptions').upsert({
+    user_id: userId,
+    endpoint,
+    p256dh,
+    auth,
+    expiration_time: subscription.expirationTime ? new Date(subscription.expirationTime).toISOString() : null,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'user_id,endpoint' });
+  if (error) throw error;
+}
+
+export async function removeWebPushSubscriptionSupabase(): Promise<void> {
+  if (!supabase) throw new Error('Supabase no está configurado.');
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  const userId = sessionData.session?.user?.id;
+  if (!userId) throw new Error('Iniciá sesión para administrar tus notificaciones.');
+  if (!('serviceWorker' in navigator)) return;
+  const registration = await navigator.serviceWorker.getRegistration();
+  const subscription = await registration?.pushManager.getSubscription();
+  if (!subscription) return;
+  const { error } = await supabase
+    .from('push_subscriptions')
+    .delete()
+    .eq('user_id', userId)
+    .eq('endpoint', subscription.endpoint);
+  if (error) throw error;
+  await subscription.unsubscribe();
+}
+
 function getCurrentDeviceIdentity(): {
   deviceKey: string;
   deviceName: string;
