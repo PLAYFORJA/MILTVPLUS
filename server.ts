@@ -101,13 +101,15 @@ function mapTmdbItem(row: TmdbRawResult, index: number, forcedKind?: 'Película'
   const isSeries = forcedKind === 'Serie' || row.media_type === 'tv' || (!row.title && Boolean(row.name));
   const mediaType = isSeries ? 'tv' : 'movie';
   const rawDate = row.release_date || row.first_air_date || '';
-  const year = rawDate ? rawDate.slice(0, 4) : '2026';
+  const year = rawDate ? rawDate.slice(0, 4) : 'Sin fecha';
   const genreNames = (row.genre_ids || [])
     .map((id) => GENRE_NAME_MAP[id])
     .filter(Boolean)
     .slice(0, 2);
 
-  const vote = typeof row.vote_average === 'number' ? row.vote_average : 7.5;
+  const vote = typeof row.vote_average === 'number' && Number.isFinite(row.vote_average) && row.vote_average > 0
+    ? Number(row.vote_average.toFixed(1))
+    : undefined;
 
   const categories = ['Todo', ...genreNames];
   if (isSeries) categories.push('Series');
@@ -126,11 +128,11 @@ function mapTmdbItem(row: TmdbRawResult, index: number, forcedKind?: 'Película'
     ageRating: row.adult ? '+18' : 'Sin clasificación',
     qualityBadge: 'TMDB',
     techTags: [],
-    rating: Number(vote.toFixed(1)),
-    cast: ['Cargando reparto...'],
+    rating: vote,
+    cast: [],
     synopsis:
       row.overview?.trim() ||
-      'Título disponible en alta definición dentro del catálogo oficial de MILTVPLUS impulsado por TMDB.',
+      'Sin sinopsis disponible en TMDB.',
     posterUrl: row.poster_path ? `${TMDB_POSTER_BASE}${row.poster_path}` : undefined,
     backdropUrl: row.backdrop_path ? `${TMDB_BACKDROP_BASE}${row.backdrop_path}` : undefined,
     streamUrl: '',
