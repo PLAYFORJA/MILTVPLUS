@@ -7,6 +7,7 @@ on:
       - master
       - fix/secure-parental-pin
       - feat/real-update-center
+      - 'feat/**'
   pull_request:
     branches:
       - main
