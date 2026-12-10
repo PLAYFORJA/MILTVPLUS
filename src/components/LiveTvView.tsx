@@ -1,11 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Globe, Loader2, Plus, RefreshCw, Search, Star, Tv } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Globe, Loader2, RefreshCw, Search, Star, Tv } from 'lucide-react';
 import {
   CATEGORY_PLAYLISTS,
   COUNTRY_PLAYLISTS,
-  GLOBAL_PLAYLISTS,
 } from '../data/playlists';
 import { Channel, PlaylistSource } from '../types/tv';
+import { getCountryFlagUrl } from '../data/countries';
 import { parseM3uPlaylist } from '../utils/m3uParser';
 import { ChannelBrandMark } from './ChannelBrandMark';
 import { HlsPlayer } from './HlsPlayer';
@@ -28,7 +28,7 @@ type PillFilterId =
   | 'Cine y Series'
   | 'Infantil'
   | 'Música'
-  | 'Por País';
+  | 'Cargar listas M3U';
 
 const LIVE_PILL_FILTERS: { id: PillFilterId; label: string; playlistId?: string }[] = [
   { id: 'Todos', label: 'Todos' },
@@ -37,19 +37,9 @@ const LIVE_PILL_FILTERS: { id: PillFilterId; label: string; playlistId?: string 
   { id: 'Cine y Series', label: 'Cine y Series', playlistId: 'movies' },
   { id: 'Infantil', label: 'Infantil', playlistId: 'kids' },
   { id: 'Música', label: 'Música', playlistId: 'music' },
-  { id: 'Por País', label: 'Por País' },
+  { id: 'Cargar listas M3U', label: 'Cargar listas M3U' },
 ];
 
-function getCountryLabel(country: string): string {
-  try {
-    if (/^[a-z]{2}$/i.test(country)) {
-      return new Intl.DisplayNames(['es'], { type: 'region' }).of(country.toUpperCase()) || country.toUpperCase();
-    }
-  } catch {
-    // Older TV browsers may not implement Intl.DisplayNames.
-  }
-  return country;
-}
 
 function dedupeChannelsByStreamUrl(channels: Channel[]): Channel[] {
   const seen = new Set<string>();
@@ -90,6 +80,8 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   const [activePill, setActivePill] = useState<PillFilterId>('Todos');
   const [selectedPlaylist, setSelectedPlaylist] = useState<PlaylistSource | null>(null);
   const [selectedCountry, setSelectedCountry] = useState<string | null>(null);
+  const [countrySelectorOpen, setCountrySelectorOpen] = useState(false);
+  const [countryQuery, setCountryQuery] = useState('');
   const [loadedChannels, setLoadedChannels] = useState<Channel[]>([]);
   const [isLoadingPlaylist, setIsLoadingPlaylist] = useState(false);
   const [playlistNotice, setPlaylistNotice] = useState<string | null>(null);
@@ -99,7 +91,6 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   const [failedLogos, setFailedLogos] = useState<Record<string, boolean>>({});
   const [featuredHealth, setFeaturedHealth] = useState<Record<string, 'checking' | 'ready' | 'unavailable' | 'unknown'>>({});
   const [isCheckingFeaturedHealth, setIsCheckingFeaturedHealth] = useState(false);
-  const hasAutoLoadedAllRef = useRef(false);
 
   const publicBaseChannels = useMemo(
     () => baseChannels.filter((ch) => !ch.isAdult),
@@ -140,7 +131,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
 
   const handleLoadPlaylist = useCallback(async (source: PlaylistSource) => {
     setSelectedPlaylist(source);
-    setSelectedCountry(null);
+    setSelectedCountry(source.scope === 'country' ? source.id : null);
     setIsLoadingPlaylist(true);
     setPlaylistNotice(null);
     setVisibleLimit(25);
@@ -149,9 +140,9 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       const text = await fetchPlaylistViaProxyOrDirect(source.url);
       const parsed = parseM3uPlaylist(
         text,
-        source.scope === 'category' ? source.label : 'TV en Vivo',
-        source.scope === 'country' ? source.label : 'Global'
-      );
+        source.scope === 'category' ? source.label : 'Otros',
+        source.scope === 'country' ? source.label : 'Sin país'
+      ).map((channel) => source.scope === 'country' ? { ...channel, country: source.label } : channel);
       if (parsed.length === 0) {
         throw new Error('Lista vacía');
       }
@@ -169,9 +160,8 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   useEffect(() => {
     if (!initialFilterGroup) return;
     if (initialFilterGroup === 'Países') {
-      setActivePill('Por País');
-      const worldPlaylist = GLOBAL_PLAYLISTS.find((playlist) => playlist.id === 'world-all');
-      if (worldPlaylist) void handleLoadPlaylist(worldPlaylist);
+      setActivePill('Todos');
+      setCountrySelectorOpen(true);
       return;
     }
     if (initialFilterGroup === 'Deportes') {
@@ -193,20 +183,20 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       return;
     }
     setActivePill('Todos');
-    const worldPlaylist = GLOBAL_PLAYLISTS.find((playlist) => playlist.id === 'world-all');
-    if (worldPlaylist) void handleLoadPlaylist(worldPlaylist);
   }, [handleLoadPlaylist, initialFilterGroup]);
 
   const handlePillClick = (pill: (typeof LIVE_PILL_FILTERS)[number]) => {
+    if (pill.id === 'Cargar listas M3U') {
+      onOpenImportModal();
+      return;
+    }
     setActivePill(pill.id);
     setVisibleLimit(25);
-    if (pill.id === 'Todos' || pill.id === 'Por País') {
+    if (pill.id === 'Todos') {
       setSelectedCountry(null);
+      setSelectedPlaylist(null);
+      setLoadedChannels([]);
       setPlaylistNotice(null);
-      if (selectedPlaylist?.id !== 'world-all' || loadedChannels.length === 0) {
-        const worldPlaylist = GLOBAL_PLAYLISTS.find((playlist) => playlist.id === 'world-all');
-        if (worldPlaylist) void handleLoadPlaylist(worldPlaylist);
-      }
       return;
     }
     if (pill.playlistId) {
@@ -217,31 +207,17 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     }
   };
 
-  useEffect(() => {
-    if (initialFilterGroup || hasAutoLoadedAllRef.current) return;
-    const worldPlaylist = GLOBAL_PLAYLISTS.find((playlist) => playlist.id === 'world-all');
-    if (!worldPlaylist) return;
-    hasAutoLoadedAllRef.current = true;
-    void handleLoadPlaylist(worldPlaylist);
-  }, [handleLoadPlaylist, initialFilterGroup]);
-
   const availableCountries = useMemo(() => {
     return Array.from(new Set(loadedChannels.map((channel) => channel.country).filter((country): country is string => Boolean(country))))
       .sort((a, b) => getCountryLabel(a).localeCompare(getCountryLabel(b), 'es'));
   }, [loadedChannels]);
 
   const activePool = useMemo(() => {
-    if (activePill === 'Todos' && !selectedPlaylist) {
-      return publicBaseChannels;
+    if (selectedPlaylist?.scope === 'country') {
+      return loadedChannels.filter((channel) => !channel.isAdult && channel.country === selectedPlaylist.label);
     }
 
-    if (activePill === 'Por País') {
-      if (loadedChannels.length > 0) {
-        const publicChannels = loadedChannels.filter((channel) => !channel.isAdult);
-        return selectedCountry
-          ? publicChannels.filter((channel) => channel.country === selectedCountry)
-          : publicChannels;
-      }
+    if (activePill === 'Todos' && !selectedPlaylist) {
       return publicBaseChannels;
     }
 
@@ -415,11 +391,12 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
 
           <button
             type="button"
-            onClick={onOpenImportModal}
+            onClick={() => setCountrySelectorOpen((open) => !open)}
+            aria-expanded={countrySelectorOpen}
             className="tv-focus inline-flex items-center gap-1.5 rounded-full border border-[var(--border-neon)]/80 bg-[#071534]/85 px-4 py-2 text-xs font-semibold text-white hover:border-[var(--accent-cyan)] hover:bg-[var(--accent)]"
           >
-            <Plus className="h-3.5 w-3.5 text-[var(--accent-cyan)]" />
-            <span>Cargar Lista M3U / URL</span>
+            <Globe className="h-3.5 w-3.5 text-[var(--accent-cyan)]" />
+            <span>{selectedPlaylist?.scope === 'country' ? selectedPlaylist.label : 'Seleccionar país'}</span>
           </button>
         </div>
       </div>
@@ -436,120 +413,52 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             autoFocus
             className="flex-1 bg-transparent text-sm text-white placeholder:text-slate-400 focus:outline-none"
           />
-          {GLOBAL_PLAYLISTS.slice(0, 2).map((pl) => (
-            <button
-              key={pl.id}
-              type="button"
-              onClick={() => {
-                setActivePill('Todos');
-                setSelectedCountry(null);
-                void handleLoadPlaylist(pl);
-              }}
-              className="tv-focus rounded-full border border-[var(--border-subtle)] px-3 py-1 text-xs text-slate-200 hover:border-[var(--border-neon)]"
-            >
-              {pl.label}
-            </button>
-          ))}
+
         </div>
       )}
 
-      {/* Country & Global Playlist Selector */}
-      {activePill === 'Por País' && (
-        <div className="miltv-panel rounded-2xl p-4 space-y-3">
-          <div className="flex items-center gap-2 text-xs font-bold text-white">
-            <Globe className="h-4 w-4 text-[var(--accent-cyan)]" />
-            <span>Listas IPTV Reales por País y Globales (.m3u / .m3u8)</span>
+      {countrySelectorOpen && (
+        <section className="miltv-panel space-y-3 rounded-2xl p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-bold text-white">
+              <Globe className="h-4 w-4 text-[var(--accent-cyan)]" />
+              <span>Seleccioná un país para ver únicamente sus canales</span>
+            </div>
+            <span className="text-[10px] text-slate-400">{COUNTRY_PLAYLISTS.length} países y territorios</span>
           </div>
-          <div className="space-y-3">
-            <div>
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Por país</p>
-              <div className="flex flex-wrap gap-2">
-                {COUNTRY_PLAYLISTS.map((pl) => (
-                  <button
-                    key={pl.id}
-                    type="button"
-                    onClick={() => {
-                      setActivePill('Por País');
-                      setSelectedCountry(null);
-                      void handleLoadPlaylist(pl);
-                    }}
-                    className={`tv-focus rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                      selectedPlaylist?.id === pl.id
-                        ? 'miltv-active-btn text-white'
-                        : 'border border-[var(--border-subtle)] bg-[#040B1A]/75 text-slate-200 hover:border-[var(--border-neon)]'
-                    }`}
-                  >
-                    {pl.label}
-                  </button>
-                ))}
-                {availableCountries.filter((country) => !COUNTRY_PLAYLISTS.some((playlist) => playlist.id.toLowerCase() === country.toLowerCase())).map((country) => (
-                  <button
-                    key={country}
-                    type="button"
-                    onClick={() => {
-                      setActivePill('Por País');
-                      setSelectedPlaylist(GLOBAL_PLAYLISTS.find((playlist) => playlist.id === 'world-all') || null);
-                      setSelectedCountry(country);
-                    }}
-                    className={`tv-focus rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                      selectedCountry === country
-                        ? 'miltv-active-btn text-white'
-                        : 'border border-[var(--border-subtle)] bg-[#040B1A]/75 text-slate-200 hover:border-[var(--border-neon)]'
-                    }`}
-                  >
-                    {getCountryLabel(country)}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Por categoría</p>
-              <div className="flex flex-wrap gap-2">
-                {CATEGORY_PLAYLISTS.map((pl) => (
-                  <button
-                    key={pl.id}
-                    type="button"
-                    onClick={() => {
-                setActivePill('Todos');
-                setSelectedCountry(null);
-                void handleLoadPlaylist(pl);
-              }}
-                    className={`tv-focus rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                      selectedPlaylist?.id === pl.id
-                        ? 'miltv-active-btn text-white'
-                        : 'border border-violet-500/35 bg-[#040B1A]/75 text-violet-200 hover:border-[var(--border-neon)]'
-                    }`}
-                  >
-                    {pl.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Listas globales</p>
-              <div className="flex flex-wrap gap-2">
-                {GLOBAL_PLAYLISTS.map((pl) => (
-                  <button
-                    key={pl.id}
-                    type="button"
-                    onClick={() => {
-                setActivePill('Todos');
-                setSelectedCountry(null);
-                void handleLoadPlaylist(pl);
-              }}
-                    className={`tv-focus rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                      selectedPlaylist?.id === pl.id
-                        ? 'miltv-active-btn text-white'
-                        : 'border border-cyan-500/35 bg-[#040B1A]/75 text-cyan-200 hover:border-[var(--border-neon)]'
-                    }`}
-                  >
-                    {pl.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+          <div className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2">
+            <Search className="h-4 w-4 text-[var(--accent-cyan)]" />
+            <input
+              type="search"
+              value={countryQuery}
+              onChange={(event) => setCountryQuery(event.target.value)}
+              placeholder="Buscar país…"
+              className="w-full bg-transparent text-sm text-white placeholder:text-slate-500 focus:outline-none"
+            />
           </div>
-        </div>
+          <div className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 lg:grid-cols-4">
+            {COUNTRY_PLAYLISTS.filter((country) => `${country.label} ${country.id}`.toLocaleLowerCase('es').includes(countryQuery.trim().toLocaleLowerCase('es'))).map((country) => (
+              <button
+                key={country.id}
+                type="button"
+                onClick={() => {
+                  setActivePill('Todos');
+                  setCountrySelectorOpen(false);
+                  setCountryQuery('');
+                  void handleLoadPlaylist(country);
+                }}
+                className={`tv-focus flex min-w-0 items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition ${selectedCountry === country.id ? 'miltv-active-btn border-[var(--accent-cyan)] text-white' : 'border-[var(--border-subtle)] bg-[#040B1A]/75 text-slate-200 hover:border-[var(--accent-cyan)]'}`}
+              >
+                <img src={getCountryFlagUrl(country.id)} alt={`Bandera de ${country.label}`} loading="lazy" width="28" height="20" className="h-4 w-6 shrink-0 rounded-sm object-cover" />
+                <span className="truncate">{country.label}</span>
+              </button>
+            ))}
+          </div>
+          {COUNTRY_PLAYLISTS.every((country) => !`${country.label} ${country.id}`.toLocaleLowerCase('es').includes(countryQuery.trim().toLocaleLowerCase('es'))) && (
+            <p className="py-4 text-center text-xs text-slate-400">No se encontró ese país.</p>
+          )}
+          <p className="text-[10px] leading-relaxed text-slate-400">Cada país se carga desde su propia lista. Los canales de otros países no se mezclan en esta selección.</p>
+        </section>
       )}
 
       {playlistNotice && (

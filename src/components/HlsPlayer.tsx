@@ -233,11 +233,28 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
       activeStreamUrl.includes('.m3u8') || !/\.(mp4|webm|ogg)(\?|$)/i.test(activeStreamUrl);
 
     if (isHlsStream && Hls.isSupported()) {
+      const hardwareThreads = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
+      const deviceMemory = (typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory : undefined) || 8;
+      const lowPowerDevice = hardwareThreads <= 2 || deviceMemory <= 4;
       const hls = new Hls({
         enableWorker: true,
-        lowLatencyMode: true,
-        manifestLoadingTimeOut: 12000,
-        fragLoadingTimeOut: 12000,
+        lowLatencyMode: false,
+        capLevelToPlayerSize: true,
+        startLevel: -1,
+        maxBufferLength: 18,
+        maxMaxBufferLength: 24,
+        backBufferLength: 18,
+        maxBufferSize: 24 * 1000 * 1000,
+        abrEwmaDefaultEstimate: 1_500_000,
+        abrBandWidthFactor: 0.8,
+        abrBandWidthUpFactor: 0.6,
+        liveSyncDurationCount: 3,
+        liveMaxLatencyDurationCount: 6,
+        maxLiveSyncPlaybackRate: 1.05,
+        manifestLoadingTimeOut: 15000,
+        fragLoadingTimeOut: 20000,
+        manifestLoadingMaxRetry: 2,
+        fragLoadingMaxRetry: 3,
       });
       hlsRef.current = hls;
       hls.loadSource(activeStreamUrl);
@@ -247,37 +264,52 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
         setIsBuffering(false);
         setRetryStatus(null);
         if (data.levels && data.levels.length > 0) {
-          setLevels(
-            data.levels.map((lvl, idx) => ({
-              index: idx,
-              label: lvl.height ? `${lvl.height}p` : `Nivel ${idx + 1}`,
-            }))
-          );
-          const preference = playbackPreferencesRef.current;
-          const targetHeight = preference.playbackQuality === 'auto' ? 0 : Number.parseInt(preference.playbackQuality, 10);
-          const matchingLevels = data.levels
+          const maxHeight = lowPowerDevice ? 720 : 1080;
+          const eligibleLevels = data.levels
             .map((level, index) => ({ index, height: level.height || 0 }))
+            .filter((level) => level.height === 0 || level.height <= maxHeight);
+          const highestEligibleIndex = eligibleLevels.length > 0
+            ? eligibleLevels[eligibleLevels.length - 1].index
+            : 0;
+          hls.autoLevelCapping = highestEligibleIndex;
+          setLevels(eligibleLevels.map((level) => ({
+            index: level.index,
+            label: level.height ? `${level.height}p` : `Nivel ${level.index + 1}`,
+          })));
+          const preference = playbackPreferencesRef.current;
+          const targetHeight = preference.playbackQuality === 'auto'
+            ? 0
+            : Math.min(Number.parseInt(preference.playbackQuality, 10), maxHeight);
+          const matchingLevels = eligibleLevels
             .filter((level) => targetHeight > 0 && level.height > 0 && level.height <= targetHeight)
             .sort((a, b) => b.height - a.height);
-          const selectedLevel = targetHeight === 0 ? -1 : matchingLevels[0]?.index ?? 0;
+          const selectedLevel = targetHeight === 0 ? -1 : matchingLevels[0]?.index ?? eligibleLevels[0]?.index ?? 0;
           hls.currentLevel = selectedLevel;
           setCurrentLevel(selectedLevel);
         }
         const preference = playbackPreferencesRef.current;
-        const availableAudioTracks = hls.audioTracks.map((track, index) => ({
-          index,
-          label: track.name || track.lang || `Audio ${index + 1}`,
-          language: (track.lang || '').toLowerCase(),
-        }));
-        setAudioTracks(availableAudioTracks);
-        if (preference.audioLanguage !== 'Original' && availableAudioTracks.length > 0) {
-          const languageCode = preference.audioLanguage === 'Español' ? 'es' : preference.audioLanguage === 'English' ? 'en' : 'pt';
-          const preferredTrack = availableAudioTracks.find((track) => track.language.startsWith(languageCode));
-          if (preferredTrack) {
-            hls.audioTrack = preferredTrack.index;
-            setCurrentAudioTrack(preferredTrack.index);
+        const syncAudioTracks = () => {
+          const availableAudioTracks = hls.audioTracks.map((track, index) => {
+            const language = (track.lang || '').toLowerCase();
+            const label = track.name || (language ? language.toUpperCase() : `Pista ${index + 1}`);
+            return { index, label, language };
+          });
+          setAudioTracks(availableAudioTracks);
+          setCurrentAudioTrack(hls.audioTrack);
+          if (preference.audioLanguage !== 'Original' && availableAudioTracks.length > 0) {
+            const languageCode = preference.audioLanguage === 'Español' ? 'es' : preference.audioLanguage === 'English' ? 'en' : 'pt';
+            const preferredTrack = availableAudioTracks.find((track) => track.language.startsWith(languageCode));
+            if (preferredTrack) {
+              hls.audioTrack = preferredTrack.index;
+              setCurrentAudioTrack(preferredTrack.index);
+            }
           }
-        }
+        };
+        syncAudioTracks();
+        hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, syncAudioTracks);
+        hls.on(Hls.Events.AUDIO_TRACK_SWITCHED, (_event, data) => {
+          setCurrentAudioTrack(data.id);
+        });
         if (hls.subtitleTracks.length > 0) {
           hls.subtitleTrack = preference.subtitlesEnabled ? 0 : -1;
         }
@@ -701,18 +733,24 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                 </span>
               )}
 
-              {audioTracks.length > 1 && (
+              {audioTracks.length > 0 && (
                 <select
                   aria-label="Idioma de audio"
+                  title="Cambiar pista o idioma de audio disponible en esta señal"
                   value={currentAudioTrack}
                   onChange={(event) => {
                     const index = Number(event.target.value);
                     setCurrentAudioTrack(index);
                     if (hlsRef.current) hlsRef.current.audioTrack = index;
                   }}
-                  className="tv-focus max-w-28 rounded-md border border-white/25 bg-[#071430]/85 px-2 py-1 font-mono text-[11px] font-semibold text-white"
+                  className="tv-focus max-w-36 rounded-md border border-white/25 bg-[#071430]/85 px-2 py-1 font-mono text-[11px] font-semibold text-white"
                 >
-                  {audioTracks.map((track) => <option key={track.index} value={track.index}>{track.label}</option>)}
+                  <option value={-1}>Audio automático</option>
+                  {audioTracks.map((track) => (
+                    <option key={track.index} value={track.index}>
+                      {track.label}{track.language ? ` · ${track.language.toUpperCase()}` : ''}
+                    </option>
+                  ))}
                 </select>
               )}
               <select
