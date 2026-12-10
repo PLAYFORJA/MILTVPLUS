@@ -68,6 +68,12 @@ export function parseM3uPlaylist(
       }
       seenStreamUrls.add(dedupeKey);
       const name = pendingMeta?.name || `Canal ${index}`;
+      const availabilityNote = /\\[Geo-blocked\\]/i.test(name)
+        ? 'La fuente informa una restricción geográfica.'
+        : /\\[Not 24\\/7\\]/i.test(name)
+          ? 'La señal puede no emitir durante todo el día.'
+          : undefined;
+
       channels.push({
         id: `m3u-${index}-${streamUrl.slice(-18).replace(/[^a-zA-Z0-9]/g, '')}`,
         name,
@@ -76,6 +82,7 @@ export function parseM3uPlaylist(
         country: pendingMeta?.country || fallbackCountry,
         logoUrl: pendingMeta?.logoUrl,
         logoText: name.slice(0, 10),
+        description: availabilityNote,
         isAdult: pendingMeta?.isAdult ?? false,
       });
       pendingMeta = null;
