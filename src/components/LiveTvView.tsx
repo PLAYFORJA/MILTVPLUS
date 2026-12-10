@@ -3,6 +3,7 @@ import { Globe, Loader2, RefreshCw, Search, Star, Tv } from 'lucide-react';
 import {
   CATEGORY_PLAYLISTS,
   COUNTRY_PLAYLISTS,
+  GLOBAL_PLAYLISTS,
 } from '../data/playlists';
 import { Channel, PlaylistSource } from '../types/tv';
 import { getCountryFlagUrl } from '../data/countries';
@@ -23,6 +24,7 @@ interface LiveTvViewProps {
 
 type PillFilterId =
   | 'Todos'
+  | 'Mundo'
   | 'Deportes'
   | 'Noticias'
   | 'Cine y Series'
@@ -32,6 +34,7 @@ type PillFilterId =
 
 const LIVE_PILL_FILTERS: { id: PillFilterId; label: string; playlistId?: string }[] = [
   { id: 'Todos', label: 'Todos' },
+  { id: 'Mundo', label: 'Mundo · Free-TV', playlistId: 'free-tv' },
   { id: 'Deportes', label: 'Deportes', playlistId: 'sports' },
   { id: 'Noticias', label: 'Noticias', playlistId: 'news' },
   { id: 'Cine y Series', label: 'Cine y Series', playlistId: 'movies' },
@@ -263,9 +266,10 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       return;
     }
     if (pill.playlistId) {
-      const catSource = CATEGORY_PLAYLISTS.find((p) => p.id === pill.playlistId);
-      if (catSource) {
-        void handleLoadPlaylist(catSource);
+      const source = CATEGORY_PLAYLISTS.find((p) => p.id === pill.playlistId)
+        || GLOBAL_PLAYLISTS.find((p) => p.id === pill.playlistId);
+      if (source) {
+        void handleLoadPlaylist(source);
       }
     }
   };
