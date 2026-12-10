@@ -137,6 +137,9 @@ export function App() {
       if (cancelled) return;
       setStartupProgress(100);
       setStartupStatus(usedLocalFallback ? 'Lista en modo local; sincronización no disponible' : 'MILTVPLUS está lista');
+      // Keep the completed 100% state visible long enough to be perceived; all startup tasks are already finished.
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 450));
+      if (cancelled) return;
       setStartupComplete(true);
       try {
         if (window.localStorage.getItem('miltvplus_guide_seen_v1') !== '1') setShowGuide(true);
