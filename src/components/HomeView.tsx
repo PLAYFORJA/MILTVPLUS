@@ -1,9 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { Info, ListPlus, Play, ShieldCheck, Star } from 'lucide-react';
+import { Baby, Film, Info, ListPlus, Music2, Play, ShieldCheck, Star, Trophy, Tv } from 'lucide-react';
+import { Channel } from '../types/tv';
+import { ChannelBrandMark } from './ChannelBrandMark';
 import { TarjetaAccesoRestringido } from './TarjetaAccesoRestringido';
 
 interface HomeViewProps {
   favoritesCount: number;
+  featuredChannels: Channel[];
+  onPlayFeaturedChannel: (channel: Channel) => void;
+  onOpenCine: () => void;
+  onOpenSports: () => void;
+  onOpenKids: () => void;
+  onOpenMusic: () => void;
   parentalPin: string;
   parentalLockEnabled: boolean;
   isAdultUnlocked: boolean;
@@ -58,6 +66,12 @@ const HERO_SLIDES: HeroSlide[] = [
 
 export const HomeView: React.FC<HomeViewProps> = ({
   favoritesCount,
+  featuredChannels,
+  onPlayFeaturedChannel,
+  onOpenCine,
+  onOpenSports,
+  onOpenKids,
+  onOpenMusic,
   parentalPin,
   parentalLockEnabled,
   isAdultUnlocked,
@@ -198,59 +212,65 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </section>
 
-      {/* Clean Direct Shortcuts (Zero Repetition of TV en Vivo / Modo Cine / Deportes cards) */}
-      <section aria-label="Accesos directos">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <button
-            type="button"
-            onClick={onOpenFavorites}
-            className="tv-focus miltv-card group flex items-center gap-4 rounded-2xl p-4 text-left transition hover:-translate-y-0.5"
-          >
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-amber-400/50 bg-amber-500/15 text-amber-300 shadow-[0_0_18px_rgba(251,191,36,0.2)]">
-              <Star className="h-6 w-6 fill-amber-400/80" />
-            </div>
-            <div className="min-w-0">
-              <div className="font-display text-sm font-bold text-white">Tus Favoritos</div>
-              <div className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
-                {favoritesCount === 1
-                  ? '1 señal guardada en tu cuenta'
-                  : `${favoritesCount} señales guardadas`}
-              </div>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenImportModal}
-            className="tv-focus miltv-card group flex items-center gap-4 rounded-2xl p-4 text-left transition hover:-translate-y-0.5"
-          >
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[var(--border-neon)]/60 bg-sky-500/15 text-[var(--accent-cyan)] shadow-[0_0_18px_rgba(0,163,255,0.22)]">
-              <ListPlus className="h-6 w-6" />
-            </div>
-            <div className="min-w-0">
-              <div className="font-display text-sm font-bold text-white">Importar Lista .M3U</div>
-              <div className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
-                Cargá URL o archivos .m3u/.m3u8 propios
-              </div>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenPrivacyControls}
-            className="tv-focus miltv-card group flex items-center gap-4 rounded-2xl p-4 text-left transition hover:-translate-y-0.5"
-          >
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-emerald-400/50 bg-emerald-500/15 text-emerald-300 shadow-[0_0_18px_rgba(16,185,129,0.2)]">
-              <ShieldCheck className="h-6 w-6" />
-            </div>
-            <div className="min-w-0">
-              <div className="font-display text-sm font-bold text-white">Privacidad y PIN</div>
-              <div className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
-                {parentalLockEnabled ? 'Bloqueo parental activo' : 'Control parental desactivado'}
-              </div>
-            </div>
-          </button>
+      {/* Shortcuts matching the MILTVPLUS reference screen */}
+      <section aria-label="Accesos principales" className="space-y-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+          {[
+            { label: 'TV EN VIVO', detail: 'Canales en directo', icon: Tv, action: onStartWatching, tone: 'border-cyan-400/50 from-cyan-500/20 to-blue-950/80' },
+            { label: 'MODO CINE', detail: 'Películas y series', icon: Film, action: onOpenCine, tone: 'border-violet-400/50 from-violet-500/20 to-indigo-950/80' },
+            { label: 'DEPORTES', detail: 'Todo el deporte', icon: Trophy, action: onOpenSports, tone: 'border-emerald-400/50 from-emerald-500/20 to-emerald-950/80' },
+            { label: 'INFANTIL', detail: 'Diversión para niños', icon: Baby, action: onOpenKids, tone: 'border-amber-400/50 from-amber-500/20 to-orange-950/80' },
+            { label: 'MÚSICA', detail: 'Siempre con vos', icon: Music2, action: onOpenMusic, tone: 'border-fuchsia-400/50 from-fuchsia-500/20 to-purple-950/80' },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.label}
+                type="button"
+                onClick={item.action}
+                className={`tv-focus group relative min-h-28 overflow-hidden rounded-2xl border bg-gradient-to-br ${item.tone} p-4 text-left shadow-[0_0_18px_rgba(0,163,255,0.12)] transition hover:-translate-y-1 hover:shadow-[0_0_24px_rgba(0,163,255,0.24)]`}
+              >
+                <Icon className="mb-3 h-7 w-7 text-white drop-shadow-[0_0_8px_currentColor]" />
+                <span className="block font-display text-sm font-extrabold tracking-wide text-white">{item.label}</span>
+                <span className="mt-0.5 block text-[11px] text-slate-300">{item.detail}</span>
+              </button>
+            );
+          })}
         </div>
+      </section>
+
+      {/* Channel strip: logo tiles and quick playback, as in the reference */}
+      <section aria-label="Canales en vivo" className="miltv-panel rounded-2xl p-4 sm:p-5">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-base font-bold text-white">Canales en Vivo</h2>
+            <p className="text-[11px] text-[var(--text-secondary)]">Acceso rápido a tus señales disponibles</p>
+          </div>
+          <button type="button" onClick={onStartWatching} className="tv-focus rounded-full border border-[var(--border-neon)] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-white/10">Ver todos ›</button>
+        </div>
+        {featuredChannels.length > 0 ? (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            {featuredChannels.slice(0, 5).map((channel) => (
+              <button key={channel.id} type="button" onClick={() => onPlayFeaturedChannel(channel)} className="tv-focus flex min-h-16 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[#050d20]/85 p-3 transition hover:border-[var(--accent-cyan)] hover:bg-blue-950/60" aria-label={`Reproducir ${channel.name}`}>
+                <ChannelBrandMark channel={channel} />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <button type="button" onClick={onOpenImportModal} className="tv-focus w-full rounded-xl border border-dashed border-[var(--border-neon)] p-4 text-xs text-[var(--text-secondary)]">Importá una lista M3U para ver tus canales aquí</button>
+        )}
+      </section>
+
+      {/* Quick account and library actions */}
+      <section aria-label="Accesos de cuenta" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <button type="button" onClick={onOpenFavorites} className="tv-focus miltv-card flex items-center gap-3 rounded-xl p-3 text-left">
+          <Star className="h-5 w-5 text-amber-300" />
+          <span><strong className="block text-sm text-white">Tus Favoritos</strong><span className="text-xs text-[var(--text-secondary)]">{favoritesCount} señales guardadas</span></span>
+        </button>
+        <button type="button" onClick={onOpenPrivacyControls} className="tv-focus miltv-card flex items-center gap-3 rounded-xl p-3 text-left">
+          <ShieldCheck className="h-5 w-5 text-emerald-300" />
+          <span><strong className="block text-sm text-white">Privacidad y PIN</strong><span className="text-xs text-[var(--text-secondary)]">{parentalLockEnabled ? 'Bloqueo parental activo' : 'Control parental desactivado'}</span></span>
+        </button>
       </section>
 
       {/* Tarjeta destacada Acceso Restringido +18 con PIN conectado a Supabase */}
