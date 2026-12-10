@@ -86,7 +86,11 @@ export function App() {
   useEffect(() => {
     hydrateFromStorageAndCloud();
     if (!supabase) return;
-    const { data: sub } = supabase.auth.onAuthStateChange(() => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT' || event === 'SIGNED_IN') {
+        setIsAdultUnlocked(false);
+        setPendingAdultAction(null);
+      }
       hydrateFromStorageAndCloud();
     });
     return () => {
@@ -389,7 +393,7 @@ export function App() {
                 setSettingsSubView('privacidad');
               }}
               onVerifyPin={handleVerifyParentalPin}
-            onUnlockAndOpenZonaPrivada={() => {
+              onUnlockAndOpenZonaPrivada={() => {
                 setIsAdultUnlocked(true);
                 setActiveTab('zona-privada');
               }}
