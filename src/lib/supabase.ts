@@ -24,7 +24,7 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
 export async function verifyParentalPinSupabase(
   pin: string
 ): Promise<{ valid: boolean; error?: string }> {
-  if (!/^\\d{4}$/.test(pin)) return { valid: false, error: 'Ingresá los 4 dígitos del PIN.' };
+  if (!/^\d{4}$/.test(pin)) return { valid: false, error: 'Ingresá los 4 dígitos del PIN.' };
   if (!supabase) return { valid: false, error: 'El control parental requiere una cuenta conectada.' };
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError || !sessionData.session) {
@@ -36,7 +36,7 @@ export async function verifyParentalPinSupabase(
 }
 
 export async function setParentalPinSupabase(pin: string): Promise<{ error?: string }> {
-  if (!/^\\d{4}$/.test(pin)) return { error: 'El PIN debe tener exactamente 4 dígitos numéricos.' };
+  if (!/^\d{4}$/.test(pin)) return { error: 'El PIN debe tener exactamente 4 dígitos numéricos.' };
   if (!supabase) return { error: 'Conectá tu cuenta para guardar un PIN parental seguro.' };
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError || !sessionData.session) {
