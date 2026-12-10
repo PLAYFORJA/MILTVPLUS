@@ -92,10 +92,15 @@ jobs:
           $env:PORT = "4179"
           $stdout = Join-Path $env:RUNNER_TEMP "miltvplus-desktop-api.stdout.log"
           $stderr = Join-Path $env:RUNNER_TEMP "miltvplus-desktop-api.stderr.log"
-          $serverProcess = Start-Process -FilePath "node" -ArgumentList @(
-            "-e",
-            "import('./server.mjs').then(({ default: app }) => app.listen(4179, '127.0.0.1'))"
-          ) -WorkingDirectory $resources -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          $smokeScript = Join-Path $resources "miltvplus-smoke-server.mjs"
+          @'
+          import { default as app } from "./server.mjs";
+          const port = Number(process.env.PORT || 4179);
+          app.listen(port, "127.0.0.1", () => {
+            console.log(`MILTVPLUS smoke-test server listening on 127.0.0.1:${port}`);
+          });
+          '@ | Set-Content -Path $smokeScript -Encoding utf8
+          $serverProcess = Start-Process -FilePath "node" -ArgumentList @($smokeScript) -WorkingDirectory $resources -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr
           try {
             $apiResponse = $null
             for ($attempt = 0; $attempt -lt 30; $attempt++) {
@@ -139,10 +144,10 @@ jobs:
           $installedExe = Join-Path $installDir "MILTVPLUS.exe"
           if (-not (Test-Path $installedExe)) { throw "El instalador no dejo MILTVPLUS.exe en el directorio elegido." }
           $uninstaller = Get-ChildItem -Path $installDir -Filter "Uninstall*.exe" -File | Select-Object -First 1
-          if ($uninstaller) {
-            $uninstallResult = Start-Process -FilePath $uninstaller.FullName -ArgumentList @("/S") -Wait -PassThru
-            if ($uninstallResult.ExitCode -ne 0) { throw "El desinstalador NSIS termino con codigo $($uninstallResult.ExitCode)." }
-          }
+          if (-not $uninstaller) { throw "La instalacion no genero el desinstalador NSIS esperado." }
+          $uninstallResult = Start-Process -FilePath $uninstaller.FullName -ArgumentList @("/S") -Wait -PassThru
+          if ($uninstallResult.ExitCode -ne 0) { throw "El desinstalador NSIS termino con codigo $($uninstallResult.ExitCode)." }
+          if (Test-Path $installedExe) { throw "El desinstalador NSIS no elimino el ejecutable instalado." }
           Write-Host "Prueba NSIS correcta: instalacion silenciosa y desinstalacion verificadas."
 
   publish-windows-release:
