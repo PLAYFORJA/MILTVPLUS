@@ -12,7 +12,8 @@
     "cap:sync": "npm run build && npx cap sync",
     "cap:android": "npx cap open android",
     "build:vercel": "npm run build && node scripts/copy-dist-to-public.mjs",
-    "validate:iptv": "tsx scripts/validate-iptv-sources.ts"
+    "validate:iptv": "tsx scripts/validate-iptv-sources.ts",
+    "validate:iptv:live": "tsx scripts/check-iptv-streams.ts"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.1",
