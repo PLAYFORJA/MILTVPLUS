@@ -315,7 +315,6 @@ export async function savePersistedState(state: PersistedAppState): Promise<void
         visual_effects: state.appearance.visualEffects,
         two_factor_enabled: state.privacy.twoFactorEnabled,
         data_analytics_enabled: state.privacy.dataAnalyticsEnabled,
-        parental_lock_enabled: state.privacy.parentalLockEnabled,
         cookies_accepted: state.privacy.cookiesAccepted,
         remote_navigation_hints: state.controls.remoteNavigationHints,
         auto_play_on_select: state.controls.autoPlayOnSelect,
