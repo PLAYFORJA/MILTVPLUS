@@ -879,29 +879,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           />
 
           <div className="space-y-3">
-            {/* Protección de cuenta */}
+            {/* Estado de MFA real: no marcar como activo hasta implementar enrollment y challenge */}
             <div className="miltv-panel flex items-center justify-between gap-4 rounded-2xl px-5 py-4">
               <div className="flex items-center gap-3.5">
                 <ShieldCheck className="h-6 w-6 text-[var(--accent-cyan)]" />
                 <div>
                   <div className="text-sm font-bold text-[var(--text-primary)]">
-                    Protección de cuenta
+                    Verificación en dos pasos
                   </div>
                   <div className="text-xs text-[var(--text-secondary)]">
-                    Activa la verificación en dos pasos
+                    La autenticación MFA real todavía no está implementada; no se muestra como activa.
                   </div>
                 </div>
               </div>
-              <ToggleSwitch
-                checked={privacy.twoFactorEnabled}
-                onChange={() =>
-                  onUpdatePrivacy({
-                    ...privacy,
-                    twoFactorEnabled: !privacy.twoFactorEnabled,
-                  })
-                }
-                label="Activar verificación en dos pasos"
-              />
+              <span className="shrink-0 rounded-full border border-[var(--border-subtle)] px-3 py-1 text-[10px] font-semibold text-[var(--text-secondary)]">
+                Pendiente
+              </span>
             </div>
 
             {/* Privacidad de datos */}
