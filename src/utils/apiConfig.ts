@@ -1,0 +1,64 @@
+export interface ApiConfigEnvironment {
+  configuredBaseUrl?: string;
+  protocol?: string;
+  hostname?: string;
+  isCapacitorNative?: boolean;
+}
+
+function readBrowserEnvironment(): ApiConfigEnvironment {
+  if (typeof window === 'undefined') {
+    return { configuredBaseUrl: '' };
+  }
+  const win = window as Window & {
+    Capacitor?: { isNativePlatform?: () => boolean };
+  };
+  return {
+    configuredBaseUrl: (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL,
+    protocol: window.location?.protocol,
+    hostname: window.location?.hostname,
+    isCapacitorNative: Boolean(win.Capacitor?.isNativePlatform?.()),
+  };
+}
+
+export function normalizeApiBaseUrl(rawBaseUrl?: string): string {
+  const trimmed = (rawBaseUrl || '').trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return '';
+    }
+    return parsed.origin + parsed.pathname.replace(/\/+$/, '');
+  } catch {
+    return '';
+  }
+}
+
+export function isIsolatedClientRuntime(env: ApiConfigEnvironment = readBrowserEnvironment()): boolean {
+  if (env.isCapacitorNative) return true;
+  if (env.protocol === 'file:' || env.protocol === 'capacitor:' || env.protocol === 'app:') return true;
+  return false;
+}
+
+export function getApiBaseUrl(env: ApiConfigEnvironment = readBrowserEnvironment()): string {
+  const configured = normalizeApiBaseUrl(env.configuredBaseUrl);
+  if (configured) return configured;
+  return '';
+}
+
+export function hasApiBackend(env: ApiConfigEnvironment = readBrowserEnvironment()): boolean {
+  if (getApiBaseUrl(env)) return true;
+  return !isIsolatedClientRuntime(env);
+}
+
+export function resolveApiUrl(
+  apiPath: string,
+  env: ApiConfigEnvironment = readBrowserEnvironment()
+): string {
+  const normalizedPath = apiPath.startsWith('/') ? apiPath : `/${apiPath}`;
+  const baseUrl = getApiBaseUrl(env);
+  if (baseUrl) {
+    return `${baseUrl}${normalizedPath}`;
+  }
+  return normalizedPath;
+}

@@ -127,3 +127,17 @@ app.*.symbols
 !**/ios/**/default.perspectivev3
 !/packages/flutter_tools/test/data/dart_dependencies_test/**/.packages
 !/dev/ci/**/Gemfile.lock
+
+# Generated Vercel static output (created by build:vercel)
+/public/index.html
+/public/sw.js
+/public/registerSW.js
+/public/manifest.webmanifest
+/public/workbox-*.js
+/public/assets/index-*.js
+/public/assets/index-*.css
+
+# Windows desktop packaging output
+/desktop/node_modules/
+/desktop/release/
+/desktop/server.mjs

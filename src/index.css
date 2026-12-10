@@ -112,14 +112,18 @@
   background: var(--bg-panel);
   border: 1.5px solid var(--border-neon);
   box-shadow: var(--glow-panel);
-  backdrop-filter: blur(18px);
+  backdrop-filter: blur(10px);
 }
 
 .miltv-card {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--glow-panel);
-  backdrop-filter: blur(12px);
+}
+
+.miltv-grid-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 220px;
 }
 
 .miltv-card:hover,
@@ -143,7 +147,12 @@
   animation: none !important;
 }
 
-.tv-focus:focus-visible {
+.tv-focus:focus-visible,
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
   outline: 2.5px solid var(--accent-cyan);
   outline-offset: 2px;
   box-shadow: var(--glow-active);
@@ -165,4 +174,20 @@
 ::-webkit-scrollbar-thumb {
   background: rgba(0, 163, 255, 0.35);
   border-radius: 999px;
+}
+
+
+/* Low-power profile: preserve MILTVPLUS neon identity while reducing GPU-heavy blur. */
+[data-performance-mode="lite"] .miltv-panel,
+[data-performance-mode="lite"] .miltv-card {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+[data-performance-mode="lite"] .miltv-panel {
+  box-shadow: 0 0 10px rgba(0, 163, 255, 0.12);
+}
+
+[data-performance-mode="lite"] .miltv-card {
+  box-shadow: 0 0 8px rgba(0, 163, 255, 0.08);
 }

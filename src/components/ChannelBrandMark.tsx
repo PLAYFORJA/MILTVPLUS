@@ -7,7 +7,7 @@ interface ChannelBrandMarkProps {
   onImageError?: () => void;
 }
 
-export const ChannelBrandMark: React.FC<ChannelBrandMarkProps> = ({
+export const ChannelBrandMark: React.FC<ChannelBrandMarkProps> = React.memo(({
   channel,
   failedLogo,
   onImageError,
@@ -17,6 +17,8 @@ export const ChannelBrandMark: React.FC<ChannelBrandMarkProps> = ({
       <img
         src={channel.logoUrl}
         alt={channel.name}
+        loading="lazy"
+        decoding="async"
         referrerPolicy="no-referrer"
         onError={onImageError}
         className="max-h-11 max-w-[110px] object-contain drop-shadow-md"
@@ -110,4 +112,4 @@ export const ChannelBrandMark: React.FC<ChannelBrandMarkProps> = ({
         </span>
       );
   }
-};
+});

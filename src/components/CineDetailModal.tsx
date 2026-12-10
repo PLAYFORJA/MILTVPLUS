@@ -1,9 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Clapperboard, Loader2, Lock, Play, Star, Users, X } from 'lucide-react';
-import { fetchTmdbDetails, TmdbDetailsResponse } from '../services/tmdbService';
+import { Clapperboard, Film, Loader2, Lock, Play, Star, Tv, Users, X } from 'lucide-react';
+import {
+  CinePlaybackResolution,
+  fetchCinePlaybackSource,
+  fetchTmdbDetails,
+  fetchTmdbSeasonEpisodes,
+  TmdbDetailsResponse,
+  TmdbEpisodeSummary,
+} from '../services/tmdbService';
 import { Channel, CineItem } from '../types/tv';
 import { CineArtwork } from './CineArtwork';
-import { HlsPlayer } from './HlsPlayer';
 
 interface CineDetailModalProps {
   item: CineItem;
@@ -29,6 +35,12 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
   const [backdropImgFailed, setBackdropImgFailed] = useState(false);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [enriched, setEnriched] = useState<TmdbDetailsResponse | null>(null);
+  const [selectedSeason, setSelectedSeason] = useState<number | null>(null);
+  const [episodes, setEpisodes] = useState<TmdbEpisodeSummary[]>([]);
+  const [loadingEpisodes, setLoadingEpisodes] = useState(false);
+  const [playbackInfo, setPlaybackInfo] = useState<CinePlaybackResolution | null>(null);
+  const [resolvingEpisodeId, setResolvingEpisodeId] = useState<number | null>(null);
+  const [playbackNotice, setPlaybackNotice] = useState<string | null>(null);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -44,16 +56,31 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
     setHeroImgFailed(false);
     setBackdropImgFailed(false);
     setEnriched(null);
+    setSelectedSeason(null);
+    setEpisodes([]);
+    setPlaybackInfo(null);
+    setPlaybackNotice(null);
 
     if (!item.tmdbId || !item.mediaType) return;
     const controller = new AbortController();
     setLoadingDetails(true);
 
-    fetchTmdbDetails(item.mediaType, item.tmdbId, controller.signal)
-      .then((data) => {
-        if (!controller.signal.aborted && data) {
+    void Promise.all([
+      fetchTmdbDetails(item.mediaType, item.tmdbId, controller.signal),
+      item.streamUrl
+        ? Promise.resolve({ available: true, streamUrl: item.streamUrl } as CinePlaybackResolution)
+        : fetchCinePlaybackSource(item.mediaType, item.tmdbId, {}, controller.signal),
+    ])
+      .then(([data, playback]) => {
+        if (controller.signal.aborted) return;
+        if (data) {
           setEnriched(data);
+          if (item.mediaType === 'tv' && data.seasons?.length) {
+            const firstRegular = data.seasons.find((s) => s.seasonNumber > 0) || data.seasons[0];
+            setSelectedSeason(firstRegular.seasonNumber);
+          }
         }
+        setPlaybackInfo(playback);
       })
       .catch(() => {
         // Keep base metadata if offline
@@ -65,7 +92,30 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
     return () => {
       controller.abort();
     };
-  }, [item.id, item.mediaType, item.tmdbId]);
+  }, [item.id, item.mediaType, item.streamUrl, item.tmdbId]);
+
+  useEffect(() => {
+    if (item.mediaType !== 'tv' || !item.tmdbId || selectedSeason === null) {
+      setEpisodes([]);
+      return;
+    }
+    const controller = new AbortController();
+    setLoadingEpisodes(true);
+    fetchTmdbSeasonEpisodes(item.tmdbId, selectedSeason, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted && data) {
+          setEpisodes(data.episodes);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setEpisodes([]);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingEpisodes(false);
+      });
+
+    return () => controller.abort();
+  }, [item.mediaType, item.tmdbId, selectedSeason]);
 
   const displayCast = enriched?.cast?.length ? enriched.cast : item.cast;
   const displayDuration = enriched?.duration || item.duration;
@@ -75,11 +125,13 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
   const rawYoutubeKey = enriched?.youtubeKey ?? item.youtubeKey ?? null;
   const validYoutubeKey =
     rawYoutubeKey && /^[A-Za-z0-9_-]{6,20}$/.test(rawYoutubeKey) ? rawYoutubeKey : null;
+  const resolvedStreamUrl = item.streamUrl || (playbackInfo?.available ? playbackInfo.streamUrl || '' : '');
+  const seasons = enriched?.seasons || [];
 
-  const toChannel = (useTrailer = false): Channel => ({
+  const toChannel = (): Channel => ({
     id: item.id,
-    name: useTrailer ? `${item.title} (Tráiler)` : item.title,
-    streamUrl: useTrailer ? item.trailerUrl : item.streamUrl,
+    name: item.title,
+    streamUrl: resolvedStreamUrl,
     group: displayGenre,
     country: item.year,
     description: displayDuration,
@@ -92,19 +144,53 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
       onRequestUnlockAdult();
       return;
     }
+    if (!validYoutubeKey) return;
     setPlayingTrailer((v) => !v);
   };
 
   const handlePlayMovie = () => {
+    if (!resolvedStreamUrl) return;
     if (isLockedAdult) {
       onRequestUnlockAdult();
       return;
     }
     onPlayFull({
       ...item,
+      streamUrl: resolvedStreamUrl,
       genre: displayGenre,
       duration: displayDuration,
       synopsis: displaySynopsis,
+      cast: displayCast,
+    });
+  };
+
+  const handlePlayEpisode = async (episode: TmdbEpisodeSummary) => {
+    if (!item.tmdbId || selectedSeason === null) return;
+    if (isLockedAdult) {
+      onRequestUnlockAdult();
+      return;
+    }
+    setResolvingEpisodeId(episode.id);
+    setPlaybackNotice(null);
+    const resolved = await fetchCinePlaybackSource('tv', item.tmdbId, {
+      season: selectedSeason,
+      episode: episode.episodeNumber,
+    });
+    setResolvingEpisodeId(null);
+    if (!resolved.available || !resolved.streamUrl) {
+      setPlaybackNotice(
+        resolved.reason || 'Este episodio no tiene una fuente autorizada disponible en el servidor.'
+      );
+      return;
+    }
+    onPlayFull({
+      ...item,
+      id: `${item.id}-s${selectedSeason}-e${episode.episodeNumber}`,
+      title: `${item.title} · T${selectedSeason} E${episode.episodeNumber}: ${episode.name}`,
+      streamUrl: resolved.streamUrl,
+      genre: displayGenre,
+      duration: episode.runtime ? `${episode.runtime} min` : displayDuration,
+      synopsis: episode.overview,
       cast: displayCast,
     });
   };
@@ -118,7 +204,7 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
       aria-labelledby="cine-detail-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-6 backdrop-blur-md overflow-y-auto"
     >
-      <div className="miltv-panel relative w-full max-w-4xl overflow-hidden rounded-3xl bg-[#040B1A] shadow-[0_0_50px_rgba(0,163,255,0.35)]">
+      <div className="miltv-panel relative my-auto w-full max-w-4xl overflow-hidden rounded-3xl bg-[#040B1A] shadow-[0_0_50px_rgba(0,163,255,0.35)] max-h-[92vh] overflow-y-auto">
         {/* Blurred Atmospheric Movie Backdrop */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
           {heroImageUrl && !backdropImgFailed ? (
@@ -164,14 +250,9 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
                   />
                 </div>
               ) : (
-                <HlsPlayer
-                  channel={toChannel(true)}
-                  isFavorite={isFavorite}
-                  autoPlay
-                  isLive={false}
-                  onToggleFavorite={() => onToggleFavorite(toChannel(false))}
-                  onClose={() => setPlayingTrailer(false)}
-                />
+                <div className="miltv-panel flex aspect-video items-center justify-center rounded-2xl bg-black p-6 text-center text-sm text-slate-300">
+                  Este título no tiene un tráiler disponible.
+                </div>
               )}
             </div>
           ) : (
@@ -216,7 +297,7 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
             </div>
           )}
 
-          {/* Full Metadata & 3 Primary Action Buttons */}
+          {/* Full Metadata & Primary Action Buttons */}
           <div className="space-y-5 p-6 sm:p-8">
             <div>
               <h2
@@ -241,20 +322,22 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
               {displaySynopsis}
             </p>
 
-            <div className="flex items-start gap-2.5 text-xs text-slate-300">
-              <Users className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-cyan)]" />
-              <div>
-                <span className="font-semibold text-white">Reparto y créditos: </span>
-                <span>{displayCast.join(', ')}</span>
+            {displayCast.length > 0 && (
+              <div className="flex items-start gap-2.5 text-xs text-slate-300">
+                <Users className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-cyan)]" />
+                <div>
+                  <span className="font-semibold text-white">Reparto y créditos: </span>
+                  <span>{displayCast.join(', ')}</span>
+                </div>
               </div>
-            </div>
+            )}
 
-            {/* 3 Required Action Buttons */}
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <button
                 type="button"
                 onClick={handlePlayMovie}
-                className="tv-focus inline-flex items-center gap-2 rounded-xl miltv-active-btn px-6 py-3 text-sm font-bold text-white transition hover:scale-[1.02]"
+                disabled={!resolvedStreamUrl}
+                className="tv-focus inline-flex items-center gap-2 rounded-xl miltv-active-btn px-6 py-3 text-sm font-bold text-white transition hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isLockedAdult ? (
                   <>
@@ -264,7 +347,7 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
                 ) : (
                   <>
                     <Play className="h-4 w-4 fill-white" />
-                    <span>Reproducir</span>
+                    <span>{resolvedStreamUrl ? 'Reproducir' : 'Fuente no disponible'}</span>
                   </>
                 )}
               </button>
@@ -272,15 +355,16 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
               <button
                 type="button"
                 onClick={handleWatchTrailer}
-                className="tv-focus inline-flex items-center gap-2 rounded-xl border border-[var(--border-neon)] bg-[#071534]/85 px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0c2354]"
+                disabled={!validYoutubeKey && !loadingDetails}
+                className="tv-focus inline-flex items-center gap-2 rounded-xl border border-[var(--border-neon)] bg-[#071534]/85 px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0c2354] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Clapperboard className="h-4 w-4 text-[var(--accent-cyan)]" />
-                <span>{playingTrailer ? 'Ocultar Tráiler' : 'Ver Tráiler'}</span>
+                <span>{playingTrailer ? 'Ocultar Tráiler' : loadingDetails ? 'Buscando tráiler...' : validYoutubeKey ? 'Ver Tráiler' : 'Tráiler no disponible'}</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => onToggleFavorite(toChannel(false))}
+                onClick={() => onToggleFavorite(toChannel())}
                 className={`tv-focus inline-flex items-center gap-2 rounded-xl border px-5 py-3 text-sm font-semibold transition ${
                   isFavorite
                     ? 'border-amber-400/70 bg-amber-500/15 text-amber-200'
@@ -295,6 +379,108 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
                 <span>{isFavorite ? 'En Favoritos' : 'Agregar a Favoritos'}</span>
               </button>
             </div>
+
+            {!resolvedStreamUrl && playbackInfo?.reason && (
+              <p className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
+                {playbackInfo.reason}
+              </p>
+            )}
+            {playbackNotice && (
+              <p role="status" className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
+                {playbackNotice}
+              </p>
+            )}
+
+            {/* TV Series Seasons & Episodes */}
+            {item.mediaType === 'tv' && seasons.length > 0 && (
+              <section aria-label="Temporadas y episodios" className="space-y-3 border-t border-[var(--border-subtle)] pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Tv className="h-4 w-4 text-[var(--accent-cyan)]" />
+                    <h3 className="font-display text-sm font-bold uppercase tracking-wide text-white">
+                      Temporadas y episodios
+                    </h3>
+                  </div>
+                  <select
+                    aria-label="Seleccionar temporada"
+                    value={selectedSeason ?? seasons[0].seasonNumber}
+                    onChange={(event) => {
+                      setSelectedSeason(Number(event.target.value));
+                      setPlaybackNotice(null);
+                    }}
+                    className="tv-focus rounded-xl border border-[var(--border-neon)] bg-[#06132d] px-3 py-2 text-xs font-semibold text-white"
+                  >
+                    {seasons.map((season) => (
+                      <option key={season.seasonNumber} value={season.seasonNumber}>
+                        {season.name} ({season.episodeCount} ep.)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {loadingEpisodes ? (
+                  <div className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-black/30 p-4 text-xs text-[var(--text-secondary)]">
+                    <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-cyan)]" />
+                    <span>Cargando episodios desde TMDB…</span>
+                  </div>
+                ) : episodes.length === 0 ? (
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    No hay episodios informados para esta temporada en TMDB.
+                  </p>
+                ) : (
+                  <div className="grid max-h-72 grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2">
+                    {episodes.map((ep) => (
+                      <div
+                        key={ep.id}
+                        className="flex gap-3 rounded-xl border border-[var(--border-subtle)] bg-[#06132d]/80 p-3 text-left"
+                      >
+                        <div className="h-16 w-24 shrink-0 overflow-hidden rounded-lg bg-[#040B1A]">
+                          {ep.stillUrl ? (
+                            <img
+                              src={ep.stillUrl}
+                              alt={ep.name}
+                              loading="lazy"
+                              referrerPolicy="no-referrer"
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-slate-500">
+                              <Film className="h-5 w-5" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-xs font-bold text-white">
+                              {ep.episodeNumber}. {ep.name}
+                            </span>
+                            {ep.runtime && (
+                              <span className="shrink-0 font-mono text-[10px] text-[var(--text-secondary)]">
+                                {ep.runtime}m
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                            {ep.overview}
+                          </p>
+                          {playbackInfo?.configured && (
+                            <button
+                              type="button"
+                              disabled={resolvingEpisodeId === ep.id}
+                              onClick={() => void handlePlayEpisode(ep)}
+                              className="tv-focus mt-2 inline-flex items-center gap-1 rounded-lg border border-[var(--border-neon)] px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-[var(--accent)] disabled:opacity-50"
+                            >
+                              <Play className="h-3 w-3" />
+                              <span>{resolvingEpisodeId === ep.id ? 'Consultando…' : 'Reproducir episodio'}</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
           </div>
         </div>
       </div>

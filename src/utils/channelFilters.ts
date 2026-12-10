@@ -1,0 +1,152 @@
+import { resolveCountryCode } from '../data/countries';
+import { Channel } from '../types/tv';
+
+export type LiveTvPillId =
+  | 'Todos'
+  | 'Mundo'
+  | 'Noticias'
+  | 'Cultura'
+  | 'Entretenimiento'
+  | 'Documentales'
+  | 'Cargar listas M3U';
+
+export interface LiveTvPillOption {
+  id: LiveTvPillId;
+  label: string;
+  playlistId?: string;
+}
+
+export type ChannelAccessFilter = 'all' | 'public' | 'premium';
+
+// Strict Live TV categories: all pills filter within the globally selected country.
+export const LIVE_TV_PILL_FILTERS: LiveTvPillOption[] = [
+  { id: 'Todos', label: 'Todos' },
+  { id: 'Mundo', label: 'Free-TV', playlistId: 'free-tv' },
+  { id: 'Noticias', label: 'Noticias', playlistId: 'news' },
+  { id: 'Cultura', label: 'Cultura', playlistId: 'culture' },
+  { id: 'Entretenimiento', label: 'Entretenimiento', playlistId: 'entertainment' },
+  { id: 'Documentales', label: 'Documentales', playlistId: 'documentary' },
+  { id: 'Cargar listas M3U', label: 'Cargar listas M3U' },
+];
+
+export type CategorySectionKey = 'deportes' | 'infantil' | 'musica';
+
+export interface CategorySectionConfig {
+  key: CategorySectionKey;
+  title: string;
+  subtitle: string;
+  searchPlaceholder: string;
+  emptyMessage: string;
+  subcategories: {
+    id: string;
+    label: string;
+    playlistId: string;
+  }[];
+  groupMatcher: (group: string) => boolean;
+}
+
+export const CATEGORY_SECTION_CONFIGS: Record<CategorySectionKey, CategorySectionConfig> = {
+  deportes: {
+    key: 'deportes',
+    title: 'Deportes',
+    subtitle: 'Canales deportivos en directo, motorización y señales especializadas',
+    searchPlaceholder: 'Buscar canal o disciplina deportiva...',
+    emptyMessage: 'No hay señales deportivas disponibles para esta búsqueda.',
+    subcategories: [
+      { id: 'sports', label: 'Todo Deportes', playlistId: 'sports' },
+      { id: 'auto', label: 'Autos y motorización', playlistId: 'auto' },
+    ],
+    groupMatcher: (group: string) => {
+      const normalized = group.toLowerCase();
+      return normalized.includes('deport') || normalized.includes('sport') || normalized.includes('auto') || normalized.includes('motor');
+    },
+  },
+  infantil: {
+    key: 'infantil',
+    title: 'Infantil',
+    subtitle: 'Programación infantil, familia y animación para los más chicos',
+    searchPlaceholder: 'Buscar canal infantil o animación...',
+    emptyMessage: 'No hay señales infantiles disponibles para esta búsqueda.',
+    subcategories: [
+      { id: 'kids', label: 'Niños y Familia', playlistId: 'kids' },
+      { id: 'animation', label: 'Animación', playlistId: 'animation' },
+    ],
+    groupMatcher: (group: string) => {
+      const normalized = group.toLowerCase();
+      return normalized.includes('infantil') || normalized.includes('niñ') || normalized.includes('kid') || normalized.includes('anim');
+    },
+  },
+  musica: {
+    key: 'musica',
+    title: 'Música',
+    subtitle: 'Videoclips, radios televisadas y canales musicales en vivo',
+    searchPlaceholder: 'Buscar canal musical o género...',
+    emptyMessage: 'No hay señales musicales disponibles para esta búsqueda.',
+    subcategories: [
+      { id: 'music', label: 'Canales musicales', playlistId: 'music' },
+    ],
+    groupMatcher: (group: string) => {
+      const normalized = group.toLowerCase();
+      return normalized.includes('músic') || normalized.includes('music');
+    },
+  },
+};
+
+export function getCanonicalChannelCountryCode(channel: Channel): string | undefined {
+  return resolveCountryCode(channel.countryCode) || resolveCountryCode(channel.country);
+}
+
+export function matchesSelectedCountry(
+  channel: Channel,
+  countryCode: string,
+  countryName?: string
+): boolean {
+  if (channel.isAdult) return false;
+  const targetCode = resolveCountryCode(countryCode) || resolveCountryCode(countryName);
+  if (!targetCode) return false;
+  const channelCode = getCanonicalChannelCountryCode(channel);
+  if (!channelCode) return false;
+  return channelCode === targetCode;
+}
+
+export function filterChannelsStrictlyByCountry(
+  channels: Channel[],
+  countryCode: string,
+  countryName?: string
+): Channel[] {
+  return dedupeChannelsByStreamUrl(
+    channels.filter((channel) => matchesSelectedCountry(channel, countryCode, countryName))
+  );
+}
+
+export function dedupeChannelsByStreamUrl(channels: Channel[]): Channel[] {
+  const seen = new Set<string>();
+  return channels.filter((channel) => {
+    const key = channel.streamUrl.trim() || `id:${channel.id}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+export function getChannelAccessTier(channel: Channel): 'public' | 'premium' {
+  if (channel.tier === 'premium') return 'premium';
+  const groupLower = channel.group.toLowerCase();
+  if (/\b(premium|vip|ppv|pay-tv)\b/.test(groupLower)) return 'premium';
+  return 'public';
+}
+
+export function matchesChannelAccessFilter(channel: Channel, accessFilter: ChannelAccessFilter): boolean {
+  if (accessFilter === 'all') return true;
+  return getChannelAccessTier(channel) === accessFilter;
+}
+
+export function matchesLiveTvCategory(channel: Channel, pillId: LiveTvPillId): boolean {
+  const group = channel.group.toLowerCase();
+  if (pillId === 'Noticias') return group.includes('notic') || group.includes('news');
+  if (pillId === 'Cultura') return group.includes('cultur') || group.includes('educa') || group.includes('arte');
+  if (pillId === 'Entretenimiento') return group.includes('entreten') || group.includes('entertain') || group.includes('general');
+  if (pillId === 'Documentales') return group.includes('document');
+  return true;
+}
+

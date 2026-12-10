@@ -1,9 +1,17 @@
 import express from 'express';
 import type { Request, Response } from 'express';
-import dns from 'node:dns/promises';
 import fs from 'node:fs';
-import net from 'node:net';
 import path from 'node:path';
+import {
+  assertSafePublicHttpUrl,
+  createRateLimiter,
+  MAX_PLAYLIST_BYTES,
+  PayloadTooLargeError,
+  RequestTimeoutError,
+  resolveRequestOrigin,
+  safePublicHttpRequest,
+} from './src/server/security.ts';
+import { classifyStreamUrl } from './src/utils/streamClassification.ts';
 
 try {
   const envPath = path.resolve(process.cwd(), '.env');
@@ -14,16 +22,14 @@ try {
   // Ignore if .env does not exist or cannot be loaded
 }
 
+const MILTVPLUS_VERSION = process.env.MILTVPLUS_RELEASE_VERSION?.trim()
+  || process.env.npm_package_version
+  || '2.6.0';
+
 const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
 const TMDB_POSTER_BASE = 'https://image.tmdb.org/t/p/w500';
 const TMDB_BACKDROP_BASE = 'https://image.tmdb.org/t/p/w1280';
-
-const HLS_DEMO_STREAMS = [
-  'https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8',
-  'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
-  'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8',
-  'https://test-streams.mux.dev/pts_shift/master.m3u8',
-];
+const TMDB_STILL_BASE = 'https://image.tmdb.org/t/p/w780';
 
 const GENRE_NAME_MAP: Record<number, string> = {
   28: 'Acción',
@@ -50,13 +56,20 @@ const GENRE_NAME_MAP: Record<number, string> = {
 
 const CATEGORY_TO_TMDB_PATH: Record<string, string> = {
   Todo: '/trending/all/week?language=es-MX',
+  'Más populares': '/movie/popular?language=es-MX',
+  'Mejor valoradas': '/movie/top_rated?language=es-MX',
+  'En cartelera': '/movie/now_playing?language=es-MX',
+  Estrenos: '/movie/now_playing?language=es-MX',
+  'Próximamente': '/movie/upcoming?language=es-MX',
   Acción: '/discover/movie?language=es-MX&sort_by=popularity.desc&with_genres=28',
   'Ciencia Ficción': '/discover/movie?language=es-MX&sort_by=popularity.desc&with_genres=878',
   Comedia: '/discover/movie?language=es-MX&sort_by=popularity.desc&with_genres=35',
   Terror: '/discover/movie?language=es-MX&sort_by=popularity.desc&with_genres=27',
-  Series: '/tv/popular?language=es-MX',
-  Estrenos: '/movie/now_playing?language=es-MX',
   Documentales: '/discover/movie?language=es-MX&sort_by=popularity.desc&with_genres=99',
+  Series: '/tv/popular?language=es-MX',
+  'Series mejor valoradas': '/tv/top_rated?language=es-MX',
+  'Series en emisión': '/tv/on_the_air?language=es-MX',
+  'Series estrenadas hoy': '/tv/airing_today?language=es-MX',
 };
 
 interface TmdbRawResult {
@@ -80,6 +93,12 @@ function getTmdbAuth(): { token?: string; apiKey?: string } {
   return { token, apiKey };
 }
 
+function getCinePlaybackProviderConfig(): { baseUrl?: string; token?: string } {
+  const baseUrl = process.env.CINE_PLAYBACK_PROVIDER_URL?.trim().replace(/\/+$/, '');
+  const token = process.env.CINE_PLAYBACK_PROVIDER_TOKEN?.trim();
+  return { baseUrl: baseUrl || undefined, token: token || undefined };
+}
+
 async function fetchTmdbJson<T>(endpointPath: string): Promise<T> {
   const { token, apiKey } = getTmdbAuth();
   if (!token && !apiKey) {
@@ -97,7 +116,10 @@ async function fetchTmdbJson<T>(endpointPath: string): Promise<T> {
     url.searchParams.set('api_key', apiKey);
   }
 
-  const response = await fetch(url.toString(), { headers });
+  const response = await fetch(url.toString(), {
+    headers,
+    signal: AbortSignal.timeout(10_000),
+  });
   if (!response.ok) {
     throw new Error(`TMDB_HTTP_${response.status}`);
   }
@@ -108,20 +130,26 @@ function mapTmdbItem(row: TmdbRawResult, index: number, forcedKind?: 'Película'
   const isSeries = forcedKind === 'Serie' || row.media_type === 'tv' || (!row.title && Boolean(row.name));
   const mediaType = isSeries ? 'tv' : 'movie';
   const rawDate = row.release_date || row.first_air_date || '';
-  const year = rawDate ? rawDate.slice(0, 4) : '2026';
+  const year = rawDate ? rawDate.slice(0, 4) : 'Sin fecha';
   const genreNames = (row.genre_ids || [])
     .map((id) => GENRE_NAME_MAP[id])
     .filter(Boolean)
     .slice(0, 2);
 
-  const vote = typeof row.vote_average === 'number' ? row.vote_average : 7.5;
-  const isHighRes = vote >= 7.0;
-  const streamUrl = HLS_DEMO_STREAMS[row.id % HLS_DEMO_STREAMS.length] || HLS_DEMO_STREAMS[0];
-  const trailerUrl = HLS_DEMO_STREAMS[(row.id + 2) % HLS_DEMO_STREAMS.length] || HLS_DEMO_STREAMS[2];
+  const vote = typeof row.vote_average === 'number' && Number.isFinite(row.vote_average) && row.vote_average > 0
+    ? Number(row.vote_average.toFixed(1))
+    : undefined;
 
   const categories = ['Todo', ...genreNames];
   if (isSeries) categories.push('Series');
-  if (Number(year) >= 2025) categories.push('Estrenos');
+  if (rawDate) {
+    const releaseDate = new Date(`${rawDate}T00:00:00Z`);
+    if (!Number.isNaN(releaseDate.getTime())) {
+      const daysFromRelease = (Date.now() - releaseDate.getTime()) / 86400000;
+      if (daysFromRelease < 0) categories.push('Próximamente');
+      else if (daysFromRelease <= 60) categories.push('Estrenos');
+    }
+  }
 
   return {
     id: `tmdb-${mediaType}-${row.id}`,
@@ -132,19 +160,19 @@ function mapTmdbItem(row: TmdbRawResult, index: number, forcedKind?: 'Película'
     year,
     genre: genreNames.length > 0 ? genreNames.join(' / ') : isSeries ? 'Serie' : 'Cine',
     categories: Array.from(new Set(categories)),
-    duration: isSeries ? 'Serie HD' : '2h 05 min',
-    ageRating: row.adult ? '+18' : vote >= 7.5 ? '+13' : 'ATP',
-    qualityBadge: isHighRes ? '4K' : 'HD',
-    techTags: isHighRes ? ['4K ULTRA HD', 'HDR', '5.1'] : ['1080p HD', '5.1', 'ES'],
-    rating: Number(vote.toFixed(1)),
-    cast: ['Cargando reparto...'],
+    duration: isSeries ? 'Serie' : 'Duración no disponible',
+    ageRating: row.adult ? '+18' : 'Sin clasificación',
+    qualityBadge: 'TMDB',
+    techTags: [],
+    rating: vote,
+    cast: [],
     synopsis:
       row.overview?.trim() ||
-      'Título disponible en alta definición dentro del catálogo oficial de MILTVPLUS impulsado por TMDB.',
+      'Sin sinopsis disponible en TMDB.',
     posterUrl: row.poster_path ? `${TMDB_POSTER_BASE}${row.poster_path}` : undefined,
     backdropUrl: row.backdrop_path ? `${TMDB_BACKDROP_BASE}${row.backdrop_path}` : undefined,
-    streamUrl,
-    trailerUrl,
+    streamUrl: '',
+    trailerUrl: '',
     gradient: 'linear-gradient(155deg, #071a42 0%, #0b132b 60%, #040b1a 100%)',
     artTheme: isSeries ? 'cyber' : index % 2 === 0 ? 'future' : 'action',
     isFeatured: index < 5,
@@ -152,72 +180,121 @@ function mapTmdbItem(row: TmdbRawResult, index: number, forcedKind?: 'Película'
   };
 }
 
-function isPrivateIpAddress(ip: string): boolean {
-  const cleanIp = ip.replace(/^::ffff:/, '');
-  if (net.isIPv4(cleanIp)) {
-    const parts = cleanIp.split('.').map(Number);
-    const [a, b] = parts;
-    if (a === 10 || a === 127 || a === 0) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a >= 224) return true;
-    return false;
-  }
-  const lower = cleanIp.toLowerCase();
-  return (
-    lower === '::1' ||
-    lower === '::' ||
-    lower.startsWith('fc') ||
-    lower.startsWith('fd') ||
-    lower.startsWith('fe80')
-  );
+function isSecurityPolicyError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return [
+    'PROTOCOL_NOT_ALLOWED',
+    'CREDENTIALS_NOT_ALLOWED',
+    'HOST_NOT_ALLOWED',
+    'PRIVATE_IP_NOT_ALLOWED',
+    'RESOLVED_PRIVATE_IP_NOT_ALLOWED',
+    'REDIRECT_HOST_NOT_ALLOWED',
+  ].includes(error.message);
 }
 
-async function assertSafePublicHttpUrl(rawUrl: string): Promise<URL> {
-  const parsed = new URL(rawUrl);
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    throw new Error('PROTOCOL_NOT_ALLOWED');
-  }
-  const host = parsed.hostname.toLowerCase();
-  if (
-    host === 'localhost' ||
-    host.endsWith('.local') ||
-    host.endsWith('.internal') ||
-    host === '[::1]'
-  ) {
-    throw new Error('HOST_NOT_ALLOWED');
-  }
-  if (net.isIP(host) && isPrivateIpAddress(host)) {
-    throw new Error('PRIVATE_IP_NOT_ALLOWED');
-  }
-  const records = await dns.lookup(host, { all: true });
-  if (records.some((r) => isPrivateIpAddress(r.address))) {
-    throw new Error('RESOLVED_PRIVATE_IP_NOT_ALLOWED');
-  }
-  return parsed;
+const ALLOWED_FEATURED_HOSTS = [
+  'dwamdstream104.akamaized.net',
+  'd2e1asnsl7br7b.cloudfront.net',
+  'prepublish.f.qaotic.net',
+  'stream-gtlc.telecentro.net.ar',
+  'online.coopmorteros.coop',
+];
+
+function isAllowedHealthHost(host: string): boolean {
+  const value = host.toLowerCase();
+  return ALLOWED_FEATURED_HOSTS.some(
+    (domain) => value === domain || value.endsWith(`.${domain.split('.').slice(-2).join('.')}`)
+  ) ||
+    value.endsWith('.akamaized.net') ||
+    value.endsWith('.cloudfront.net') ||
+    value.endsWith('.qaotic.net') ||
+    value.endsWith('.telecentro.net.ar') ||
+    value.endsWith('.coopmorteros.coop');
 }
 
-async function createApp() {
+export interface CreateAppOptions {
+  enableVite?: boolean;
+  disableRateLimit?: boolean;
+}
+
+export async function createApp(options: CreateAppOptions = {}) {
   const app = express();
-  app.use(express.json());
+  app.use(express.json({ limit: '256kb' }));
+
+  const configuredCorsOrigins = (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  app.use('/api', (req: Request, res: Response, next: express.NextFunction) => {
+    const origin = req.headers.origin;
+    if (origin) {
+      const isTrustedLocalOrigin =
+        origin === 'capacitor://localhost' ||
+        origin === 'ionic://localhost' ||
+        origin === 'https://localhost' ||
+        origin === 'http://localhost' ||
+        origin.startsWith('http://localhost:') ||
+        origin.startsWith('http://127.0.0.1:') ||
+        origin === 'null';
+      const isAllowedConfigured =
+        configuredCorsOrigins.includes('*') || configuredCorsOrigins.includes(origin);
+
+      if (isTrustedLocalOrigin || isAllowedConfigured) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+        res.setHeader('Vary', 'Origin');
+      }
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
+  const iptvLimiter = options.disableRateLimit
+    ? (_req: Request, _res: Response, next: express.NextFunction) => next()
+    : createRateLimiter({ windowMs: 60_000, maxRequests: 60, keyPrefix: 'iptv' });
+
+  const tmdbLimiter = options.disableRateLimit
+    ? (_req: Request, _res: Response, next: express.NextFunction) => next()
+    : createRateLimiter({ windowMs: 60_000, maxRequests: 90, keyPrefix: 'tmdb' });
 
   app.get('/api/app/version', (_req: Request, res: Response) => {
     const { token, apiKey } = getTmdbAuth();
+    const { baseUrl: playbackProviderUrl } = getCinePlaybackProviderConfig();
+    res.setHeader('Cache-Control', 'no-store, max-age=0');
     res.json({
-      version: '2.4.0',
-      buildDate: '2026-12-09',
+      version: MILTVPLUS_VERSION,
+      buildDate: '2026-12-10',
+      releaseType: 'Mejoras y nuevas funciones',
+      summary: 'Actualización del centro de versiones: comprobación real de archivos web, instalación PWA con consentimiento explícito y separación clara del canal Android.',
+      termsVersion: `MILTVPLUS-UPDATE-${MILTVPLUS_VERSION}`,
+      platforms: {
+        web: {
+          supported: true,
+          method: 'Service Worker PWA con descarga en segundo plano y activación confirmada por el usuario.',
+        },
+        android: {
+          apkAvailable: false,
+          message: 'Todavía no hay un APK de versión firmado publicado para instalación directa. El APK de depuración de CI no se distribuye como actualización.',
+        },
+      },
       tmdbConfigured: Boolean(token || apiKey),
+      cinePlaybackConfigured: Boolean(playbackProviderUrl),
       releaseNotes: [
-        'Motor HLS con recuperación automática y cambio de servidor',
-        'Catálogo en vivo conectado a TMDB API v3',
-        'Proxy seguro para listas IPTV (.m3u / .m3u8) sin bloqueos CORS',
-        'Zona Privada (+18) aislada con PIN de 4 dígitos y gestor propio',
+        'Actualizaciones web/PWA ahora esperan la aceptación expresa antes de activar una nueva versión.',
+        'Ajustes muestra versión, fecha, tipo de actualización, resumen y lista de cambios publicados.',
+        'La comprobación distingue entre versión anunciada y archivos web realmente descargados por el navegador.',
+        'Se separa el canal Android: no se ofrece un APK de depuración como instalador de producción.',
+        'Se conserva el contenido y la identidad visual de MILTVPLUS mientras se reorganiza el proceso de actualización.',
       ],
     });
   });
 
-  app.get('/api/iptv/playlist', async (req: Request, res: Response) => {
+  app.get('/api/iptv/playlist', iptvLimiter, async (req: Request, res: Response) => {
     const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
     if (!rawUrl || rawUrl.length > 1000) {
       res.status(400).json({ error: 'URL de lista M3U inválida.' });
@@ -225,48 +302,199 @@ async function createApp() {
     }
 
     try {
-      let currentUrl = await assertSafePublicHttpUrl(rawUrl);
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 10000);
+      const response = await safePublicHttpRequest(rawUrl, {
+        maxBytes: MAX_PLAYLIST_BYTES,
+        maxRedirects: 4,
+        timeoutMs: 10_000,
+        headers: {
+          'User-Agent': 'MILTVPLUS-IPTV/2.6',
+          Accept: 'application/vnd.apple.mpegurl, audio/mpegurl, text/plain, */*',
+        },
+      });
 
-      let response: globalThis.Response | null = null;
-      for (let hop = 0; hop < 4; hop += 1) {
-        response = await fetch(currentUrl.toString(), {
-          headers: {
-            'User-Agent': 'MILTVPLUS-IPTV/2.4',
-            Accept: 'application/vnd.apple.mpegurl, audio/mpegurl, text/plain, */*',
-          },
-          redirect: 'manual',
-          signal: controller.signal,
-        });
-
-        if (response.status >= 300 && response.status < 400) {
-          const location = response.headers.get('location');
-          if (!location) break;
-          const nextUrl = new URL(location, currentUrl).toString();
-          currentUrl = await assertSafePublicHttpUrl(nextUrl);
-          continue;
-        }
-        break;
-      }
-      clearTimeout(timer);
-
-      if (!response || !response.ok) {
-        res.status(502).json({
-          error: `El servidor remoto devolvió HTTP ${response?.status ?? 502}.`,
+      if (response.status === 404) {
+        res.status(404).json({
+          error: 'La lista solicitada no está disponible o no contiene canales.',
         });
         return;
       }
 
-      const text = await response.text();
-      if (text.length > 5 * 1024 * 1024) {
+      if (response.status < 200 || response.status >= 300) {
+        res.status(502).json({
+          error: `El servidor remoto devolvió HTTP ${response.status}.`,
+        });
+        return;
+      }
+
+      const text = response.body.toString('utf8');
+      res.status(200).type('text/plain; charset=utf-8').send(text);
+    } catch (error) {
+      if (error instanceof PayloadTooLargeError) {
         res.status(413).json({ error: 'La lista M3U supera el límite permitido (5 MB).' });
         return;
       }
+      if (error instanceof RequestTimeoutError) {
+        res.status(504).json({ error: 'La fuente remota tardó demasiado en responder.' });
+        return;
+      }
+      if (isSecurityPolicyError(error)) {
+        res.status(403).json({ error: 'La URL solicitada no está permitida por la política de seguridad.' });
+        return;
+      }
+      if (error instanceof TypeError) {
+        res.status(400).json({ error: 'URL de lista M3U inválida.' });
+        return;
+      }
+      res.status(502).json({ error: 'No se pudo descargar la lista M3U desde esa URL.' });
+    }
+  });
 
-      res.status(200).type('text/plain; charset=utf-8').send(text);
-    } catch {
-      res.status(400).json({ error: 'No se pudo descargar la lista M3U desde esa URL.' });
+  app.get('/api/iptv/health', iptvLimiter, async (req: Request, res: Response) => {
+    const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+    if (!rawUrl || rawUrl.length > 1000) {
+      res.status(400).json({ error: 'URL de señal inválida.' });
+      return;
+    }
+
+    const origin = resolveRequestOrigin(req);
+
+    try {
+      const target = await assertSafePublicHttpUrl(rawUrl, { requireHttps: true });
+      if (!isAllowedHealthHost(target.url.hostname)) {
+        res.status(403).json({ error: 'La comprobación solo admite las señales públicas destacadas configuradas.' });
+        return;
+      }
+
+      const validateAllowedHttpsRedirect = (candidate: URL) => {
+        if (candidate.protocol !== 'https:' || !isAllowedHealthHost(candidate.hostname)) {
+          throw new Error('REDIRECT_HOST_NOT_ALLOWED');
+        }
+      };
+
+      const manifestResult = await safePublicHttpRequest(target.url.toString(), {
+        requireHttps: true,
+        timeoutMs: 9000,
+        maxBytes: MAX_PLAYLIST_BYTES,
+        validateTargetUrl: validateAllowedHttpsRedirect,
+        headers: {
+          Accept: 'application/vnd.apple.mpegurl, audio/mpegurl, video/mp2t, */*',
+        },
+      });
+
+      if (manifestResult.status < 200 || manifestResult.status >= 300) {
+        res.status(200).json({
+          playable: false,
+          stage: 'manifest',
+          httpStatus: manifestResult.status,
+          error: 'El emisor no entregó el manifiesto HLS.',
+        });
+        return;
+      }
+
+      const manifestText = manifestResult.body.toString('utf8');
+      const manifestCors = manifestResult.headers['access-control-allow-origin'] || '';
+      const corsAllowed = manifestCors === '*' || (Boolean(origin) && manifestCors === origin);
+      if (!manifestText.trimStart().startsWith('#EXTM3U')) {
+        res.status(200).json({
+          playable: false,
+          stage: 'manifest',
+          httpStatus: manifestResult.status,
+          corsAllowed,
+          error: 'La dirección respondió, pero no contiene un manifiesto HLS válido.',
+        });
+        return;
+      }
+
+      const manifestLines = manifestText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      const firstUri = manifestLines.find((line) => !line.startsWith('#'));
+      const isMasterPlaylist = manifestLines.some((line) => line.startsWith('#EXT-X-STREAM-INF'));
+      let childCorsAllowed: boolean | null = null;
+      let segmentCorsAllowed: boolean | null = null;
+
+      if (firstUri && isMasterPlaylist) {
+        const childResult = await safePublicHttpRequest(new URL(firstUri, manifestResult.finalUrl).toString(), {
+          requireHttps: true,
+          timeoutMs: 9000,
+          maxBytes: MAX_PLAYLIST_BYTES,
+          validateTargetUrl: validateAllowedHttpsRedirect,
+          headers: {
+            Accept: 'application/vnd.apple.mpegurl, audio/mpegurl, */*',
+          },
+        });
+        const childCors = childResult.headers['access-control-allow-origin'] || '';
+        childCorsAllowed = childCors === '*' || (Boolean(origin) && childCors === origin);
+        if (childResult.status >= 200 && childResult.status < 300) {
+          const childText = childResult.body.toString('utf8');
+          if (childText.trimStart().startsWith('#EXTM3U')) {
+            const childLines = childText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+            const segmentUri = childLines.find((line) => !line.startsWith('#'));
+            if (segmentUri) {
+              const segmentResult = await safePublicHttpRequest(new URL(segmentUri, childResult.finalUrl).toString(), {
+                requireHttps: true,
+                timeoutMs: 9000,
+                maxBytes: 256 * 1024,
+                validateTargetUrl: validateAllowedHttpsRedirect,
+                headers: {
+                  Range: 'bytes=0-1023',
+                },
+              });
+              const segmentCors = segmentResult.headers['access-control-allow-origin'] || '';
+              segmentCorsAllowed = segmentResult.status >= 200 && segmentResult.status < 300
+                && (segmentCors === '*' || (Boolean(origin) && segmentCors === origin));
+            }
+          }
+        }
+      } else if (firstUri) {
+        const segmentResult = await safePublicHttpRequest(new URL(firstUri, manifestResult.finalUrl).toString(), {
+          requireHttps: true,
+          timeoutMs: 9000,
+          maxBytes: 256 * 1024,
+          validateTargetUrl: validateAllowedHttpsRedirect,
+          headers: {
+            Range: 'bytes=0-1023',
+          },
+        });
+        const segmentCors = segmentResult.headers['access-control-allow-origin'] || '';
+        segmentCorsAllowed = segmentResult.status >= 200 && segmentResult.status < 300
+          && (segmentCors === '*' || (Boolean(origin) && segmentCors === origin));
+      }
+
+      const playable = manifestResult.status >= 200 && manifestResult.status < 300
+        && corsAllowed
+        && childCorsAllowed !== false
+        && segmentCorsAllowed === true;
+      res.setHeader('Cache-Control', 'no-store, max-age=0');
+      res.status(200).json({
+        playable,
+        stage: 'complete',
+        manifestHttpStatus: manifestResult.status,
+        cors: {
+          manifest: corsAllowed,
+          childPlaylist: childCorsAllowed,
+          firstSegment: segmentCorsAllowed,
+        },
+        error: playable ? null : 'La fuente responde, pero no todas las respuestas permiten acceso CORS desde MILTVPLUS.',
+      });
+    } catch (error) {
+      if (isSecurityPolicyError(error)) {
+        res.status(403).json({
+          playable: false,
+          stage: 'policy',
+          error: 'La URL solicitada no cumple la política de seguridad o dominio permitido.',
+        });
+        return;
+      }
+      if (error instanceof TypeError) {
+        res.status(400).json({ error: 'URL de señal inválida.' });
+        return;
+      }
+      res.status(200).json({
+        playable: false,
+        stage: error instanceof RequestTimeoutError ? 'timeout' : 'request',
+        error: error instanceof RequestTimeoutError
+          ? 'La fuente tardó demasiado en responder.'
+          : 'No se pudo comprobar el manifiesto y sus recursos HLS.',
+      });
     }
   });
 
@@ -275,7 +503,7 @@ async function createApp() {
     res.json({ configured: Boolean(token || apiKey) });
   });
 
-  app.get('/api/tmdb/catalog', async (req: Request, res: Response) => {
+  app.get('/api/tmdb/catalog', tmdbLimiter, async (req: Request, res: Response) => {
     const { token, apiKey } = getTmdbAuth();
     if (!token && !apiKey) {
       res.json({ configured: false, items: [] });
@@ -286,19 +514,22 @@ async function createApp() {
     const rawSearch = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 80) : '';
 
     try {
+      const requestedPage = typeof req.query.page === 'string' ? Number.parseInt(req.query.page, 10) : 1;
+      const page = Number.isFinite(requestedPage) ? Math.min(500, Math.max(1, requestedPage)) : 1;
       let endpoint = CATEGORY_TO_TMDB_PATH[rawCategory] || CATEGORY_TO_TMDB_PATH.Todo;
       if (rawSearch.length > 0) {
         endpoint = `/search/multi?language=es-MX&include_adult=false&query=${encodeURIComponent(rawSearch)}`;
       }
+      endpoint += endpoint.includes('?') ? `&page=${page}` : `?page=${page}`;
 
-      const data = await fetchTmdbJson<{ results?: TmdbRawResult[] }>(endpoint);
+      const data = await fetchTmdbJson<{ results?: TmdbRawResult[]; total_pages?: number }>(endpoint);
       const forcedKind = rawCategory === 'Series' ? 'Serie' : undefined;
       const items = (data.results || [])
-        .filter((row) => row.media_type !== 'person' && (row.poster_path || row.backdrop_path))
+        .filter((row) => row.media_type !== 'person' && !row.adult && (row.poster_path || row.backdrop_path))
         .slice(0, 20)
         .map((row, idx) => mapTmdbItem(row, idx, forcedKind));
 
-      res.json({ configured: true, items });
+      res.json({ configured: true, items, hasMore: page < (data.total_pages || 1), page });
     } catch {
       res.status(502).json({
         configured: true,
@@ -308,14 +539,15 @@ async function createApp() {
     }
   });
 
-  app.get('/api/tmdb/details/:mediaType/:id', async (req: Request, res: Response) => {
+  app.get('/api/tmdb/details/:mediaType/:id', tmdbLimiter, async (req: Request, res: Response) => {
     const { token, apiKey } = getTmdbAuth();
     if (!token && !apiKey) {
       res.json({ configured: false });
       return;
     }
 
-    const { mediaType, id } = req.params;
+    const mediaType = typeof req.params.mediaType === 'string' ? req.params.mediaType : '';
+    const id = typeof req.params.id === 'string' ? req.params.id : '';
     if ((mediaType !== 'movie' && mediaType !== 'tv') || !/^\d{1,12}$/.test(id)) {
       res.status(400).json({ error: 'Parámetros de TMDB inválidos.' });
       return;
@@ -326,6 +558,15 @@ async function createApp() {
         runtime?: number;
         episode_run_time?: number[];
         number_of_seasons?: number;
+        seasons?: {
+          id?: number;
+          season_number: number;
+          name: string;
+          episode_count: number;
+          air_date?: string | null;
+          overview?: string;
+          poster_path?: string | null;
+        }[];
         overview?: string;
         vote_average?: number;
         genres?: { id: number; name: string }[];
@@ -351,7 +592,6 @@ async function createApp() {
       } else if (fallbackYt) {
         youtubeKey = fallbackYt.key;
       } else {
-        // Fallback to English videos if Spanish has none
         const enVids = await fetchTmdbJson<{
           results?: { key: string; site: string; type: string }[];
         }>(`/${mediaType}/${id}/videos`);
@@ -377,6 +617,19 @@ async function createApp() {
         }`;
       }
 
+      const seasons = mediaType === 'tv' && Array.isArray(detail.seasons)
+        ? detail.seasons
+            .filter((season) => season.season_number >= 0 && season.episode_count > 0)
+            .map((season) => ({
+              seasonNumber: season.season_number,
+              name: season.name || (season.season_number === 0 ? 'Especiales' : `Temporada ${season.season_number}`),
+              episodeCount: season.episode_count,
+              airDate: season.air_date || undefined,
+              overview: season.overview?.trim() || undefined,
+              posterUrl: season.poster_path ? `${TMDB_POSTER_BASE}${season.poster_path}` : undefined,
+            }))
+        : undefined;
+
       res.json({
         configured: true,
         cast: cast.length > 0 ? cast : undefined,
@@ -391,6 +644,8 @@ async function createApp() {
             : undefined,
         rating: typeof detail.vote_average === 'number' ? Number(detail.vote_average.toFixed(1)) : undefined,
         youtubeKey,
+        numberOfSeasons: detail.number_of_seasons,
+        seasons,
       });
     } catch {
       res.status(502).json({
@@ -400,7 +655,148 @@ async function createApp() {
     }
   });
 
-  if (process.env.NODE_ENV !== 'production') {
+  app.get('/api/tmdb/tv/:id/season/:seasonNumber', tmdbLimiter, async (req: Request, res: Response) => {
+    const { token, apiKey } = getTmdbAuth();
+    if (!token && !apiKey) {
+      res.json({ configured: false, episodes: [] });
+      return;
+    }
+
+    const id = typeof req.params.id === 'string' ? req.params.id : '';
+    const seasonNumber = typeof req.params.seasonNumber === 'string' ? req.params.seasonNumber : '';
+    if (!/^\d{1,12}$/.test(id) || !/^\d{1,4}$/.test(seasonNumber)) {
+      res.status(400).json({ error: 'Parámetros de temporada inválidos.' });
+      return;
+    }
+
+    try {
+      interface TmdbSeasonPayload {
+        season_number?: number;
+        name?: string;
+        overview?: string;
+        episodes?: {
+          id: number;
+          episode_number: number;
+          name?: string;
+          overview?: string;
+          runtime?: number | null;
+          air_date?: string | null;
+          still_path?: string | null;
+        }[];
+      }
+
+      const season = await fetchTmdbJson<TmdbSeasonPayload>(
+        `/tv/${id}/season/${seasonNumber}?language=es-MX`
+      );
+      const episodes = (season.episodes || []).map((ep) => ({
+        id: ep.id,
+        episodeNumber: ep.episode_number,
+        name: ep.name?.trim() || `Episodio ${ep.episode_number}`,
+        overview: ep.overview?.trim() || 'Sin sinopsis disponible para este episodio.',
+        runtime: typeof ep.runtime === 'number' && ep.runtime > 0 ? ep.runtime : undefined,
+        airDate: ep.air_date || undefined,
+        stillUrl: ep.still_path ? `${TMDB_STILL_BASE}${ep.still_path}` : undefined,
+      }));
+
+      res.json({
+        configured: true,
+        seasonNumber: season.season_number ?? Number(seasonNumber),
+        name: season.name || `Temporada ${seasonNumber}`,
+        overview: season.overview?.trim() || undefined,
+        episodes,
+      });
+    } catch {
+      res.status(502).json({
+        configured: true,
+        episodes: [],
+        error: 'No se pudo consultar la lista de episodios en TMDB.',
+      });
+    }
+  });
+
+  app.get('/api/cine/playback/:mediaType/:id', tmdbLimiter, async (req: Request, res: Response) => {
+    const mediaType = typeof req.params.mediaType === 'string' ? req.params.mediaType : '';
+    const id = typeof req.params.id === 'string' ? req.params.id : '';
+    if ((mediaType !== 'movie' && mediaType !== 'tv') || !/^\d{1,12}$/.test(id)) {
+      res.status(400).json({ available: false, reason: 'Identificador de catálogo inválido.' });
+      return;
+    }
+
+    const { baseUrl, token } = getCinePlaybackProviderConfig();
+    if (!baseUrl) {
+      res.status(200).json({
+        available: false,
+        configured: false,
+        reason: 'Modo Cine funciona como catálogo informativo TMDB porque no hay un proveedor de reproducción autorizado configurado en el servidor.',
+      });
+      return;
+    }
+
+    const season = typeof req.query.season === 'string' && /^\d{1,4}$/.test(req.query.season)
+      ? req.query.season
+      : undefined;
+    const episode = typeof req.query.episode === 'string' && /^\d{1,4}$/.test(req.query.episode)
+      ? req.query.episode
+      : undefined;
+
+    try {
+      const providerUrl = new URL(`${baseUrl}/${mediaType}/${id}`);
+      if (season) providerUrl.searchParams.set('season', season);
+      if (episode) providerUrl.searchParams.set('episode', episode);
+
+      const response = await safePublicHttpRequest(providerUrl.toString(), {
+        requireHttps: true,
+        timeoutMs: 8000,
+        maxBytes: 256 * 1024,
+        headers: {
+          Accept: 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+
+      if (response.status < 200 || response.status >= 300) {
+        res.status(200).json({
+          available: false,
+          configured: true,
+          reason: `El proveedor autorizado respondió HTTP ${response.status}.`,
+        });
+        return;
+      }
+
+      const payload = JSON.parse(response.body.toString('utf8')) as {
+        streamUrl?: string;
+        licenseNote?: string;
+        reason?: string;
+      };
+      const streamUrl = typeof payload.streamUrl === 'string' ? payload.streamUrl.trim() : '';
+      const classification = classifyStreamUrl(streamUrl, { requireHttps: true });
+      if (!streamUrl || !classification.playable) {
+        res.status(200).json({
+          available: false,
+          configured: true,
+          reason: payload.reason || 'El proveedor autorizado no devolvió un flujo HTTPS compatible para este título.',
+        });
+        return;
+      }
+
+      res.status(200).json({
+        available: true,
+        configured: true,
+        streamUrl,
+        format: classification.kind,
+        licenseNote: payload.licenseNote || undefined,
+      });
+    } catch {
+      res.status(200).json({
+        available: false,
+        configured: true,
+        reason: 'No se pudo consultar el proveedor de reproducción autorizado.',
+      });
+    }
+  });
+
+  const shouldEnableVite = options.enableVite ?? (process.env.NODE_ENV !== 'production' && process.env.VERCEL !== '1');
+  if (shouldEnableVite) {
     const { createServer } = await import('vite');
     const vite = await createServer({
       server: { middlewareMode: true, hmr: false, ws: false },
@@ -444,10 +840,19 @@ let willUnload = false;`
     });
   }
 
+  return app;
+}
+
+const app = process.env.MILTVPLUS_NO_AUTO_LISTEN === '1'
+  ? undefined
+  : await createApp();
+export default app;
+
+// Local development uses the same Express app. Vercel imports the default
+// export and owns the serverless request lifecycle.
+if (app && process.env.VERCEL !== '1' && process.env.MILTVPLUS_NO_AUTO_LISTEN !== '1') {
   const port = Number(process.env.PORT) || 3000;
   app.listen(port, '0.0.0.0', () => {
     console.log(`MILTVPLUS server listening on http://0.0.0.0:${port}`);
   });
 }
-
-void createApp();

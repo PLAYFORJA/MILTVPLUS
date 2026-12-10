@@ -5,6 +5,16 @@ on:
     branches:
       - main
       - master
+      - fix/secure-parental-pin
+      - feat/real-update-center
+      - 'feat/**'
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+      - master
+      - fix/secure-parental-pin
   workflow_dispatch:
 
 jobs:
@@ -26,6 +36,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+          cache: gradle
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
@@ -33,15 +44,61 @@ jobs:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
+
+      - name: Set Android release version from tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "La etiqueta debe usar formato vX.Y.Z."
+            exit 1
+          fi
+          echo "MILTVPLUS_RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Validate Android signing secrets
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "Falta el secreto requerido: $name"
+              exit 1
+            fi
+          done
+
+      - name: Install Android release keystore
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        shell: bash
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/miltvplus-release.jks
+          echo "ANDROID_KEYSTORE_PATH=$GITHUB_WORKSPACE/android/app/miltvplus-release.jks" >> "$GITHUB_ENV"
+
+      - name: Validate IPTV source catalog and M3U parser
+        run: npm run validate:iptv
 
       - name: TypeScript validation
         run: npx tsc --noEmit
 
+      - name: ESLint validation
+        run: npm run lint
+
+      - name: Automated unit and integration tests
+        run: npm test
+
       - name: Build web application
         env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
+          VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
         run: npm run build
 
       - name: Sync Capacitor Android
@@ -49,20 +106,42 @@ jobs:
           if [ ! -d "android" ]; then
             npx cap add android
           elif [ ! -f "android/gradlew" ]; then
-            mkdir -p /tmp/android-src-backup
-            cp -r android/app/src/. /tmp/android-src-backup/
+            mkdir -p /tmp/android-custom-backup/app/src
+            cp -r android/app/src/. /tmp/android-custom-backup/app/src/
+            for file in app/build.gradle app/proguard-rules.pro variables.gradle gradle.properties app/miltvplus-release.jks; do
+              if [ -f "android/$file" ]; then
+                mkdir -p "/tmp/android-custom-backup/$(dirname "$file")"
+                cp "android/$file" "/tmp/android-custom-backup/$file"
+              fi
+            done
             rm -rf android
             npx cap add android
-            cp -r /tmp/android-src-backup/. android/app/src/
+            cp -r /tmp/android-custom-backup/app/src/. android/app/src/
+            for file in app/build.gradle app/proguard-rules.pro variables.gradle gradle.properties app/miltvplus-release.jks; do
+              if [ -f "/tmp/android-custom-backup/$file" ]; then
+                cp "/tmp/android-custom-backup/$file" "android/$file"
+              fi
+            done
           fi
           npx cap sync android
           chmod +x android/gradlew
 
       - name: Compile Debug APK
+        shell: bash
         run: |
-          cd android
-          ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../MILTVPLUS-debug.apk
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            echo "Gradle build attempt ${attempt}/3"
+            if (cd android && ./gradlew assembleDebug --no-daemon --max-workers=2); then
+              cp android/app/build/outputs/apk/debug/app-debug.apk MILTVPLUS-debug.apk
+              exit 0
+            fi
+            if [ "${attempt}" -lt 3 ]; then
+              sleep $((attempt * 20))
+            fi
+          done
+          echo "Gradle could not resolve dependencies after three attempts."
+          exit 1
 
       - name: Upload MILTVPLUS-debug.apk artifact
         uses: actions/upload-artifact@v4
@@ -71,3 +150,40 @@ jobs:
           path: MILTVPLUS-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Build signed Android release APK and AAB
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          cd android
+          ./gradlew assembleRelease bundleRelease --no-daemon --max-workers=2
+
+      - name: Verify signed Android release artifacts
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          AAB="android/app/build/outputs/bundle/release/app-release.aab"
+          test -s "$APK"
+          test -s "$AAB"
+          apksigner verify --verbose --print-certs "$APK"
+          jarsigner -verify -verbose -certs "$AAB"
+
+      - name: Upload signed Android release artifacts
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
+        with:
+          name: MILTVPLUS-Android-${{ github.ref_name }}
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Remove Android release keystore
+        if: always()
+        shell: bash
+        run: rm -f android/app/miltvplus-release.jks
+

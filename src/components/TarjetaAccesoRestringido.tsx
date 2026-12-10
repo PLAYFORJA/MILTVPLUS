@@ -1,69 +1,29 @@
-import React, { useEffect, useState } from 'react';
 import { ArrowRight, ShieldAlert } from 'lucide-react';
 
 interface TarjetaAccesoRestringidoProps {
-  expectedPin: string;
   parentalLockEnabled: boolean;
   isUnlocked: boolean;
   privateCount: number;
-  onDesbloquear: () => void;
   onEntrarZonaPrivada: () => void;
   onBloquear: () => void;
 }
 
 export function TarjetaAccesoRestringido({
-  expectedPin,
   parentalLockEnabled,
   isUnlocked,
   privateCount,
-  onDesbloquear,
   onEntrarZonaPrivada,
   onBloquear,
 }: TarjetaAccesoRestringidoProps) {
-  const [mostrarModal, setMostrarModal] = useState(false);
-  const [pin, setPin] = useState('');
-  const [error, setError] = useState(false);
-
   const locked = parentalLockEnabled && !isUnlocked;
-
-  useEffect(() => {
-    if (!mostrarModal) return;
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setMostrarModal(false);
-        setPin('');
-        setError(false);
-      }
-    };
-    window.addEventListener('keydown', handleEsc);
-    return () => window.removeEventListener('keydown', handleEsc);
-  }, [mostrarModal]);
-
-  const manejarValidacion = (e: React.FormEvent) => {
-    e.preventDefault();
-    const activePin = expectedPin && /^\d{4}$/.test(expectedPin) ? expectedPin : '1818';
-    if (pin === activePin) {
-      setError(false);
-      setPin('');
-      setMostrarModal(false);
-      onDesbloquear();
-    } else {
-      setError(true);
-      setPin('');
-    }
-  };
 
   return (
     <>
-      {/* Tarjeta destacada con estética Neón Rojo/Magenta */}
+      {/* Tarjeta destacada con estética Neón Rojo/Magenta; utiliza el flujo unificado PinGateModal (+18 + PIN) */}
       {locked ? (
         <button
           type="button"
-          onClick={() => {
-            setError(false);
-            setPin('');
-            setMostrarModal(true);
-          }}
+          onClick={onEntrarZonaPrivada}
           className="tv-focus group relative w-full cursor-pointer overflow-hidden rounded-2xl border border-rose-500/50 bg-gradient-to-br from-[#1a0510] via-[#2b0818] to-[#0d0a1a] p-6 text-left shadow-[0_0_25px_rgba(244,63,94,0.25)] transition-all duration-300 hover:scale-[1.01] hover:border-rose-400 hover:shadow-[0_0_35px_rgba(244,63,94,0.5)]"
         >
           <div className="flex items-center justify-between gap-4">
@@ -75,7 +35,7 @@ export function TarjetaAccesoRestringido({
                 ZONA PRIVADA
               </h3>
               <p className="mt-1 text-sm text-rose-200/70">
-                Sección aislada protegida por PIN de 4 dígitos ({privateCount} señales privadas)
+                Sección aislada protegida por PIN de 4 dígitos y verificación +18 ({privateCount} señales privadas)
               </p>
             </div>
 
@@ -123,66 +83,6 @@ export function TarjetaAccesoRestringido({
                 </button>
               )}
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* Modal de verificación de PIN conectado a app_settings.parental_pin */}
-      {mostrarModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="zona-privada-pin-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
-        >
-          <div className="w-full max-w-sm rounded-2xl border border-rose-500/50 bg-[#0b1120] p-6 text-center shadow-[0_0_40px_rgba(244,63,94,0.3)]">
-            <h4 id="zona-privada-pin-title" className="text-xl font-bold text-white">
-              Ingresá tu PIN
-            </h4>
-            <p className="mt-1 text-xs text-slate-400">
-              Se requiere autorización para acceder a Zona Privada (+18)
-            </p>
-
-            <form onSubmit={manejarValidacion} className="mt-5">
-              <input
-                type="password"
-                inputMode="numeric"
-                maxLength={4}
-                value={pin}
-                onChange={(e) => {
-                  setPin(e.target.value.replace(/\D/g, '').slice(0, 4));
-                  setError(false);
-                }}
-                placeholder="••••"
-                autoFocus
-                className="w-full rounded-xl border border-rose-500/40 bg-slate-900/90 py-3 text-center text-2xl tracking-[0.5em] text-white outline-none focus:border-rose-400 focus:shadow-[0_0_15px_rgba(244,63,94,0.4)]"
-              />
-              {error && (
-                <p className="mt-2 text-xs font-medium text-rose-400">
-                  PIN incorrecto. Intentá de nuevo.
-                </p>
-              )}
-
-              <div className="mt-6 flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMostrarModal(false);
-                    setPin('');
-                    setError(false);
-                  }}
-                  className="tv-focus w-1/2 rounded-xl border border-slate-700 bg-slate-800/60 py-2.5 text-sm font-semibold text-slate-300 hover:bg-slate-800"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="tv-focus w-1/2 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 py-2.5 text-sm font-bold text-white shadow-[0_0_15px_rgba(244,63,94,0.4)] hover:from-rose-500 hover:to-pink-500"
-                >
-                  Entrar
-                </button>
-              </div>
-            </form>
           </div>
         </div>
       )}

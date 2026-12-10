@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Channel } from '../types/tv';
 import { isValidStreamUrl, parseM3uPlaylist } from '../utils/m3uParser';
+import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 import { HlsPlayer } from './HlsPlayer';
 
 interface ZonaPrivadaViewProps {
@@ -73,8 +74,15 @@ export const ZonaPrivadaView: React.FC<ZonaPrivadaViewProps> = ({
     setManagerError(null);
     setManagerSuccess(null);
 
-    if (!isValidStreamUrl(streamUrl)) {
-      setManagerError('Ingresá una URL http:// o https:// válida (.m3u8 o .mp4).');
+    let parsedUrl: URL | null = null;
+    try {
+      parsedUrl = new URL(streamUrl.trim());
+    } catch {
+      parsedUrl = null;
+    }
+
+    if (!isValidStreamUrl(streamUrl) || !parsedUrl || parsedUrl.protocol !== 'https:') {
+      setManagerError('Ingresá una URL https:// válida (.m3u8 o .mp4) para evitar bloqueos de contenido mixto.');
       return;
     }
 
@@ -111,17 +119,32 @@ export const ZonaPrivadaView: React.FC<ZonaPrivadaViewProps> = ({
 
     let rawContent = trimmed;
     if (isValidStreamUrl(trimmed) && !trimmed.includes('#EXTINF')) {
+      const playlistUrl = new URL(trimmed);
+      if (playlistUrl.protocol !== 'https:') {
+        setManagerError('Ingresá una URL https:// válida para importar listas privadas de forma segura.');
+        return;
+      }
       setIsLoadingM3u(true);
       try {
-        let res = await fetch(`/api/iptv/playlist?url=${encodeURIComponent(trimmed)}`);
-        if (!res.ok) {
+        let res: Response | null = null;
+        if (hasApiBackend()) {
+          try {
+            res = await fetch(resolveApiUrl(`/api/iptv/playlist?url=${encodeURIComponent(trimmed)}`));
+          } catch {
+            // Local Express proxy may be absent in native Capacitor/Smart TV runtimes.
+          }
+          if (res && !res.ok && res.status !== 404) {
+            throw new Error(`El proxy rechazó la lista (HTTP ${res.status}).`);
+          }
+        }
+        if (!res || res.status === 404) {
           res = await fetch(trimmed);
         }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         rawContent = await res.text();
-      } catch {
+      } catch (err) {
         setIsLoadingM3u(false);
-        setManagerError('No se pudo descargar la lista .m3u privada.');
+        setManagerError(err instanceof Error ? err.message : 'No se pudo descargar la lista .m3u privada.');
         return;
       }
       setIsLoadingM3u(false);

@@ -1,4 +1,13 @@
-export type NavTab = 'inicio' | 'tv' | 'cine' | 'favoritos' | 'config' | 'zona-privada';
+export type NavTab =
+  | 'inicio'
+  | 'tv'
+  | 'cine'
+  | 'deportes'
+  | 'infantil'
+  | 'musica'
+  | 'favoritos'
+  | 'config'
+  | 'zona-privada';
 
 export type SettingsSubView =
   | 'menu'
@@ -8,7 +17,10 @@ export type SettingsSubView =
   | 'controles'
   | 'idioma'
   | 'acerca'
-  | 'actualizaciones';
+  | 'actualizaciones'
+  | 'reproduccion'
+  | 'notificaciones'
+  | 'dispositivos';
 
 export type AppTheme = 'azul-neon' | 'morado' | 'oscuro';
 export type ScreenMode = 'auto' | 'light' | 'dark';
@@ -34,7 +46,6 @@ export interface PrivacyState {
   twoFactorEnabled: boolean;
   dataAnalyticsEnabled: boolean;
   parentalLockEnabled: boolean;
-  parentalPin: string;
   cookiesAccepted: boolean;
 }
 
@@ -60,6 +71,8 @@ export interface Channel {
   fallbackUrls?: string[];
   group: string;
   country?: string;
+  countryCode?: string;
+  tier?: 'public' | 'premium';
   logoText?: string;
   logoUrl?: string;
   logoBg?: string;
@@ -80,6 +93,9 @@ export interface WatchHistoryEntry {
   channelName: string;
   streamUrl?: string;
   watchedAt: string;
+  countryCode?: string;
+  category?: string;
+  posterUrl?: string;
 }
 
 export type CineArtTheme =
@@ -92,9 +108,18 @@ export type CineArtTheme =
   | 'comedy'
   | 'doc';
 
+export interface CineWatchProvider {
+  name: string;
+  type: string;
+  logoUrl?: string;
+  url?: string;
+}
+
 export interface CineItem {
   id: string;
   tmdbId?: number;
+  externalId?: string;
+  provider?: 'tmdb' | 'itunes' | 'tvmaze';
   mediaType?: 'movie' | 'tv';
   title: string;
   kind: 'Película' | 'Serie';
@@ -103,7 +128,7 @@ export interface CineItem {
   categories: string[];
   duration: string;
   ageRating: string;
-  qualityBadge: '4K' | 'HD';
+  qualityBadge: '4K' | 'HD' | 'TMDB' | 'APPLE TV' | 'TVMAZE';
   techTags: string[];
   rating?: number;
   cast: string[];
@@ -111,10 +136,21 @@ export interface CineItem {
   posterUrl?: string;
   backdropUrl?: string;
   youtubeKey?: string | null;
+  previewStreamUrl?: string;
+  storefrontUrl?: string;
   streamUrl: string;
   trailerUrl: string;
   gradient: string;
   artTheme: CineArtTheme;
+  originCountry?: string;
+  originCountryCode?: string;
+  availableCountryCode?: string;
+  availableCountryName?: string;
+  isAvailableInCountry?: boolean;
+  watchProviders?: CineWatchProvider[];
+  audioInfo?: string;
+  subtitleInfo?: string;
   isFeatured?: boolean;
   isAdult?: boolean;
 }
+

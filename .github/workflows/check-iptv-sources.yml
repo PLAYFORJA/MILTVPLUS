@@ -1,0 +1,53 @@
+name: MILTVPLUS live IPTV source health
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - fix/secure-parental-pin
+      - feat/windows-desktop-installer-updates
+      - 'feat/**'
+    paths:
+      - 'src/data/playlists.ts'
+      - 'src/data/countries.ts'
+      - 'src/utils/m3uParser.ts'
+      - 'scripts/check-iptv-streams.ts'
+      - 'package.json'
+      - '.github/workflows/check-iptv-sources.yml'
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-public-streams:
+    name: Probe real public IPTV streams
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Probe featured channels and directory samples
+        run: npm run validate:iptv:live
+
+      - name: Upload live source health report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MILTVPLUS-iptv-health-report
+          path: iptv-health-report.json
+          if-no-files-found: warn
+          retention-days: 30

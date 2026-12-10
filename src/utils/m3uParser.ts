@@ -1,4 +1,6 @@
 import { Channel } from '../types/tv';
+import { getCountryName, resolveCountryCode } from '../data/countries';
+import { classifyStreamUrl } from './streamClassification';
 
 export function isValidStreamUrl(rawUrl: string): boolean {
   try {
@@ -9,10 +11,16 @@ export function isValidStreamUrl(rawUrl: string): boolean {
   }
 }
 
+export function extractCountryCodeFromTvgId(tvgId?: string): string | undefined {
+  if (!tvgId) return undefined;
+  const match = tvgId.trim().match(/\.([a-z]{2})(?:@|$)/i);
+  return match ? resolveCountryCode(match[1]) : undefined;
+}
+
 export function parseM3uPlaylist(
   content: string,
   fallbackGroup = 'En Vivo',
-  fallbackCountry = 'Global'
+  fallbackCountry = 'Sin país'
 ): Channel[] {
   const lines = content.split(/\r?\n/);
   const channels: Channel[] = [];
@@ -21,11 +29,18 @@ export function parseM3uPlaylist(
     name: string;
     group: string;
     country: string;
+    countryCode?: string;
+    tier: 'public' | 'premium';
     logoUrl?: string;
     isAdult: boolean;
+    requiresExternalHeaders: boolean;
   } | null = null;
 
   let index = 1;
+  const seenStreamUrls = new Set<string>();
+  const resolvedFallbackCode = resolveCountryCode(fallbackCountry);
+  const normalizedFallbackCountry = getCountryName(fallbackCountry, fallbackCountry);
+
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
     if (!line) continue;
@@ -35,9 +50,11 @@ export function parseM3uPlaylist(
       const name = commaIndex !== -1 ? line.slice(commaIndex + 1).trim() : `Canal ${index}`;
       const groupMatch = line.match(/group-title="([^"]*)"/i);
       const countryMatch = line.match(/tvg-country="([^"]*)"/i);
+      const idMatch = line.match(/tvg-id="([^"]*)"/i);
       const logoMatch = line.match(/tvg-logo="([^"]*)"/i);
 
-      const group = groupMatch?.[1]?.trim() || fallbackGroup;
+      const rawGroup = groupMatch?.[1]?.trim();
+      const group = !rawGroup || rawGroup.toLowerCase() === 'undefined' ? fallbackGroup : rawGroup;
       const lower = `${group} ${name}`.toLowerCase();
       const isAdult =
         lower.includes('xxx') ||
@@ -48,24 +65,67 @@ export function parseM3uPlaylist(
 
       const rawLogo = logoMatch?.[1]?.trim();
       const safeLogo = rawLogo && isValidStreamUrl(rawLogo) ? rawLogo : undefined;
+      const rawCountryAttr = countryMatch?.[1]?.trim();
+      const inferredCode = resolveCountryCode(rawCountryAttr) || extractCountryCodeFromTvgId(idMatch?.[1]);
+      const country = inferredCode
+        ? getCountryName(inferredCode, normalizedFallbackCountry)
+        : rawCountryAttr
+          ? getCountryName(rawCountryAttr, normalizedFallbackCountry)
+          : normalizedFallbackCountry;
+
+      const tierMatch = line.match(/tvg-tier="([^"]*)"/i);
+      const rawTier = tierMatch?.[1]?.trim().toLowerCase();
+      const isExplicitPremium =
+        rawTier === 'premium' ||
+        /\b(premium|vip|ppv|pay-tv)\b/i.test(group);
 
       pendingMeta = {
         name: name || `Canal ${index}`,
         group,
-        country: countryMatch?.[1]?.trim() || fallbackCountry,
+        country,
+        countryCode: inferredCode ?? resolvedFallbackCode,
+        tier: isExplicitPremium ? 'premium' : 'public',
         logoUrl: safeLogo,
         isAdult,
+        requiresExternalHeaders: /(?:http-user-agent|http-referrer)=/i.test(line),
       };
-    } else if (!line.startsWith('#') && isValidStreamUrl(line)) {
+    } else if (line.startsWith('#EXTVLCOPT:')) {
+      if (pendingMeta && /(?:http-user-agent|http-referrer)=/i.test(line)) {
+        pendingMeta.requiresExternalHeaders = true;
+      }
+    } else if (!line.startsWith('#')) {
+      const streamUrl = line;
+      const classification = classifyStreamUrl(streamUrl, { requireHttps: true });
+      if (!classification.playable || pendingMeta?.requiresExternalHeaders) {
+        pendingMeta = null;
+        continue;
+      }
+
+      const dedupeKey = streamUrl.split('#')[0];
+      if (seenStreamUrls.has(dedupeKey)) {
+        pendingMeta = null;
+        continue;
+      }
+      seenStreamUrls.add(dedupeKey);
+
       const name = pendingMeta?.name || `Canal ${index}`;
+      const availabilityNote = /\[Geo-blocked\]/i.test(name)
+        ? 'La fuente informa una restricción geográfica.'
+        : /\[Not 24\/7\]/i.test(name)
+          ? 'La señal puede no emitir durante todo el día.'
+          : undefined;
+
       channels.push({
-        id: `m3u-${index}-${line.slice(-18).replace(/[^a-zA-Z0-9]/g, '')}`,
+        id: `m3u-${index}-${streamUrl.slice(-18).replace(/[^a-zA-Z0-9]/g, '')}`,
         name,
-        streamUrl: line,
+        streamUrl,
         group: pendingMeta?.group || fallbackGroup,
-        country: pendingMeta?.country || fallbackCountry,
+        country: pendingMeta?.country || normalizedFallbackCountry,
+        countryCode: pendingMeta?.countryCode ?? resolvedFallbackCode,
+        tier: pendingMeta?.tier ?? 'public',
         logoUrl: pendingMeta?.logoUrl,
         logoText: name.slice(0, 10),
+        description: availabilityNote,
         isAdult: pendingMeta?.isAdult ?? false,
       });
       pendingMeta = null;

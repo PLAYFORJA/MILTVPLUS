@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  Bell,
+  PlayCircle,
+  MonitorSmartphone,
   Ban,
   Check,
   ChevronRight,
-  Cookie,
   Database,
   Eye,
   Globe,
@@ -17,11 +19,15 @@ import {
   Moon,
   Pencil,
   RefreshCw,
+  Search,
+  Volume2,
   Settings,
   Shield,
   ShieldCheck,
   Sliders,
+  Star,
   Sun,
+  Tv,
   User,
   Users,
 } from 'lucide-react';
@@ -31,8 +37,12 @@ import {
   signOutSupabase,
   signUpWithSupabase,
   updatePasswordSupabase,
+  setParentalPinSupabase,
+  setParentalLockEnabledSupabase,
+  sendPasswordRecoverySupabase,
+  updateAccountEmailSupabase,
+  supabase,
 } from '../lib/supabase';
-import { fetchTmdbCatalog } from '../services/tmdbService';
 import {
   AccountState,
   AppearanceState,
@@ -45,8 +55,11 @@ import {
   SettingsSubView,
   WatchHistoryEntry,
 } from '../types/tv';
-import { parseM3uPlaylist } from '../utils/m3uParser';
-import { PWAInstallButton } from './PWAInstallButton';
+import { SettingsExtendedViews } from './SettingsExtendedViews';
+import { SettingsUpdatesView } from './SettingsUpdatesView';
+import { MfaSettingsPanel } from './MfaSettingsPanel';
+import { isValidSixDigitCode, sanitizeDigits } from '../utils/validation';
+import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 
 interface SettingsViewProps {
   subView: SettingsSubView;
@@ -62,7 +75,7 @@ interface SettingsViewProps {
   onUpdateControls: (next: ControlsRegionState) => void;
   history: WatchHistoryEntry[];
   onClearHistory: () => void;
-  onClearAllCache: () => void;
+  onResetLocalData: () => void;
   onSyncChannels: (channels: Channel[]) => void;
   isAdultUnlocked: boolean;
   onToggleAdultLockSession: () => void;
@@ -107,8 +120,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onUpdateControls,
   history,
   onClearHistory,
-  onClearAllCache,
-  onSyncChannels,
+  onResetLocalData,
   isAdultUnlocked,
   onToggleAdultLockSession,
 }) => {
@@ -122,6 +134,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [showProfilesBox, setShowProfilesBox] = useState(false);
   const [newProfileName, setNewProfileName] = useState('');
 
+  const [appVersionInfo, setAppVersionInfo] = useState<{
+    version: string;
+    buildDate: string;
+    releaseNotes: string[];
+  } | null>(null);
+
+  useEffect(() => {
+    if (!hasApiBackend()) {
+      setAppVersionInfo(null);
+      return;
+    }
+    let cancelled = false;
+    void fetch(resolveApiUrl('/api/app/version'), { cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('No se pudo consultar la versión.');
+        return response.json() as Promise<{ version: string; buildDate: string; releaseNotes: string[] }>;
+      })
+      .then((info) => {
+        if (!cancelled) setAppVersionInfo(info);
+      })
+      .catch(() => {
+        if (!cancelled) setAppVersionInfo(null);
+      });
+    return () => { cancelled = true; };
+  }, []);
+
   // Supabase Auth form states
   const [showAuthForm, setShowAuthForm] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
@@ -130,33 +168,67 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [authUsername, setAuthUsername] = useState('');
   const [authMessage, setAuthMessage] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
+  const [profileStatus, setProfileStatus] = useState<string | null>(null);
+  const [loginMfaChallenge, setLoginMfaChallenge] = useState<{ factorId: string; challengeId: string } | null>(null);
+  const [loginMfaCode, setLoginMfaCode] = useState('');
+  const [loginMfaLoading, setLoginMfaLoading] = useState(false);
 
   // Privacidad interactive states
   const [activePrivacyPanel, setActivePrivacyPanel] = useState<
-    null | 'data' | 'history' | 'block' | 'cookies'
+    null | 'data' | 'history' | 'block' | 'localData'
   >('block');
-  const [pinDraft, setPinDraft] = useState(privacy.parentalPin);
+  const [pinDraft, setPinDraft] = useState('');
+  const [currentPinDraft, setCurrentPinDraft] = useState('');
   const [pinUpdated, setPinUpdated] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
+  const [showDisablePinForm, setShowDisablePinForm] = useState(false);
+  const [disablePinDraft, setDisablePinDraft] = useState('');
+  const [disablePinError, setDisablePinError] = useState<string | null>(null);
+  const [parentalLockError, setParentalLockError] = useState<string | null>(null);
+  const [isCheckingDisablePin, setIsCheckingDisablePin] = useState(false);
+  const [showLocalResetConfirmation, setShowLocalResetConfirmation] = useState(false);
 
-  // Real Actualizaciones & Catalog Sync state
-  const [isUpdatingApp, setIsUpdatingApp] = useState(false);
-  const [updateProgress, setUpdateProgress] = useState(0);
-  const [updateStepLabel, setUpdateStepLabel] = useState<string | null>(null);
-  const [updateCheckedMsg, setUpdateCheckedMsg] = useState<string | null>(null);
-  const [appVersionInfo, setAppVersionInfo] = useState<{
-    version: string;
-    buildDate: string;
-    releaseNotes: string[];
-  } | null>(null);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem('miltvplus_password_recovery_pending_v1') === '1') {
+        window.localStorage.removeItem('miltvplus_password_recovery_pending_v1');
+        setShowPasswordBox(true);
+        setPasswordStatus('Elegí una nueva contraseña para completar la recuperación de tu cuenta.');
+      }
+    } catch {
+      // The user can still open the password form manually.
+    }
+  }, []);
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draftName.trim()) return;
+    const requestedEmail = draftEmail.trim() || account.email;
+    let nextEmail = requestedEmail;
+    setProfileStatus(null);
+    if (account.signedIn && requestedEmail.toLowerCase() !== account.email.toLowerCase()) {
+      const result = await updateAccountEmailSupabase(requestedEmail);
+      if (result.error) {
+        setProfileStatus(result.error);
+        return;
+      }
+      if (result.confirmationSent) {
+        nextEmail = account.email;
+        setProfileStatus('Solicitamos el cambio de correo. Revisá la bandeja del correo nuevo y confirmá el enlace; la cuenta conservará el correo actual hasta completar esa confirmación.');
+      } else {
+        nextEmail = requestedEmail;
+        setProfileStatus('El correo de la cuenta se actualizó correctamente.');
+      }
+    }
     onUpdateAccount({
       ...account,
       username: draftName.trim(),
-      email: draftEmail.trim() || account.email,
+      email: nextEmail,
+      profiles: account.profiles.map((profile) =>
+        profile.id === account.activeProfileId
+          ? { ...profile, name: draftName.trim(), email: nextEmail }
+          : profile
+      ),
     });
     setEditingProfile(false);
   };
@@ -196,9 +268,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         setAuthMessage(res.error);
         return;
       }
+      if (supabase) {
+        const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (assuranceError) {
+          setAuthMessage('No se pudo comprobar el nivel de seguridad de la sesión.');
+          return;
+        }
+        if (assurance.currentLevel === 'aal1' && assurance.nextLevel === 'aal2') {
+          const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
+          const verifiedFactor = (factors?.totp || []).find((factor) => factor.status === 'verified');
+          if (factorsError || !verifiedFactor) {
+            setAuthMessage('La cuenta requiere MFA, pero no se pudo localizar un factor autenticador verificado.');
+            return;
+          }
+          const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: verifiedFactor.id });
+          if (challengeError) {
+            setAuthMessage(challengeError.message);
+            return;
+          }
+          setLoginMfaChallenge({ factorId: verifiedFactor.id, challengeId: challenge.id });
+          setLoginMfaCode('');
+          setAuthMessage('La cuenta tiene verificación en dos pasos. Ingresá el código de tu app autenticadora.');
+          return;
+        }
+      }
       setAuthMessage('Sesión iniciada y sincronizada con Supabase.');
       setShowAuthForm(false);
       setAuthPassword('');
+      setLoginMfaChallenge(null);
       onAuthSessionChanged();
     } else {
       const res = await signUpWithSupabase(
@@ -222,6 +319,45 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
+  const handleVerifyLoginMfa = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!supabase || !loginMfaChallenge || !isValidSixDigitCode(loginMfaCode)) {
+      setAuthMessage('Ingresá el código de seis dígitos de tu app autenticadora.');
+      return;
+    }
+    setLoginMfaLoading(true);
+    setAuthMessage(null);
+    const { error } = await supabase.auth.mfa.verify({
+      factorId: loginMfaChallenge.factorId,
+      challengeId: loginMfaChallenge.challengeId,
+      code: loginMfaCode,
+    });
+    setLoginMfaLoading(false);
+    if (error) {
+      setAuthMessage(error.message);
+      return;
+    }
+    const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (assuranceError || assurance.currentLevel !== 'aal2') {
+      setAuthMessage('El código fue aceptado, pero la sesión no alcanzó AAL2. Volvé a iniciar sesión.');
+      return;
+    }
+    setLoginMfaChallenge(null);
+    setLoginMfaCode('');
+    setAuthMessage('Verificación MFA correcta. Sesión protegida con AAL2.');
+    setShowAuthForm(false);
+    setAuthPassword('');
+    onAuthSessionChanged();
+  };
+
+  const handlePasswordRecovery = async () => {
+    setAuthLoading(true);
+    setAuthMessage(null);
+    const result = await sendPasswordRecoverySupabase(authEmail);
+    setAuthLoading(false);
+    setAuthMessage(result.error || 'Si el correo está registrado, Supabase enviará un enlace para recuperar la contraseña. Revisá también la carpeta de spam.');
+  };
+
   const handleAddProfile = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newProfileName.trim()) return;
@@ -237,89 +373,68 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setNewProfileName('');
   };
 
-  const handleSavePin = (e: React.FormEvent) => {
+  const handleSavePin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!/^\d{4}$/.test(pinDraft)) {
       setPinError('El PIN debe tener exactamente 4 dígitos numéricos.');
       return;
     }
     setPinError(null);
-    onUpdatePrivacy({ ...privacy, parentalPin: pinDraft });
+    const result = await setParentalPinSupabase(pinDraft, currentPinDraft);
+    if (result.error) {
+      setPinError(result.error);
+      return;
+    }
+    setPinDraft('');
+    setCurrentPinDraft('');
+    onToggleAdultLockSession();
     setPinUpdated(true);
     window.setTimeout(() => setPinUpdated(false), 2500);
   };
 
-  const handleRunRealUpdateSync = async () => {
-    if (isUpdatingApp) return;
-    setIsUpdatingApp(true);
-    setUpdateProgress(12);
-    setUpdateCheckedMsg(null);
-    setUpdateStepLabel('Consultando versión del servidor (/api/app/version)...');
+  const handleEnableParentalLock = async () => {
+    setParentalLockError(null);
+    const result = await setParentalLockEnabledSupabase(true);
+    if (result.error) {
+      setParentalLockError(result.error);
+      return;
+    }
+    onUpdatePrivacy({ ...privacy, parentalLockEnabled: true });
+    onToggleAdultLockSession();
+  };
 
+  const handleRequestParentalLockToggle = () => {
+    if (privacy.parentalLockEnabled) {
+      setShowDisablePinForm(true);
+      setDisablePinError(null);
+      setDisablePinDraft('');
+      setParentalLockError(null);
+      return;
+    }
+    void handleEnableParentalLock();
+  };
+
+  const handleConfirmDisableParentalLock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{4}$/.test(disablePinDraft) || isCheckingDisablePin) return;
+    setIsCheckingDisablePin(true);
+    setDisablePinError(null);
     try {
-      let versionLabel = '2.4.0';
-      const verRes = await fetch('/api/app/version');
-      if (verRes.ok) {
-        const verData = (await verRes.json()) as {
-          version: string;
-          buildDate: string;
-          releaseNotes: string[];
-        };
-        versionLabel = verData.version;
-        setAppVersionInfo(verData);
+      const result = await setParentalLockEnabledSupabase(false, disablePinDraft);
+      if (result.error) {
+        setDisablePinError(result.error);
+        setDisablePinDraft('');
+        return;
       }
-
-      setUpdateProgress(42);
-      setUpdateStepLabel('Sincronizando señales IPTV en español (.m3u)...');
-      let syncedChannelsCount = 0;
-      try {
-        const m3uRes = await fetch(
-          `/api/iptv/playlist?url=${encodeURIComponent('https://iptv-org.github.io/iptv/languages/spa.m3u')}`
-        );
-        if (m3uRes.ok) {
-          const m3uText = await m3uRes.text();
-          const parsed = parseM3uPlaylist(m3uText, 'Entretenimiento', 'Global').slice(0, 25);
-          if (parsed.length > 0) {
-            onSyncChannels(parsed);
-            syncedChannelsCount = parsed.length;
-          }
-        }
-      } catch {
-        // Continue with TMDB sync even if remote M3U CDN is unreachable
-      }
-
-      setUpdateProgress(75);
-      setUpdateStepLabel('Sincronizando catálogo de películas y series con TMDB API...');
-      let syncedMoviesCount = 0;
-      try {
-        const tmdbRes = await fetchTmdbCatalog('Todo');
-        syncedMoviesCount = tmdbRes.items.length;
-      } catch {
-        // Non-blocking
-      }
-
-      setUpdateProgress(92);
-      setUpdateStepLabel('Verificando Service Worker PWA...');
-      if ('serviceWorker' in navigator) {
-        const reg = await navigator.serviceWorker.getRegistration();
-        if (reg) {
-          await reg.update();
-        }
-      }
-
-      setUpdateProgress(100);
-      setUpdateStepLabel('Sincronización completada');
-      const nowTime = new Date().toLocaleTimeString('es-ES', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-      setUpdateCheckedMsg(
-        `v${versionLabel} verificada (${nowTime}) · ${syncedChannelsCount} canales M3U y ${syncedMoviesCount} títulos TMDB sincronizados.`
-      );
+      onUpdatePrivacy({ ...privacy, parentalLockEnabled: false });
+      onToggleAdultLockSession();
+      setShowDisablePinForm(false);
+      setDisablePinDraft('');
+      setParentalLockError(null);
     } catch {
-      setUpdateCheckedMsg('No se pudo completar la sincronización con el servidor.');
+      setDisablePinError('No se pudo verificar el PIN. Intentá nuevamente.');
     } finally {
-      setIsUpdatingApp(false);
+      setIsCheckingDisablePin(false);
     }
   };
 
@@ -383,8 +498,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       },
       {
         id: 'controles',
-        title: 'Controles',
-        desc: 'Preferencias y controles parentales',
+        title: 'Controles y Preferencias',
+        desc: 'Mando a distancia y control parental',
         icon: <Sliders className="h-9 w-9" />,
       },
       {
@@ -392,6 +507,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         title: 'Idioma y Región',
         desc: 'Idioma, país y zona horaria',
         icon: <Globe className="h-9 w-9" />,
+      },
+      {
+        id: 'reproduccion',
+        title: 'Reproducción',
+        desc: 'Calidad, subtítulos y audio',
+        icon: <PlayCircle className="h-9 w-9" />,
+      },
+      {
+        id: 'notificaciones',
+        title: 'Notificaciones',
+        desc: 'Preferencias de avisos',
+        icon: <Bell className="h-9 w-9" />,
+      },
+      {
+        id: 'dispositivos',
+        title: 'Dispositivos y Almacenamiento',
+        desc: 'Equipos registrados y espacio',
+        icon: <MonitorSmartphone className="h-9 w-9" />,
+      },
+      {
+        id: 'actualizaciones',
+        title: 'Actualizaciones',
+        desc: 'Versiones y sincronización',
+        icon: <RefreshCw className="h-9 w-9" />,
       },
       {
         id: 'acerca',
@@ -431,26 +570,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={() => onChangeSubView('actualizaciones')}
-            className="tv-focus miltv-card mt-4 flex w-full items-center justify-between gap-4 rounded-2xl px-5 py-4 text-left transition hover:border-[var(--border-neon)]"
-          >
-            <div className="flex items-center gap-3.5">
-              <RefreshCw className="h-6 w-6 text-[var(--accent-cyan)]" />
-              <div>
-                <div className="font-display text-sm font-bold text-[var(--text-primary)]">
-                  Actualizaciones
-                </div>
-                <div className="text-xs text-[var(--text-secondary)]">
-                  Mantén tu app siempre al día
-                </div>
-              </div>
-            </div>
-            <ChevronRight className="h-5 w-5 text-[var(--text-secondary)]" />
-          </button>
         </div>
       </div>
+    );
+  }
+
+  if (subView === 'reproduccion' || subView === 'notificaciones' || subView === 'dispositivos') {
+    return (
+      <SettingsExtendedViews
+        view={subView}
+        isSignedIn={account.signedIn}
+        autoPlayOnSelect={controls.autoPlayOnSelect}
+        onAutoPlayChange={(enabled) => onUpdateControls({ ...controls, autoPlayOnSelect: enabled })}
+        onBack={() => onChangeSubView('menu')}
+      />
     );
   }
 
@@ -509,6 +642,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   Usuario: {account.username}
                 </div>
                 <div className="text-xs text-[var(--text-secondary)]">{account.email}</div>
+                {profileStatus && <p role="status" className="mt-2 max-w-xl text-xs text-amber-200">{profileStatus}</p>}
                 <button
                   type="button"
                   onClick={() => {
@@ -635,9 +769,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           ? 'Entrar con Supabase'
                           : 'Registrarme en Supabase'}
                     </button>
-                    {authMessage && (
-                      <p className="text-xs font-medium text-[var(--accent-cyan)]">{authMessage}</p>
+                    {authMode === 'login' && (
+                      <button type="button" disabled={authLoading || !authEmail.trim()} onClick={() => void handlePasswordRecovery()} className="rounded-xl border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] disabled:opacity-50">
+                        {authLoading ? 'Procesando…' : 'Olvidé mi contraseña'}
+                      </button>
                     )}
+                    {authMessage && (
+                      <p role="status" className="w-full text-xs font-medium text-[var(--accent-cyan)]">{authMessage}</p>
+                    )}
+                  </div>
+                </form>
+              )}
+              {loginMfaChallenge && (
+                <form onSubmit={handleVerifyLoginMfa} className="border-t border-[var(--border-subtle)] px-5 py-4 space-y-3">
+                  <div className="text-sm font-semibold text-[var(--text-primary)]">Verificación de inicio de sesión</div>
+                  <p className="text-xs text-[var(--text-secondary)]">Ingresá el código temporal generado por tu aplicación autenticadora para completar el acceso.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={loginMfaCode} onChange={(event) => setLoginMfaCode(sanitizeDigits(event.target.value, 6))} placeholder="000000" className="w-40 rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-center font-mono text-lg tracking-[0.3em] text-white" />
+                    <button type="submit" disabled={loginMfaLoading || loginMfaCode.length !== 6} className="rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{loginMfaLoading ? 'Verificando…' : 'Confirmar código'}</button>
                   </div>
                 </form>
               )}
@@ -819,30 +968,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           />
 
           <div className="space-y-3">
-            {/* Protección de cuenta */}
-            <div className="miltv-panel flex items-center justify-between gap-4 rounded-2xl px-5 py-4">
-              <div className="flex items-center gap-3.5">
-                <ShieldCheck className="h-6 w-6 text-[var(--accent-cyan)]" />
-                <div>
-                  <div className="text-sm font-bold text-[var(--text-primary)]">
-                    Protección de cuenta
-                  </div>
-                  <div className="text-xs text-[var(--text-secondary)]">
-                    Activa la verificación en dos pasos
-                  </div>
-                </div>
-              </div>
-              <ToggleSwitch
-                checked={privacy.twoFactorEnabled}
-                onChange={() =>
-                  onUpdatePrivacy({
-                    ...privacy,
-                    twoFactorEnabled: !privacy.twoFactorEnabled,
-                  })
-                }
-                label="Activar verificación en dos pasos"
-              />
-            </div>
+            <MfaSettingsPanel isSignedIn={account.signedIn} />
 
             {/* Privacidad de datos */}
             <div className="miltv-card rounded-2xl">
@@ -869,18 +995,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {activePrivacyPanel === 'data' && (
                 <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-5 py-3.5 text-xs">
                   <span className="text-[var(--text-secondary)]">
-                    Compartir métricas de reproducción anónimas
+                    No se recopilan ni envían métricas de reproducción en esta versión.
                   </span>
-                  <ToggleSwitch
-                    checked={privacy.dataAnalyticsEnabled}
-                    onChange={() =>
-                      onUpdatePrivacy({
-                        ...privacy,
-                        dataAnalyticsEnabled: !privacy.dataAnalyticsEnabled,
-                      })
-                    }
-                    label="Métricas anónimas"
-                  />
+                  <span className="shrink-0 rounded-full border border-[var(--border-subtle)] px-3 py-1 font-semibold text-[var(--text-secondary)]">
+                    Desactivado
+                  </span>
                 </div>
               )}
             </div>
@@ -923,9 +1042,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           >
                             <span>{item.channelName}</span>
                             <span className="font-mono text-[11px] text-slate-400">
-                              {new Date(item.watchedAt).toLocaleTimeString('es-ES', {
+                              {new Date(item.watchedAt).toLocaleTimeString('es-AR', {
                                 hour: '2-digit',
                                 minute: '2-digit',
+                                timeZone: controls.timezone,
                               })}
                             </span>
                           </li>
@@ -976,17 +1096,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </span>
                     <ToggleSwitch
                       checked={privacy.parentalLockEnabled}
-                      onChange={() =>
-                        onUpdatePrivacy({
-                          ...privacy,
-                          parentalLockEnabled: !privacy.parentalLockEnabled,
-                        })
-                      }
+                      onChange={handleRequestParentalLockToggle}
                       label="Bloqueo de contenido +18"
                     />
                   </div>
+                  {showDisablePinForm && privacy.parentalLockEnabled && (
+                    <form onSubmit={handleConfirmDisableParentalLock} className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-2">
+                      <p className="text-xs text-amber-200">Confirmá tu PIN actual para desactivar la protección +18.</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input type="password" inputMode="numeric" maxLength={4} value={disablePinDraft} onChange={(e) => { setDisablePinDraft(e.target.value.replace(/\D/g, '').slice(0, 4)); setDisablePinError(null); }} placeholder="PIN actual" className="w-36 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]" />
+                        <button type="submit" disabled={!account.signedIn || disablePinDraft.length !== 4 || isCheckingDisablePin} className="rounded-xl miltv-active-btn px-3.5 py-1.5 text-xs font-semibold text-white">{isCheckingDisablePin ? 'Verificando…' : 'Confirmar y desactivar'}</button>
+                        <button type="button" onClick={() => { setShowDisablePinForm(false); setDisablePinDraft(''); setDisablePinError(null); }} className="rounded-xl border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">Cancelar</button>
+                      </div>
+                      {disablePinError && <p className="text-xs font-medium text-rose-400">{disablePinError}</p>}
+                    </form>
+                  )}
+                  {parentalLockError && <p className="text-xs font-medium text-rose-400">{parentalLockError}</p>}
                   <form onSubmit={handleSavePin} className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={4}
+                        value={currentPinDraft}
+                        onChange={(e) => {
+                          setCurrentPinDraft(e.target.value.replace(/\D/g, '').slice(0, 4));
+                          setPinError(null);
+                        }}
+                        placeholder="PIN actual (si ya existe)"
+                        aria-label="PIN parental actual, necesario para cambiarlo"
+                        className="w-40 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]"
+                      />
                       <input
                         type="password"
                         inputMode="numeric"
@@ -1001,10 +1141,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       />
                       <button
                         type="submit"
+                        disabled={!account.signedIn || pinDraft.length !== 4}
                         className="rounded-xl miltv-active-btn px-3.5 py-1.5 text-xs font-semibold text-white"
                       >
                         {pinUpdated ? 'PIN guardado' : 'Guardar PIN'}
                       </button>
+                      {!account.signedIn && (
+                        <p className="w-full text-xs text-amber-300">Iniciá sesión para configurar y guardar el PIN parental en tu cuenta.</p>
+                      )}
                       {isAdultUnlocked && (
                         <button
                           type="button"
@@ -1029,40 +1173,65 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               )}
             </div>
 
-            {/* Cookies y almacenamiento */}
+            {/* Datos locales y preferencias */}
             <div className="miltv-card rounded-2xl">
               <button
                 type="button"
                 onClick={() =>
-                  setActivePrivacyPanel((p) => (p === 'cookies' ? null : 'cookies'))
+                  setActivePrivacyPanel((p) => (p === 'localData' ? null : 'localData'))
                 }
                 className="tv-focus flex w-full items-center justify-between px-5 py-4 text-left"
               >
                 <div className="flex items-center gap-3.5">
-                  <Cookie className="h-5 w-5 text-[var(--accent-cyan)]" />
+                  <Database className="h-5 w-5 text-[var(--accent-cyan)]" />
                   <div>
                     <div className="text-sm font-bold text-[var(--text-primary)]">
-                      Cookies y almacenamiento
+                      Datos locales y preferencias
                     </div>
                     <div className="text-xs text-[var(--text-secondary)]">
-                      Administra tus cookies
+                      Gestiona los datos guardados en este dispositivo
                     </div>
                   </div>
                 </div>
                 <ChevronRight className="h-5 w-5 text-[var(--text-secondary)]" />
               </button>
-              {activePrivacyPanel === 'cookies' && (
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] px-5 py-3.5 text-xs">
-                  <span className="text-[var(--text-secondary)]">
-                    Preferencias guardadas en caché local PWA y listas M3U.
-                  </span>
-                  <button
-                    type="button"
-                    onClick={onClearAllCache}
-                    className="rounded-lg border border-amber-400/50 px-3 py-1.5 font-semibold text-amber-300 hover:bg-amber-500/10"
-                  >
-                    Restablecer caché local
-                  </button>
+              {activePrivacyPanel === 'localData' && (
+                <div className="border-t border-[var(--border-subtle)] px-5 py-3.5 text-xs space-y-3">
+                  <p className="text-[var(--text-secondary)]">
+                    Esta acción elimina la configuración y los datos de sesión guardados localmente por MILTVPLUS. No borra los datos de tu cuenta en la nube ni elimina las cachés técnicas del navegador.
+                  </p>
+                  {!showLocalResetConfirmation ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowLocalResetConfirmation(true)}
+                      className="rounded-lg border border-amber-400/50 px-3 py-1.5 font-semibold text-amber-300 hover:bg-amber-500/10"
+                    >
+                      Restablecer datos locales
+                    </button>
+                  ) : (
+                    <div className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-3 space-y-2">
+                      <p className="text-amber-200">Se perderán las preferencias y datos que solo existan en este dispositivo. Si iniciás sesión, MILTVPLUS volverá a cargar los datos disponibles de tu cuenta.</p>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowLocalResetConfirmation(false);
+                            onResetLocalData();
+                          }}
+                          className="rounded-lg miltv-active-btn px-3 py-1.5 font-semibold text-white"
+                        >
+                          Confirmar restablecimiento
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowLocalResetConfirmation(false)}
+                          className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-[var(--text-secondary)]"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -1258,49 +1427,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="miltv-panel rounded-3xl p-6 sm:p-8 space-y-4">
           <BackHeader
             icon={<Sliders className="h-6 w-6" />}
-            title="Controles"
+            title="Controles y Preferencias"
             subtitle="Preferencias de mando a distancia y control parental"
           />
 
-          <div className="miltv-card flex items-center justify-between rounded-2xl px-5 py-4">
+                            {showDisablePinForm && privacy.parentalLockEnabled && (
+                    <form onSubmit={handleConfirmDisableParentalLock} className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-2">
+                      <p className="text-xs text-amber-200">Confirmá tu PIN actual para desactivar la protección +18.</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input type="password" inputMode="numeric" maxLength={4} value={disablePinDraft} onChange={(e) => { setDisablePinDraft(e.target.value.replace(/\D/g, '').slice(0, 4)); setDisablePinError(null); }} placeholder="PIN actual" className="w-36 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]" />
+                        <button type="submit" disabled={!account.signedIn || disablePinDraft.length !== 4 || isCheckingDisablePin} className="rounded-xl miltv-active-btn px-3.5 py-1.5 text-xs font-semibold text-white">{isCheckingDisablePin ? 'Verificando…' : 'Confirmar y desactivar'}</button>
+                        <button type="button" onClick={() => { setShowDisablePinForm(false); setDisablePinDraft(''); setDisablePinError(null); }} className="rounded-xl border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">Cancelar</button>
+                      </div>
+                      {disablePinError && <p className="text-xs font-medium text-rose-400">{disablePinError}</p>}
+                    </form>
+                  )}
+                  {parentalLockError && <p className="text-xs font-medium text-rose-400">{parentalLockError}</p>}
+<div className="miltv-card flex items-center justify-between rounded-2xl px-5 py-4">
             <div>
               <div className="text-sm font-bold text-[var(--text-primary)]">
                 Control parental (+18) con PIN
               </div>
               <div className="text-xs text-[var(--text-secondary)]">
-                Bloquea el acceso directo a contenido para adultos (PIN: {privacy.parentalPin})
+                El PIN se verifica en el servidor y nunca se muestra en pantalla.
               </div>
             </div>
             <ToggleSwitch
               checked={privacy.parentalLockEnabled}
-              onChange={() =>
-                onUpdatePrivacy({
-                  ...privacy,
-                  parentalLockEnabled: !privacy.parentalLockEnabled,
-                })
-              }
+              onChange={handleRequestParentalLockToggle}
               label="Control parental"
-            />
-          </div>
-
-          <div className="miltv-card flex items-center justify-between rounded-2xl px-5 py-4">
-            <div>
-              <div className="text-sm font-bold text-[var(--text-primary)]">
-                Reproducción automática al seleccionar canal
-              </div>
-              <div className="text-xs text-[var(--text-secondary)]">
-                Inicia el flujo HLS inmediatamente al abrir un canal
-              </div>
-            </div>
-            <ToggleSwitch
-              checked={controls.autoPlayOnSelect}
-              onChange={() =>
-                onUpdateControls({
-                  ...controls,
-                  autoPlayOnSelect: !controls.autoPlayOnSelect,
-                })
-              }
-              label="Reproducción automática"
             />
           </div>
 
@@ -1353,9 +1508,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-sm text-white"
               >
                 <option value="Español">Español</option>
-                <option value="English">English</option>
-                <option value="Português">Português</option>
+                <option value="English" disabled>English — traducción pendiente</option>
+                <option value="Português" disabled>Português — tradução pendiente</option>
               </select>
+              <p className="mt-2 text-[11px] leading-relaxed text-amber-200">
+                La interfaz completa de esta versión está disponible en español. English y Português aparecen como próximos idiomas, pero todavía no se aplican a todas las pantallas.
+              </p>
             </div>
 
             <div className="miltv-card rounded-2xl p-4">
@@ -1400,125 +1558,230 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     );
   }
 
-  // 7. SUBSCREEN: ACERCA DE (con estado de Supabase listo para conectar)
+  // 7. SUBSCREEN: ACERCA DE
   if (subView === 'acerca') {
+    const aboutSections = [
+      {
+        title: "Identidad y propósito",
+        icon: <Info className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "MILTVPLUS es una aplicación de entretenimiento que organiza señales de televisión en vivo, información de películas y series, favoritos, perfiles y herramientas de administración. Su objetivo es reunir la navegación y el acceso a fuentes de contenido en una interfaz única, manteniendo separadas las funciones generales y la Zona Privada.\n\nLa aplicación no es una emisora de televisión ni produce por sí misma las señales de terceros. Cada transmisión depende de su titular, de la autorización de acceso, de la disponibilidad técnica y de las condiciones de uso de la fuente original.",
+      },
+      {
+        title: "Navegación principal",
+        icon: <Tv className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "La navegación principal divide la experiencia en Inicio, TV en Vivo, Modo Cine, Favoritos, Zona Privada y Configuración. Inicio funciona como acceso rápido a secciones y elementos destacados; TV en Vivo se centra en señales lineales; Modo Cine organiza fichas de películas y series; Favoritos reúne elementos guardados.\n\nLa Zona Privada tiene un acceso separado y protegido por control parental. Configuración concentra la cuenta, privacidad, apariencia, controles, preferencias regionales, reproducción, notificaciones, dispositivos, actualizaciones e información del producto.",
+      },
+      {
+        title: "Directorio de televisión pública",
+        icon: <Globe className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "TV en Vivo puede consultar directorios comunitarios de listas M3U públicas, incluidos índices mundiales y listas por país o categoría. Esos directorios describen fuentes publicadas por terceros; su cantidad cambia con el tiempo y no significa que cada entrada esté disponible, autorizada en todos los territorios o probada en todos los dispositivos.\n\nLa aplicación debe distinguir entre una entrada encontrada en un directorio y una señal reproducible. Un listado descargado correctamente no certifica que el manifiesto, los segmentos, el audio o los subtítulos puedan cargarse desde el navegador.",
+      },
+      {
+        title: "Países e idiomas de las señales",
+        icon: <Globe className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "El filtro Por País permite recorrer las listas nacionales disponibles y, cuando el directorio informa el país de una señal, agrupar resultados dinámicamente. Los nombres pueden provenir de códigos regionales o de los metadatos que publica la lista, por lo que pueden existir variantes, datos incompletos o canales clasificados como Global.\n\nEl idioma de una transmisión no siempre coincide con el país del emisor. La aplicación muestra los metadatos disponibles, pero no puede garantizar que una señal conserve su idioma, programación o disponibilidad regional en cada momento.",
+      },
+      {
+        title: "Categorías de televisión",
+        icon: <Sliders className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "Las listas por categoría pueden incluir noticias, deportes, películas, series, entretenimiento, documentales, programación infantil, música, cocina, viajes, ciencia, educación, negocios, clima, televisión clásica y motor. Las categorías se construyen a partir de las etiquetas declaradas por cada fuente.\n\nUna categoría describe el tipo de programación indicado por el directorio; no constituye una revisión editorial del contenido ni una garantía de que todos los canales de esa lista estén transmitiendo en directo.",
+      },
+      {
+        title: "Búsqueda y exploración de canales",
+        icon: <Search className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "La búsqueda de TV en Vivo permite localizar señales por nombre, país, grupo o descripción dentro de la lista cargada. Los resultados se presentan de forma progresiva para evitar renderizar miles de tarjetas a la vez y facilitar la navegación con pantallas pequeñas o controles remotos.\n\nEl buscador trabaja sobre los datos recibidos. Si una lista externa está caída, incompleta o no se puede descargar, la búsqueda no puede recuperar canales que nunca llegaron al dispositivo.",
+      },
+      {
+        title: "Importación de listas M3U",
+        icon: <Database className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "MILTVPLUS permite incorporar una lista M3U mediante una dirección o un archivo compatible. El analizador interpreta entradas EXTINF, nombres, grupos, países, logotipos y direcciones de reproducción, y evita repetir una misma dirección dentro de la lista procesada.\n\nLa importación no convierte una fuente privada en pública ni concede derechos de distribución. Solo deben agregarse listas propias, autorizadas o publicadas legítimamente. Algunas listas contienen cabeceras especiales, restricciones geográficas o direcciones HTTP que los navegadores seguros no pueden utilizar.",
+      },
+      {
+        title: "Fuentes públicas y derechos de contenido",
+        icon: <ShieldCheck className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "La prioridad del catálogo público es enlazar señales gratuitas que el emisor o una fuente autorizada permite consultar. La presencia de una dirección en un índice de terceros no demuestra por sí sola que el titular haya autorizado su redistribución, ni que la señal sea gratuita en todos los países.\n\nMILTVPLUS no debe presentar como oficial, libre o legal una fuente cuya procedencia no se haya comprobado. Si el titular cambia la dirección, limita el acceso, retira la emisión o solicita que deje de utilizarse, la entrada debe revisarse y retirarse cuando corresponda.",
+      },
+      {
+        title: "Reproducción de TV en Vivo",
+        icon: <PlayCircle className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "El reproductor utiliza HLS cuando el dispositivo y la señal ofrecen compatibilidad. Para reproducir una emisión, el navegador necesita acceder al manifiesto y a los segmentos de video y audio; también debe poder resolver las solicitudes entre dominios que exige el proveedor.\n\nUna respuesta HTTP correcta del manifiesto no garantiza la reproducción completa. Los bloqueos CORS, los certificados, los geobloqueos, las cabeceras requeridas, las restricciones del emisor, los segmentos vencidos y la conexión del usuario pueden impedir que una señal se vea.",
+      },
+      {
+        title: "Controles del reproductor",
+        icon: <Volume2 className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "El reproductor incluye reproducción y pausa, volumen, silencio, pantalla completa, selección de calidad cuando el flujo publica niveles, pistas de audio y subtítulos cuando existen, cambio de servidor si se configuraron alternativas y navegación entre canales.\n\nLos controles dependientes de la fuente solo se habilitan cuando esa fuente entrega los datos necesarios. Por ejemplo, no se puede elegir una pista de subtítulos que el emisor no publica, ni forzar una resolución que no exista en el manifiesto HLS.",
+      },
+      {
+        title: "Preferencias de reproducción",
+        icon: <Settings className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "En Configuración se pueden guardar preferencias de calidad, subtítulos, idioma de audio, velocidad y reproducción automática. La calidad automática deja que HLS seleccione un nivel; las opciones manuales eligen un nivel disponible que no supere la resolución solicitada.\n\nLa velocidad, el idioma y los subtítulos dependen de las capacidades del flujo y del dispositivo. Guardar una preferencia no crea una pista de audio, no añade subtítulos y no aumenta la calidad original de una señal.",
+      },
+      {
+        title: "Favoritos",
+        icon: <Star className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "Los favoritos permiten conservar accesos rápidos a canales y elementos del catálogo. La selección se identifica por el elemento guardado y se puede quitar desde la tarjeta o desde la sección Favoritos. Cuando el usuario inicia sesión y la sincronización está disponible, la aplicación puede mantener esos datos asociados a su cuenta.\n\nUn favorito guarda una referencia al elemento, no una copia del video ni una garantía de que su fuente seguirá activa. Si el proveedor cambia la dirección o retira la emisión, el elemento guardado puede requerir actualización.",
+      },
+      {
+        title: "Historial de reproducción",
+        icon: <History className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "El historial registra los elementos que el usuario selecciona para reproducir, junto con su nombre, identificador, dirección disponible y fecha. Desde Privacidad se puede consultar la actividad reciente y borrar el historial guardado.\n\nEl registro de una selección no equivale a confirmar que el video llegó a reproducirse correctamente durante un tiempo determinado. La aplicación debe diferenciar entre iniciar un intento de reproducción y confirmar que el reproductor recibió contenido.",
+      },
+      {
+        title: "Modo Cine: catálogo informativo",
+        icon: <PlayCircle className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "Modo Cine consulta un catálogo de metadatos para presentar películas y series con título, póster, sinopsis, año, géneros, valoración, reparto y otros datos cuando el proveedor los publica. Las estanterías pueden incluir tendencias, popularidad, títulos mejor valorados, películas en cartelera, próximos estrenos y series en emisión.\n\nEl catálogo es informativo. Una ficha, un póster, una valoración o un tráiler no significan que exista una fuente de película o episodio reproducible dentro de MILTVPLUS.",
+      },
+      {
+        title: "Películas, series y disponibilidad de video",
+        icon: <Tv className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "Las fichas de películas y series describen obras y temporadas, pero la reproducción requiere una fuente audiovisual independiente y autorizada. La aplicación no debe mostrar una película como disponible para ver si solo posee los datos descriptivos del catálogo.\n\nCuando no hay una fuente de video habilitada, la interfaz debe indicarlo claramente y no simular un botón de reproducción funcional. La disponibilidad de contenido depende de acuerdos, licencias, región y de los servicios que el titular permita integrar.",
+      },
+      {
+        title: "Zona Privada +18",
+        icon: <Lock className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "Zona Privada es un espacio separado de la navegación general para contenido destinado exclusivamente a personas adultas. La entrada se controla mediante un PIN parental y la sesión de acceso se bloquea al cerrar sesión o cambiar de usuario.\n\nLa protección de MILTVPLUS es un control interno de la aplicación. No reemplaza los controles parentales del dispositivo, la supervisión de responsables ni las obligaciones legales sobre clasificación por edades. El catálogo +18 también necesita fuentes legítimas y autorizadas; la puerta de acceso no crea contenido.",
+      },
+      {
+        title: "PIN y protección parental",
+        icon: <KeyRound className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "El PIN parental se configura y verifica mediante operaciones protegidas del servidor. La aplicación no debe revelar, imprimir ni almacenar el PIN en texto claro. Los intentos incorrectos pueden activar un período de bloqueo para reducir intentos repetidos.\n\nPara desactivar la protección se solicita el PIN actual y se valida la operación en el servidor. Si la cuenta no tiene la sesión necesaria o el servicio no responde, el cambio debe rechazarse y la protección debe permanecer activa.",
+      },
+      {
+        title: "Cuentas y perfiles",
+        icon: <Users className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "La sección Cuentas permite iniciar sesión o registrarse cuando la autenticación está configurada, actualizar datos básicos, cambiar la contraseña y administrar perfiles locales. Un perfil ayuda a organizar el uso dentro de la aplicación, pero no equivale automáticamente a una cuenta independiente con credenciales y permisos propios.\n\nLa sincronización entre dispositivos depende de iniciar sesión y de que el servicio de cuenta esté disponible. Los cambios locales pueden permanecer en el dispositivo cuando no existe una sesión autenticada, y no deben presentarse como sincronizados hasta recibir confirmación.",
+      },
+      {
+        title: "Privacidad y datos locales",
+        icon: <Eye className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "Privacidad reúne opciones relacionadas con la actividad reciente, el control de acceso a contenido y los datos almacenados en el dispositivo. El usuario puede borrar el historial y limpiar las cachés de la aplicación desde las opciones correspondientes.\n\nLa limpieza de caché no debe confundirse con la eliminación de una cuenta, la revocación de sesiones remotas ni la supresión de datos que un proveedor externo conserva. Cada acción debe explicar qué datos afecta y qué datos quedan fuera de su alcance.",
+      },
+      {
+        title: "Apariencia y accesibilidad",
+        icon: <Sun className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "Apariencia permite seleccionar los temas visuales disponibles, el modo claro u oscuro, el tamaño de texto y los efectos visuales. Estos ajustes se guardan como preferencias de la aplicación y modifican la presentación de los componentes compatibles.\n\nLa navegación conserva la identidad oscura de MILTVPLUS y sus acentos luminosos. El tamaño de texto y el modo de pantalla pueden variar según la plataforma, el navegador y las reglas de accesibilidad del sistema operativo.",
+      },
+      {
+        title: "Idioma, país y zona horaria",
+        icon: <Globe className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "La sección regional guarda el idioma preferido, el país principal y la zona horaria elegida. La zona horaria seleccionada se utiliza al mostrar las horas del historial. El país principal queda guardado como preferencia; todavía no cambia automáticamente la lista de canales ni la región de todas las pantallas.\n\nEn esta versión, la interfaz completa todavía se presenta en español; cambiar el campo de idioma no significa que todas las pantallas, mensajes y catálogos estén traducidos. Esa preferencia no debe anunciarse como una traducción integral hasta que exista una localización verificada.",
+      },
+      {
+        title: "Notificaciones",
+        icon: <Bell className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "La sección Notificaciones guarda las preferencias sobre estrenos, películas, series, recordatorios, actualizaciones y actividad de cuenta. Esas opciones indican qué tipos de avisos desea recibir el usuario y pueden conservarse localmente o sincronizarse con su cuenta.\n\nGuardar preferencias no significa que el dispositivo vaya a recibir una notificación push. Para entregar avisos se necesita un servicio de envío, permisos del sistema, un registro válido del dispositivo y una tarea que genere cada aviso; si falta alguno de esos elementos, el envío no está activo.",
+      },
+      {
+        title: "Dispositivos registrados",
+        icon: <MonitorSmartphone className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "La sección de dispositivos muestra los equipos que se registraron al iniciar sesión, su plataforma, última actividad y si corresponde al equipo actual. El usuario puede quitar un registro de la lista cuando la operación está disponible.\n\nQuitar un registro no cierra por sí solo la sesión que permanece abierta en otro dispositivo ni revoca tokens de acceso. La revocación remota requiere una operación específica de sesiones y debe confirmarse antes de anunciarse como disponible.",
+      },
+      {
+        title: "Almacenamiento y caché",
+        icon: <Database className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "La aplicación puede consultar la cuota de almacenamiento del navegador cuando la plataforma ofrece esa API, solicitar almacenamiento persistente y borrar las cachés propias de la PWA. La medición es una estimación del navegador y puede incluir recursos compartidos o datos que no pertenecen exclusivamente a MILTVPLUS.\n\nLa limpieza de caché puede provocar que imágenes, listas y recursos se descarguen nuevamente. No debe eliminar las credenciales de la cuenta ni datos ajenos a las cachés identificadas de la aplicación.",
+      },
+      {
+        title: "Actualizaciones de la aplicación",
+        icon: <RefreshCw className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "La pantalla Actualizaciones consulta la versión publicada, muestra el tipo de cambio, el resumen, la fecha y las notas de versión. En la web instalable, el navegador descarga los nuevos recursos mediante el Service Worker y la activación de una versión pendiente requiere el consentimiento del usuario cuando el mecanismo de actualización está disponible.\n\nLa actualización de una PWA no instala automáticamente una APK Android. Android necesita un paquete firmado, una versión compatible y un canal de distribución válido. Un APK de depuración sirve para pruebas y no debe ofrecerse como instalador de actualización para usuarios finales.",
+      },
+      {
+        title: "Compatibilidad y plataformas",
+        icon: <MonitorSmartphone className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "La aplicación web puede utilizarse en navegadores compatibles y puede instalarse como PWA cuando el navegador y el sistema lo permiten. Android dispone de un proyecto basado en Capacitor, pero cada versión distribuible necesita compilación, firma y pruebas en equipos reales.\n\nWindows puede ejecutar la PWA en navegadores compatibles. Samsung Tizen y LG webOS requieren adaptación y validación específicas; no se consideran plataformas certificadas solo porque la página web se abra en un navegador. La compatibilidad real se comunica por dispositivo y versión probada.",
+      },
+      {
+        title: "Estado del servicio y límites conocidos",
+        icon: <ShieldCheck className="h-5 w-5 text-[var(--accent-cyan)]" />,
+        body: "La disponibilidad de los catálogos, señales y funciones depende de servicios externos, conectividad, permisos y compatibilidad del dispositivo. Las fuentes públicas pueden cambiar sin aviso, bloquear determinadas regiones o dejar de emitir; por eso el estado de cada señal debe comprobarse y no inferirse del tamaño de la lista.\n\nMILTVPLUS debe informar de forma visible cuando una función esté en desarrollo, dependa de un proveedor o no esté disponible. La aplicación no debe mostrar contenido ficticio, atribuir licencias inexistentes ni presentar como finalizada una función que no haya superado pruebas reales.",
+      }
+    ];
+
     return (
       <div className="pb-20 md:pb-6">
         <div className="miltv-panel rounded-3xl p-6 sm:p-8 space-y-5">
           <BackHeader
             icon={<Info className="h-6 w-6" />}
             title="Acerca de MILTVPLUS"
-            subtitle="Información de la plataforma PWA y conexión con Supabase"
+            subtitle="27 temas detallados sobre funciones, contenido, seguridad y límites reales"
           />
 
-          <div className="miltv-card rounded-2xl p-5 space-y-2 text-sm text-[var(--text-secondary)]">
-            <p className="font-semibold text-[var(--text-primary)]">
-              MILTVPLUS · Plataforma Multiplataforma (PWA)
-            </p>
-            <p className="text-xs leading-relaxed">
-              Diseñada para Smart TV, Android TV Box, computadoras, tablets y smartphones con soporte completo para flujos HLS (.m3u8), listas M3U mundiales y navegación con teclado o control remoto.
-            </p>
-          </div>
-
-          <div className="miltv-card rounded-2xl p-5 space-y-2">
-            <div className="flex items-center gap-2.5">
-              <Database className="h-5 w-5 text-[var(--accent-cyan)]" />
-              <span className="font-display text-sm font-bold text-[var(--text-primary)]">
-                Estado de Supabase
-              </span>
-            </div>
-            <p className="text-xs text-[var(--text-secondary)]">
-              {isSupabaseConfigured
-                ? 'Conectado: las variables VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY están activas.'
-                : 'Listo para conectar: añade VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en tu archivo .env y ejecuta supabase/schema.sql en el SQL Editor de Supabase. Mientras tanto, tus datos se guardan en almacenamiento local.'}
-            </p>
-          </div>
-
-          <div className="miltv-card rounded-2xl p-5 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-display text-sm font-bold text-[var(--text-primary)]">
-                Catálogo de Cine y Series (TMDB)
-              </span>
-              <span className="font-display text-xs font-extrabold tracking-widest text-[#01b4e4]">
-                TMDB
-              </span>
+          <div className="miltv-card rounded-2xl border border-[var(--border-neon)]/70 p-5 space-y-2">
+            <div className="flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#071a42] text-[var(--accent-cyan)] shadow-[var(--glow-active)]">
+                <Tv className="h-6 w-6" />
+              </div>
+              <div>
+                <h2 className="font-display text-lg font-extrabold tracking-wide text-white">MILTVPLUS</h2>
+                <p className="text-xs text-[var(--text-secondary)]">Entretenimiento, televisión y control en una sola aplicación</p>
+              </div>
             </div>
             <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-              Los pósters, sinopsis, reparto y tráilers de Modo Cine se consultan de forma segura mediante el proxy del servidor (/api/tmdb/*) usando las variables TMDB_API_READ_TOKEN / TMDB_API_KEY. Este producto utiliza la API de TMDB, pero no está avalado ni certificado por TMDB.
+              Una experiencia multiplataforma en evolución, con TV en Vivo, Modo Cine, Zona Privada, perfiles, favoritos y herramientas para administrar la reproducción y el dispositivo.
             </p>
           </div>
+
+          <div className="miltv-card rounded-2xl border border-[var(--border-neon)]/55 p-4">
+            <div className="flex items-center gap-3">
+              <RefreshCw className="h-5 w-5 text-[var(--accent-cyan)]" />
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-[var(--text-primary)]">Versión de la aplicación</p>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  {appVersionInfo
+                    ? `MILTVPLUS ${appVersionInfo.version} · compilación ${appVersionInfo.buildDate}`
+                    : 'La información de versión se actualizará cuando el servicio responda.'}
+                </p>
+              </div>
+            </div>
+            {appVersionInfo?.releaseNotes?.length ? (
+              <details className="group mt-3 border-t border-[var(--border-subtle)] pt-3">
+                <summary className="tv-focus flex cursor-pointer list-none items-center justify-between text-xs font-semibold text-[var(--accent-cyan)]">
+                  Ver novedades de esta versión
+                  <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" />
+                </summary>
+                <ul className="mt-3 space-y-2 pl-4 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  {appVersionInfo.releaseNotes.map((note) => <li key={note} className="list-disc">{note}</li>)}
+                </ul>
+              </details>
+            ) : null}
+          </div>
+
+          <div className="space-y-3">
+            {aboutSections.map((section) => (
+              <details key={section.title} className="miltv-card group rounded-2xl border border-[var(--border-neon)]/55 p-4 open:border-[var(--accent-cyan)]/80 open:shadow-[var(--glow-active)]">
+                <summary className="tv-focus flex cursor-pointer list-none items-center gap-3 rounded-lg text-left [&::-webkit-details-marker]:hidden">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#071a42]">
+                    {section.icon}
+                  </span>
+                  <span className="flex-1 font-display text-sm font-bold text-[var(--text-primary)]">{section.title}</span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[var(--accent-cyan)] transition-transform group-open:rotate-90" />
+                </summary>
+                <p className="mt-4 whitespace-pre-line border-t border-[var(--border-subtle)] pt-4 pl-[52px] text-xs leading-6 text-[var(--text-secondary)]">
+                  {section.body}
+                </p>
+              </details>
+            ))}
+          </div>
+
+          <p className="text-center text-[10px] leading-relaxed text-[var(--text-secondary)]">
+            Las funciones y compatibilidades pueden variar según la versión instalada, el dispositivo, la conexión y las fuentes de contenido disponibles.
+          </p>
         </div>
       </div>
     );
   }
 
-  // 8. SUBSCREEN: ACTUALIZACIONES (Versión real + Sincronización M3U/TMDB + Barra de progreso)
+  // SUBSCREEN: ACTUALIZACIONES
   return (
     <div className="pb-20 md:pb-6">
       <div className="miltv-panel rounded-3xl p-6 sm:p-8 space-y-5">
         <BackHeader
-          icon={<RefreshCw className={`h-6 w-6 ${isUpdatingApp ? 'animate-spin' : ''}`} />}
+          icon={<RefreshCw className="h-6 w-6" />}
           title="Actualizaciones"
-          subtitle="Sincroniza listas de canales, catálogo TMDB y Service Worker PWA"
+          subtitle="Versiones verificadas, cambios y consentimiento de instalación"
         />
-
-        <div className="miltv-card rounded-2xl p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <div className="text-sm font-bold text-[var(--text-primary)]">
-                MILTVPLUS {appVersionInfo ? `v${appVersionInfo.version}` : 'v2.4.0'} · Sincronización en vivo
-              </div>
-              <div className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                {updateCheckedMsg ||
-                  updateStepLabel ||
-                  'Verificá la versión del servidor y actualizá canales IPTV y estrenos TMDB.'}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <PWAInstallButton />
-              <button
-                type="button"
-                disabled={isUpdatingApp}
-                onClick={handleRunRealUpdateSync}
-                className="tv-focus inline-flex items-center gap-2 rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${isUpdatingApp ? 'animate-spin' : ''}`} />
-                <span>{isUpdatingApp ? 'Sincronizando...' : 'Buscar y sincronizar'}</span>
-              </button>
-            </div>
-          </div>
-
-          {(isUpdatingApp || updateProgress > 0) && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] font-medium text-[var(--text-secondary)]">
-                <span>{updateStepLabel}</span>
-                <span className="font-mono font-bold text-[var(--accent-cyan)]">
-                  {updateProgress}%
-                </span>
-              </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
-                <div
-                  style={{ width: `${updateProgress}%` }}
-                  className="h-full rounded-full bg-gradient-to-r from-[var(--accent)] to-[var(--accent-cyan)] shadow-[var(--glow-active)] transition-all duration-300"
-                />
-              </div>
-            </div>
-          )}
-
-          {appVersionInfo?.releaseNotes && appVersionInfo.releaseNotes.length > 0 && (
-            <div className="border-t border-[var(--border-subtle)] pt-3">
-              <div className="text-xs font-bold text-[var(--text-primary)]">
-                Novedades de la versión {appVersionInfo.version} ({appVersionInfo.buildDate}):
-              </div>
-              <ul className="mt-1.5 space-y-1 text-xs text-[var(--text-secondary)]">
-                {appVersionInfo.releaseNotes.map((note) => (
-                  <li key={note}>• {note}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
+        <SettingsUpdatesView />
       </div>
     </div>
   );

@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  getApiBaseUrl,
+  hasApiBackend,
+  isIsolatedClientRuntime,
+  normalizeApiBaseUrl,
+  resolveApiUrl,
+} from '../src/utils/apiConfig.ts';
+
+test('normalizeApiBaseUrl strips trailing slashes and rejects unsafe protocols', () => {
+  assert.equal(normalizeApiBaseUrl('https://miltvplus.vercel.app///'), 'https://miltvplus.vercel.app');
+  assert.equal(normalizeApiBaseUrl('http://127.0.0.1:3000/'), 'http://127.0.0.1:3000');
+  assert.equal(normalizeApiBaseUrl('ftp://example.com'), '');
+  assert.equal(normalizeApiBaseUrl('not-a-url'), '');
+});
+
+test('resolveApiUrl and hasApiBackend behave accurately across web, Capacitor, and Smart TV runtimes', () => {
+  const webEnv = { protocol: 'https:', hostname: 'miltvplus.vercel.app', configuredBaseUrl: '' };
+  assert.equal(isIsolatedClientRuntime(webEnv), false);
+  assert.equal(hasApiBackend(webEnv), true);
+  assert.equal(resolveApiUrl('/api/tmdb/status', webEnv), '/api/tmdb/status');
+
+  const tvWithoutBackend = { protocol: 'file:', hostname: '', configuredBaseUrl: '' };
+  assert.equal(isIsolatedClientRuntime(tvWithoutBackend), true);
+  assert.equal(hasApiBackend(tvWithoutBackend), false);
+  assert.equal(getApiBaseUrl(tvWithoutBackend), '');
+
+  const capacitorWithBackend = {
+    protocol: 'capacitor:',
+    hostname: 'localhost',
+    isCapacitorNative: true,
+    configuredBaseUrl: 'https://api.miltvplus.example/',
+  };
+  assert.equal(isIsolatedClientRuntime(capacitorWithBackend), true);
+  assert.equal(hasApiBackend(capacitorWithBackend), true);
+  assert.equal(
+    resolveApiUrl('/api/app/version', capacitorWithBackend),
+    'https://api.miltvplus.example/api/app/version'
+  );
+});

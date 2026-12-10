@@ -5,10 +5,14 @@ on:
     branches:
       - main
       - master
+      - fix/secure-parental-pin
+      - feat/real-update-center
+      - 'feat/**'
   pull_request:
     branches:
       - main
       - master
+      - fix/secure-parental-pin
   workflow_dispatch:
 
 jobs:
@@ -27,18 +31,43 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
+
+      - name: Validate IPTV source catalog and M3U parser
+        run: npm run validate:iptv
 
       - name: TypeScript validation
         run: npx tsc --noEmit
 
-      - name: Build web PWA
-        env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-        run: npm run build
+      - name: ESLint validation
+        run: npm run lint
 
-      - name: Verify PWA output
+      - name: Automated unit and integration tests
+        run: npm test
+
+      - name: Build web PWA and Vercel Express assets
+        env:
+          VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
+          VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
+        run: npm run build:vercel
+
+      - name: Package Smart TV staging archives
+        run: |
+          npm run package:smart-tv
+          npm run validate:smart-tv
+
+      - name: Upload Smart TV staging packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: MILTVPLUS-SmartTV-staging
+          path: |
+            tv/build/MILTVPLUS-TizenTV-*.zip
+            tv/build/MILTVPLUS-webOSTV-*.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Verify PWA and Vercel output
         run: |
           test -s dist/index.html
           test -s dist/manifest.webmanifest
@@ -48,12 +77,48 @@ jobs:
           test -s dist/pwa-192x192.png
           test -s dist/pwa-512x512.png
           test -s dist/pwa-maskable-512x512.png
-          echo "PWA output verified successfully."
+          test -s public/index.html
+          test -s public/manifest.webmanifest
+          test -s public/sw.js
+          find public/assets -maxdepth 1 -name 'index-*.js' -print -quit | grep -q .
+          find public/assets -maxdepth 1 -name 'index-*.css' -print -quit | grep -q .
+          echo "PWA and Vercel Express output verified successfully."
+
+      - name: Smoke test Express API
+        run: |
+          NODE_ENV=production PORT=3100 npx tsx server.ts > /tmp/miltvplus-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          expected_version="$(node -e "console.log(JSON.parse(require('fs').readFileSync('package.json', 'utf8')).version)")"
+          for attempt in $(seq 1 45); do
+            response="$(curl -fsS http://127.0.0.1:3100/api/app/version 2>/dev/null || true)"
+            if printf '%s' "$response" | grep -q "\"version\":\"${expected_version}\""; then
+              echo "Express API smoke test passed for version ${expected_version}."
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/miltvplus-server.log
+          exit 1
 
       - name: Upload web preview artifact
         uses: actions/upload-artifact@v4
         with:
           name: MILTVPLUS-web-PWA
           path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload complete local web preview package
+        uses: actions/upload-artifact@v4
+        with:
+          name: MILTVPLUS-web-preview
+          path: |
+            dist/
+            server.ts
+            package.json
+            package-lock.json
+            .env.example
+            WEB-PREVIEW-README.md
           if-no-files-found: error
           retention-days: 30

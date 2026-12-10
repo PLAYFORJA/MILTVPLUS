@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Hls from 'hls.js';
 import {
   AlertTriangle,
+  Captions,
   ChevronLeft,
   ChevronRight,
   Maximize2,
@@ -17,8 +18,25 @@ import {
   X,
 } from 'lucide-react';
 import { Channel } from '../types/tv';
+import { DEFAULT_PLAYBACK_PREFERENCES, loadPlaybackPreferencesSupabase, PlaybackPreferences } from '../lib/supabase';
+import { classifyStreamUrl } from '../utils/streamClassification';
+import { detectDeviceProfile, DeviceProfile, getPlaybackEngineProfile } from '../utils/deviceProfile';
 
-const GLOBAL_BACKUP_STREAM = 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8';
+function mapMediaErrorToMessage(error: MediaError | null): string {
+  if (!error) return 'Señal offline — Error al cargar el video.';
+  switch (error.code) {
+    case MediaError.MEDIA_ERR_ABORTED:
+      return 'La reproducción fue interrumpida antes de completarse.';
+    case MediaError.MEDIA_ERR_NETWORK:
+      return 'Error de red al descargar el flujo multimedia desde el origen.';
+    case MediaError.MEDIA_ERR_DECODE:
+      return 'El códec o contenedor del video no pudo decodificarse en este dispositivo.';
+    case MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED:
+      return 'Formato multimedia o fuente no compatible con este navegador o televisor.';
+    default:
+      return 'Señal offline — Error al cargar el video.';
+  }
+}
 
 interface HlsPlayerProps {
   channel?: Channel | null;
@@ -30,6 +48,7 @@ interface HlsPlayerProps {
   autoFullscreen?: boolean;
   compactStage?: boolean;
   variant?: 'neon' | 'crimson';
+  deviceProfile?: DeviceProfile | null;
   onToggleFavorite?: (channelId: string) => void;
   onPrev?: () => void;
   onNext?: () => void;
@@ -46,6 +65,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   autoFullscreen = false,
   compactStage = false,
   variant = 'neon',
+  deviceProfile,
   onToggleFavorite,
   onPrev,
   onNext,
@@ -54,13 +74,25 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hlsRef = useRef<Hls | null>(null);
+  const stallTimerRef = useRef<number | null>(null);
   const onNextRef = useRef(onNext);
   const onPrevRef = useRef(onPrev);
+  const onCloseRef = useRef(onClose);
+
+  const resolvedDeviceProfile = useMemo(
+    () => deviceProfile ?? detectDeviceProfile(),
+    [deviceProfile]
+  );
+  const engineProfile = useMemo(
+    () => getPlaybackEngineProfile(resolvedDeviceProfile),
+    [resolvedDeviceProfile]
+  );
 
   useEffect(() => {
     onNextRef.current = onNext;
     onPrevRef.current = onPrev;
-  }, [onNext, onPrev]);
+    onCloseRef.current = onClose;
+  }, [onNext, onPrev, onClose]);
 
   const effectiveChannel: Channel | null = useMemo(() => {
     if (channel) return channel;
@@ -80,7 +112,6 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     const list = [
       effectiveChannel.streamUrl,
       ...(effectiveChannel.fallbackUrls || []),
-      GLOBAL_BACKUP_STREAM,
     ].filter(Boolean);
     return Array.from(new Set(list));
   }, [effectiveChannel]);
@@ -98,8 +129,73 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   const [levels, setLevels] = useState<{ index: number; label: string }[]>([]);
   const [currentLevel, setCurrentLevel] = useState<number>(-1);
   const [reloadNonce, setReloadNonce] = useState(0);
-  const [progressPct, setProgressPct] = useState(78);
+  const [progressPct, setProgressPct] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [playbackPreferences, setPlaybackPreferences] = useState<PlaybackPreferences>(DEFAULT_PLAYBACK_PREFERENCES);
+  const playbackPreferencesRef = useRef<PlaybackPreferences>(DEFAULT_PLAYBACK_PREFERENCES);
+  const [isSubtitlesEnabled, setIsSubtitlesEnabled] = useState(DEFAULT_PLAYBACK_PREFERENCES.subtitlesEnabled);
+  const [audioTracks, setAudioTracks] = useState<{ index: number; label: string; language: string }[]>([]);
+  const [currentAudioTrack, setCurrentAudioTrack] = useState(-1);
+
+  const clearStallTimer = useCallback(() => {
+    if (stallTimerRef.current !== null) {
+      window.clearTimeout(stallTimerRef.current);
+      stallTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadPlaybackPreferencesSupabase()
+      .then((preferences) => {
+        if (!cancelled) setPlaybackPreferences(preferences);
+      })
+      .catch(() => {
+        // Keep defaults if cloud preferences are unreachable.
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    playbackPreferencesRef.current = playbackPreferences;
+    setIsSubtitlesEnabled(playbackPreferences.subtitlesEnabled);
+    if (videoRef.current) {
+      videoRef.current.playbackRate = 1;
+      Array.from(videoRef.current.textTracks).forEach((track) => {
+        track.mode = playbackPreferences.subtitlesEnabled ? 'showing' : 'hidden';
+      });
+    }
+
+    const hls = hlsRef.current;
+    if (!hls) return;
+
+    const targetHeight = playbackPreferences.playbackQuality === 'auto'
+      ? 0
+      : Math.min(Number.parseInt(playbackPreferences.playbackQuality, 10), engineProfile.maxHeight);
+    const matchingLevels = hls.levels
+      .map((level, index) => ({ index, height: level.height || 0 }))
+      .filter((level) => targetHeight > 0 && level.height > 0 && level.height <= targetHeight)
+      .sort((a, b) => b.height - a.height);
+    const selectedLevel = targetHeight === 0 ? -1 : matchingLevels[0]?.index ?? 0;
+    hls.currentLevel = selectedLevel;
+    setCurrentLevel(selectedLevel);
+
+    if (playbackPreferences.audioLanguage !== 'Original' && hls.audioTracks.length > 0) {
+      const languageCode = playbackPreferences.audioLanguage === 'Español'
+        ? 'es'
+        : playbackPreferences.audioLanguage === 'English'
+          ? 'en'
+          : 'pt';
+      const index = hls.audioTracks.findIndex((track) => (track.lang || '').toLowerCase().startsWith(languageCode));
+      if (index >= 0) {
+        hls.audioTrack = index;
+        setCurrentAudioTrack(index);
+      }
+    }
+    if (hls.subtitleTracks.length > 0) {
+      hls.subtitleTrack = playbackPreferences.subtitlesEnabled ? 0 : -1;
+    }
+  }, [engineProfile.maxHeight, playbackPreferences]);
 
   useEffect(() => {
     setServerIndex(0);
@@ -117,7 +213,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     const timer = window.setTimeout(() => {
       if (!document.fullscreenElement && el.requestFullscreen) {
         el.requestFullscreen().catch(() => {
-          // Ignore fullscreen restriction in embedded sandbox
+          // Ignore fullscreen restriction in embedded frames.
         });
       }
     }, 120);
@@ -143,10 +239,22 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   }, []);
 
   const activeStreamUrl = serverUrls[serverIndex] || effectiveChannel?.streamUrl || '';
+  const canTryNextServer = serverIndex + 1 < serverUrls.length;
 
   useEffect(() => {
     const videoEl = videoRef.current;
-    if (!effectiveChannel || !activeStreamUrl || !videoEl) return;
+    if (!effectiveChannel || !videoEl) return;
+
+    clearStallTimer();
+    let effectCancelled = false;
+
+    if (!activeStreamUrl) {
+      setIsBuffering(false);
+      setIsPlaying(false);
+      setRetryStatus(null);
+      setErrorMessage('Este canal o título no tiene una fuente de reproducción configurada.');
+      return;
+    }
 
     setErrorMessage(null);
     setRetryStatus(null);
@@ -154,7 +262,10 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     setIsBuffering(true);
     setLevels([]);
     setCurrentLevel(-1);
-    setProgressPct(isLive ? 78 : 0);
+    setAudioTracks([]);
+    setCurrentAudioTrack(-1);
+    setProgressPct(0);
+    setDuration(0);
 
     if (hlsRef.current) {
       hlsRef.current.destroy();
@@ -163,30 +274,100 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
 
     let retryCount = 0;
     const maxRetries = 2;
-    const isHlsStream =
-      activeStreamUrl.includes('.m3u8') || !/\.(mp4|webm|ogg)(\?|$)/i.test(activeStreamUrl);
+    const streamClass = classifyStreamUrl(activeStreamUrl, { requireHttps: false });
+    if (streamClass.kind === 'unsupported') {
+      setIsBuffering(false);
+      setIsPlaying(false);
+      setRetryStatus(null);
+      setErrorMessage(
+        streamClass.reason || 'Este formato de señal no es compatible con el reproductor.'
+      );
+      return;
+    }
 
-    if (isHlsStream && Hls.isSupported()) {
+    const isHlsStream = streamClass.kind === 'hls';
+    const shouldUseHlsJs = isHlsStream && Hls.isSupported() && !engineProfile.preferNativeHls;
+
+    if (shouldUseHlsJs) {
       const hls = new Hls({
-        enableWorker: true,
-        lowLatencyMode: true,
-        manifestLoadingTimeOut: 12000,
-        fragLoadingTimeOut: 12000,
+        enableWorker: engineProfile.enableWorker,
+        lowLatencyMode: false,
+        capLevelToPlayerSize: true,
+        startFragPrefetch: true,
+        startLevel: -1,
+        maxBufferLength: engineProfile.maxBufferLength,
+        maxMaxBufferLength: engineProfile.maxMaxBufferLength,
+        backBufferLength: engineProfile.backBufferLength,
+        maxBufferSize: engineProfile.maxBufferSize,
+        abrEwmaDefaultEstimate: engineProfile.abrDefaultEstimate,
+        abrBandWidthFactor: 0.85,
+        abrBandWidthUpFactor: 0.65,
+        liveSyncDurationCount: 3,
+        liveMaxLatencyDurationCount: 6,
+        maxLiveSyncPlaybackRate: 1.05,
+        manifestLoadingTimeOut: engineProfile.manifestTimeoutMs,
+        fragLoadingTimeOut: engineProfile.fragTimeoutMs,
+        manifestLoadingMaxRetry: 2,
+        fragLoadingMaxRetry: 3,
       });
       hlsRef.current = hls;
-      hls.loadSource(activeStreamUrl);
-      hls.attachMedia(videoEl);
+
+      const syncAudioTracks = () => {
+        if (effectCancelled) return;
+        const availableAudioTracks = hls.audioTracks.map((track, index) => {
+          const language = (track.lang || '').toLowerCase();
+          const label = track.name || (language ? language.toUpperCase() : `Pista ${index + 1}`);
+          return { index, label, language };
+        });
+        setAudioTracks(availableAudioTracks);
+        setCurrentAudioTrack(hls.audioTrack);
+        const preference = playbackPreferencesRef.current;
+        if (preference.audioLanguage !== 'Original' && availableAudioTracks.length > 0) {
+          const languageCode = preference.audioLanguage === 'Español' ? 'es' : preference.audioLanguage === 'English' ? 'en' : 'pt';
+          const preferredTrack = availableAudioTracks.find((track) => track.language.startsWith(languageCode));
+          if (preferredTrack) {
+            hls.audioTrack = preferredTrack.index;
+            setCurrentAudioTrack(preferredTrack.index);
+          }
+        }
+      };
+
+      const onAudioSwitched = (_event: string, data: { id: number }) => {
+        if (!effectCancelled) setCurrentAudioTrack(data.id);
+      };
 
       hls.on(Hls.Events.MANIFEST_PARSED, (_evt, data) => {
+        if (effectCancelled) return;
+        clearStallTimer();
         setIsBuffering(false);
         setRetryStatus(null);
         if (data.levels && data.levels.length > 0) {
-          setLevels(
-            data.levels.map((lvl, idx) => ({
-              index: idx,
-              label: lvl.height ? `${lvl.height}p` : `Nivel ${idx + 1}`,
-            }))
-          );
+          const eligibleLevels = data.levels
+            .map((level, index) => ({ index, height: level.height || 0 }))
+            .filter((level) => level.height === 0 || level.height <= engineProfile.maxHeight);
+          const highestEligibleIndex = eligibleLevels.length > 0
+            ? eligibleLevels[eligibleLevels.length - 1].index
+            : 0;
+          hls.autoLevelCapping = highestEligibleIndex;
+          setLevels(eligibleLevels.map((level) => ({
+            index: level.index,
+            label: level.height ? `${level.height}p` : `Nivel ${level.index + 1}`,
+          })));
+          const preference = playbackPreferencesRef.current;
+          const targetHeight = preference.playbackQuality === 'auto'
+            ? 0
+            : Math.min(Number.parseInt(preference.playbackQuality, 10), engineProfile.maxHeight);
+          const matchingLevels = eligibleLevels
+            .filter((level) => targetHeight > 0 && level.height > 0 && level.height <= targetHeight)
+            .sort((a, b) => b.height - a.height);
+          const selectedLevel = targetHeight === 0 ? -1 : matchingLevels[0]?.index ?? eligibleLevels[0]?.index ?? 0;
+          hls.currentLevel = selectedLevel;
+          setCurrentLevel(selectedLevel);
+        }
+
+        syncAudioTracks();
+        if (hls.subtitleTracks.length > 0) {
+          hls.subtitleTrack = playbackPreferencesRef.current.subtitlesEnabled ? 0 : -1;
         }
         if (autoPlay) {
           safePlay(videoEl);
@@ -195,8 +376,11 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
         }
       });
 
+      hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, syncAudioTracks);
+      hls.on(Hls.Events.AUDIO_TRACK_SWITCHED, onAudioSwitched);
+
       hls.on(Hls.Events.ERROR, (_evt, data) => {
-        if (!data.fatal) return;
+        if (effectCancelled || !data.fatal) return;
 
         if (retryCount < maxRetries) {
           retryCount += 1;
@@ -209,22 +393,44 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
           return;
         }
 
+        if (canTryNextServer) {
+          setRetryStatus(`Cambiando al servidor ${serverIndex + 2} de ${serverUrls.length}...`);
+          setServerIndex((prev) => prev + 1);
+          return;
+        }
+
+        clearStallTimer();
         setIsBuffering(false);
         setIsPlaying(false);
         setRetryStatus(null);
         setErrorMessage(
           data.type === Hls.ErrorTypes.NETWORK_ERROR
-            ? 'Señal offline — No se pudo conectar con este servidor.'
-            : 'Señal offline — Error al decodificar la transmisión HLS.'
+            ? 'No se pudo descargar el manifiesto o los segmentos. La fuente puede estar offline, geobloqueada o bloquear solicitudes del navegador (CORS).'
+            : 'La fuente respondió, pero el dispositivo no pudo decodificar la transmisión HLS.'
         );
         if (onNextRef.current) {
           setSkipCountdown(5);
         }
       });
+
+      hls.loadSource(activeStreamUrl);
+      hls.attachMedia(videoEl);
+
+      stallTimerRef.current = window.setTimeout(() => {
+        if (effectCancelled || !hlsRef.current) return;
+        if (videoEl.readyState < 2 && !videoEl.paused) {
+          setRetryStatus('Señal lenta — optimizando búfer...');
+          hlsRef.current.startLoad();
+        }
+      }, engineProfile.stallTimeoutMs);
     } else if (isHlsStream && videoEl.canPlayType('application/vnd.apple.mpegurl')) {
       videoEl.src = activeStreamUrl;
       if (autoPlay) safePlay(videoEl);
       else setIsBuffering(false);
+    } else if (isHlsStream) {
+      setIsBuffering(false);
+      setIsPlaying(false);
+      setErrorMessage('Este dispositivo no ofrece soporte HLS compatible. Probá desde un navegador o dispositivo con reproducción HLS.');
     } else {
       videoEl.src = activeStreamUrl;
       if (autoPlay) safePlay(videoEl);
@@ -232,6 +438,8 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     }
 
     return () => {
+      effectCancelled = true;
+      clearStallTimer();
       if (hlsRef.current) {
         hlsRef.current.destroy();
         hlsRef.current = null;
@@ -240,7 +448,22 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
       videoEl.removeAttribute('src');
       videoEl.load();
     };
-  }, [activeStreamUrl, autoPlay, effectiveChannel, isLive, reloadNonce, safePlay]);
+  }, [activeStreamUrl, autoPlay, canTryNextServer, clearStallTimer, effectiveChannel, engineProfile, isLive, reloadNonce, safePlay, serverIndex, serverUrls.length]);
+
+  const scheduleWaitingRecovery = useCallback(() => {
+    clearStallTimer();
+    stallTimerRef.current = window.setTimeout(() => {
+      const videoEl = videoRef.current;
+      if (!videoEl || videoEl.paused) return;
+      if (hlsRef.current) {
+        setRetryStatus('Recuperando transmisión en búfer...');
+        hlsRef.current.startLoad();
+      } else if (canTryNextServer) {
+        setRetryStatus(`Cambiando al servidor ${serverIndex + 2}...`);
+        setServerIndex((prev) => prev + 1);
+      }
+    }, engineProfile.stallTimeoutMs);
+  }, [canTryNextServer, clearStallTimer, engineProfile.stallTimeoutMs, serverIndex]);
 
   useEffect(() => {
     if (skipCountdown === null) return;
@@ -268,10 +491,11 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     if (videoEl.paused) {
       safePlay(videoEl);
     } else {
+      clearStallTimer();
       videoEl.pause();
       setIsPlaying(false);
     }
-  }, [safePlay]);
+  }, [clearStallTimer, safePlay]);
 
   const handleFullscreen = useCallback(async () => {
     if (!containerRef.current) return;
@@ -291,14 +515,45 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
       const activeEl = document.activeElement as HTMLElement | null;
       const tag = activeEl?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-      if (activeEl?.closest('[data-sidebar]')) return;
+      if (activeEl?.closest('[data-sidebar], [role="dialog"], [aria-modal="true"]')) return;
 
-      if (e.key === 'ChannelUp' || e.key === 'PageUp') {
+      if (e.key === 'ChannelUp' || e.key === 'PageUp' || e.key === 'MediaTrackPrevious') {
         e.preventDefault();
         onPrevRef.current?.();
-      } else if (e.key === 'ChannelDown' || e.key === 'PageDown') {
+      } else if (e.key === 'ChannelDown' || e.key === 'PageDown' || e.key === 'MediaTrackNext') {
         e.preventDefault();
         onNextRef.current?.();
+      } else if (e.key === 'Escape' || e.key === 'Backspace') {
+        e.preventDefault();
+        if (document.fullscreenElement) {
+          void document.exitFullscreen().catch(() => undefined);
+        } else {
+          onCloseRef.current?.();
+        }
+      } else if (e.key === 'MediaPlayPause' || e.key === 'PlayPause') {
+        e.preventDefault();
+        handleTogglePlay();
+      } else if (e.key === 'MediaPlay') {
+        e.preventDefault();
+        if (videoRef.current) safePlay(videoRef.current);
+      } else if (e.key === 'MediaPause' || e.key === 'MediaStop') {
+        e.preventDefault();
+        videoRef.current?.pause();
+        setIsPlaying(false);
+      } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && activeEl?.closest('[data-player-container]')) {
+        const player = activeEl.closest<HTMLElement>('[data-player-container]');
+        const controls = Array.from(player?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') || [])
+          .filter((button) => button.getClientRects().length > 0);
+        const currentButton = activeEl.closest('button');
+        const currentIndex = currentButton ? controls.indexOf(currentButton) : -1;
+        const direction = e.key === 'ArrowRight' ? 1 : -1;
+        const nextIndex = currentIndex < 0
+          ? (direction > 0 ? 0 : controls.length - 1)
+          : Math.max(0, Math.min(controls.length - 1, currentIndex + direction));
+        if (controls[nextIndex]) {
+          e.preventDefault();
+          controls[nextIndex].focus();
+        }
       } else if (e.key === 'ArrowUp' && activeEl?.closest('[data-player-container]')) {
         e.preventDefault();
         onPrevRef.current?.();
@@ -316,7 +571,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleFullscreen, handleTogglePlay]);
+  }, [handleFullscreen, handleTogglePlay, safePlay]);
 
   const handleChangeQuality = (levelIndex: number) => {
     setCurrentLevel(levelIndex);
@@ -347,7 +602,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
 
   const qualityLabel =
     currentLevel >= 0
-      ? levels.find((l) => l.index === currentLevel)?.label || '1080p'
+      ? levels.find((l) => l.index === currentLevel)?.label || `${engineProfile.maxHeight}p`
       : levels.some((l) => l.label.includes('1080'))
         ? '1080p'
         : levels[levels.length - 1]?.label || 'Auto';
@@ -380,10 +635,12 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
         <video
           ref={videoRef}
           playsInline
+          preload="metadata"
           onClick={handleTogglePlay}
           onLoadedMetadata={() => {
             const d = videoRef.current?.duration;
             if (d && Number.isFinite(d)) setDuration(d);
+            setIsBuffering(false);
           }}
           onTimeUpdate={() => {
             const vid = videoRef.current;
@@ -392,35 +649,51 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
               setDuration(vid.duration);
               setProgressPct(Math.min(100, (vid.currentTime / vid.duration) * 100));
             } else {
-              setProgressPct(82);
+              setProgressPct(0);
             }
           }}
           onPlaying={() => {
+            clearStallTimer();
             setIsBuffering(false);
             setRetryStatus(null);
             setIsPlaying(true);
           }}
-          onWaiting={() => setIsBuffering(true)}
-          onPause={() => setIsPlaying(false)}
+          onWaiting={() => {
+            setIsBuffering(true);
+            scheduleWaitingRecovery();
+          }}
+          onStalled={() => {
+            setIsBuffering(true);
+            scheduleWaitingRecovery();
+          }}
+          onPause={() => {
+            clearStallTimer();
+            setIsPlaying(false);
+          }}
           onError={() => {
-            if (!activeStreamUrl.includes('.m3u8')) {
+            if (!shouldUseHlsNativeFallback(activeStreamUrl, engineProfile.preferNativeHls)) {
+              if (canTryNextServer) {
+                setServerIndex((prev) => prev + 1);
+                return;
+              }
+              clearStallTimer();
               setIsBuffering(false);
-              setErrorMessage('Señal offline — Error al cargar el video.');
+              setErrorMessage(mapMediaErrorToMessage(videoRef.current?.error ?? null));
               if (onNextRef.current) setSkipCountdown(5);
             }
           }}
-          className="h-full w-full cursor-pointer object-cover"
+          className="h-full w-full cursor-pointer bg-black object-contain"
         />
 
         {/* Top-Left Live Indicator + Server / Audio Badges */}
-        <div className="absolute top-4 left-4 z-20 flex flex-wrap items-center gap-2">
+        <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-2 sm:top-4 sm:left-4">
           {isLive ? (
-            <span className="pointer-events-none inline-flex items-center gap-2 rounded-full border border-red-400/55 bg-gradient-to-r from-red-600/95 to-red-500/85 px-3.5 py-1 text-xs font-extrabold tracking-wide text-white shadow-[0_0_18px_rgba(239,68,68,0.55)]">
+            <span className="pointer-events-none inline-flex items-center gap-2 rounded-full border border-red-400/55 bg-gradient-to-r from-red-600/95 to-red-500/85 px-3 py-1 text-[11px] font-extrabold tracking-wide text-white shadow-[0_0_18px_rgba(239,68,68,0.55)] sm:px-3.5 sm:text-xs">
               <Radio className="h-3.5 w-3.5" />
               <span>EN VIVO</span>
             </span>
           ) : (
-            <span className="pointer-events-none inline-flex items-center gap-2 rounded-full border border-[var(--border-neon)] bg-[#06183b]/85 px-3.5 py-1 text-xs font-bold tracking-wide text-white backdrop-blur-md">
+            <span className="pointer-events-none inline-flex items-center gap-2 rounded-full border border-[var(--border-neon)] bg-[#06183b]/85 px-3 py-1 text-[11px] font-bold tracking-wide text-white sm:px-3.5 sm:text-xs">
               <span>{effectiveChannel.group}</span>
             </span>
           )}
@@ -430,7 +703,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
               type="button"
               onClick={handleSwitchServer}
               title="Cambiar de servidor HLS"
-              className="tv-focus inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-[#040B1A]/80 px-3 py-1 text-[11px] font-semibold text-slate-200 backdrop-blur-md hover:border-[var(--accent-cyan)] hover:text-white"
+              className="tv-focus inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-[#040B1A]/85 px-3 py-1 text-[11px] font-semibold text-slate-200 hover:border-[var(--accent-cyan)] hover:text-white"
             >
               <Server className="h-3 w-3 text-[var(--accent-cyan)]" />
               <span>
@@ -450,7 +723,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                   videoRef.current.volume = volume / 100;
                 }
               }}
-              className="tv-focus inline-flex items-center gap-1.5 rounded-full border border-amber-400/70 bg-amber-500/25 px-3 py-1 text-[11px] font-bold text-amber-200 backdrop-blur-md hover:bg-amber-500/40"
+              className="tv-focus inline-flex items-center gap-1.5 rounded-full border border-amber-400/70 bg-amber-500/25 px-3 py-1 text-[11px] font-bold text-amber-200 hover:bg-amber-500/40"
             >
               <VolumeX className="h-3.5 w-3.5" />
               <span>Activar audio</span>
@@ -459,14 +732,14 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
         </div>
 
         {/* Top-Right Quick Actions */}
-        <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
+        <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5 sm:top-4 sm:right-4 sm:gap-2">
           {onPrev && (
             <button
               type="button"
               onClick={onPrev}
               aria-label="Canal anterior"
               title="Canal anterior (Flecha arriba / CH+)"
-              className="tv-focus flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-[#040B1A]/75 text-white backdrop-blur-md hover:border-[var(--border-neon)]"
+              className="tv-focus flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-[#040B1A]/80 text-white hover:border-[var(--border-neon)]"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -477,7 +750,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
               onClick={onNext}
               aria-label="Siguiente canal"
               title="Siguiente canal (Flecha abajo / CH-)"
-              className="tv-focus flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-[#040B1A]/75 text-white backdrop-blur-md hover:border-[var(--border-neon)]"
+              className="tv-focus flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-[#040B1A]/80 text-white hover:border-[var(--border-neon)]"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -487,7 +760,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
               type="button"
               onClick={() => onToggleFavorite(effectiveChannel.id)}
               aria-label={isFavorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
-              className="tv-focus flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-[#040B1A]/75 text-white backdrop-blur-md hover:border-[var(--border-neon)]"
+              className="tv-focus flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-[#040B1A]/80 text-white hover:border-[var(--border-neon)]"
             >
               <Star className={`h-4 w-4 ${isFavorite ? 'fill-amber-400 text-amber-400' : ''}`} />
             </button>
@@ -497,7 +770,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Cerrar reproductor"
-              className="tv-focus flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-[#040B1A]/75 text-white backdrop-blur-md hover:border-[var(--border-neon)]"
+              className="tv-focus flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-[#040B1A]/80 text-white hover:border-[var(--border-neon)]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -508,7 +781,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
         {(isBuffering || retryStatus) && !errorMessage && (
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/45">
             <div className="miltv-panel rounded-xl px-4 py-2 text-xs font-semibold text-white">
-              {retryStatus || 'Cargando señal HLS (.m3u8)...'}
+              {retryStatus || 'Cargando señal...'}
             </div>
           </div>
         )}
@@ -517,10 +790,10 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
         {errorMessage && (
           <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#040B1A]/95 p-6 text-center">
             <AlertTriangle className="mb-2 h-8 w-8 text-amber-400" />
-            <p className="font-display text-base font-bold text-white">Señal offline</p>
+            <p className="font-display text-base font-bold text-white">{activeStreamUrl ? 'Señal offline' : 'Fuente no disponible'}</p>
             <p className="mt-1 max-w-md text-xs text-slate-300">{errorMessage}</p>
             {skipCountdown !== null && (
-              <p className="mt-1.5 text-xs font-semibold text-[var(--accent-cyan)]">
+              <p className="mt-1.5 text-xs font-semibold text-[var(--accent-cyan)] tabular-nums">
                 Pasando al siguiente canal en {skipCountdown}s...
               </p>
             )}
@@ -563,9 +836,9 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
         )}
 
         {/* Bottom Translucent Overlay Bar */}
-        <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#020816]/95 via-[#030b1e]/85 to-transparent px-4 pt-10 pb-3.5 sm:px-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
+        <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#020816]/95 via-[#030b1e]/85 to-transparent px-3 pt-10 pb-3 sm:px-6 sm:pb-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
               <button
                 type="button"
                 onClick={handleTogglePlay}
@@ -574,19 +847,19 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
               >
                 {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 fill-white" />}
               </button>
-              <h2 className="truncate font-display text-base font-bold text-white sm:text-xl">
+              <h2 className="truncate font-display text-sm font-bold text-white sm:text-xl">
                 {effectiveChannel.name}
                 {isLive ? ' — En Directo' : ''}
               </h2>
             </div>
 
-            <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               {levels.length > 0 ? (
                 <select
                   aria-label="Calidad HLS"
                   value={currentLevel}
                   onChange={(e) => handleChangeQuality(Number(e.target.value))}
-                  className="tv-focus rounded-md border border-white/25 bg-[#071430]/85 px-2.5 py-1 font-mono text-xs font-semibold text-white"
+                  className="tv-focus rounded-md border border-white/25 bg-[#071430]/90 px-2 py-1 font-mono text-xs font-semibold text-white"
                 >
                   <option value={-1}>Auto ({qualityLabel})</option>
                   {levels.map((lvl) => (
@@ -596,11 +869,44 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                   ))}
                 </select>
               ) : (
-                <span className="rounded-md border border-white/25 bg-[#071430]/85 px-2.5 py-1 font-mono text-xs font-semibold text-white">
-                  HLS
+                <span className="rounded-md border border-white/25 bg-[#071430]/90 px-2 py-1 font-mono text-xs font-semibold text-white">
+                  {streamClassBadge(activeStreamUrl)}
                 </span>
               )}
 
+              {audioTracks.length > 0 && (
+                <select
+                  aria-label="Idioma de audio"
+                  title="Cambiar pista o idioma de audio disponible en esta señal"
+                  value={currentAudioTrack}
+                  onChange={(event) => {
+                    const index = Number(event.target.value);
+                    setCurrentAudioTrack(index);
+                    if (hlsRef.current) hlsRef.current.audioTrack = index;
+                  }}
+                  className="tv-focus max-w-36 rounded-md border border-white/25 bg-[#071430]/90 px-2 py-1 font-mono text-[11px] font-semibold text-white"
+                >
+                  <option value={-1}>Audio automático</option>
+                  {audioTracks.map((track) => (
+                    <option key={track.index} value={track.index}>
+                      {track.label}{track.language ? ` · ${track.language.toUpperCase()}` : ''}
+                    </option>
+                  ))}
+                </select>
+              )}
+                <button
+                type="button"
+                aria-label={isSubtitlesEnabled ? 'Desactivar subtítulos' : 'Activar subtítulos'}
+                disabled={!hlsRef.current?.subtitleTracks.length}
+                onClick={() => {
+                  const enabled = !isSubtitlesEnabled;
+                  setIsSubtitlesEnabled(enabled);
+                  if (hlsRef.current) hlsRef.current.subtitleTrack = enabled ? 0 : -1;
+                }}
+                className={`tv-focus flex h-8 w-8 items-center justify-center rounded-lg border text-white disabled:opacity-40 ${isSubtitlesEnabled ? 'border-[var(--accent-cyan)] bg-[var(--accent)]/30' : 'border-white/20 hover:bg-white/10'}`}
+              >
+                <Captions className="h-4 w-4" />
+              </button>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
@@ -674,3 +980,13 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     </div>
   );
 };
+
+function shouldUseHlsNativeFallback(streamUrl: string, preferNativeHls: boolean): boolean {
+  const kind = classifyStreamUrl(streamUrl, { requireHttps: false }).kind;
+  return kind === 'hls' && Hls.isSupported() && !preferNativeHls;
+}
+
+function streamClassBadge(streamUrl: string): string {
+  const kind = classifyStreamUrl(streamUrl, { requireHttps: false }).kind;
+  return kind === 'progressive' ? 'MP4' : 'HLS';
+}

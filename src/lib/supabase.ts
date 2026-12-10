@@ -11,6 +11,7 @@ import {
   UserProfile,
   WatchHistoryEntry,
 } from '../types/tv';
+import { isValidEmail, isValidFourDigitPin } from '../utils/validation';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -20,6 +21,62 @@ export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(supabaseUrl!, supabaseAnonKey!)
   : null;
+
+export async function verifyParentalPinSupabase(
+  pin: string
+): Promise<{ valid: boolean; error?: string }> {
+  if (!isValidFourDigitPin(pin)) return { valid: false, error: 'Ingresá los 4 dígitos del PIN.' };
+  if (!supabase) return { valid: false, error: 'El control parental requiere una cuenta conectada.' };
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError || !sessionData.session) {
+    return { valid: false, error: 'Iniciá sesión para verificar tu PIN parental.' };
+  }
+  const { data: hasPin, error: hasPinError } = await supabase.rpc('has_parental_pin');
+  if (hasPinError) {
+    return { valid: false, error: 'El control parental requiere aplicar la actualización de seguridad del servidor.' };
+  }
+  if (hasPin !== true) {
+    return { valid: false, error: 'Primero configurá tu PIN en Configuración > Privacidad.' };
+  }
+  const { data, error } = await supabase.rpc('verify_parental_pin', { p_pin: pin });
+  if (error) return { valid: false, error: 'No se pudo verificar el PIN con el servidor.' };
+  return { valid: data === true };
+}
+
+export async function setParentalLockEnabledSupabase(
+  enabled: boolean,
+  pin = ''
+): Promise<{ error?: string }> {
+  if (!supabase) return { error: 'No se pudo conectar con el servidor de protección parental.' };
+  if (!enabled && !isValidFourDigitPin(pin)) {
+    return { error: 'Ingresá tu PIN actual de 4 dígitos para desactivar la protección.' };
+  }
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError || !sessionData.session) {
+    return { error: 'Iniciá sesión para modificar el control parental.' };
+  }
+  const { data, error } = await supabase.rpc('set_parental_lock_enabled', {
+    p_enabled: enabled,
+    p_pin: enabled ? null : pin,
+  });
+  if (error) return { error: 'No se pudo actualizar el control parental. Verificá que la migración de seguridad esté aplicada.' };
+  return data === true ? {} : { error: 'El PIN es incorrecto, no está configurado o el acceso está temporalmente bloqueado.' };
+}
+
+export async function setParentalPinSupabase(pin: string, currentPin = ''): Promise<{ error?: string }> {
+  if (!isValidFourDigitPin(pin)) return { error: 'El PIN debe tener exactamente 4 dígitos numéricos.' };
+  if (!supabase) return { error: 'Conectá tu cuenta para guardar un PIN parental seguro.' };
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError || !sessionData.session) {
+    return { error: 'Iniciá sesión para configurar tu PIN parental.' };
+  }
+  const { data, error } = await supabase.rpc('set_parental_pin', {
+    p_pin: pin,
+    p_current_pin: currentPin || null,
+  });
+  if (error) return { error: 'No se pudo guardar el PIN de forma segura. Verificá que la migración de seguridad esté aplicada.' };
+  return data === true ? {} : { error: 'El PIN actual es incorrecto o el acceso está temporalmente bloqueado.' };
+}
 
 export interface PersistedAppState {
   account: AccountState;
@@ -32,6 +89,19 @@ export interface PersistedAppState {
 }
 
 const LOCAL_STORAGE_KEY = 'miltvplus_app_state_v3';
+
+/** Removes only MILTVPLUS's cached app snapshot; keeps the Supabase Auth session intact. */
+export function resetLocalPersistedState(): void {
+  try {
+    window.localStorage.removeItem(LOCAL_STORAGE_KEY);
+  } catch {
+    // Storage may be unavailable; the caller can still reload state from Supabase.
+  }
+}
+
+function reportSupabaseSyncError(operation: string, error: { message?: string } | null | undefined): void {
+  if (error) console.error(`[MILTVPLUS] ${operation}:`, error.message || 'Error desconocido de Supabase');
+}
 
 export async function signInWithSupabase(
   email: string,
@@ -75,8 +145,38 @@ export async function signUpWithSupabase(
   };
 }
 
+export async function checkSessionAssuranceSupabase(): Promise<{
+  signedIn: boolean;
+  requiresMfaChallenge: boolean;
+  userId?: string;
+  email?: string;
+}> {
+  if (!supabase) return { signedIn: false, requiresMfaChallenge: false };
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError || !sessionData.session?.user) {
+    return { signedIn: false, requiresMfaChallenge: false };
+  }
+  const user = sessionData.session.user;
+  const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (assuranceError) {
+    return { signedIn: true, requiresMfaChallenge: false, userId: user.id, email: user.email || undefined };
+  }
+  const requiresMfaChallenge = assurance.currentLevel === 'aal1' && assurance.nextLevel === 'aal2';
+  return {
+    signedIn: true,
+    requiresMfaChallenge,
+    userId: user.id,
+    email: user.email || undefined,
+  };
+}
+
 export async function signOutSupabase(): Promise<void> {
   if (!supabase) return;
+  try {
+    await removeWebPushSubscriptionSupabase();
+  } catch {
+    // Best-effort cleanup of current browser push endpoint before ending the session.
+  }
   const { error } = await supabase.auth.signOut();
   if (error) throw error;
   // Do not leave the previous account's cached profile, favorites or settings
@@ -88,18 +188,46 @@ export async function signOutSupabase(): Promise<void> {
   }
 }
 
+export async function sendPasswordRecoverySupabase(email: string): Promise<{ error?: string }> {
+  if (!supabase) return { error: 'Supabase no está configurado.' };
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!isValidEmail(normalizedEmail)) {
+    return { error: 'Ingresá un correo electrónico válido para recuperar la contraseña.' };
+  }
+  const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+    redirectTo: window.location.origin,
+  });
+  return error ? { error: error.message } : {};
+}
+
+export async function updateAccountEmailSupabase(email: string): Promise<{ error?: string; confirmationSent?: boolean }> {
+  if (!supabase) return { error: 'Supabase no está configurado.' };
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!isValidEmail(normalizedEmail)) {
+    return { error: 'Ingresá un correo electrónico válido.' };
+  }
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) return { error: 'No se pudo comprobar la sesión actual.' };
+  if (!sessionData.session) return { error: 'Iniciá sesión para cambiar el correo de tu cuenta.' };
+  const { data, error } = await supabase.auth.updateUser({ email: normalizedEmail });
+  if (error) return { error: error.message };
+  return { confirmationSent: data.user?.email !== normalizedEmail };
+}
+
 export async function updatePasswordSupabase(
   newPassword: string
 ): Promise<{ error?: string }> {
-  if (!supabase) return {};
-  const { data: sessionData } = await supabase.auth.getSession();
-  if (!sessionData.session) return {};
+  if (!supabase) return { error: 'Supabase no está configurado en esta instancia.' };
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) return { error: 'No se pudo comprobar la sesión actual.' };
+  if (!sessionData.session) return { error: 'Iniciá sesión para cambiar la contraseña.' };
   const { error } = await supabase.auth.updateUser({ password: newPassword });
   return error ? { error: error.message } : {};
 }
 
 export async function loadPersistedState(
-  defaults: PersistedAppState
+  defaults: PersistedAppState,
+  options: { includeCloud?: boolean; strictCloud?: boolean } = {}
 ): Promise<PersistedAppState> {
   let merged = defaults;
 
@@ -107,9 +235,11 @@ export async function loadPersistedState(
     const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<PersistedAppState>;
+      const safePrivacy = { ...(parsed.privacy || {}) } as Partial<PrivacyState> & { parentalPin?: string };
+      delete safePrivacy.parentalPin;
       merged = {
         account: { ...defaults.account, ...parsed.account },
-        privacy: { ...defaults.privacy, ...parsed.privacy },
+        privacy: { ...defaults.privacy, ...safePrivacy },
         appearance: { ...defaults.appearance, ...parsed.appearance },
         controls: { ...defaults.controls, ...parsed.controls },
         favorites: Array.isArray(parsed.favorites) ? parsed.favorites : defaults.favorites,
@@ -123,14 +253,28 @@ export async function loadPersistedState(
     // Fallback cleanly to defaults
   }
 
-  if (supabase) {
+  let hasAuthenticatedSession = false;
+  let hasVerifiedServerPreferences = false;
+
+  if (supabase && options.includeCloud !== false) {
     try {
-      const { data: sessionData } = await supabase.auth.getSession();
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
       const user = sessionData.session?.user;
       if (user) {
+        hasAuthenticatedSession = true;
+        merged = {
+          ...merged,
+          account: {
+            ...merged.account,
+            authUserId: user.id,
+            email: user.email || merged.account.email,
+            signedIn: true,
+          },
+        };
         const [profileRes, prefsRes, favRes, histRes, customRes] = await Promise.all([
           supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
-          supabase.from('app_settings').select('*').eq('user_id', user.id).maybeSingle(),
+          supabase.from('app_settings').select('user_id,theme,screen_mode,font_size,visual_effects,two_factor_enabled,data_analytics_enabled,parental_lock_enabled,cookies_accepted,remote_navigation_hints,auto_play_on_select,language,country,timezone,updated_at').eq('user_id', user.id).maybeSingle(),
           supabase
             .from('favorites')
             .select('*')
@@ -145,8 +289,12 @@ export async function loadPersistedState(
           supabase.from('custom_channels').select('*').eq('user_id', user.id),
         ]);
 
+        const queryError = [profileRes.error, prefsRes.error, favRes.error, histRes.error, customRes.error].find(Boolean);
+        if (queryError) throw queryError;
+
         const prof = profileRes.data;
         const prefs = prefsRes.data;
+        hasVerifiedServerPreferences = Boolean(prefs);
 
         merged = {
           account: {
@@ -164,10 +312,9 @@ export async function loadPersistedState(
                 twoFactorEnabled: Boolean(prefs.two_factor_enabled),
                 dataAnalyticsEnabled: Boolean(prefs.data_analytics_enabled),
                 parentalLockEnabled: Boolean(prefs.parental_lock_enabled),
-                parentalPin: String(prefs.parental_pin || '1818'),
                 cookiesAccepted: Boolean(prefs.cookies_accepted),
               }
-            : merged.privacy,
+            : { ...merged.privacy, parentalLockEnabled: true },
           appearance: prefs
             ? {
                 theme: (prefs.theme as AppTheme) || 'azul-neon',
@@ -219,29 +366,46 @@ export async function loadPersistedState(
             : merged.customChannels,
         };
       }
-    } catch {
-      // Keep local cache if Supabase tables aren't created yet
+    } catch (error) {
+      hasVerifiedServerPreferences = false;
+      reportSupabaseSyncError('No se pudo cargar el estado de la cuenta', error as { message?: string });
+      if (options.strictCloud) throw error;
     }
+  }
+
+  // Never trust a cached "parental lock disabled" value unless the server
+  // returned the authenticated user's current preference successfully.
+  if (options.includeCloud !== false && !hasAuthenticatedSession) {
+    merged = {
+      ...merged,
+      account: { ...defaults.account, signedIn: false },
+    };
+  }
+  if (!hasAuthenticatedSession || !hasVerifiedServerPreferences) {
+    merged = {
+      ...merged,
+      privacy: { ...merged.privacy, parentalLockEnabled: true },
+    };
   }
 
   return merged;
 }
 
-export async function savePersistedState(state: PersistedAppState): Promise<void> {
+export async function savePersistedState(state: PersistedAppState, syncCloud = true): Promise<void> {
   try {
     window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
   } catch {
     // Ignore storage quota errors
   }
 
-  if (!supabase) return;
+  if (!supabase || !syncCloud) return;
 
   try {
     const { data: sessionData } = await supabase.auth.getSession();
     const userId = sessionData.session?.user?.id;
     if (!userId) return;
 
-    await Promise.all([
+    const results = await Promise.all([
       supabase.from('profiles').upsert({
         id: userId,
         username: state.account.username,
@@ -258,8 +422,6 @@ export async function savePersistedState(state: PersistedAppState): Promise<void
         visual_effects: state.appearance.visualEffects,
         two_factor_enabled: state.privacy.twoFactorEnabled,
         data_analytics_enabled: state.privacy.dataAnalyticsEnabled,
-        parental_lock_enabled: state.privacy.parentalLockEnabled,
-        parental_pin: state.privacy.parentalPin,
         cookies_accepted: state.privacy.cookiesAccepted,
         remote_navigation_hints: state.controls.remoteNavigationHints,
         auto_play_on_select: state.controls.autoPlayOnSelect,
@@ -269,8 +431,9 @@ export async function savePersistedState(state: PersistedAppState): Promise<void
         updated_at: new Date().toISOString(),
       }),
     ]);
-  } catch {
-    // Non-blocking cloud sync
+    results.forEach((result, index) => reportSupabaseSyncError(index === 0 ? 'Sincronización de perfil' : 'Sincronización de preferencias', result.error));
+  } catch (error) {
+    reportSupabaseSyncError('Sincronización de cuenta', error as { message?: string });
   }
 }
 
@@ -285,7 +448,7 @@ export async function syncFavoriteSupabase(
     if (!userId) return;
 
     if (shouldAdd) {
-      await supabase.from('favorites').upsert(
+      const { error } = await supabase.from('favorites').upsert(
         {
           user_id: userId,
           channel_id: channel.id,
@@ -300,15 +463,17 @@ export async function syncFavoriteSupabase(
         },
         { onConflict: 'user_id,channel_id' }
       );
+      reportSupabaseSyncError('Guardar favorito', error);
     } else {
-      await supabase
+      const { error } = await supabase
         .from('favorites')
         .delete()
         .eq('user_id', userId)
         .eq('channel_id', channel.id);
+      reportSupabaseSyncError('Quitar favorito', error);
     }
-  } catch {
-    // Non-blocking sync
+  } catch (error) {
+    reportSupabaseSyncError('Sincronización de favoritos', error as { message?: string });
   }
 }
 
@@ -319,15 +484,16 @@ export async function recordWatchHistorySupabase(entry: WatchHistoryEntry): Prom
     const userId = sessionData.session?.user?.id;
     if (!userId) return;
 
-    await supabase.from('watch_history').insert({
+    const { error } = await supabase.from('watch_history').insert({
       user_id: userId,
       channel_id: entry.channelId,
       channel_name: entry.channelName,
       stream_url: entry.streamUrl || '',
       watched_at: entry.watchedAt,
     });
-  } catch {
-    // Non-blocking telemetry
+    reportSupabaseSyncError('Guardar historial', error);
+  } catch (error) {
+    reportSupabaseSyncError('Guardar historial', error as { message?: string });
   }
 }
 
@@ -337,9 +503,10 @@ export async function clearHistorySupabase(): Promise<void> {
     const { data: sessionData } = await supabase.auth.getSession();
     const userId = sessionData.session?.user?.id;
     if (!userId) return;
-    await supabase.from('watch_history').delete().eq('user_id', userId);
-  } catch {
-    // Non-blocking
+    const { error } = await supabase.from('watch_history').delete().eq('user_id', userId);
+    reportSupabaseSyncError('Limpiar historial', error);
+  } catch (error) {
+    reportSupabaseSyncError('Limpiar historial', error as { message?: string });
   }
 }
 
@@ -349,7 +516,7 @@ export async function saveCustomChannelsSupabase(channels: Channel[]): Promise<v
     const { data: sessionData } = await supabase.auth.getSession();
     const userId = sessionData.session?.user?.id;
     if (!userId) return;
-    await supabase.from('custom_channels').upsert(
+    const { error } = await supabase.from('custom_channels').upsert(
       channels.map((ch) => ({
         id: ch.id,
         user_id: userId,
@@ -360,8 +527,9 @@ export async function saveCustomChannelsSupabase(channels: Channel[]): Promise<v
         is_adult: Boolean(ch.isAdult),
       }))
     );
-  } catch {
-    // Non-blocking
+    reportSupabaseSyncError('Guardar canales personalizados', error);
+  } catch (error) {
+    reportSupabaseSyncError('Guardar canales personalizados', error as { message?: string });
   }
 }
 
@@ -371,13 +539,402 @@ export async function deleteCustomChannelSupabase(channelId: string): Promise<vo
     const { data: sessionData } = await supabase.auth.getSession();
     const userId = sessionData.session?.user?.id;
     if (!userId) return;
-    await supabase
+    const { error } = await supabase
       .from('custom_channels')
       .delete()
       .eq('user_id', userId)
       .eq('id', channelId);
-  } catch {
-    // Non-blocking
+    reportSupabaseSyncError('Eliminar canal personalizado', error);
+  } catch (error) {
+    reportSupabaseSyncError('Eliminar canal personalizado', error as { message?: string });
   }
 }
 
+
+
+export interface PlaybackPreferences {
+  playbackQuality: 'auto' | '1080p' | '720p' | '480p';
+  subtitlesEnabled: boolean;
+  audioLanguage: 'Español' | 'English' | 'Português' | 'Original';
+  playbackSpeed: 0.5 | 0.75 | 1 | 1.25 | 1.5 | 2;
+}
+
+export const DEFAULT_PLAYBACK_PREFERENCES: PlaybackPreferences = {
+  playbackQuality: 'auto',
+  subtitlesEnabled: true,
+  audioLanguage: 'Español',
+  playbackSpeed: 1,
+};
+
+export interface NotificationPreferences {
+  newReleases: boolean;
+  newMovies: boolean;
+  newSeries: boolean;
+  reminders: boolean;
+  appUpdates: boolean;
+  accountActivity: boolean;
+}
+
+export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  newReleases: true,
+  newMovies: true,
+  newSeries: true,
+  reminders: true,
+  appUpdates: false,
+  accountActivity: true,
+};
+
+export interface RegisteredDevice {
+  id: string;
+  deviceKey: string;
+  deviceName: string;
+  deviceType: 'desktop' | 'mobile' | 'tablet' | 'tv' | 'unknown';
+  platform: string;
+  lastSeenAt: string;
+  createdAt: string;
+  isCurrentDevice: boolean;
+}
+
+const PLAYBACK_STORAGE_KEY = 'miltvplus_playback_preferences_v1';
+const NOTIFICATION_STORAGE_KEY = 'miltvplus_notification_preferences_v1';
+const DEVICE_STORAGE_KEY = 'miltvplus_device_key_v1';
+
+function readLocalPreferences<T>(key: string, defaults: T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? { ...defaults, ...(JSON.parse(raw) as Partial<T>) } : defaults;
+  } catch {
+    return defaults;
+  }
+}
+
+function writeLocalPreferences<T>(key: string, value: T): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Local storage may be unavailable or full; cloud persistence is still attempted.
+  }
+}
+
+let playbackPrefsCache: { expiresAt: number; data: PlaybackPreferences } | null = null;
+let playbackPrefsInFlight: Promise<PlaybackPreferences> | null = null;
+const PREFS_CACHE_TTL_MS = 60 * 1000;
+
+export async function loadPlaybackPreferencesSupabase(): Promise<PlaybackPreferences> {
+  if (playbackPrefsCache && playbackPrefsCache.expiresAt > Date.now()) {
+    return playbackPrefsCache.data;
+  }
+  if (playbackPrefsInFlight) {
+    return playbackPrefsInFlight;
+  }
+
+  playbackPrefsInFlight = (async () => {
+    const local = readLocalPreferences(PLAYBACK_STORAGE_KEY, DEFAULT_PLAYBACK_PREFERENCES);
+    if (!supabase) {
+      playbackPrefsCache = { expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: local };
+      return local;
+    }
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    const userId = sessionData.session?.user?.id;
+    if (!userId) {
+      playbackPrefsCache = { expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: local };
+      return local;
+    }
+
+    const { data, error } = await supabase
+      .from('app_settings')
+      .select('playback_quality,subtitles_enabled,audio_language,playback_speed')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) {
+      playbackPrefsCache = { expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: local };
+      return local;
+    }
+
+    const preferences: PlaybackPreferences = {
+      playbackQuality: data.playback_quality || local.playbackQuality,
+      subtitlesEnabled: Boolean(data.subtitles_enabled),
+      audioLanguage: data.audio_language || local.audioLanguage,
+      playbackSpeed: Number(data.playback_speed) as PlaybackPreferences['playbackSpeed'],
+    };
+    writeLocalPreferences(PLAYBACK_STORAGE_KEY, preferences);
+    playbackPrefsCache = { expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: preferences };
+    return preferences;
+  })().finally(() => {
+    playbackPrefsInFlight = null;
+  });
+
+  return playbackPrefsInFlight;
+}
+
+export async function savePlaybackPreferencesSupabase(
+  preferences: PlaybackPreferences
+): Promise<{ synced: boolean }> {
+  writeLocalPreferences(PLAYBACK_STORAGE_KEY, preferences);
+  playbackPrefsCache = { expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: preferences };
+  if (!supabase) return { synced: false };
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  const userId = sessionData.session?.user?.id;
+  if (!userId) return { synced: false };
+
+  const { error } = await supabase.from('app_settings').upsert({
+    user_id: userId,
+    playback_quality: preferences.playbackQuality,
+    subtitles_enabled: preferences.subtitlesEnabled,
+    audio_language: preferences.audioLanguage,
+    playback_speed: preferences.playbackSpeed,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'user_id' });
+  if (error) throw error;
+  return { synced: true };
+}
+
+export async function loadNotificationPreferencesSupabase(): Promise<NotificationPreferences> {
+  const local = readLocalPreferences(NOTIFICATION_STORAGE_KEY, DEFAULT_NOTIFICATION_PREFERENCES);
+  if (!supabase) return local;
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  const userId = sessionData.session?.user?.id;
+  if (!userId) return local;
+
+  const { data, error } = await supabase
+    .from('notification_preferences')
+    .select('new_releases,new_movies,new_series,reminders,app_updates,account_activity')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return local;
+
+  const preferences: NotificationPreferences = {
+    newReleases: Boolean(data.new_releases),
+    newMovies: Boolean(data.new_movies),
+    newSeries: Boolean(data.new_series),
+    reminders: Boolean(data.reminders),
+    appUpdates: Boolean(data.app_updates),
+    accountActivity: Boolean(data.account_activity),
+  };
+  writeLocalPreferences(NOTIFICATION_STORAGE_KEY, preferences);
+  return preferences;
+}
+
+export async function saveNotificationPreferencesSupabase(
+  preferences: NotificationPreferences
+): Promise<{ synced: boolean }> {
+  writeLocalPreferences(NOTIFICATION_STORAGE_KEY, preferences);
+  if (!supabase) return { synced: false };
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  const userId = sessionData.session?.user?.id;
+  if (!userId) return { synced: false };
+
+  const { error } = await supabase.from('notification_preferences').upsert({
+    user_id: userId,
+    new_releases: preferences.newReleases,
+    new_movies: preferences.newMovies,
+    new_series: preferences.newSeries,
+    reminders: preferences.reminders,
+    app_updates: preferences.appUpdates,
+    account_activity: preferences.accountActivity,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'user_id' });
+  if (error) throw error;
+  return { synced: true };
+}
+
+function decodeVapidPublicKey(value: string): Uint8Array<ArrayBuffer> {
+  const padding = '='.repeat((4 - (value.length % 4)) % 4);
+  const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = window.atob(base64);
+  const buffer = new ArrayBuffer(raw.length);
+  const output = new Uint8Array(buffer);
+  for (let index = 0; index < raw.length; index += 1) output[index] = raw.charCodeAt(index);
+  return output;
+}
+
+export async function registerWebPushSubscriptionSupabase(vapidPublicKey: string): Promise<void> {
+  if (!supabase) throw new Error('Supabase no está configurado.');
+  if (!window.isSecureContext || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    throw new Error('Este navegador o dispositivo no admite notificaciones web push seguras.');
+  }
+  if (!vapidPublicKey.trim()) throw new Error('Falta configurar la clave pública VAPID de MILTVPLUS.');
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  const userId = sessionData.session?.user?.id;
+  if (!userId) throw new Error('Iniciá sesión para registrar las notificaciones en tu cuenta.');
+
+  const registration = await navigator.serviceWorker.ready;
+  let subscription = await registration.pushManager.getSubscription();
+  if (!subscription) {
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: decodeVapidPublicKey(vapidPublicKey),
+    });
+  }
+  const payload = subscription.toJSON();
+  const endpoint = payload.endpoint || subscription.endpoint;
+  const p256dh = payload.keys?.p256dh;
+  const auth = payload.keys?.auth;
+  if (!endpoint || !p256dh || !auth) {
+    await subscription.unsubscribe();
+    throw new Error('El navegador devolvió una suscripción push incompleta.');
+  }
+
+  const { error } = await supabase.from('push_subscriptions').upsert({
+    user_id: userId,
+    endpoint,
+    p256dh,
+    auth,
+    expiration_time: subscription.expirationTime ? new Date(subscription.expirationTime).toISOString() : null,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'user_id,endpoint' });
+  if (error) throw error;
+}
+
+export async function removeWebPushSubscriptionSupabase(): Promise<void> {
+  if (!supabase) throw new Error('Supabase no está configurado.');
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  const userId = sessionData.session?.user?.id;
+  if (!userId) throw new Error('Iniciá sesión para administrar tus notificaciones.');
+  if (!('serviceWorker' in navigator)) return;
+  const registration = await navigator.serviceWorker.getRegistration();
+  const subscription = await registration?.pushManager.getSubscription();
+  if (!subscription) return;
+  const { error } = await supabase
+    .from('push_subscriptions')
+    .delete()
+    .eq('user_id', userId)
+    .eq('endpoint', subscription.endpoint);
+  if (error) throw error;
+  await subscription.unsubscribe();
+}
+
+function getCurrentDeviceIdentity(): {
+  deviceKey: string;
+  deviceName: string;
+  deviceType: RegisteredDevice['deviceType'];
+  platform: string;
+} {
+  let deviceKey = '';
+  try {
+    deviceKey = window.localStorage.getItem(DEVICE_STORAGE_KEY) || '';
+    if (!deviceKey) {
+      deviceKey = typeof window.crypto?.randomUUID === 'function'
+        ? window.crypto.randomUUID()
+        : Array.from(window.crypto.getRandomValues(new Uint8Array(16)))
+            .map((value) => value.toString(16).padStart(2, '0')).join('');
+      window.localStorage.setItem(DEVICE_STORAGE_KEY, deviceKey);
+    }
+  } catch {
+    deviceKey = Array.from(window.crypto.getRandomValues(new Uint8Array(16)))
+      .map((value) => value.toString(16).padStart(2, '0')).join('');
+  }
+
+  const userAgent = window.navigator.userAgent || 'Navegador web';
+  const isTv = /Android TV|GoogleTV|SmartTV|SMART-TV|Tizen|webOS|BRAVIA|AFT[A-Z0-9]*/i.test(userAgent);
+  const isTablet = /iPad|Tablet/i.test(userAgent);
+  const isMobile = !isTablet && /Android|iPhone|iPod|Mobile/i.test(userAgent);
+  const deviceType: RegisteredDevice['deviceType'] = isTv
+    ? 'tv'
+    : isTablet
+      ? 'tablet'
+      : isMobile
+        ? 'mobile'
+        : /Windows|Macintosh|Linux|X11/i.test(userAgent)
+          ? 'desktop'
+          : 'unknown';
+  const deviceName = deviceType === 'tv'
+    ? 'Smart TV / TV Box'
+    : deviceType === 'tablet'
+      ? 'Tablet'
+      : deviceType === 'mobile'
+        ? 'Móvil'
+        : deviceType === 'desktop'
+          ? 'Computadora'
+          : 'Dispositivo';
+  return {
+    deviceKey,
+    deviceName,
+    deviceType,
+    platform: userAgent.slice(0, 120),
+  };
+}
+
+export async function loadAndRegisterCurrentDeviceSupabase(): Promise<RegisteredDevice[]> {
+  if (!supabase) return [];
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  const userId = sessionData.session?.user?.id;
+  if (!userId) return [];
+
+  const identity = getCurrentDeviceIdentity();
+  const { error: upsertError } = await supabase.from('user_devices').upsert({
+    user_id: userId,
+    device_key: identity.deviceKey,
+    device_name: identity.deviceName,
+    device_type: identity.deviceType,
+    platform: identity.platform,
+    last_seen_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'user_id,device_key' });
+  if (upsertError) throw upsertError;
+
+  const { data, error } = await supabase
+    .from('user_devices')
+    .select('id,device_key,device_name,device_type,platform,last_seen_at,created_at')
+    .eq('user_id', userId)
+    .order('last_seen_at', { ascending: false });
+  if (error) throw error;
+  return (data || []).map((device) => ({
+    id: String(device.id),
+    deviceKey: String(device.device_key),
+    deviceName: String(device.device_name),
+    deviceType: device.device_type as RegisteredDevice['deviceType'],
+    platform: String(device.platform),
+    lastSeenAt: String(device.last_seen_at),
+    createdAt: String(device.created_at),
+    isCurrentDevice: String(device.device_key) === identity.deviceKey,
+  }));
+}
+
+export async function removeRegisteredDeviceSupabase(deviceId: string): Promise<void> {
+  if (!supabase) throw new Error('Supabase no está configurado.');
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  const userId = sessionData.session?.user?.id;
+  if (!userId) throw new Error('Iniciá sesión para administrar tus dispositivos.');
+  const { error } = await supabase
+    .from('user_devices')
+    .delete()
+    .eq('id', deviceId)
+    .eq('user_id', userId);
+  if (error) throw error;
+}
+
+export async function revokeOtherSessionsSupabase(): Promise<{ error?: string }> {
+  if (!supabase) return { error: 'Supabase no está configurado.' };
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) return { error: 'No se pudo comprobar la sesión actual.' };
+  const userId = sessionData.session?.user?.id;
+  if (!userId) return { error: 'Iniciá sesión para cerrar sesiones activas en otros equipos.' };
+
+  const { error: signOutOthersError } = await supabase.auth.signOut({ scope: 'others' });
+  if (signOutOthersError) {
+    return { error: signOutOthersError.message || 'No se pudieron cerrar las otras sesiones.' };
+  }
+
+  const currentIdentity = getCurrentDeviceIdentity();
+  const { error: cleanupError } = await supabase
+    .from('user_devices')
+    .delete()
+    .eq('user_id', userId)
+    .neq('device_key', currentIdentity.deviceKey);
+  if (cleanupError) {
+    reportSupabaseSyncError('Limpiar registros de otros dispositivos tras revocación', cleanupError);
+  }
+
+  return {};
+}

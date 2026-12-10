@@ -1,0 +1,214 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CATEGORY_PLAYLISTS } from '../src/data/playlists.ts';
+import {
+  CATEGORY_SECTION_CONFIGS,
+  filterChannelsStrictlyByCountry,
+  LIVE_TV_PILL_FILTERS,
+  matchesLiveTvCategory,
+  matchesSelectedCountry,
+} from '../src/utils/channelFilters.ts';
+import { extractCountryCodeFromTvgId, parseM3uPlaylist } from '../src/utils/m3uParser.ts';
+import { getPlaybackEngineProfile, type DeviceProfile } from '../src/utils/deviceProfile.ts';
+import { Channel } from '../src/types/tv.ts';
+
+test('LIVE_TV_PILL_FILTERS excludes Deportes, Cine, Infantil, and Música and includes verified Cultura', () => {
+  const pillIds = LIVE_TV_PILL_FILTERS.map((p) => p.id.toLowerCase());
+  const pillLabels = LIVE_TV_PILL_FILTERS.map((p) => p.label.toLowerCase());
+  const allNames = [...pillIds, ...pillLabels];
+
+  for (const forbidden of ['deportes', 'cine', 'modo cine', 'infantil', 'niños', 'música', 'musica', 'películas', 'series']) {
+    assert.ok(
+      !allNames.some((label) => label.includes(forbidden)),
+      `TV en Vivo no debe contener la categoría "${forbidden}"`
+    );
+  }
+
+  const culturePill = LIVE_TV_PILL_FILTERS.find((p) => p.id === 'Cultura');
+  assert.ok(culturePill, 'TV en Vivo debe incluir la categoría Cultura');
+  const culturePlaylist = CATEGORY_PLAYLISTS.find((p) => p.id === culturePill.playlistId);
+  assert.ok(culturePlaylist?.url.startsWith('https://'), 'Cultura debe apuntar a una lista HTTPS verificada');
+});
+
+test('CATEGORY_SECTION_CONFIGS provides independent Deportes, Infantil, and Música sections', () => {
+  assert.equal(CATEGORY_SECTION_CONFIGS.deportes.title, 'Deportes');
+  assert.equal(CATEGORY_SECTION_CONFIGS.infantil.title, 'Infantil');
+  assert.equal(CATEGORY_SECTION_CONFIGS.musica.title, 'Música');
+
+  for (const key of ['deportes', 'infantil', 'musica'] as const) {
+    for (const sub of CATEGORY_SECTION_CONFIGS[key].subcategories) {
+      const exists = CATEGORY_PLAYLISTS.some((p) => p.id === sub.playlistId);
+      assert.ok(exists, `La subcategoría ${sub.playlistId} de ${key} debe existir en CATEGORY_PLAYLISTS`);
+    }
+  }
+});
+
+test('extractCountryCodeFromTvgId and parseM3uPlaylist infer country metadata from tvg-id', () => {
+  assert.equal(extractCountryCodeFromTvgId('5tv.ar@SD'), 'AR');
+  assert.equal(extractCountryCodeFromTvgId('3CatInfo.es@HD'), 'ES');
+  assert.equal(extractCountryCodeFromTvgId('ADN40.mx@SD'), 'MX');
+  assert.equal(extractCountryCodeFromTvgId('ChannelWithoutCode'), undefined);
+
+  const sample = [
+    '#EXTM3U',
+    '#EXTINF:-1 tvg-id="Canal26.ar@SD" group-title="News",Canal 26',
+    'https://cdn.example.com/ar/canal26.m3u8',
+    '#EXTINF:-1 tvg-id="3CatInfo.es@SD" group-title="News",3CatInfo',
+    'https://cdn.example.com/es/3cat.m3u8',
+    '#EXTINF:-1 tvg-id="ADN40.mx@SD" group-title="News",ADN 40',
+    'https://cdn.example.com/mx/adn40.m3u8',
+  ].join('\n');
+
+  const parsed = parseM3uPlaylist(sample, 'Noticias', 'Sin país');
+  assert.equal(parsed.length, 3);
+  assert.equal(parsed[0]?.country, 'Argentina');
+  assert.equal(parsed[1]?.country, 'España');
+  assert.equal(parsed[2]?.country, 'México');
+});
+
+test('filterChannelsStrictlyByCountry never mixes countries and returns empty for countries without channels', () => {
+  const pool: Channel[] = [
+    { id: '1', name: 'Canal AR', group: 'Noticias', country: 'Argentina', streamUrl: 'https://a.test/1.m3u8' },
+    { id: '2', name: 'Canal ES', group: 'Noticias', country: 'España', streamUrl: 'https://a.test/2.m3u8' },
+    { id: '3', name: 'Canal MX', group: 'Noticias', country: 'México', streamUrl: 'https://a.test/3.m3u8' },
+    { id: '4', name: 'Canal Sin País', group: 'General', country: 'Sin país', streamUrl: 'https://a.test/4.m3u8' },
+    { id: '5', name: 'Canal Adulto AR', group: '+18', country: 'Argentina', streamUrl: 'https://a.test/5.m3u8', isAdult: true },
+  ];
+
+  const ar = filterChannelsStrictlyByCountry(pool, 'ar', 'Argentina');
+  assert.deepEqual(ar.map((c) => c.id), ['1']);
+
+  const es = filterChannelsStrictlyByCountry(pool, 'es', 'España');
+  assert.deepEqual(es.map((c) => c.id), ['2']);
+
+  const mx = filterChannelsStrictlyByCountry(pool, 'mx', 'México');
+  assert.deepEqual(mx.map((c) => c.id), ['3']);
+
+  const cl = filterChannelsStrictlyByCountry(pool, 'cl', 'Chile');
+  assert.equal(cl.length, 0);
+  assert.equal(matchesSelectedCountry(pool[0], 'es', 'España'), false);
+});
+
+test('matchesLiveTvCategory matches Cultura and Noticias cleanly', () => {
+  const cultureCh: Channel = { id: 'c1', name: 'Canal Cultura', group: 'Culture', streamUrl: 'https://a.test/c.m3u8' };
+  const newsCh: Channel = { id: 'n1', name: 'Noticias 24', group: 'News', streamUrl: 'https://a.test/n.m3u8' };
+
+  assert.equal(matchesLiveTvCategory(cultureCh, 'Cultura'), true);
+  assert.equal(matchesLiveTvCategory(cultureCh, 'Noticias'), false);
+  assert.equal(matchesLiveTvCategory(newsCh, 'Noticias'), true);
+});
+
+test('getPlaybackEngineProfile tailors buffer and resolution limits per platform', () => {
+  const smartTv: DeviceProfile = {
+    kind: 'smart-tv',
+    label: 'Smart TV',
+    platform: 'Tizen',
+    isTv: true,
+    supportsRemote: true,
+    performanceMode: 'lite',
+    cores: 2,
+    memoryGb: null,
+    touch: false,
+    connection: '4G',
+    storageAvailable: true,
+  };
+  const desktop: DeviceProfile = {
+    kind: 'desktop',
+    label: 'PC / Notebook',
+    platform: 'Win32',
+    isTv: false,
+    supportsRemote: true,
+    performanceMode: 'balanced',
+    cores: 8,
+    memoryGb: 16,
+    touch: false,
+    connection: '4G',
+    storageAvailable: true,
+  };
+
+  const tvEngine = getPlaybackEngineProfile(smartTv);
+  const desktopEngine = getPlaybackEngineProfile(desktop);
+
+  assert.equal(tvEngine.isLowPower, true);
+  assert.equal(tvEngine.enableWorker, false);
+  assert.equal(tvEngine.maxHeight, 720);
+  assert.ok(tvEngine.maxBufferSize < desktopEngine.maxBufferSize);
+
+  assert.equal(desktopEngine.isLowPower, false);
+  assert.equal(desktopEngine.enableWorker, true);
+  assert.equal(desktopEngine.maxHeight, 1080);
+});
+
+test('FEATURED_PUBLIC_CHANNELS keep official logos and normalized countryCodes', async () => {
+  const { FEATURED_PUBLIC_CHANNELS } = await import('../src/data/playlists.ts');
+  assert.equal(FEATURED_PUBLIC_CHANNELS.length, 4);
+
+  const byId = new Map(FEATURED_PUBLIC_CHANNELS.map((ch) => [ch.id, ch]));
+  assert.equal(byId.get('featured-dw-es')?.countryCode, 'DE');
+  assert.equal(byId.get('featured-cna')?.countryCode, 'SG');
+  assert.equal(byId.get('featured-canal-26')?.countryCode, 'AR');
+  assert.equal(byId.get('featured-canal-50-morteros')?.countryCode, 'AR');
+
+  for (const channel of FEATURED_PUBLIC_CHANNELS) {
+    assert.ok(channel.logoUrl?.startsWith('https://'), `${channel.name} debe tener logotipo HTTPS oficial`);
+    assert.ok(channel.countryCode && channel.countryCode.length === 2, `${channel.name} debe tener countryCode ISO`);
+  }
+
+  const arChannels = filterChannelsStrictlyByCountry(FEATURED_PUBLIC_CHANNELS, 'ar', 'Argentina');
+  assert.deepEqual(
+    arChannels.map((c) => c.id),
+    ['featured-canal-26', 'featured-canal-50-morteros']
+  );
+
+  const deChannels = filterChannelsStrictlyByCountry(FEATURED_PUBLIC_CHANNELS, 'de', 'Alemania');
+  assert.deepEqual(deChannels.map((c) => c.id), ['featured-dw-es']);
+});
+
+test('resolveCountryCode and parseM3uPlaylist isolate untagged and foreign channels strictly', async () => {
+  const { resolveCountryCode } = await import('../src/data/countries.ts');
+  assert.equal(resolveCountryCode('UK'), 'GB');
+  assert.equal(resolveCountryCode('Germany'), 'DE');
+  assert.equal(resolveCountryCode('Alemania'), 'DE');
+  assert.equal(resolveCountryCode('Spain'), 'ES');
+  assert.equal(resolveCountryCode('México'), 'MX');
+  assert.equal(resolveCountryCode('Sin país'), undefined);
+  assert.equal(resolveCountryCode('Global'), undefined);
+  assert.equal(resolveCountryCode('Undefined'), undefined);
+
+  const mixedM3u = [
+    '#EXTM3U',
+    '#EXTINF:-1 tvg-id="TN.ar@SD" group-title="Undefined",TN',
+    'https://cdn.example.com/ar/tn.m3u8',
+    '#EXTINF:-1 tvg-id="FIFAPlus.uk@SD" group-title="Sports",FIFA+',
+    'https://cdn.example.com/uk/fifa.m3u8',
+    '#EXTINF:-1 tvg-id="" group-title="General",Señal sin país',
+    'https://cdn.example.com/unknown/stream.m3u8',
+  ].join('\n');
+
+  const parsed = parseM3uPlaylist(mixedM3u, 'Argentina', 'Sin país');
+  assert.equal(parsed[0]?.countryCode, 'AR');
+  assert.equal(parsed[0]?.group, 'Argentina');
+  assert.equal(parsed[1]?.countryCode, 'GB');
+  assert.equal(parsed[2]?.country, 'Sin país');
+  assert.equal(parsed[2]?.countryCode, undefined);
+
+  const onlyAr = filterChannelsStrictlyByCountry(parsed, 'ar', 'Argentina');
+  assert.deepEqual(onlyAr.map((c) => c.name), ['TN']);
+});
+
+test('removed UI blocks and speed selector remain absent from UI components', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
+
+  const liveTv = readFileSync(resolve('src/components/LiveTvView.tsx'), 'utf8');
+  const homeView = readFileSync(resolve('src/components/HomeView.tsx'), 'utf8');
+  const player = readFileSync(resolve('src/components/HlsPlayer.tsx'), 'utf8');
+  const settingsExt = readFileSync(resolve('src/components/SettingsExtendedViews.tsx'), 'utf8');
+
+  assert.equal(liveTv.includes('Canales públicos destacados'), false);
+  assert.equal(homeView.includes('Volvé a tus canales'), false);
+  assert.equal(homeView.includes('Más señales disponibles'), false);
+  assert.equal(player.includes('Velocidad de reproducción'), false);
+  assert.equal(settingsExt.includes('Velocidad de reproducción'), false);
+});
+

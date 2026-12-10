@@ -1,18 +1,26 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CineView } from './components/CineView';
-import { FavoritesView } from './components/FavoritesView';
-import { HomeView } from './components/HomeView';
-import { HlsPlayer } from './components/HlsPlayer';
-import { ImportM3uModal } from './components/ImportM3uModal';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Layout } from './components/Layout';
-import { LiveTvView } from './components/LiveTvView';
-import { PinGateModal } from './components/PinGateModal';
-import { SettingsView } from './components/SettingsView';
-import { ZonaPrivadaView } from './components/ZonaPrivadaView';
-import { CINE_CATALOG, FREE_TEST_CHANNELS } from './data/playlists';
+import { StartupScreen } from './components/StartupScreen';
+import { WelcomeGuide } from './components/WelcomeGuide';
+import { detectDeviceProfile, type DeviceProfile } from './utils/deviceProfile';
+
+const CategoryChannelsView = lazy(() => import('./components/CategoryChannelsView').then((module) => ({ default: module.CategoryChannelsView })));
+const CineView = lazy(() => import('./components/CineView').then((module) => ({ default: module.CineView })));
+const FavoritesView = lazy(() => import('./components/FavoritesView').then((module) => ({ default: module.FavoritesView })));
+const HomeView = lazy(() => import('./components/HomeView').then((module) => ({ default: module.HomeView })));
+const HlsPlayer = lazy(() => import('./components/HlsPlayer').then((module) => ({ default: module.HlsPlayer })));
+const ImportM3uModal = lazy(() => import('./components/ImportM3uModal').then((module) => ({ default: module.ImportM3uModal })));
+const LiveTvView = lazy(() => import('./components/LiveTvView').then((module) => ({ default: module.LiveTvView })));
+const PinGateModal = lazy(() => import('./components/PinGateModal').then((module) => ({ default: module.PinGateModal })));
+const SettingsView = lazy(() => import('./components/SettingsView').then((module) => ({ default: module.SettingsView })));
+const ZonaPrivadaView = lazy(() => import('./components/ZonaPrivadaView').then((module) => ({ default: module.ZonaPrivadaView })));
+import { CINE_CATALOG, FEATURED_PUBLIC_CHANNELS } from './data/playlists';
 import {
+  checkSessionAssuranceSupabase,
   clearHistorySupabase,
+  resetLocalPersistedState,
   deleteCustomChannelSupabase,
+  loadAndRegisterCurrentDeviceSupabase,
   loadPersistedState,
   PersistedAppState,
   recordWatchHistorySupabase,
@@ -20,24 +28,24 @@ import {
   savePersistedState,
   supabase,
   syncFavoriteSupabase,
+  verifyParentalPinSupabase,
 } from './lib/supabase';
 import { Channel, NavTab, SettingsSubView } from './types/tv';
 
 const DEFAULT_PERSISTED_STATE: PersistedAppState = {
   account: {
     authUserId: null,
-    username: 'MILTVPLUS',
-    email: 'miltvplus@usuario.com',
-    profiles: [{ id: 'main', name: 'MILTVPLUS', email: 'miltvplus@usuario.com' }],
+    username: 'Invitado',
+    email: '',
+    profiles: [{ id: 'main', name: 'Invitado', email: '' }],
     activeProfileId: 'main',
     signedIn: false,
   },
   privacy: {
-    twoFactorEnabled: true,
+    twoFactorEnabled: false,
     dataAnalyticsEnabled: false,
     parentalLockEnabled: true,
-    parentalPin: '1818',
-    cookiesAccepted: true,
+    cookiesAccepted: false,
   },
   appearance: {
     theme: 'azul-neon',
@@ -52,10 +60,26 @@ const DEFAULT_PERSISTED_STATE: PersistedAppState = {
     country: 'Argentina',
     timezone: 'America/Argentina/Buenos_Aires',
   },
-  favorites: [FREE_TEST_CHANNELS[0], FREE_TEST_CHANNELS[8]].filter(Boolean),
+  favorites: [],
   history: [],
   customChannels: [],
 };
+
+function mergeCloudStatePreservingLocalChanges(
+  base: PersistedAppState,
+  current: PersistedAppState,
+  remote: PersistedAppState
+): PersistedAppState {
+  return {
+    account: JSON.stringify(current.account) !== JSON.stringify(base.account) ? current.account : remote.account,
+    privacy: JSON.stringify(current.privacy) !== JSON.stringify(base.privacy) ? current.privacy : remote.privacy,
+    appearance: JSON.stringify(current.appearance) !== JSON.stringify(base.appearance) ? current.appearance : remote.appearance,
+    controls: JSON.stringify(current.controls) !== JSON.stringify(base.controls) ? current.controls : remote.controls,
+    favorites: JSON.stringify(current.favorites) !== JSON.stringify(base.favorites) ? current.favorites : remote.favorites,
+    history: JSON.stringify(current.history) !== JSON.stringify(base.history) ? current.history : remote.history,
+    customChannels: JSON.stringify(current.customChannels) !== JSON.stringify(base.customChannels) ? current.customChannels : remote.customChannels,
+  };
+}
 
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('inicio');
@@ -66,23 +90,215 @@ export function App() {
   const [state, setState] = useState<PersistedAppState>(DEFAULT_PERSISTED_STATE);
   const [hydrated, setHydrated] = useState(false);
 
-  const [activeChannel, setActiveChannel] = useState<Channel | null>(FREE_TEST_CHANNELS[0]);
+  const [activeChannel, setActiveChannel] = useState<Channel | null>(FEATURED_PUBLIC_CHANNELS[0]);
   const [isAdultUnlocked, setIsAdultUnlocked] = useState(false);
   const [pendingAdultAction, setPendingAdultAction] = useState<(() => void) | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
   const [theaterFavoriteChannel, setTheaterFavoriteChannel] = useState<Channel | null>(null);
+  const authEpochRef = useRef(0);
+  const [deviceProfile, setDeviceProfile] = useState<DeviceProfile | null>(null);
+  const [startupProgress, setStartupProgress] = useState(0);
+  const [startupStatus, setStartupStatus] = useState('Iniciando motor de arranque…');
+  const [startupComplete, setStartupComplete] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
+  const [cloudReady, setCloudReady] = useState(!supabase);
+  const stateRef = useRef(state);
+  const localStartupStateRef = useRef<PersistedAppState>(DEFAULT_PERSISTED_STATE);
+  const cloudSyncInFlightRef = useRef(false);
+  const prevActiveTabRef = useRef<NavTab>(activeTab);
+
+  // Automatically re-lock Zona Privada (+18) whenever the user exits it via any route.
+  useEffect(() => {
+    if (prevActiveTabRef.current === 'zona-privada' && activeTab !== 'zona-privada') {
+      setIsAdultUnlocked(false);
+    }
+    prevActiveTabRef.current = activeTab;
+  }, [activeTab]);
+
+  const handleVerifyParentalPin = useCallback(
+    (pin: string) => verifyParentalPinSupabase(pin),
+    []
+  );
 
   const hydrateFromStorageAndCloud = useCallback(async () => {
+    const authEpoch = authEpochRef.current;
+    const assurance = await checkSessionAssuranceSupabase();
+    if (authEpochRef.current !== authEpoch) return;
+    if (assurance.requiresMfaChallenge) {
+      // Wait for AAL2 verification in SettingsView before querying MFA-gated tables.
+      return;
+    }
     const loaded = await loadPersistedState(DEFAULT_PERSISTED_STATE);
+    if (authEpochRef.current !== authEpoch) return;
+    stateRef.current = loaded;
     setState(loaded);
+    setCloudReady(true);
     setHydrated(true);
+    if (loaded.account.signedIn) {
+      void loadAndRegisterCurrentDeviceSupabase().catch((error) => {
+        console.error('[MILTVPLUS] No se pudo registrar este dispositivo:', error);
+      });
+    }
   }, []);
 
   useEffect(() => {
-    hydrateFromStorageAndCloud();
+    let cancelled = false;
+    const startApplication = async () => {
+      setStartupStatus('Detectando el dispositivo y sus capacidades…');
+      const detected = detectDeviceProfile();
+      if (cancelled) return;
+      setDeviceProfile(detected);
+      document.documentElement.dataset.performanceMode = detected.performanceMode;
+      setStartupProgress(18);
+
+      setStartupStatus('Cargando preferencias guardadas en este dispositivo…');
+      let localState = DEFAULT_PERSISTED_STATE;
+      try {
+        localState = await loadPersistedState(DEFAULT_PERSISTED_STATE, { includeCloud: false });
+      } catch (error) {
+        console.error('[MILTVPLUS] No se pudo leer la configuración local:', error);
+      }
+      if (cancelled) return;
+      localStartupStateRef.current = localState;
+      stateRef.current = localState;
+      setState(localState);
+      setHydrated(true);
+      setStartupProgress(42);
+
+      setStartupStatus('Preparando las pantallas esenciales…');
+      const preloadResults = await Promise.allSettled([import('./components/HomeView')]);
+      const failedPreloads = preloadResults.some((result) => result.status === 'rejected');
+      if (cancelled) return;
+      setStartupProgress(88);
+      setStartupStatus(failedPreloads ? 'Preparando acceso local; algunas pantallas se cargarán al abrirlas…' : 'Verificando navegación y controles…');
+      await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+      if (cancelled) return;
+      setStartupProgress(100);
+      setStartupStatus(navigator.onLine ? 'MILTVPLUS está lista' : 'Lista en modo local; sincronizará al reconectar');
+      setStartupComplete(true);
+      if (supabase && !cloudSyncInFlightRef.current) {
+        const startupAuthEpoch = authEpochRef.current;
+        cloudSyncInFlightRef.current = true;
+        void loadPersistedState(DEFAULT_PERSISTED_STATE, { strictCloud: true }).then((cloudState) => {
+          if (cancelled || authEpochRef.current !== startupAuthEpoch) return;
+          const mergedCloudState = mergeCloudStatePreservingLocalChanges(
+            localStartupStateRef.current,
+            stateRef.current,
+            cloudState
+          );
+          stateRef.current = mergedCloudState;
+          setState(mergedCloudState);
+          setCloudReady(true);
+          if (mergedCloudState.account.signedIn) {
+            void loadAndRegisterCurrentDeviceSupabase().catch((error) => {
+              console.error('[MILTVPLUS] No se pudo registrar este dispositivo:', error);
+            });
+          }
+        }).catch((error) => {
+          console.warn('[MILTVPLUS] La sincronización en segundo plano no está disponible; se conservan los datos locales:', error);
+        }).finally(() => {
+          cloudSyncInFlightRef.current = false;
+        });
+      }
+      try {
+        if (window.localStorage.getItem('miltvplus_guide_seen_v1') !== '1') setShowGuide(true);
+      } catch {
+        setShowGuide(true);
+      }
+    };
+    void startApplication();
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!supabase || !startupComplete || cloudReady) return;
+    const retryCloudHydration = async () => {
+      if (cloudSyncInFlightRef.current) return;
+      cloudSyncInFlightRef.current = true;
+      const authEpoch = authEpochRef.current;
+      try {
+        const remoteState = await loadPersistedState(DEFAULT_PERSISTED_STATE, { strictCloud: true });
+        if (authEpochRef.current !== authEpoch) return;
+        const merged = mergeCloudStatePreservingLocalChanges(
+          localStartupStateRef.current,
+          stateRef.current,
+          remoteState
+        );
+        stateRef.current = merged;
+        setState(merged);
+        setCloudReady(true);
+        if (merged.account.signedIn) {
+          void loadAndRegisterCurrentDeviceSupabase().catch((error) => {
+            console.error('[MILTVPLUS] No se pudo registrar este dispositivo:', error);
+          });
+        }
+      } catch (error) {
+        console.warn('[MILTVPLUS] La conexión volvió, pero la sincronización sigue pendiente:', error);
+      } finally {
+        cloudSyncInFlightRef.current = false;
+      }
+    };
+    window.addEventListener('online', retryCloudHydration);
+    return () => window.removeEventListener('online', retryCloudHydration);
+  }, [cloudReady, startupComplete]);
+
+  useEffect(() => {
+    const handleRemoteBack = (event: KeyboardEvent) => {
+      if (!['Escape', 'BrowserBack', 'GoBack', 'Backspace'].includes(event.key)) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (document.querySelector('[role="dialog"], [aria-modal="true"]')) return;
+      if (activeTab === 'config' && settingsSubView !== 'menu') {
+        event.preventDefault();
+        setSettingsSubView('menu');
+      } else if (activeTab !== 'inicio') {
+        event.preventDefault();
+        setActiveTab('inicio');
+      }
+    };
+    window.addEventListener('keydown', handleRemoteBack);
+    return () => window.removeEventListener('keydown', handleRemoteBack);
+  }, [activeTab, settingsSubView]);
+
+  useEffect(() => {
     if (!supabase) return;
-    const { data: sub } = supabase.auth.onAuthStateChange(() => {
-      hydrateFromStorageAndCloud();
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        authEpochRef.current += 1;
+        setIsAdultUnlocked(false);
+        setPendingAdultAction(null);
+        setActiveChannel(FEATURED_PUBLIC_CHANNELS[0]);
+        setTheaterFavoriteChannel(null);
+        setState(DEFAULT_PERSISTED_STATE);
+        setCloudReady(true);
+        setHydrated(true);
+        return;
+      }
+      if (event === 'PASSWORD_RECOVERY') {
+        authEpochRef.current += 1;
+        const authEpoch = authEpochRef.current;
+        try { window.localStorage.setItem('miltvplus_password_recovery_pending_v1', '1'); } catch { /* Session event still navigates to account settings. */ }
+        setActiveTab('config');
+        setSettingsSubView('cuentas');
+        window.setTimeout(() => {
+          if (authEpochRef.current === authEpoch) void hydrateFromStorageAndCloud();
+        }, 0);
+        return;
+      }
+      if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+        authEpochRef.current += 1;
+        const authEpoch = authEpochRef.current;
+        if (event === 'SIGNED_IN') {
+          setIsAdultUnlocked(false);
+          setPendingAdultAction(null);
+        }
+        // Defer Supabase reads until the auth callback releases its internal lock.
+        window.setTimeout(() => {
+          if (authEpochRef.current === authEpoch) {
+            void hydrateFromStorageAndCloud();
+          }
+        }, 0);
+      }
     });
     return () => {
       sub.subscription.unsubscribe();
@@ -90,9 +306,24 @@ export function App() {
   }, [hydrateFromStorageAndCloud]);
 
   useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  useEffect(() => {
     if (!hydrated) return;
-    savePersistedState(state);
-  }, [hydrated, state]);
+    const timer = window.setTimeout(() => {
+      savePersistedState(state, cloudReady);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [cloudReady, hydrated, state]);
+
+  useEffect(() => {
+    const flushState = () => {
+      if (hydrated) savePersistedState(stateRef.current, cloudReady);
+    };
+    window.addEventListener('pagehide', flushState);
+    return () => window.removeEventListener('pagehide', flushState);
+  }, [cloudReady, hydrated]);
 
   // Apply live Appearance settings to <html> element
   useEffect(() => {
@@ -111,14 +342,14 @@ export function App() {
   }, [state.appearance]);
 
   const allBaseChannels = useMemo(
-    () => [...state.customChannels, ...FREE_TEST_CHANNELS],
+    () => [...state.customChannels, ...FEATURED_PUBLIC_CHANNELS],
     [state.customChannels]
   );
 
   // Strictly isolated list for Zona Privada (+18)
   const privateChannels = useMemo<Channel[]>(() => {
-    const adultFromChannels = allBaseChannels.filter((ch) => ch.isAdult);
-    const adultFromCine: Channel[] = CINE_CATALOG.filter((item) => item.isAdult).map((item) => ({
+    const adultFromChannels = allBaseChannels.filter((ch) => ch.isAdult && Boolean(ch.streamUrl));
+    const adultFromCine: Channel[] = CINE_CATALOG.filter((item) => item.isAdult && Boolean(item.streamUrl)).map((item) => ({
       id: item.id,
       name: item.title,
       group: '+18',
@@ -135,6 +366,17 @@ export function App() {
     () => state.favorites.map((ch) => ch.id),
     [state.favorites]
   );
+
+  const recommendedChannels = useMemo(() => {
+    const preferred = state.favorites.filter((channel) => !channel.isAdult);
+    const preferredGroups = new Set(preferred.map((channel) => channel.group).filter(Boolean));
+    const preferredCountries = new Set(preferred.map((channel) => channel.country).filter(Boolean));
+    return allBaseChannels.filter((channel) => {
+      if (channel.isAdult || favoriteIds.includes(channel.id)) return false;
+      if (preferred.length === 0) return true;
+      return preferredGroups.has(channel.group) || Boolean(channel.country && preferredCountries.has(channel.country));
+    }).slice(0, 5);
+  }, [allBaseChannels, favoriteIds, state.favorites]);
 
   const handleToggleFavorite = useCallback((channel: Channel) => {
     setState((prev) => {
@@ -169,11 +411,19 @@ export function App() {
   const handleAddCustomChannels = useCallback((channels: Channel[]) => {
     if (channels.length === 0) return;
     setState((prev) => {
-      const existingUrls = new Set(prev.customChannels.map((c) => c.streamUrl));
-      const existingIds = new Set(prev.customChannels.map((c) => c.id));
-      const uniqueNew = channels.filter(
-        (ch) => !existingUrls.has(ch.streamUrl) && !existingIds.has(ch.id)
+      const existingUrls = new Set(
+        [...FEATURED_PUBLIC_CHANNELS, ...prev.customChannels].map((channel) => channel.streamUrl.trim())
       );
+      const existingIds = new Set(
+        [...FEATURED_PUBLIC_CHANNELS, ...prev.customChannels].map((channel) => channel.id)
+      );
+      const uniqueNew = channels.filter((channel) => {
+        const streamUrl = channel.streamUrl.trim();
+        if (existingUrls.has(streamUrl) || existingIds.has(channel.id)) return false;
+        existingUrls.add(streamUrl);
+        existingIds.add(channel.id);
+        return true;
+      });
       if (uniqueNew.length === 0) return prev;
       saveCustomChannelsSupabase(uniqueNew);
       return {
@@ -208,14 +458,40 @@ export function App() {
       ? 'TV en Vivo'
       : activeTab === 'cine'
         ? 'Modo Cine'
-        : activeTab === 'zona-privada'
-          ? 'Zona Privada (+18)'
-          : undefined;
+        : activeTab === 'deportes'
+          ? 'Deportes'
+          : activeTab === 'infantil'
+            ? 'Infantil'
+            : activeTab === 'musica'
+              ? 'Música'
+              : activeTab === 'zona-privada'
+                ? 'Zona Privada (+18)'
+                : undefined;
+
+  const handleOpenHome = useCallback(() => setActiveTab('inicio'), []);
+  const handleOpenSportsSection = useCallback(() => setActiveTab('deportes'), []);
+  const handleOpenKidsSection = useCallback(() => setActiveTab('infantil'), []);
+  const handleOpenMusicSection = useCallback(() => setActiveTab('musica'), []);
+
+  if (!startupComplete || !deviceProfile) {
+    return <StartupScreen progress={startupProgress} status={startupStatus} deviceLabel={deviceProfile ? `${deviceProfile.label} · Perfil ${deviceProfile.performanceMode === 'lite' ? 'ligero' : 'equilibrado'}${deviceProfile.supportsRemote ? ' · teclado/mando compatible' : ''}` : 'Analizando…'} />;
+  }
 
   return (
-    <>
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#040B1A] px-6 text-sm font-semibold text-white">
+          <span className="rounded-xl border border-[var(--border-neon)] bg-[#071534]/90 px-5 py-4 text-center shadow-[var(--glow-active)]">
+            Preparando tu experiencia MILTVPLUS…
+          </span>
+        </div>
+      }
+    >
+      <>
       <Layout
         activeTab={activeTab}
+        deviceProfile={deviceProfile}
+        onOpenGuide={() => setShowGuide(true)}
         onSelectTab={(tab) => {
           setActiveTab(tab);
           if (tab === 'tv') {
@@ -229,16 +505,17 @@ export function App() {
           }
         }}
         username={state.account.username}
+        remoteNavigationHints={state.controls.remoteNavigationHints}
         pageTitle={pageTitle}
         onOpenAccount={() => {
           setActiveTab('config');
           setSettingsSubView('cuentas');
         }}
       >
-        {activeTab === 'inicio' && (
+        {(activeTab === 'inicio' || (activeTab === 'zona-privada' && !canEnterZonaPrivada)) && (
           <HomeView
             favoritesCount={state.favorites.length}
-            featuredChannels={allBaseChannels.filter((channel) => !channel.isAdult)}
+            recommendedChannels={recommendedChannels}
             onPlayFeaturedChannel={(channel) => {
               handlePlayChannel(channel);
               setActiveTab('tv');
@@ -247,19 +524,9 @@ export function App() {
               setCineInitialCategory('Todo');
               setActiveTab('cine');
             }}
-            onOpenSports={() => {
-              setTvInitialGroup('Deportes');
-              setActiveTab('tv');
-            }}
-            onOpenKids={() => {
-              setTvInitialGroup('Infantil');
-              setActiveTab('tv');
-            }}
-            onOpenMusic={() => {
-              setTvInitialGroup('Música');
-              setActiveTab('tv');
-            }}
-            parentalPin={state.privacy.parentalPin}
+            onOpenSports={handleOpenSportsSection}
+            onOpenKids={handleOpenKidsSection}
+            onOpenMusic={handleOpenMusicSection}
             parentalLockEnabled={state.privacy.parentalLockEnabled}
             isAdultUnlocked={isAdultUnlocked}
             privateCount={privateChannels.length}
@@ -272,14 +539,9 @@ export function App() {
               setSettingsSubView('acerca');
             }}
             onOpenFavorites={() => setActiveTab('favoritos')}
-            onOpenImportModal={() => setShowImportModal(true)}
             onOpenPrivacyControls={() => {
               setActiveTab('config');
               setSettingsSubView('privacidad');
-            }}
-            onUnlockAndOpenZonaPrivada={() => {
-              setIsAdultUnlocked(true);
-              setActiveTab('zona-privada');
             }}
             onOpenZonaPrivada={openZonaPrivadaWithGate}
             onLockAdultSession={() => {
@@ -295,9 +557,24 @@ export function App() {
             favoriteIds={favoriteIds}
             autoPlayOnSelect={state.controls.autoPlayOnSelect}
             initialFilterGroup={tvInitialGroup}
+            deviceProfile={deviceProfile}
             onSelectChannel={handlePlayChannel}
             onToggleFavorite={handleToggleFavorite}
             onOpenImportModal={() => setShowImportModal(true)}
+          />
+        )}
+
+        {(activeTab === 'deportes' || activeTab === 'infantil' || activeTab === 'musica') && (
+          <CategoryChannelsView
+            section={activeTab}
+            baseChannels={allBaseChannels}
+            activeChannel={activeChannel}
+            favoriteIds={favoriteIds}
+            autoPlayOnSelect={state.controls.autoPlayOnSelect}
+            deviceProfile={deviceProfile}
+            onSelectChannel={handlePlayChannel}
+            onToggleFavorite={handleToggleFavorite}
+            onBackHome={handleOpenHome}
           />
         )}
 
@@ -305,6 +582,7 @@ export function App() {
           <CineView
             favoriteIds={favoriteIds}
             initialCategory={cineInitialCategory}
+            deviceProfile={deviceProfile}
             onToggleFavorite={handleToggleFavorite}
             onWatchLog={handlePlayChannel}
           />
@@ -316,8 +594,15 @@ export function App() {
             onPlayChannel={(ch) => {
               handlePlayChannel(ch);
               const isCine = ch.id.startsWith('tmdb-') || ch.group.startsWith('Modo Cine');
+              const groupLower = ch.group.toLowerCase();
               if (isCine) {
                 setTheaterFavoriteChannel(ch);
+              } else if (groupLower.includes('deport') || groupLower.includes('sport') || groupLower.includes('auto')) {
+                setActiveTab('deportes');
+              } else if (groupLower.includes('infantil') || groupLower.includes('niñ') || groupLower.includes('kid') || groupLower.includes('anim')) {
+                setActiveTab('infantil');
+              } else if (groupLower.includes('músic') || groupLower.includes('music')) {
+                setActiveTab('musica');
               } else {
                 setActiveTab('tv');
               }
@@ -327,71 +612,21 @@ export function App() {
           />
         )}
 
-        {activeTab === 'zona-privada' &&
-          (canEnterZonaPrivada ? (
-            <ZonaPrivadaView
-              privateChannels={privateChannels}
-              autoPlayOnSelect={state.controls.autoPlayOnSelect}
-              parentalLockEnabled={state.privacy.parentalLockEnabled}
-              onAddPrivateChannels={handleAddCustomChannels}
-              onDeletePrivateChannel={handleDeleteCustomChannel}
-              onRecordWatch={handlePlayChannel}
-              onLockAndExit={() => {
-                setIsAdultUnlocked(false);
-                setActiveTab('inicio');
-              }}
-              onBackHome={() => setActiveTab('inicio')}
-            />
-          ) : (
-            <HomeView
-              favoritesCount={state.favorites.length}
-              featuredChannels={allBaseChannels.filter((channel) => !channel.isAdult)}
-              onPlayFeaturedChannel={(channel) => {
-                handlePlayChannel(channel);
-                setActiveTab('tv');
-              }}
-              onOpenCine={() => {
-                setCineInitialCategory('Todo');
-                setActiveTab('cine');
-              }}
-              onOpenSports={() => {
-                setTvInitialGroup('Deportes');
-                setActiveTab('tv');
-              }}
-              onOpenKids={() => {
-                setTvInitialGroup('Infantil');
-                setActiveTab('tv');
-              }}
-              onOpenMusic={() => {
-                setTvInitialGroup('Música');
-                setActiveTab('tv');
-              }}
-              parentalPin={state.privacy.parentalPin}
-              parentalLockEnabled={state.privacy.parentalLockEnabled}
-              isAdultUnlocked={isAdultUnlocked}
-              privateCount={privateChannels.length}
-              onStartWatching={() => {
-                setTvInitialGroup('Todos');
-                setActiveTab('tv');
-              }}
-              onMoreInfo={() => {
-                setActiveTab('config');
-                setSettingsSubView('acerca');
-              }}
-              onOpenFavorites={() => setActiveTab('favoritos')}
-              onOpenImportModal={() => setShowImportModal(true)}
-              onOpenPrivacyControls={() => {
-                setActiveTab('config');
-                setSettingsSubView('privacidad');
-              }}
-              onUnlockAndOpenZonaPrivada={() => {
-                setIsAdultUnlocked(true);
-                setActiveTab('zona-privada');
-              }}
-              onOpenZonaPrivada={openZonaPrivadaWithGate}
-              onLockAdultSession={() => setIsAdultUnlocked(false)}
-            />
-          ))}
+        {activeTab === 'zona-privada' && canEnterZonaPrivada && (
+          <ZonaPrivadaView
+            privateChannels={privateChannels}
+            autoPlayOnSelect={state.controls.autoPlayOnSelect}
+            parentalLockEnabled={state.privacy.parentalLockEnabled}
+            onAddPrivateChannels={handleAddCustomChannels}
+            onDeletePrivateChannel={handleDeleteCustomChannel}
+            onRecordWatch={handlePlayChannel}
+            onLockAndExit={() => {
+              setIsAdultUnlocked(false);
+              setActiveTab('inicio');
+            }}
+            onBackHome={handleOpenHome}
+          />
+        )}
 
         {activeTab === 'config' && (
           <SettingsView
@@ -413,9 +648,9 @@ export function App() {
               clearHistorySupabase();
               setState((prev) => ({ ...prev, history: [] }));
             }}
-            onClearAllCache={() => {
-              window.localStorage.clear();
-              setState(DEFAULT_PERSISTED_STATE);
+            onResetLocalData={async () => {
+              resetLocalPersistedState();
+              await hydrateFromStorageAndCloud();
             }}
             onSyncChannels={handleAddCustomChannels}
             isAdultUnlocked={isAdultUnlocked}
@@ -438,6 +673,7 @@ export function App() {
               autoPlay={state.controls.autoPlayOnSelect}
               isLive={false}
               autoFullscreen
+              deviceProfile={deviceProfile}
               onToggleFavorite={() => handleToggleFavorite(theaterFavoriteChannel)}
               onClose={() => {
                 if (document.fullscreenElement) {
@@ -452,7 +688,7 @@ export function App() {
 
       {pendingAdultAction && (
         <PinGateModal
-          expectedPin={state.privacy.parentalPin}
+          onVerifyPin={handleVerifyParentalPin}
           onUnlock={() => {
             setIsAdultUnlocked(true);
             const action = pendingAdultAction;
@@ -478,7 +714,29 @@ export function App() {
           onClose={() => setShowImportModal(false)}
         />
       )}
-    </>
+      {showGuide && deviceProfile && (
+        <WelcomeGuide
+          deviceProfile={deviceProfile}
+          onClose={() => {
+            setShowGuide(false);
+            try { window.localStorage.setItem('miltvplus_guide_seen_v1', '1'); } catch { /* Storage can be disabled. */ }
+          }}
+          onNavigate={(tab, settingsView) => {
+            if (tab === 'zona-privada') {
+              openZonaPrivadaWithGate();
+            } else {
+              setActiveTab(tab);
+              if (tab === 'tv') setTvInitialGroup(null);
+              if (tab === 'cine') setCineInitialCategory('Todo');
+              if (tab === 'config') setSettingsSubView(settingsView || 'menu');
+            }
+            setShowGuide(false);
+            try { window.localStorage.setItem('miltvplus_guide_seen_v1', '1'); } catch { /* Storage can be disabled. */ }
+          }}
+        />
+      )}
+      </>
+    </Suspense>
   );
 }
 

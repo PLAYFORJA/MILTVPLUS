@@ -1,16 +1,22 @@
 {
   "name": "miltvplus",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.6.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "start": "node server.ts",
-    "build": "vite build",
+    "start": "tsx server.ts",
+    "build": "node scripts/clean-vercel-public.mjs && vite build",
     "lint": "eslint .",
+    "test": "tsx --test \"tests/**/*.test.ts\"",
     "preview": "vite preview --host 0.0.0.0 --port 3000",
     "cap:sync": "npm run build && npx cap sync",
-    "cap:android": "npx cap open android"
+    "cap:android": "npx cap open android",
+    "build:vercel": "npm run build && node scripts/copy-dist-to-public.mjs",
+    "validate:iptv": "tsx scripts/validate-iptv-sources.ts",
+    "validate:iptv:live": "tsx scripts/check-iptv-streams.ts",
+    "package:smart-tv": "node scripts/package-smart-tv.mjs",
+    "validate:smart-tv": "node scripts/validate-smart-tv.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.1",

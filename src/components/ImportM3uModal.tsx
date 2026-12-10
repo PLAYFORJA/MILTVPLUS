@@ -1,364 +1,194 @@
 import React, { useState } from 'react';
-import { Link2, Loader2, Upload, X } from 'lucide-react';
+import { CheckCircle2, Link2, Loader2, X } from 'lucide-react';
 import { Channel } from '../types/tv';
 import { isValidStreamUrl, parseM3uPlaylist } from '../utils/m3uParser';
+import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 
 interface ImportM3uModalProps {
   onImportChannels: (channels: Channel[]) => void;
   onClose: () => void;
 }
 
-export const ImportM3uModal: React.FC<ImportM3uModalProps> = ({
-  onImportChannels,
-  onClose,
-}) => {
-  const [mode, setMode] = useState<'url' | 'single' | 'm3u'>('url');
-  const [remoteUrl, setRemoteUrl] = useState('');
-  const [urlName, setUrlName] = useState('');
-  const [isDownloading, setIsDownloading] = useState(false);
+type ImportStage = 'idle' | 'downloading' | 'analyzing' | 'processing' | 'verifying' | 'complete';
 
-  const [name, setName] = useState('');
-  const [streamUrl, setStreamUrl] = useState('');
-  const [country, setCountry] = useState('Global');
-  const [group, setGroup] = useState('Entretenimiento');
-  const [m3uText, setM3uText] = useState('');
-  const [error, setError] = useState<string | null>(null);
+const STAGE_LABELS: Record<Exclude<ImportStage, 'idle' | 'complete'>, string> = {
+  downloading: 'Descargando la lista desde la URL…',
+  analyzing: 'Analizando el formato M3U / M3U8…',
+  processing: 'Procesando canales, países y categorías…',
+  verifying: 'Verificando enlaces, duplicados y datos…',
+};
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const text = await file.text();
-    setM3uText(text);
-    setMode('m3u');
-    setError(null);
-  };
-
-  const handleImportRemoteUrl = async () => {
-    const cleaned = remoteUrl.trim();
-    if (!cleaned || !isValidStreamUrl(cleaned)) {
-      setError('Pegá una URL válida que comience con https:// o http://');
-      return;
-    }
-
-    // Direct playable video stream (.m3u8 / .mp4)
-    if (/\.(m3u8|mp4|webm)(\?|$)/i.test(cleaned)) {
-      const derivedName =
-        urlName.trim() ||
-        cleaned
-          .split('/')
-          .filter(Boolean)
-          .slice(-2, -1)[0]
-          ?.replace(/[-_]/g, ' ')
-          .toUpperCase() ||
-        'Canal Personalizado';
-
-      const newChannel: Channel = {
-        id: `custom-${Date.now()}`,
-        name: derivedName,
-        country: 'Personalizado',
-        group: 'Entretenimiento',
-        logoText: derivedName.slice(0, 8),
-        streamUrl: cleaned,
-        isCustom: true,
-        description: 'Stream HLS agregado por URL',
-      };
-      onImportChannels([newChannel]);
-      onClose();
-      return;
-    }
-
-    // Remote .m3u playlist URL — download via server proxy to bypass CORS
-    setIsDownloading(true);
-    setError(null);
+async function fetchPlaylistText(url: string): Promise<string> {
+  let response: Response | null = null;
+  if (hasApiBackend()) {
     try {
-      let text = '';
-      const proxyRes = await fetch(`/api/iptv/playlist?url=${encodeURIComponent(cleaned)}`);
-      if (proxyRes.ok) {
-        text = await proxyRes.text();
-      } else {
-        const directRes = await fetch(cleaned);
-        if (!directRes.ok) throw new Error('No se pudo leer la lista');
-        text = await directRes.text();
+      response = await fetch(resolveApiUrl(`/api/iptv/playlist?url=${encodeURIComponent(url)}`));
+    } catch {
+      // A native Capacitor/Smart TV build may not reach the proxy.
+    }
+    if (response && !response.ok && response.status !== 404) {
+      let detail = '';
+      try {
+        const payload = (await response.json()) as { error?: string };
+        detail = payload.error || '';
+      } catch {
+        // Ignore JSON parse errors.
+      }
+      throw new Error(detail || `El proxy rechazó la lista (HTTP ${response.status}).`);
+    }
+  }
+  if (!response || response.status === 404) {
+    response = await fetch(url);
+  }
+  if (!response.ok) throw new Error(`No se pudo descargar la lista (HTTP ${response.status}).`);
+  return response.text();
+}
+
+function createDirectChannel(url: string): Channel {
+  const parsed = new URL(url);
+  const name = parsed.pathname.split('/').filter(Boolean).pop()?.replace(/\.(m3u8?|mp4|webm)$/i, '').replace(/[-_]/g, ' ') || 'Canal personalizado';
+  return {
+    id: `custom-${Date.now()}`,
+    name: decodeURIComponent(name).slice(0, 80),
+    country: 'Sin país',
+    group: 'Canal individual',
+    logoText: name.slice(0, 8),
+    streamUrl: url,
+    isCustom: true,
+    description: 'Señal agregada mediante URL',
+  };
+}
+
+export const ImportM3uModal: React.FC<ImportM3uModalProps> = ({ onImportChannels, onClose }) => {
+  const [remoteUrl, setRemoteUrl] = useState('');
+  const [stage, setStage] = useState<ImportStage>('idle');
+  const [progress, setProgress] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [importedCount, setImportedCount] = useState(0);
+
+  const handleImport = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const cleaned = remoteUrl.trim();
+    if (!isValidStreamUrl(cleaned) || new URL(cleaned).protocol !== 'https:') {
+      setError('Ingresá una URL HTTPS válida para evitar bloqueos de contenido mixto.');
+      return;
+    }
+
+    setError(null);
+    setProgress(8);
+    setStage('downloading');
+
+    try {
+      const content = await fetchPlaylistText(cleaned);
+      setProgress(38);
+      setStage('analyzing');
+
+      const hasChannelEntries = /#EXTINF:/i.test(content);
+      const looksLikeM3u = /^\s*#EXTM3U/i.test(content) || hasChannelEntries;
+      if (!looksLikeM3u) {
+        throw new Error('La URL no devolvió una lista M3U/M3U8 ni un manifiesto de video reconocido.');
       }
 
-      if (text.includes('#EXTM3U') || text.includes('#EXTINF')) {
-        const parsed = parseM3uPlaylist(text, 'Entretenimiento', 'Global').map((ch) => ({
-          ...ch,
+      setProgress(55);
+      setStage('processing');
+
+      let channels: Channel[];
+      if (hasChannelEntries) {
+        channels = parseM3uPlaylist(content, 'Otros', 'Sin país').map((channel) => ({
+          ...channel,
           isCustom: true,
         }));
-        if (parsed.length === 0) {
-          setError('La lista descargada no contiene canales con enlaces válidos.');
-          return;
-        }
-        onImportChannels(parsed.slice(0, 150));
-        onClose();
-        return;
+      } else if (/\.m3u8?(?:[?#]|$)/i.test(cleaned) || /#EXT-X-(?:STREAM-INF|TARGETDURATION|MEDIA-SEQUENCE)/i.test(content)) {
+        channels = [createDirectChannel(cleaned)];
+      } else {
+        throw new Error('La lista no contiene entradas #EXTINF con canales válidos.');
       }
 
-      // Fallback: treat URL directly as stream if it returned an unrecognized manifest
-      onImportChannels([
-        {
-          id: `custom-${Date.now()}`,
-          name: urlName.trim() || 'Stream Remoto',
-          country: 'Global',
-          group: 'Entretenimiento',
-          streamUrl: cleaned,
-          isCustom: true,
-          description: 'Enlace agregado por URL',
-        },
-      ]);
-      onClose();
-    } catch {
-      setError('No se pudo descargar la lista desde esa URL. Verificá que el enlace esté activo.');
-    } finally {
-      setIsDownloading(false);
+      setProgress(82);
+      setStage('verifying');
+
+      const seen = new Set<string>();
+      const verified = channels.filter((channel) => {
+        if (!isValidStreamUrl(channel.streamUrl)) return false;
+        const url = new URL(channel.streamUrl);
+        if (url.protocol !== 'https:') return false;
+        url.hash = '';
+        const key = url.toString();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+
+      if (verified.length === 0) {
+        throw new Error('No se encontraron canales con enlaces HTTPS compatibles. Revisá que la lista tenga direcciones reproducibles.');
+      }
+
+      setProgress(100);
+      onImportChannels(verified);
+      setImportedCount(verified.length);
+      setStage('complete');
+    } catch (cause) {
+      setStage('idle');
+      setProgress(0);
+      setError(cause instanceof Error ? cause.message : 'No se pudo procesar la lista. Verificá la URL e intentá nuevamente.');
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (mode === 'url') {
-      await handleImportRemoteUrl();
-      return;
-    }
-
-    if (mode === 'single') {
-      if (!name.trim() || !streamUrl.trim()) {
-        setError('Introduce el nombre del canal y una URL válida (.m3u8 o .mp4).');
-        return;
-      }
-      if (!isValidStreamUrl(streamUrl)) {
-        setError('La URL debe comenzar con http:// o https://');
-        return;
-      }
-
-      const newChannel: Channel = {
-        id: `custom-${Date.now()}`,
-        name: name.trim(),
-        country,
-        group,
-        logoText: name.trim().slice(0, 8),
-        streamUrl: streamUrl.trim(),
-        isAdult: group === '+18',
-        isCustom: true,
-      };
-      onImportChannels([newChannel]);
-      onClose();
-      return;
-    }
-
-    const parsed = parseM3uPlaylist(m3uText).map((ch) => ({
-      ...ch,
-      isCustom: true,
-    }));
-    if (parsed.length === 0) {
-      setError('No se encontraron enlaces válidos en el texto #EXTM3U.');
-      return;
-    }
-    onImportChannels(parsed);
-    onClose();
-  };
+  const isBusy = stage !== 'idle' && stage !== 'complete';
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="import-m3u-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
-    >
+    <div role="dialog" aria-modal="true" aria-labelledby="import-m3u-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
       <div className="miltv-panel w-full max-w-lg rounded-2xl p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 id="import-m3u-title" className="font-display text-lg font-bold text-white">
-              Cargar Lista M3U / URL
-            </h2>
-            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-              Pegá una URL .m3u8, un enlace a lista .m3u completa o un archivo local. Se guarda en tu cuenta.
-            </p>
+            <h2 id="import-m3u-title" className="font-display text-lg font-bold text-white">Cargar listas M3U / M3U8</h2>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">Pegá la URL de tu lista. MILTVPLUS la analiza, organiza y verifica antes de agregar los canales.</p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar"
-            className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <button type="button" onClick={onClose} aria-label="Cerrar" disabled={isBusy} className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 disabled:opacity-40"><X className="h-4 w-4" /></button>
         </div>
 
-        <div className="mt-4 flex gap-1.5 rounded-xl bg-[#040B1A]/75 p-1">
-          <button
-            type="button"
-            onClick={() => {
-              setMode('url');
-              setError(null);
-            }}
-            className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${
-              mode === 'url' ? 'miltv-active-btn text-white' : 'text-[var(--text-secondary)]'
-            }`}
-          >
-            Pegar URL
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode('single');
-              setError(null);
-            }}
-            className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${
-              mode === 'single' ? 'miltv-active-btn text-white' : 'text-[var(--text-secondary)]'
-            }`}
-          >
-            Canal con categoría
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode('m3u');
-              setError(null);
-            }}
-            className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${
-              mode === 'm3u' ? 'miltv-active-btn text-white' : 'text-[var(--text-secondary)]'
-            }`}
-          >
-            Texto / Archivo #EXTM3U
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          {mode === 'url' ? (
-            <>
-              <div>
-                <label className="block text-xs font-medium text-slate-200">
-                  URL de lista .m3u o señal .m3u8
-                </label>
-                <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2">
-                  <Link2 className="h-4 w-4 shrink-0 text-[var(--accent-cyan)]" />
-                  <input
-                    type="url"
-                    value={remoteUrl}
-                    onChange={(e) => setRemoteUrl(e.target.value)}
-                    placeholder="https://iptv-org.github.io/iptv/countries/ar.m3u"
-                    autoFocus
-                    className="w-full bg-transparent text-sm text-white placeholder:text-slate-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-200">
-                  Nombre (solo necesario si es un .m3u8 individual)
-                </label>
-                <input
-                  type="text"
-                  value={urlName}
-                  onChange={(e) => setUrlName(e.target.value)}
-                  placeholder="Ej. Mi Canal HD"
-                  className="mt-1.5 w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-sm text-white"
-                />
-              </div>
-            </>
-          ) : mode === 'single' ? (
-            <>
-              <div>
-                <label className="block text-xs font-medium text-slate-200">
-                  Nombre del canal
-                </label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Ej. Mi Canal HD"
-                  className="mt-1.5 w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-sm text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-200">
-                  URL .m3u8 / .mp4
-                </label>
-                <input
-                  type="url"
-                  value={streamUrl}
-                  onChange={(e) => setStreamUrl(e.target.value)}
-                  placeholder="https://ejemplo.com/live/stream.m3u8"
-                  className="mt-1.5 w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-sm text-white"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-200">País</label>
-                  <input
-                    type="text"
-                    value={country}
-                    onChange={(e) => setCountry(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-sm text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-200">Categoría</label>
-                  <select
-                    value={group}
-                    onChange={(e) => setGroup(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-sm text-white"
-                  >
-                    <option value="Entretenimiento">Entretenimiento</option>
-                    <option value="Deportes">Deportes</option>
-                    <option value="Noticias">Noticias</option>
-                    <option value="Películas">Películas</option>
-                    <option value="Series">Series</option>
-                    <option value="Infantil">Infantil</option>
-                    <option value="Música">Música</option>
-                    <option value="+18">Zona Privada (+18)</option>
-                  </select>
-                </div>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-medium text-slate-200">
-                  Pega contenido #EXTM3U o sube archivo .m3u
-                </label>
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-neon)] px-2.5 py-1 text-xs font-semibold text-white">
-                  <Upload className="h-3.5 w-3.5" />
-                  <span>Archivo</span>
-                  <input
-                    type="file"
-                    accept=".m3u,.m3u8,.txt"
-                    onChange={handleFileUpload}
-                    className="sr-only"
-                  />
-                </label>
-              </div>
-              <textarea
-                rows={6}
-                value={m3uText}
-                onChange={(e) => setM3uText(e.target.value)}
-                placeholder={'#EXTM3U\n#EXTINF:-1 group-title="Deportes",Canal Test\nhttps://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'}
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] p-3 font-mono text-xs text-white"
-              />
-            </>
-          )}
-
-          {error && <p className="text-xs font-semibold text-red-400">{error}</p>}
-
-          <div className="flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs font-semibold text-slate-300"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={isDownloading}
-              className="inline-flex items-center gap-2 rounded-xl miltv-active-btn px-5 py-2 text-xs font-semibold text-white disabled:opacity-60"
-            >
-              {isDownloading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              <span>{isDownloading ? 'Descargando...' : 'Importar y guardar'}</span>
-            </button>
+        {stage === 'complete' ? (
+          <div className="mt-6 space-y-4 text-center">
+            <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-400" />
+            <div>
+              <h3 className="font-display text-base font-bold text-white">Importación completada</h3>
+              <p className="mt-1 text-sm text-slate-300">{importedCount.toLocaleString('es-AR')} canales agregados. Se verificaron el formato, los enlaces HTTPS y los duplicados.</p>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-slate-800"><div className="h-full w-full rounded-full bg-gradient-to-r from-[#2589FF] to-[#00E5FF]" /></div>
+            <button type="button" onClick={onClose} className="w-full rounded-xl miltv-active-btn px-5 py-3 text-sm font-semibold text-white">Listo</button>
           </div>
-        </form>
+        ) : (
+          <form onSubmit={handleImport} className="mt-5 space-y-4">
+            <div>
+              <label htmlFor="m3u-url" className="block text-xs font-medium text-slate-200">URL de la lista</label>
+              <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-3">
+                <Link2 className="h-4 w-4 shrink-0 text-[var(--accent-cyan)]" />
+                <input id="m3u-url" type="url" value={remoteUrl} onChange={(event) => setRemoteUrl(event.target.value)} placeholder="https://servidor.com/lista.m3u" disabled={isBusy} autoFocus required className="w-full bg-transparent text-sm text-white placeholder:text-slate-500 focus:outline-none disabled:opacity-60" />
+              </div>
+              <p className="mt-2 text-[10px] leading-relaxed text-slate-400">Acepta listas M3U y M3U8 accesibles por HTTPS. Los canales se separan según los metadatos de país y categoría incluidos en la lista.</p>
+            </div>
+
+            {isBusy && (
+              <div className="space-y-2 rounded-xl border border-[var(--border-neon)]/50 bg-[#06132e]/70 p-3" aria-live="polite">
+                <div className="flex items-center justify-between gap-3 text-xs text-slate-200">
+                  <span className="inline-flex items-center gap-2"><Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-cyan)]" />{STAGE_LABELS[stage as keyof typeof STAGE_LABELS]}</span>
+                  <span className="font-mono tabular-nums">{progress}%</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-gradient-to-r from-[#2589FF] to-[#00E5FF] transition-[width] duration-300" style={{ width: `${progress}%` }} /></div>
+              </div>
+            )}
+
+            {error && <p role="alert" className="text-xs font-semibold text-red-400">{error}</p>}
+
+            <div className="flex justify-end gap-3">
+              <button type="button" onClick={onClose} disabled={isBusy} className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs font-semibold text-slate-300 disabled:opacity-40">Cancelar</button>
+              <button type="submit" disabled={isBusy || !remoteUrl.trim()} className="inline-flex items-center gap-2 rounded-xl miltv-active-btn px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50">
+                {isBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>{isBusy ? 'Procesando lista…' : 'Analizar e importar'}</span>
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );

@@ -1,0 +1,13 @@
+{
+  "id": "com.playforja.app.miltvplus",
+  "title": "MILTVPLUS",
+  "type": "web",
+  "main": "index.html",
+  "icon": "icon.png",
+  "largeIcon": "largeicon.png",
+  "vendor": "PLAYFORJA",
+  "version": "2.6.0",
+  "appDescription": "TV en vivo y entretenimiento en una sola app.",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true
+}

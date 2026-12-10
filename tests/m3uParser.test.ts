@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { classifyStreamUrl } from '../src/utils/streamClassification.ts';
+import { isValidStreamUrl, parseM3uPlaylist } from '../src/utils/m3uParser.ts';
+
+test('classifyStreamUrl distinguishes HLS, progressive, and unsupported stream formats', () => {
+  assert.deepEqual(classifyStreamUrl('https://cdn.example.com/live/master.m3u8'), {
+    kind: 'hls',
+    playable: true,
+  });
+  assert.deepEqual(classifyStreamUrl('https://cdn.example.com/vod/movie.mp4?token=abc'), {
+    kind: 'progressive',
+    playable: true,
+  });
+  assert.equal(classifyStreamUrl('https://cdn.example.com/live/channel.ts').playable, false);
+  assert.equal(classifyStreamUrl('https://cdn.example.com/dash/manifest.mpd').playable, false);
+  assert.equal(classifyStreamUrl('https://www.youtube.com/watch?v=12345').playable, false);
+  assert.equal(classifyStreamUrl('http://insecure.example.com/stream.m3u8', { requireHttps: true }).playable, false);
+  assert.equal(classifyStreamUrl('http://insecure.example.com/stream.m3u8', { requireHttps: false }).playable, true);
+});
+
+test('parseM3uPlaylist filters unsupported streams without bleeding metadata onto subsequent channels', () => {
+  const sampleM3u = `
+#EXTM3U
+#EXTINF:-1 tvg-country="AR" group-title="Noticias" tvg-logo="https://cdn.example.com/news.png",Canal Noticias AR
+https://cdn.example.com/live/news.m3u8
+#EXTINF:-1 group-title="Deportes",Canal TS Invalido
+https://cdn.example.com/live/raw-stream.ts
+#EXTINF:-1 http-user-agent=VLC,Canal VLC
+https://cdn.example.com/live/vlc-only.m3u8
+https://cdn.example.com/live/untagged-fallback.m3u8
+#EXTINF:-1 group-title="Cine",Duplicado Noticias
+https://cdn.example.com/live/news.m3u8#hd
+#EXTINF:-1 group-title="+18",Canal Adulto
+https://cdn.example.com/live/adult.m3u8
+`;
+
+  const parsed = parseM3uPlaylist(sampleM3u, 'General', 'Global');
+  assert.equal(parsed.length, 3);
+
+  assert.equal(parsed[0]?.name, 'Canal Noticias AR');
+  assert.equal(parsed[0]?.country, 'Argentina');
+  assert.equal(parsed[0]?.group, 'Noticias');
+  assert.equal(parsed[0]?.isAdult, false);
+
+  // Untagged stream after skipped VLC entry must NOT inherit "Canal VLC" metadata
+  assert.equal(parsed[1]?.name, 'Canal 2');
+  assert.equal(parsed[1]?.group, 'General');
+  assert.equal(parsed[1]?.streamUrl, 'https://cdn.example.com/live/untagged-fallback.m3u8');
+
+  // Adult channel stays explicitly marked as isAdult so public catalogs filter it out
+  assert.equal(parsed[2]?.name, 'Canal Adulto');
+  assert.equal(parsed[2]?.isAdult, true);
+});
+
+test('isValidStreamUrl accepts http/https URLs and rejects other schemes', () => {
+  assert.equal(isValidStreamUrl('https://example.com/live.m3u8'), true);
+  assert.equal(isValidStreamUrl('http://example.com/live.m3u8'), true);
+  assert.equal(isValidStreamUrl('javascript:alert(1)'), false);
+  assert.equal(isValidStreamUrl('file:///etc/passwd'), false);
+});
