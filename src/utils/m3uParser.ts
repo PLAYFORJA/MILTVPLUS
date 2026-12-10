@@ -15,6 +15,21 @@ function isBrowserPlayableStreamUrl(rawUrl: string): boolean {
     const parsed = new URL(rawUrl.trim());
     // A secure MILTVPLUS page cannot load HTTP media because browsers block mixed content.
     if (parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    const unsupportedPageHosts = [
+      'twitch.tv',
+      'www.twitch.tv',
+      'youtube.com',
+      'www.youtube.com',
+      'youtu.be',
+      'facebook.com',
+      'www.facebook.com',
+      'tiktok.com',
+      'www.tiktok.com',
+    ];
+    if (unsupportedPageHosts.some((domain) => host === domain || host.endsWith(`.${domain}`))) return false;
+    // The current player is HLS + native progressive video, not MPEG-DASH or legacy Flash containers.
+    if (/\\.(?:mpd|flv|mkv)(?:$|\\?)/i.test(parsed.pathname + parsed.search)) return false;
     return true;
   } catch {
     return false;
