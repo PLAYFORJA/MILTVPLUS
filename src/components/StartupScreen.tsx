@@ -48,7 +48,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ progress, status, 
             <p className="mt-1 text-xs font-semibold text-white">Preferencias y sesión</p>
           </div>
           <div className="rounded-xl border border-white/10 bg-[#06132b]/75 p-3">
-            {completed ? <CheckCircle2 className="mb-2 h-4 w-4 text-emerald-400" /> : <LoaderCircle className="mb-2 h-4 w-4 animate-spin text-[var(--accent-cyan)]" />}
+            {completed ? <CheckCircle2 className="mb-2 h-4 w-4 text-emerald-400" /> : <Loader2 className="mb-2 h-4 w-4 animate-spin text-[var(--accent-cyan)]" />}
             <p className="text-[10px] uppercase tracking-wide text-slate-400">Estado</p>
             <p className="mt-1 text-xs font-semibold text-white">{completed ? 'Listo para entrar' : 'En proceso'}</p>
           </div>
