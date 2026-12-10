@@ -83,6 +83,9 @@ export function App() {
   const [startupStatus, setStartupStatus] = useState('Iniciando motor de arranque…');
   const [startupComplete, setStartupComplete] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+  const [cloudReady, setCloudReady] = useState(!supabase);
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   const handleVerifyParentalPin = useCallback(
     (pin: string) => verifyParentalPinSupabase(pin),
@@ -94,6 +97,7 @@ export function App() {
     const loaded = await loadPersistedState(DEFAULT_PERSISTED_STATE);
     if (authEpochRef.current !== authEpoch) return;
     setState(loaded);
+    setCloudReady(true);
     setHydrated(true);
     if (loaded.account.signedIn) {
       void loadAndRegisterCurrentDeviceSupabase().catch((error) => {
@@ -112,27 +116,26 @@ export function App() {
       document.documentElement.dataset.performanceMode = detected.performanceMode;
       setStartupProgress(18);
 
-      setStartupStatus('Cargando tus preferencias y preparando la sesión…');
-      let usedLocalFallback = false;
+      setStartupStatus('Cargando preferencias guardadas en este dispositivo…');
+      let localState = DEFAULT_PERSISTED_STATE;
       try {
-        const loaded = await loadPersistedState(DEFAULT_PERSISTED_STATE);
-        if (cancelled) return;
-        setState(loaded);
-        if (loaded.account.signedIn) {
-          void loadAndRegisterCurrentDeviceSupabase().catch((error) => {
-            console.error('[MILTVPLUS] No se pudo registrar este dispositivo:', error);
-          });
-        }
+        localState = await loadPersistedState(DEFAULT_PERSISTED_STATE, { includeCloud: false });
       } catch (error) {
-        usedLocalFallback = true;
-        console.error('[MILTVPLUS] Inicio con configuración local por un error de carga:', error);
-        if (cancelled) return;
-        setState(DEFAULT_PERSISTED_STATE);
+        console.error('[MILTVPLUS] No se pudo leer la configuración local:', error);
       }
       if (cancelled) return;
+      setState(localState);
       setHydrated(true);
-      setStartupProgress(78);
-      setStartupStatus('Preparando navegación y experiencia visual…');
+      setStartupProgress(42);
+
+      setStartupStatus('Preparando las pantallas esenciales…');
+      const preloadTasks: Promise<unknown>[] = [import('./components/HomeView')];
+      if (detected.performanceMode !== 'lite') preloadTasks.push(import('./components/HlsPlayer'));
+      const preloadResults = await Promise.allSettled(preloadTasks);
+      const failedPreloads = preloadResults.some((result) => result.status === 'rejected');
+      if (cancelled) return;
+      setStartupProgress(82);
+      setStartupStatus(failedPreloads ? 'Preparando acceso local; algunas pantallas se cargarán al abrirlas…' : 'Verificando navegación y controles…');
       await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
       if (cancelled) return;
       setStartupProgress(100);
@@ -141,6 +144,24 @@ export function App() {
       await new Promise<void>((resolve) => window.setTimeout(resolve, 450));
       if (cancelled) return;
       setStartupComplete(true);
+      if (supabase) {
+        const localSnapshot = JSON.stringify(localState);
+        const startupAuthEpoch = authEpochRef.current;
+        void loadPersistedState(DEFAULT_PERSISTED_STATE).then((cloudState) => {
+          if (cancelled || authEpochRef.current !== startupAuthEpoch) return;
+          if (JSON.stringify(stateRef.current) === localSnapshot) {
+            setState(cloudState);
+            setCloudReady(true);
+            if (cloudState.account.signedIn) {
+              void loadAndRegisterCurrentDeviceSupabase().catch((error) => {
+                console.error('[MILTVPLUS] No se pudo registrar este dispositivo:', error);
+              });
+            }
+          }
+        }).catch((error) => {
+          console.warn('[MILTVPLUS] La sincronización en segundo plano se reintentará al iniciar sesión:', error);
+        });
+      }
       try {
         if (window.localStorage.getItem('miltvplus_guide_seen_v1') !== '1') setShowGuide(true);
       } catch {
@@ -161,6 +182,7 @@ export function App() {
         setActiveChannel(FEATURED_PUBLIC_CHANNELS[0]);
         setTheaterFavoriteChannel(null);
         setState(DEFAULT_PERSISTED_STATE);
+        setCloudReady(true);
         setHydrated(true);
         return;
       }
@@ -184,8 +206,8 @@ export function App() {
 
   useEffect(() => {
     if (!hydrated) return;
-    savePersistedState(state);
-  }, [hydrated, state]);
+    savePersistedState(state, cloudReady);
+  }, [cloudReady, hydrated, state]);
 
   // Apply live Appearance settings to <html> element
   useEffect(() => {
@@ -228,6 +250,31 @@ export function App() {
     () => state.favorites.map((ch) => ch.id),
     [state.favorites]
   );
+
+  const recentChannels = useMemo(() => {
+    const publicChannels = allBaseChannels.filter((channel) => !channel.isAdult);
+    const publicById = new Map(publicChannels.map((channel) => [channel.id, channel]));
+    const publicByUrl = new Map(publicChannels.map((channel) => [channel.streamUrl, channel]));
+    const seen = new Set<string>();
+    return state.history.flatMap((entry) => {
+      const channel = publicById.get(entry.channelId) || (entry.streamUrl ? publicByUrl.get(entry.streamUrl) : undefined);
+      if (!channel || seen.has(channel.id)) return [];
+      seen.add(channel.id);
+      return [channel];
+    }).slice(0, 5);
+  }, [allBaseChannels, state.history]);
+
+  const recommendedChannels = useMemo(() => {
+    const preferred = state.favorites.filter((channel) => !channel.isAdult);
+    const preferredGroups = new Set(preferred.map((channel) => channel.group).filter(Boolean));
+    const preferredCountries = new Set(preferred.map((channel) => channel.country).filter(Boolean));
+    const recentIds = new Set(recentChannels.map((channel) => channel.id));
+    return allBaseChannels.filter((channel) => {
+      if (channel.isAdult || favoriteIds.includes(channel.id) || recentIds.has(channel.id)) return false;
+      if (preferred.length === 0) return true;
+      return preferredGroups.has(channel.group) || Boolean(channel.country && preferredCountries.has(channel.country));
+    }).slice(0, 5);
+  }, [allBaseChannels, favoriteIds, recentChannels, state.favorites]);
 
   const handleToggleFavorite = useCallback((channel: Channel) => {
     setState((prev) => {
@@ -356,6 +403,8 @@ export function App() {
           <HomeView
             favoritesCount={state.favorites.length}
             featuredChannels={allBaseChannels.filter((channel) => !channel.isAdult)}
+            recentChannels={recentChannels}
+            recommendedChannels={recommendedChannels}
             onPlayFeaturedChannel={(channel) => {
               handlePlayChannel(channel);
               setActiveTab('tv');
@@ -463,6 +512,8 @@ export function App() {
             <HomeView
               favoritesCount={state.favorites.length}
               featuredChannels={allBaseChannels.filter((channel) => !channel.isAdult)}
+            recentChannels={recentChannels}
+            recommendedChannels={recommendedChannels}
               onPlayFeaturedChannel={(channel) => {
                 handlePlayChannel(channel);
                 setActiveTab('tv');
@@ -602,11 +653,11 @@ export function App() {
             setShowGuide(false);
             try { window.localStorage.setItem('miltvplus_guide_seen_v1', '1'); } catch { /* Storage can be disabled. */ }
           }}
-          onNavigate={(tab) => {
+          onNavigate={(tab, settingsView) => {
             setActiveTab(tab);
             if (tab === 'tv') setTvInitialGroup(null);
             if (tab === 'cine') setCineInitialCategory('Todo');
-            if (tab === 'config') setSettingsSubView('menu');
+            if (tab === 'config') setSettingsSubView(settingsView || 'menu');
             setShowGuide(false);
             try { window.localStorage.setItem('miltvplus_guide_seen_v1', '1'); } catch { /* Storage can be disabled. */ }
           }}
