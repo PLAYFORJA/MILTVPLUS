@@ -178,10 +178,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
     if (!draftName.trim()) return;
+    const nextEmail = draftEmail.trim() || account.email;
     onUpdateAccount({
       ...account,
       username: draftName.trim(),
-      email: draftEmail.trim() || account.email,
+      email: nextEmail,
+      profiles: account.profiles.map((profile) =>
+        profile.id === account.activeProfileId
+          ? { ...profile, name: draftName.trim(), email: nextEmail }
+          : profile
+      ),
     });
     setEditingProfile(false);
   };
