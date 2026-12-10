@@ -120,6 +120,7 @@ export const CineView: React.FC<CineViewProps> = ({
   });
 
   const handlePlayFullscreen = (item: CineItem) => {
+    if (!item.streamUrl) return;
     const ch = itemToChannel(item);
     setDetailItem(null);
     setFullscreenItem(ch);
@@ -232,10 +233,11 @@ export const CineView: React.FC<CineViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handlePlayFullscreen(currentFeatured)}
-                  className="tv-focus inline-flex items-center gap-2 rounded-xl miltv-active-btn px-5 py-2.5 text-xs sm:text-sm font-bold text-white transition hover:scale-[1.02]"
+                  disabled={!currentFeatured.streamUrl}
+                  className="tv-focus inline-flex items-center gap-2 rounded-xl miltv-active-btn px-5 py-2.5 text-xs sm:text-sm font-bold text-white transition hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Play className="h-4 w-4 fill-white" />
-                  <span>Reproducir ahora</span>
+                  <span>{currentFeatured.streamUrl ? 'Reproducir ahora' : 'Fuente no disponible'}</span>
                 </button>
 
                 <button
