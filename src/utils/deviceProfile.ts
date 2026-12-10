@@ -23,7 +23,7 @@ export function detectDeviceProfile(): DeviceProfile {
   const touch = navigator.maxTouchPoints > 0 || (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches);
   const isAndroid = /android/i.test(ua);
   const isFireTv = /fire ?tv|aft[a-z0-9]+/i.test(ua);
-  const isTv = /android tv|google.?tv|googletv|bravia|smart[- ]?tv|tizen|web0s|webos|hbbtv|appletv/i.test(ua);
+  const isTv = isFireTv || /android tv|google.?tv|googletv|bravia|smart[- ]?tv|tizen|web0s|webos|hbbtv|appletv/i.test(ua);
   const isTablet = /ipad|tablet|playbook|silk/i.test(ua) || (isAndroid && !/mobile/i.test(ua) && touch);
   const isMobile = !isTablet && (/mobile|iphone|ipod|windows phone/i.test(ua) || (isAndroid && /mobile/i.test(ua)));
   const kind: DeviceKind = isFireTv
@@ -73,7 +73,7 @@ export function detectDeviceProfile(): DeviceProfile {
 
   return {
     kind,
-    label: labels[kind],
+    label: isFireTv ? 'Amazon Fire TV' : labels[kind],
     platform,
     isTv,
     supportsRemote: isTv || kind === 'android-tv-box' || kind === 'desktop',
