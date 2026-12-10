@@ -444,6 +444,20 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
         e.preventDefault();
         videoRef.current?.pause();
         setIsPlaying(false);
+      } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && activeEl?.closest('[data-player-container]')) {
+        const player = activeEl.closest<HTMLElement>('[data-player-container]');
+        const controls = Array.from(player?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') || [])
+          .filter((button) => button.getClientRects().length > 0);
+        const currentButton = activeEl.closest('button');
+        const currentIndex = currentButton ? controls.indexOf(currentButton) : -1;
+        const direction = e.key === 'ArrowRight' ? 1 : -1;
+        const nextIndex = currentIndex < 0
+          ? (direction > 0 ? 0 : controls.length - 1)
+          : Math.max(0, Math.min(controls.length - 1, currentIndex + direction));
+        if (controls[nextIndex]) {
+          e.preventDefault();
+          controls[nextIndex].focus();
+        }
       } else if (e.key === 'ArrowUp' && activeEl?.closest('[data-player-container]')) {
         e.preventDefault();
         onPrevRef.current?.();
