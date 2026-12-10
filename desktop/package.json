@@ -16,15 +16,38 @@
     "appId": "com.playforja.miltvplus.desktop",
     "productName": "MILTVPLUS",
     "asar": true,
-    "directories": { "output": "release" },
-    "files": ["main.cjs", "package.json", "node_modules/**/*"],
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "package.json",
+      "node_modules/**/*"
+    ],
     "extraResources": [
-      { "from": "../dist", "to": "dist", "filter": ["**/*"] },
-      { "from": "server.mjs", "to": "server.mjs" }
+      {
+        "from": "../dist",
+        "to": "dist",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "server.mjs",
+        "to": "server.mjs"
+      }
     ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
-      "artifactName": "MILTVPLUS-Setup-${version}-x64.${ext}"
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "MILTVPLUS-Setup-${version}-x64.${ext}",
+      "forceCodeSigning": true
     },
     "nsis": {
       "oneClick": false,
@@ -38,6 +61,13 @@
       "deleteAppDataOnUninstall": false,
       "differentialPackage": false
     },
-    "publish": [{ "provider": "github", "owner": "PLAYFORJA", "repo": "MILTVPLUS", "releaseType": "release" }]
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "PLAYFORJA",
+        "repo": "MILTVPLUS",
+        "releaseType": "release"
+      }
+    ]
   }
 }
