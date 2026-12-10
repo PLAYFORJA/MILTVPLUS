@@ -4,6 +4,8 @@ export interface TmdbCatalogResponse {
   configured: boolean;
   items: CineItem[];
   error?: string;
+  hasMore?: boolean;
+  page?: number;
 }
 
 export interface TmdbDetailsResponse {
@@ -31,9 +33,10 @@ export async function fetchTmdbStatus(signal?: AbortSignal): Promise<boolean> {
 export async function fetchTmdbCatalog(
   category: string,
   search?: string,
+  page = 1,
   signal?: AbortSignal
 ): Promise<TmdbCatalogResponse> {
-  const params = new URLSearchParams({ category: category || 'Todo' });
+  const params = new URLSearchParams({ category: category || 'Todo', page: String(page) });
   const trimmedSearch = search?.trim();
   if (trimmedSearch) {
     params.set('search', trimmedSearch);
@@ -53,6 +56,8 @@ export async function fetchTmdbCatalog(
     configured: Boolean(data.configured),
     items: Array.isArray(data.items) ? data.items : [],
     error: data.error,
+    hasMore: Boolean(data.hasMore),
+    page: typeof data.page === 'number' ? data.page : page,
   };
 }
 
