@@ -5,10 +5,13 @@ on:
     branches:
       - main
       - master
+      - fix/secure-parental-pin
+      - feat/real-update-center
   pull_request:
     branches:
       - main
       - master
+      - fix/secure-parental-pin
   workflow_dispatch:
 
 jobs:
