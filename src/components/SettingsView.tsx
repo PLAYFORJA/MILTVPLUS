@@ -1071,10 +1071,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className="tv-focus flex w-full items-center justify-between px-5 py-4 text-left"
               >
                 <div className="flex items-center gap-3.5">
-                  <Cookie className="h-5 w-5 text-[var(--accent-cyan)]" />
+                  <Database className="h-5 w-5 text-[var(--accent-cyan)]" />
                   <div>
                     <div className="text-sm font-bold text-[var(--text-primary)]">
-                      Cookies y almacenamiento
+                      Datos locales y preferencias
                     </div>
                     <div className="text-xs text-[var(--text-secondary)]">
                       Gestiona los datos guardados en este dispositivo
