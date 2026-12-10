@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, Cpu, LoaderCircle, ShieldCheck, Wifi } from 'lucide-react';
+import { CheckCircle2, Cpu, Loader2, ShieldCheck, Wifi } from 'lucide-react';
 
 interface StartupScreenProps {
   progress: number;
