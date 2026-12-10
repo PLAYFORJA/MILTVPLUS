@@ -40,6 +40,16 @@ const LIVE_PILL_FILTERS: { id: PillFilterId; label: string; playlistId?: string 
   { id: 'Por País', label: 'Por País' },
 ];
 
+function dedupeChannelsByStreamUrl(channels: Channel[]): Channel[] {
+  const seen = new Set<string>();
+  return channels.filter((channel) => {
+    const key = channel.streamUrl.trim() || `id:${channel.id}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 async function fetchPlaylistViaProxyOrDirect(url: string): Promise<string> {
   try {
     const proxyRes = await fetch(`/api/iptv/playlist?url=${encodeURIComponent(url)}`);
@@ -105,7 +115,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       setLoadedChannels(parsed);
     } catch {
       setPlaylistNotice(
-        `Mostrando canales integrados para ${source.label}. No se pudo descargar la lista externa.`
+        `No se pudo descargar la lista externa de ${source.label}. Revisá la conexión o probá otra lista.`
       );
       setLoadedChannels([]);
     } finally {
@@ -192,9 +202,9 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
         ...ch,
         description: ch.description || `${ch.group}${ch.country ? ` · ${ch.country}` : ''}`,
       }));
-      return [...matchesCategory, ...taggedLoaded];
+      return dedupeChannelsByStreamUrl([...taggedLoaded, ...matchesCategory]);
     }
-    return matchesCategory;
+    return dedupeChannelsByStreamUrl(matchesCategory);
   }, [activePill, loadedChannels, publicBaseChannels, selectedPlaylist]);
 
   const filteredChannels = useMemo(() => {
