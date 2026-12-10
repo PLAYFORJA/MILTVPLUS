@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowRight, ShieldAlert } from 'lucide-react';
 
 interface TarjetaAccesoRestringidoProps {
-  expectedPin: string;
+  onVerifyPin: (pin: string) => Promise<{ valid: boolean; error?: string }>;
   parentalLockEnabled: boolean;
   isUnlocked: boolean;
   privateCount: number;
@@ -12,7 +12,7 @@ interface TarjetaAccesoRestringidoProps {
 }
 
 export function TarjetaAccesoRestringido({
-  expectedPin,
+  onVerifyPin,
   parentalLockEnabled,
   isUnlocked,
   privateCount,
@@ -22,7 +22,8 @@ export function TarjetaAccesoRestringido({
 }: TarjetaAccesoRestringidoProps) {
   const [mostrarModal, setMostrarModal] = useState(false);
   const [pin, setPin] = useState('');
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [isVerifying, setIsVerifying] = useState(false);
 
   const locked = parentalLockEnabled && !isUnlocked;
 
@@ -32,24 +33,32 @@ export function TarjetaAccesoRestringido({
       if (e.key === 'Escape') {
         setMostrarModal(false);
         setPin('');
-        setError(false);
+        setError(null);
       }
     };
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
   }, [mostrarModal]);
 
-  const manejarValidacion = (e: React.FormEvent) => {
+  const manejarValidacion = async (e: React.FormEvent) => {
     e.preventDefault();
-    const activePin = expectedPin && /^\d{4}$/.test(expectedPin) ? expectedPin : '1818';
-    if (pin === activePin) {
-      setError(false);
-      setPin('');
-      setMostrarModal(false);
-      onDesbloquear();
-    } else {
-      setError(true);
-      setPin('');
+    if (!/^\d{4}$/.test(pin) || isVerifying) return;
+    setIsVerifying(true);
+    try {
+      const result = await onVerifyPin(pin);
+      if (result.valid) {
+        setError(null);
+        setPin('');
+        setMostrarModal(false);
+        onDesbloquear();
+      } else {
+        setError(result.error || 'PIN incorrecto o acceso temporalmente bloqueado.');
+        setPin('');
+      }
+    } catch {
+      setError('No se pudo verificar el PIN. Intentá nuevamente.');
+    } finally {
+      setIsVerifying(false);
     }
   };
 
@@ -60,7 +69,7 @@ export function TarjetaAccesoRestringido({
         <button
           type="button"
           onClick={() => {
-            setError(false);
+            setError(null);
             setPin('');
             setMostrarModal(true);
           }}
@@ -151,16 +160,14 @@ export function TarjetaAccesoRestringido({
                 value={pin}
                 onChange={(e) => {
                   setPin(e.target.value.replace(/\D/g, '').slice(0, 4));
-                  setError(false);
+                  setError(null);
                 }}
                 placeholder="••••"
                 autoFocus
                 className="w-full rounded-xl border border-rose-500/40 bg-slate-900/90 py-3 text-center text-2xl tracking-[0.5em] text-white outline-none focus:border-rose-400 focus:shadow-[0_0_15px_rgba(244,63,94,0.4)]"
               />
               {error && (
-                <p className="mt-2 text-xs font-medium text-rose-400">
-                  PIN incorrecto. Intentá de nuevo.
-                </p>
+                <p className="mt-2 text-xs font-medium text-rose-400">{error}</p>
               )}
 
               <div className="mt-6 flex gap-3">
@@ -169,7 +176,7 @@ export function TarjetaAccesoRestringido({
                   onClick={() => {
                     setMostrarModal(false);
                     setPin('');
-                    setError(false);
+                    setError(null);
                   }}
                   className="tv-focus w-1/2 rounded-xl border border-slate-700 bg-slate-800/60 py-2.5 text-sm font-semibold text-slate-300 hover:bg-slate-800"
                 >
@@ -177,9 +184,10 @@ export function TarjetaAccesoRestringido({
                 </button>
                 <button
                   type="submit"
+                  disabled={isVerifying || pin.length !== 4}
                   className="tv-focus w-1/2 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 py-2.5 text-sm font-bold text-white shadow-[0_0_15px_rgba(244,63,94,0.4)] hover:from-rose-500 hover:to-pink-500"
                 >
-                  Entrar
+                  {isVerifying ? 'Verificando…' : 'Entrar'}
                 </button>
               </div>
             </form>
