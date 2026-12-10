@@ -24,7 +24,7 @@ create or replace function public.set_parental_pin(p_pin text)
 returns boolean
 language plpgsql
 security definer
-set search_path = pg_catalog, public, extensions
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -43,7 +43,7 @@ create or replace function public.has_parental_pin()
 returns boolean
 language sql
 security definer
-set search_path = pg_catalog, public
+set search_path = ''
 as $$
   select exists (
     select 1 from public.parental_pin_credentials
@@ -55,7 +55,7 @@ create or replace function public.verify_parental_pin(p_pin text)
 returns boolean
 language plpgsql
 security definer
-set search_path = pg_catalog, public, extensions
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
