@@ -259,6 +259,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
     setPinDraft('');
     setCurrentPinDraft('');
+    onToggleAdultLockSession();
     setPinUpdated(true);
     window.setTimeout(() => setPinUpdated(false), 2500);
   };
@@ -271,6 +272,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       return;
     }
     onUpdatePrivacy({ ...privacy, parentalLockEnabled: true });
+    onToggleAdultLockSession();
   };
 
   const handleRequestParentalLockToggle = () => {
