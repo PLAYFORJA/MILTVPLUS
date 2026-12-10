@@ -14,15 +14,15 @@ const required = (file) => {
 
 const tizenConfigPath = path.join(tizen, 'config.xml');
 const tizenConfig = readFileSync(tizenConfigPath, 'utf8');
-for (const [label, pattern] of [
-  ['Tizen widget root', /<widget\\b/],
-  ['Tizen TV profile', /<tizen:profile\\s+name="tv"/],
-  ['Tizen application ID', /<tizen:application\\s+id="pfjtvplus2\\.MILTVPLUS"/],
-  ['Tizen entry point', /<content\\s+src="index\\.html"/],
-  ['Tizen remote input privilege', /tvinputdevice/],
-  ['Tizen internet privilege', /privilege\\s+name="http:\\/\\/tizen\\.org\\/privilege\\/internet"/],
+for (const [label, fragment] of [
+  ['Tizen widget root', '<widget'],
+  ['Tizen TV profile', '<tizen:profile name="tv"'],
+  ['Tizen application ID', '<tizen:application id="pfjtvplus2.MILTVPLUS"'],
+  ['Tizen entry point', '<content src="index.html"'],
+  ['Tizen remote input privilege', 'tvinputdevice'],
+  ['Tizen internet privilege', 'http://tizen.org/privilege/internet'],
 ]) {
-  if (!pattern.test(tizenConfig)) throw new Error(`Invalid Tizen manifest: ${label}`);
+  if (!tizenConfig.includes(fragment)) throw new Error(`Invalid Tizen manifest: ${label}`);
 }
 required(path.join(tizen, 'index.html'));
 required(path.join(tizen, 'icon.png'));
