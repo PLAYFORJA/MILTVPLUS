@@ -45,6 +45,14 @@ async function startLocalBackend() {
   return localOrigin;
 }
 
+function isLocalUrl(url) {
+  try {
+    return new URL(url).origin === localOrigin;
+  } catch {
+    return false;
+  }
+}
+
 function openExternalSafely(url) {
   try {
     const parsed = new URL(url);
@@ -75,12 +83,12 @@ function createMainWindow(origin) {
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (!url.startsWith(origin)) openExternalSafely(url);
+    if (!isLocalUrl(url)) openExternalSafely(url);
     return { action: 'deny' };
   });
 
   mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (!url.startsWith(origin)) {
+    if (!isLocalUrl(url)) {
       event.preventDefault();
       openExternalSafely(url);
     }
