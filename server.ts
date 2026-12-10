@@ -302,12 +302,26 @@ async function createApp() {
       return;
     }
 
+    const allowedHost = (host: string) => {
+      const value = host.toLowerCase();
+      return value === 'dwamdstream104.akamaized.net' ||
+        value === 'd2e1asnsl7br7b.cloudfront.net' ||
+        value === 'prepublish.f.qaotic.net' ||
+        value === 'stream-gtlc.telecentro.net.ar' ||
+        value === 'online.coopmorteros.coop' ||
+        value.endsWith('.akamaized.net') ||
+        value.endsWith('.cloudfront.net') ||
+        value.endsWith('.qaotic.net') ||
+        value.endsWith('.telecentro.net.ar') ||
+        value.endsWith('.coopmorteros.coop');
+    };
+
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 9000);
     try {
       const currentUrl = await assertSafePublicHttpUrl(rawUrl);
-      if (currentUrl.protocol !== 'https:') {
-        res.status(400).json({ error: 'La comprobación de reproducción requiere una fuente HTTPS pública.' });
+      if (currentUrl.protocol !== 'https:' || !allowedHost(currentUrl.hostname)) {
+        res.status(403).json({ error: 'La comprobación solo admite las señales públicas destacadas configuradas.' });
         return;
       }
 
@@ -316,8 +330,8 @@ async function createApp() {
         let target = initialUrl;
         for (let hop = 0; hop < 4; hop += 1) {
           target = await assertSafePublicHttpUrl(target.toString());
-          if (target.protocol !== 'https:') {
-            throw new Error('REDIRECT_PROTOCOL_NOT_ALLOWED');
+          if (target.protocol !== 'https:' || !allowedHost(target.hostname)) {
+            throw new Error('REDIRECT_HOST_NOT_ALLOWED');
           }
           const response = await fetch(target.toString(), {
             redirect: 'manual',
