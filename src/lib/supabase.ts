@@ -42,15 +42,19 @@ export async function verifyParentalPinSupabase(
   return { valid: data === true };
 }
 
-export async function setParentalPinSupabase(pin: string): Promise<{ error?: string }> {
+export async function setParentalPinSupabase(pin: string, currentPin = ''): Promise<{ error?: string }> {
   if (!/^\d{4}$/.test(pin)) return { error: 'El PIN debe tener exactamente 4 dígitos numéricos.' };
   if (!supabase) return { error: 'Conectá tu cuenta para guardar un PIN parental seguro.' };
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError || !sessionData.session) {
     return { error: 'Iniciá sesión para configurar tu PIN parental.' };
   }
-  const { error } = await supabase.rpc('set_parental_pin', { p_pin: pin });
-  return error ? { error: 'No se pudo guardar el PIN de forma segura. Verificá que la migración de seguridad esté aplicada.' } : {};
+  const { data, error } = await supabase.rpc('set_parental_pin', {
+    p_pin: pin,
+    p_current_pin: currentPin || null,
+  });
+  if (error) return { error: 'No se pudo guardar el PIN de forma segura. Verificá que la migración de seguridad esté aplicada.' };
+  return data === true ? {} : { error: 'El PIN actual es incorrecto o el acceso está temporalmente bloqueado.' };
 }
 
 export interface PersistedAppState {
