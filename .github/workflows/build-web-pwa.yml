@@ -51,8 +51,7 @@ jobs:
       - name: Package Smart TV staging archives
         run: |
           npm run package:smart-tv
-          test -s tv/build/MILTVPLUS-TizenTV-2.6.0.zip
-          test -s tv/build/MILTVPLUS-webOSTV-2.6.0.zip
+          npm run validate:smart-tv
 
       - name: Upload Smart TV staging packages
         uses: actions/upload-artifact@v4
