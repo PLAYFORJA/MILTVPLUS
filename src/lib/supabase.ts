@@ -42,6 +42,26 @@ export async function verifyParentalPinSupabase(
   return { valid: data === true };
 }
 
+export async function setParentalLockEnabledSupabase(
+  enabled: boolean,
+  pin = ''
+): Promise<{ error?: string }> {
+  if (!supabase) return { error: 'No se pudo conectar con el servidor de protección parental.' };
+  if (!enabled && !/^\d{4}$/.test(pin)) {
+    return { error: 'Ingresá tu PIN actual de 4 dígitos para desactivar la protección.' };
+  }
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError || !sessionData.session) {
+    return { error: 'Iniciá sesión para modificar el control parental.' };
+  }
+  const { data, error } = await supabase.rpc('set_parental_lock_enabled', {
+    p_enabled: enabled,
+    p_pin: enabled ? null : pin,
+  });
+  if (error) return { error: 'No se pudo actualizar el control parental. Verificá que la migración de seguridad esté aplicada.' };
+  return data === true ? {} : { error: 'El PIN es incorrecto, no está configurado o el acceso está temporalmente bloqueado.' };
+}
+
 export async function setParentalPinSupabase(pin: string, currentPin = ''): Promise<{ error?: string }> {
   if (!/^\d{4}$/.test(pin)) return { error: 'El PIN debe tener exactamente 4 dígitos numéricos.' };
   if (!supabase) return { error: 'Conectá tu cuenta para guardar un PIN parental seguro.' };
