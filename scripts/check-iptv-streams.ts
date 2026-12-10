@@ -133,6 +133,34 @@ async function probeHls(rawUrl: string): Promise<{ ok: boolean; stage: string; d
   }
 }
 
+async function probeDirectMedia(rawUrl: string): Promise<{ ok: boolean; stage: string; detail: string }> {
+  try {
+    const result = await safeFetch(rawUrl, { Range: 'bytes=0-2047' });
+    if (!result.response.ok) return { ok: false, stage: 'media', detail: `HTTP ${result.response.status}` };
+    const contentType = (result.response.headers.get('content-type') || '').toLowerCase();
+    if (contentType.includes('text/html')) return { ok: false, stage: 'media', detail: 'The URL returned an HTML page, not media.' };
+    const reader = result.response.body?.getReader();
+    if (!reader) return { ok: false, stage: 'media', detail: 'Empty media response' };
+    const chunk = await reader.read();
+    await reader.cancel().catch(() => undefined);
+    if (!chunk.value || chunk.value.byteLength === 0) return { ok: false, stage: 'media', detail: 'Empty media response' };
+    return { ok: true, stage: 'complete', detail: 'Progressive media response accessible' };
+  } catch (error) {
+    return { ok: false, stage: 'request', detail: error instanceof Error ? error.message : 'Unknown network error' };
+  }
+}
+
+async function probeStream(rawUrl: string): Promise<{ ok: boolean; stage: string; detail: string }> {
+  const url = new URL(rawUrl);
+  if (/\\.mpd$/i.test(url.pathname)) {
+    return { ok: false, stage: 'unsupported', detail: 'MPEG-DASH is not supported by the current player.' };
+  }
+  if (/\\.(?:mp4|webm|ogg|m4v|ts)$/i.test(url.pathname)) {
+    return probeDirectMedia(rawUrl);
+  }
+  return probeHls(rawUrl);
+}
+
 const selectedSources = [
   ...GLOBAL_PLAYLISTS,
   ...CATEGORY_PLAYLISTS.filter((source) => ['news', 'sports', 'movies', 'kids', 'music'].includes(source.id)),
@@ -142,7 +170,7 @@ const uniqueSources = Array.from(new Map(selectedSources.map((source) => [source
 const results: Array<Record<string, unknown>> = [];
 
 for (const channel of FEATURED_PUBLIC_CHANNELS) {
-  const health = await probeHls(channel.streamUrl);
+  const health = await probeStream(channel.streamUrl);
   results.push({ type: 'featured', source: channel.name, country: channel.country, streamUrl: channel.streamUrl, ...health });
 }
 
