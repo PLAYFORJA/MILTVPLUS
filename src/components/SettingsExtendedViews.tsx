@@ -434,15 +434,19 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
                         <div className="flex min-w-0 items-center gap-3">
                           <Icon className="h-5 w-5 shrink-0 text-[var(--accent-cyan)]" />
                           <div className="min-w-0">
-                            <div className="truncate text-sm font-semibold text-[var(--text-primary)]">{device.deviceName}</div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <div className="truncate text-sm font-semibold text-[var(--text-primary)]">{device.deviceName}</div>
+                              {device.isCurrentDevice && <span className="rounded-full border border-[var(--border-neon)] px-2 py-0.5 text-[9px] font-bold text-[var(--accent-cyan)]">Este dispositivo</span>}
+                            </div>
                             <div className="truncate text-[11px] text-[var(--text-secondary)]">{device.platform}</div>
                             <div className="text-[10px] text-[var(--text-secondary)]">Última actividad: {new Date(device.lastSeenAt).toLocaleString('es-AR')}</div>
                           </div>
                         </div>
                         <button
                           type="button"
-                          disabled={removingDeviceId === device.id}
+                          disabled={device.isCurrentDevice || removingDeviceId === device.id}
                           onClick={() => void handleRemoveDevice(device)}
+                          title={device.isCurrentDevice ? 'Este equipo está en uso' : 'Quitar el registro de este dispositivo'}
                           className="tv-focus inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 px-3 py-1.5 text-[11px] font-semibold text-rose-300 disabled:opacity-50"
                         >
                           {removingDeviceId === device.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
