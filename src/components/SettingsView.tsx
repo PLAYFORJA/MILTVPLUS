@@ -489,8 +489,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       },
       {
         id: 'controles',
-        title: 'Controles',
-        desc: 'Preferencias y controles parentales',
+        title: 'Controles y Preferencias',
+        desc: 'Mando a distancia y control parental',
         icon: <Sliders className="h-9 w-9" />,
       },
       {
@@ -1392,7 +1392,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="miltv-panel rounded-3xl p-6 sm:p-8 space-y-4">
           <BackHeader
             icon={<Sliders className="h-6 w-6" />}
-            title="Controles"
+            title="Controles y Preferencias"
             subtitle="Preferencias de mando a distancia y control parental"
           />
 
