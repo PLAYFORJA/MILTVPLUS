@@ -8,7 +8,7 @@
   <tizen:profile name="tv"/>
   <content src="index.html"/>
   <name>MILTVPLUS</name>
-  <icon src="icon.svg"/>
+  <icon src="icon.png"/>
   <access origin="*" subdomains="true"/>
   <feature name="http://tizen.org/feature/network.internet"/>
   <tizen:privilege name="http://tizen.org/privilege/internet"/>
