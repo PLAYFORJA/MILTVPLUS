@@ -428,12 +428,22 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
       if (activeEl?.closest('[data-sidebar]')) return;
 
-      if (e.key === 'ChannelUp' || e.key === 'PageUp') {
+      if (e.key === 'ChannelUp' || e.key === 'PageUp' || e.key === 'MediaTrackPrevious') {
         e.preventDefault();
         onPrevRef.current?.();
-      } else if (e.key === 'ChannelDown' || e.key === 'PageDown') {
+      } else if (e.key === 'ChannelDown' || e.key === 'PageDown' || e.key === 'MediaTrackNext') {
         e.preventDefault();
         onNextRef.current?.();
+      } else if (e.key === 'MediaPlayPause' || e.key === 'PlayPause') {
+        e.preventDefault();
+        handleTogglePlay();
+      } else if (e.key === 'MediaPlay') {
+        e.preventDefault();
+        if (videoRef.current) safePlay(videoRef.current);
+      } else if (e.key === 'MediaPause' || e.key === 'MediaStop') {
+        e.preventDefault();
+        videoRef.current?.pause();
+        setIsPlaying(false);
       } else if (e.key === 'ArrowUp' && activeEl?.closest('[data-player-container]')) {
         e.preventDefault();
         onPrevRef.current?.();
