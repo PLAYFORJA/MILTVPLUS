@@ -12,7 +12,7 @@ interface HomeViewProps {
   onOpenSports: () => void;
   onOpenKids: () => void;
   onOpenMusic: () => void;
-  parentalPin: string;
+  onVerifyPin: (pin: string) => Promise<{ valid: boolean; error?: string }>;
   parentalLockEnabled: boolean;
   isAdultUnlocked: boolean;
   privateCount: number;
@@ -72,7 +72,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onOpenSports,
   onOpenKids,
   onOpenMusic,
-  parentalPin,
+  onVerifyPin,
   parentalLockEnabled,
   isAdultUnlocked,
   privateCount,
@@ -276,7 +276,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       {/* Tarjeta destacada Acceso Restringido +18 con PIN conectado a Supabase */}
       <section aria-label="Acceso restringido mayores de 18">
         <TarjetaAccesoRestringido
-          expectedPin={parentalPin}
+          onVerifyPin={onVerifyPin}
           parentalLockEnabled={parentalLockEnabled}
           isUnlocked={isAdultUnlocked}
           privateCount={privateCount}
