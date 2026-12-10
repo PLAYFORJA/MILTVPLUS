@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - fix/secure-parental-pin
-      - feat/windows-desktop-installer-updates
     tags:
       - 'v*'
   pull_request:
@@ -30,6 +29,1000 @@ jobs:
 
       - name: Install application dependencies
         run: npm ci --no-audit --no-fund
+
+      - name: Set version from tag for release validation
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          if ($version -notmatch '^\d+\.\d+\.\d+
+        run: |
+          npx tsc --noEmit
+          npm run lint
+
+      - name: Build MILTVPLUS web runtime
+        env:
+          VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
+        run: npm run build
+
+      - name: Bundle local Express API for desktop
+        run: npx esbuild server.ts --bundle --platform=node --format=esm --external:vite --outfile=desktop/server.mjs
+
+      - name: Install desktop packaging dependencies
+        run: npm install --prefix desktop --no-audit --no-fund
+
+      - name: Validate Electron main process syntax
+        run: node --check desktop/main.cjs
+
+      - name: Build Windows x64 installer for CI validation
+        working-directory: desktop
+        run: npx electron-builder --win nsis --x64 --publish never
+
+      - name: Verify installer files and smoke-test packaged local API
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem -Path "desktop/release" -Filter "MILTVPLUS-Setup-*.exe" -File | Select-Object -First 1
+          $appExe = "desktop/release/win-unpacked/MILTVPLUS.exe"
+          $resources = (Resolve-Path "desktop/release/win-unpacked/resources").Path
+          $serverBundle = Join-Path $resources "server.mjs"
+          $indexHtml = Join-Path $resources "dist/index.html"
+          $appUpdateConfig = Join-Path $resources "app-update.yml"
+          if (-not $installer) { throw "No se genero el instalador NSIS de MILTVPLUS." }
+          foreach ($required in @($appExe, $serverBundle, $indexHtml, $appUpdateConfig)) {
+            if (-not (Test-Path $required)) { throw "Falta un archivo esencial del paquete: $required" }
+          }
+          $updateConfigText = Get-Content $appUpdateConfig -Raw
+          Write-Host "Configuracion local de electron-updater generada en la compilacion de validacion:"
+          Write-Host $updateConfigText
+          $signature = Get-AuthenticodeSignature -FilePath $installer.FullName
+          if ($signature.Status -ne "NotSigned") {
+            throw "El instalador de validacion debe quedar sin firma Authenticode comercial; estado: $($signature.Status)."
+          }
+          Write-Host "Instalador generado: $($installer.Name) ($($installer.Length) bytes). Firma Authenticode: $($signature.Status)."
+
+          $env:NODE_ENV = "production"
+          $env:VERCEL = "1"
+          $env:PORT = "4179"
+          $stdout = Join-Path $env:RUNNER_TEMP "miltvplus-desktop-api.stdout.log"
+          $stderr = Join-Path $env:RUNNER_TEMP "miltvplus-desktop-api.stderr.log"
+          $serverProcess = Start-Process -FilePath "node" -ArgumentList @(
+            "-e",
+            "import('./server.mjs').then(({ default: app }) => app.listen(4179, '127.0.0.1'))"
+          ) -WorkingDirectory $resources -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          try {
+            $apiResponse = $null
+            for ($attempt = 0; $attempt -lt 30; $attempt++) {
+              if ($serverProcess.HasExited) { throw "El servidor local empaquetado se cerro inesperadamente." }
+              try {
+                $apiResponse = Invoke-RestMethod -Uri "http://127.0.0.1:4179/api/app/version" -TimeoutSec 3
+                break
+              } catch {
+                Start-Sleep -Seconds 1
+              }
+            }
+            $expectedVersion = "2.6.0"
+            if ($env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+)
+            $home = Invoke-WebRequest -Uri "http://127.0.0.1:4179/" -TimeoutSec 10
+            if ($home.StatusCode -ne 200 -or $home.Content -notmatch 'id="root"') {
+              throw "La interfaz web empaquetada no se sirvio correctamente."
+            }
+            $assetFile = Get-ChildItem -Path (Join-Path $resources "dist/assets") -Filter "index-*.js" -File | Select-Object -First 1
+            if (-not $assetFile) { throw "No se encontro el JavaScript principal del frontend." }
+            $assetResponse = Invoke-WebRequest -Uri "http://127.0.0.1:4179/assets/$($assetFile.Name)" -TimeoutSec 10
+            if ($assetResponse.StatusCode -ne 200) { throw "El JavaScript principal no se pudo servir desde el paquete." }
+            Write-Host "Prueba local correcta: API, HTML y JavaScript principal."
+          } catch {
+            if (Test-Path $stdout) { Get-Content $stdout }
+            if (Test-Path $stderr) { Get-Content $stderr }
+            throw
+          } finally {
+            if ($serverProcess -and -not $serverProcess.HasExited) {
+              Stop-Process -Id $serverProcess.Id -Force
+            }
+          }
+
+          $installDir = Join-Path $env:RUNNER_TEMP "MILTVPLUS-Installer-Smoke"
+          $installResult = Start-Process -FilePath $installer.FullName -ArgumentList @("/S", "/D=$installDir") -Wait -PassThru
+          if ($installResult.ExitCode -ne 0) { throw "El instalador NSIS termino con codigo $($installResult.ExitCode)." }
+          $installedExe = Join-Path $installDir "MILTVPLUS.exe"
+          if (-not (Test-Path $installedExe)) { throw "El instalador no dejo MILTVPLUS.exe en el directorio elegido." }
+          $uninstaller = Get-ChildItem -Path $installDir -Filter "Uninstall*.exe" -File | Select-Object -First 1
+          if ($uninstaller) {
+            $uninstallResult = Start-Process -FilePath $uninstaller.FullName -ArgumentList @("/S") -Wait -PassThru
+            if ($uninstallResult.ExitCode -ne 0) { throw "El desinstalador NSIS termino con codigo $($uninstallResult.ExitCode)." }
+          }
+          Write-Host "Prueba NSIS correcta: instalacion silenciosa y desinstalacion verificadas."
+
+  publish-windows-release:
+    name: Build and publish Windows x64 release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: validate-windows-runtime
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install application dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Set desktop release version from tag
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          if ($version -notmatch '^\d+\.\d+\.\d+
+        env:
+          VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
+        run: npm run build
+
+      - name: Bundle local Express API for desktop
+        run: npx esbuild server.ts --bundle --platform=node --format=esm --external:vite --outfile=desktop/server.mjs
+
+      - name: Install desktop packaging dependencies
+        run: npm install --prefix desktop --no-audit --no-fund
+
+      - name: Build unsigned installer and upload draft release
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --win nsis --x64 --publish always
+
+      - name: Verify release package and update metadata
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem -Path "desktop/release" -Filter "MILTVPLUS-Setup-*.exe" -File
+          $application = "desktop/release/win-unpacked/MILTVPLUS.exe"
+          $manifest = "desktop/release/latest.yml"
+          $updateConfig = "desktop/release/win-unpacked/resources/app-update.yml"
+          if (-not $installer) { throw "No se genero el instalador MILTVPLUS." }
+          if (-not (Test-Path $application)) { throw "No se genero el ejecutable principal MILTVPLUS.exe." }
+          if (-not (Test-Path $manifest)) { throw "No se genero el manifiesto latest.yml para actualizaciones." }
+          if (-not (Test-Path $updateConfig)) { throw "No se genero app-update.yml para electron-updater." }
+          $manifestText = Get-Content $manifest -Raw
+          if ($manifestText -notmatch "sha512:" -or $manifestText -notmatch "size:") {
+            throw "El manifiesto de actualizacion no contiene hash SHA-512 y tamano."
+          }
+          $updateConfigText = Get-Content $updateConfig -Raw
+          if ($updateConfigText -notmatch "provider:\s*github" -or $updateConfigText -notmatch "verifyUpdateCodeSignature:\s*false") {
+            throw "El paquete de lanzamiento no esta configurado para actualizarse desde GitHub sin firma Authenticode."
+          }
+          $releaseSignature = Get-AuthenticodeSignature -FilePath $installer.FullName
+          if ($releaseSignature.Status -ne "NotSigned") {
+            throw "Se esperaba un instalador sin firma Authenticode comercial; estado: $($releaseSignature.Status)."
+          }
+          Write-Host "Instalador sin firma comercial, app-update.yml y manifiesto SHA-512 verificados."
+
+      - name: Publish verified package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit $env:GITHUB_REF_NAME --draft=false --repo PLAYFORJA/MILTVPLUS
+) { throw "La etiqueta debe usar formato vX.Y.Z." }
+          "MILTVPLUS_RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          npm pkg set version=$version --prefix desktop
+
+      - name: Validate TypeScript and lint
+        run: |
+          npx tsc --noEmit
+          npm run lint
+
+      - name: Build MILTVPLUS web runtime
+        env:
+          VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
+        run: npm run build
+
+      - name: Bundle local Express API for desktop
+        run: npx esbuild server.ts --bundle --platform=node --format=esm --external:vite --outfile=desktop/server.mjs
+
+      - name: Install desktop packaging dependencies
+        run: npm install --prefix desktop --no-audit --no-fund
+
+      - name: Validate Electron main process syntax
+        run: node --check desktop/main.cjs
+
+      - name: Build Windows x64 installer for CI validation
+        working-directory: desktop
+        run: npx electron-builder --win nsis --x64 --publish never
+
+      - name: Verify installer files and smoke-test packaged local API
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem -Path "desktop/release" -Filter "MILTVPLUS-Setup-*.exe" -File | Select-Object -First 1
+          $appExe = "desktop/release/win-unpacked/MILTVPLUS.exe"
+          $resources = (Resolve-Path "desktop/release/win-unpacked/resources").Path
+          $serverBundle = Join-Path $resources "server.mjs"
+          $indexHtml = Join-Path $resources "dist/index.html"
+          $appUpdateConfig = Join-Path $resources "app-update.yml"
+          if (-not $installer) { throw "No se genero el instalador NSIS de MILTVPLUS." }
+          foreach ($required in @($appExe, $serverBundle, $indexHtml, $appUpdateConfig)) {
+            if (-not (Test-Path $required)) { throw "Falta un archivo esencial del paquete: $required" }
+          }
+          $updateConfigText = Get-Content $appUpdateConfig -Raw
+          Write-Host "Configuracion local de electron-updater generada en la compilacion de validacion:"
+          Write-Host $updateConfigText
+          $signature = Get-AuthenticodeSignature -FilePath $installer.FullName
+          if ($signature.Status -ne "NotSigned") {
+            throw "El instalador de validacion debe quedar sin firma Authenticode comercial; estado: $($signature.Status)."
+          }
+          Write-Host "Instalador generado: $($installer.Name) ($($installer.Length) bytes). Firma Authenticode: $($signature.Status)."
+
+          $env:NODE_ENV = "production"
+          $env:VERCEL = "1"
+          $env:PORT = "4179"
+          $stdout = Join-Path $env:RUNNER_TEMP "miltvplus-desktop-api.stdout.log"
+          $stderr = Join-Path $env:RUNNER_TEMP "miltvplus-desktop-api.stderr.log"
+          $serverProcess = Start-Process -FilePath "node" -ArgumentList @(
+            "-e",
+            "import('./server.mjs').then(({ default: app }) => app.listen(4179, '127.0.0.1'))"
+          ) -WorkingDirectory $resources -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          try {
+            $apiResponse = $null
+            for ($attempt = 0; $attempt -lt 30; $attempt++) {
+              if ($serverProcess.HasExited) { throw "El servidor local empaquetado se cerro inesperadamente." }
+              try {
+                $apiResponse = Invoke-RestMethod -Uri "http://127.0.0.1:4179/api/app/version" -TimeoutSec 3
+                break
+              } catch {
+                Start-Sleep -Seconds 1
+              }
+            }
+            if (-not $apiResponse -or $apiResponse.version -ne "2.6.0") {
+              throw "La API local empaquetada no respondio con la version esperada."
+            }
+            $home = Invoke-WebRequest -Uri "http://127.0.0.1:4179/" -TimeoutSec 10
+            if ($home.StatusCode -ne 200 -or $home.Content -notmatch 'id="root"') {
+              throw "La interfaz web empaquetada no se sirvio correctamente."
+            }
+            $assetFile = Get-ChildItem -Path (Join-Path $resources "dist/assets") -Filter "index-*.js" -File | Select-Object -First 1
+            if (-not $assetFile) { throw "No se encontro el JavaScript principal del frontend." }
+            $assetResponse = Invoke-WebRequest -Uri "http://127.0.0.1:4179/assets/$($assetFile.Name)" -TimeoutSec 10
+            if ($assetResponse.StatusCode -ne 200) { throw "El JavaScript principal no se pudo servir desde el paquete." }
+            Write-Host "Prueba local correcta: API, HTML y JavaScript principal."
+          } catch {
+            if (Test-Path $stdout) { Get-Content $stdout }
+            if (Test-Path $stderr) { Get-Content $stderr }
+            throw
+          } finally {
+            if ($serverProcess -and -not $serverProcess.HasExited) {
+              Stop-Process -Id $serverProcess.Id -Force
+            }
+          }
+
+          $installDir = Join-Path $env:RUNNER_TEMP "MILTVPLUS-Installer-Smoke"
+          $installResult = Start-Process -FilePath $installer.FullName -ArgumentList @("/S", "/D=$installDir") -Wait -PassThru
+          if ($installResult.ExitCode -ne 0) { throw "El instalador NSIS termino con codigo $($installResult.ExitCode)." }
+          $installedExe = Join-Path $installDir "MILTVPLUS.exe"
+          if (-not (Test-Path $installedExe)) { throw "El instalador no dejo MILTVPLUS.exe en el directorio elegido." }
+          $uninstaller = Get-ChildItem -Path $installDir -Filter "Uninstall*.exe" -File | Select-Object -First 1
+          if ($uninstaller) {
+            $uninstallResult = Start-Process -FilePath $uninstaller.FullName -ArgumentList @("/S") -Wait -PassThru
+            if ($uninstallResult.ExitCode -ne 0) { throw "El desinstalador NSIS termino con codigo $($uninstallResult.ExitCode)." }
+          }
+          Write-Host "Prueba NSIS correcta: instalacion silenciosa y desinstalacion verificadas."
+
+  publish-windows-release:
+    name: Build and publish Windows x64 release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: validate-windows-runtime
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install application dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build MILTVPLUS web runtime
+        env:
+          VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
+        run: npm run build
+
+      - name: Bundle local Express API for desktop
+        run: npx esbuild server.ts --bundle --platform=node --format=esm --external:vite --outfile=desktop/server.mjs
+
+      - name: Install desktop packaging dependencies
+        run: npm install --prefix desktop --no-audit --no-fund
+
+      - name: Set desktop release version from tag
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          npm pkg set version=$version --prefix desktop
+
+      - name: Build unsigned installer and upload draft release
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --win nsis --x64 --publish always
+
+      - name: Verify release package and update metadata
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem -Path "desktop/release" -Filter "MILTVPLUS-Setup-*.exe" -File
+          $application = "desktop/release/win-unpacked/MILTVPLUS.exe"
+          $manifest = "desktop/release/latest.yml"
+          $updateConfig = "desktop/release/win-unpacked/resources/app-update.yml"
+          if (-not $installer) { throw "No se genero el instalador MILTVPLUS." }
+          if (-not (Test-Path $application)) { throw "No se genero el ejecutable principal MILTVPLUS.exe." }
+          if (-not (Test-Path $manifest)) { throw "No se genero el manifiesto latest.yml para actualizaciones." }
+          if (-not (Test-Path $updateConfig)) { throw "No se genero app-update.yml para electron-updater." }
+          $manifestText = Get-Content $manifest -Raw
+          if ($manifestText -notmatch "sha512:" -or $manifestText -notmatch "size:") {
+            throw "El manifiesto de actualizacion no contiene hash SHA-512 y tamano."
+          }
+          $updateConfigText = Get-Content $updateConfig -Raw
+          if ($updateConfigText -notmatch "provider:\s*github" -or $updateConfigText -notmatch "verifyUpdateCodeSignature:\s*false") {
+            throw "El paquete de lanzamiento no esta configurado para actualizarse desde GitHub sin firma Authenticode."
+          }
+          $releaseSignature = Get-AuthenticodeSignature -FilePath $installer.FullName
+          if ($releaseSignature.Status -ne "NotSigned") {
+            throw "Se esperaba un instalador sin firma Authenticode comercial; estado: $($releaseSignature.Status)."
+          }
+          Write-Host "Instalador sin firma comercial, app-update.yml y manifiesto SHA-512 verificados."
+
+      - name: Publish verified package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit $env:GITHUB_REF_NAME --draft=false --repo PLAYFORJA/MILTVPLUS
+) {
+              $expectedVersion = $Matches[1]
+            }
+            if (-not $apiResponse -or $apiResponse.version -ne $expectedVersion) {
+              throw "La API local empaquetada no respondio con la version esperada ($expectedVersion)."
+            }
+            $home = Invoke-WebRequest -Uri "http://127.0.0.1:4179/" -TimeoutSec 10
+            if ($home.StatusCode -ne 200 -or $home.Content -notmatch 'id="root"') {
+              throw "La interfaz web empaquetada no se sirvio correctamente."
+            }
+            $assetFile = Get-ChildItem -Path (Join-Path $resources "dist/assets") -Filter "index-*.js" -File | Select-Object -First 1
+            if (-not $assetFile) { throw "No se encontro el JavaScript principal del frontend." }
+            $assetResponse = Invoke-WebRequest -Uri "http://127.0.0.1:4179/assets/$($assetFile.Name)" -TimeoutSec 10
+            if ($assetResponse.StatusCode -ne 200) { throw "El JavaScript principal no se pudo servir desde el paquete." }
+            Write-Host "Prueba local correcta: API, HTML y JavaScript principal."
+          } catch {
+            if (Test-Path $stdout) { Get-Content $stdout }
+            if (Test-Path $stderr) { Get-Content $stderr }
+            throw
+          } finally {
+            if ($serverProcess -and -not $serverProcess.HasExited) {
+              Stop-Process -Id $serverProcess.Id -Force
+            }
+          }
+
+          $installDir = Join-Path $env:RUNNER_TEMP "MILTVPLUS-Installer-Smoke"
+          $installResult = Start-Process -FilePath $installer.FullName -ArgumentList @("/S", "/D=$installDir") -Wait -PassThru
+          if ($installResult.ExitCode -ne 0) { throw "El instalador NSIS termino con codigo $($installResult.ExitCode)." }
+          $installedExe = Join-Path $installDir "MILTVPLUS.exe"
+          if (-not (Test-Path $installedExe)) { throw "El instalador no dejo MILTVPLUS.exe en el directorio elegido." }
+          $uninstaller = Get-ChildItem -Path $installDir -Filter "Uninstall*.exe" -File | Select-Object -First 1
+          if ($uninstaller) {
+            $uninstallResult = Start-Process -FilePath $uninstaller.FullName -ArgumentList @("/S") -Wait -PassThru
+            if ($uninstallResult.ExitCode -ne 0) { throw "El desinstalador NSIS termino con codigo $($uninstallResult.ExitCode)." }
+          }
+          Write-Host "Prueba NSIS correcta: instalacion silenciosa y desinstalacion verificadas."
+
+  publish-windows-release:
+    name: Build and publish Windows x64 release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: validate-windows-runtime
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install application dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build MILTVPLUS web runtime
+        env:
+          VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
+        run: npm run build
+
+      - name: Bundle local Express API for desktop
+        run: npx esbuild server.ts --bundle --platform=node --format=esm --external:vite --outfile=desktop/server.mjs
+
+      - name: Install desktop packaging dependencies
+        run: npm install --prefix desktop --no-audit --no-fund
+
+      - name: Set desktop release version from tag
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          npm pkg set version=$version --prefix desktop
+
+      - name: Build unsigned installer and upload draft release
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --win nsis --x64 --publish always
+
+      - name: Verify release package and update metadata
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem -Path "desktop/release" -Filter "MILTVPLUS-Setup-*.exe" -File
+          $application = "desktop/release/win-unpacked/MILTVPLUS.exe"
+          $manifest = "desktop/release/latest.yml"
+          $updateConfig = "desktop/release/win-unpacked/resources/app-update.yml"
+          if (-not $installer) { throw "No se genero el instalador MILTVPLUS." }
+          if (-not (Test-Path $application)) { throw "No se genero el ejecutable principal MILTVPLUS.exe." }
+          if (-not (Test-Path $manifest)) { throw "No se genero el manifiesto latest.yml para actualizaciones." }
+          if (-not (Test-Path $updateConfig)) { throw "No se genero app-update.yml para electron-updater." }
+          $manifestText = Get-Content $manifest -Raw
+          if ($manifestText -notmatch "sha512:" -or $manifestText -notmatch "size:") {
+            throw "El manifiesto de actualizacion no contiene hash SHA-512 y tamano."
+          }
+          $updateConfigText = Get-Content $updateConfig -Raw
+          if ($updateConfigText -notmatch "provider:\s*github" -or $updateConfigText -notmatch "verifyUpdateCodeSignature:\s*false") {
+            throw "El paquete de lanzamiento no esta configurado para actualizarse desde GitHub sin firma Authenticode."
+          }
+          $releaseSignature = Get-AuthenticodeSignature -FilePath $installer.FullName
+          if ($releaseSignature.Status -ne "NotSigned") {
+            throw "Se esperaba un instalador sin firma Authenticode comercial; estado: $($releaseSignature.Status)."
+          }
+          Write-Host "Instalador sin firma comercial, app-update.yml y manifiesto SHA-512 verificados."
+
+      - name: Publish verified package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit $env:GITHUB_REF_NAME --draft=false --repo PLAYFORJA/MILTVPLUS
+) { throw "La etiqueta debe usar formato vX.Y.Z." }
+          "MILTVPLUS_RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          npm pkg set version=$version --prefix desktop
+
+      - name: Validate TypeScript and lint
+        run: |
+          npx tsc --noEmit
+          npm run lint
+
+      - name: Build MILTVPLUS web runtime
+        env:
+          VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
+        run: npm run build
+
+      - name: Bundle local Express API for desktop
+        run: npx esbuild server.ts --bundle --platform=node --format=esm --external:vite --outfile=desktop/server.mjs
+
+      - name: Install desktop packaging dependencies
+        run: npm install --prefix desktop --no-audit --no-fund
+
+      - name: Validate Electron main process syntax
+        run: node --check desktop/main.cjs
+
+      - name: Build Windows x64 installer for CI validation
+        working-directory: desktop
+        run: npx electron-builder --win nsis --x64 --publish never
+
+      - name: Verify installer files and smoke-test packaged local API
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem -Path "desktop/release" -Filter "MILTVPLUS-Setup-*.exe" -File | Select-Object -First 1
+          $appExe = "desktop/release/win-unpacked/MILTVPLUS.exe"
+          $resources = (Resolve-Path "desktop/release/win-unpacked/resources").Path
+          $serverBundle = Join-Path $resources "server.mjs"
+          $indexHtml = Join-Path $resources "dist/index.html"
+          $appUpdateConfig = Join-Path $resources "app-update.yml"
+          if (-not $installer) { throw "No se genero el instalador NSIS de MILTVPLUS." }
+          foreach ($required in @($appExe, $serverBundle, $indexHtml, $appUpdateConfig)) {
+            if (-not (Test-Path $required)) { throw "Falta un archivo esencial del paquete: $required" }
+          }
+          $updateConfigText = Get-Content $appUpdateConfig -Raw
+          Write-Host "Configuracion local de electron-updater generada en la compilacion de validacion:"
+          Write-Host $updateConfigText
+          $signature = Get-AuthenticodeSignature -FilePath $installer.FullName
+          if ($signature.Status -ne "NotSigned") {
+            throw "El instalador de validacion debe quedar sin firma Authenticode comercial; estado: $($signature.Status)."
+          }
+          Write-Host "Instalador generado: $($installer.Name) ($($installer.Length) bytes). Firma Authenticode: $($signature.Status)."
+
+          $env:NODE_ENV = "production"
+          $env:VERCEL = "1"
+          $env:PORT = "4179"
+          $stdout = Join-Path $env:RUNNER_TEMP "miltvplus-desktop-api.stdout.log"
+          $stderr = Join-Path $env:RUNNER_TEMP "miltvplus-desktop-api.stderr.log"
+          $serverProcess = Start-Process -FilePath "node" -ArgumentList @(
+            "-e",
+            "import('./server.mjs').then(({ default: app }) => app.listen(4179, '127.0.0.1'))"
+          ) -WorkingDirectory $resources -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          try {
+            $apiResponse = $null
+            for ($attempt = 0; $attempt -lt 30; $attempt++) {
+              if ($serverProcess.HasExited) { throw "El servidor local empaquetado se cerro inesperadamente." }
+              try {
+                $apiResponse = Invoke-RestMethod -Uri "http://127.0.0.1:4179/api/app/version" -TimeoutSec 3
+                break
+              } catch {
+                Start-Sleep -Seconds 1
+              }
+            }
+            if (-not $apiResponse -or $apiResponse.version -ne "2.6.0") {
+              throw "La API local empaquetada no respondio con la version esperada."
+            }
+            $home = Invoke-WebRequest -Uri "http://127.0.0.1:4179/" -TimeoutSec 10
+            if ($home.StatusCode -ne 200 -or $home.Content -notmatch 'id="root"') {
+              throw "La interfaz web empaquetada no se sirvio correctamente."
+            }
+            $assetFile = Get-ChildItem -Path (Join-Path $resources "dist/assets") -Filter "index-*.js" -File | Select-Object -First 1
+            if (-not $assetFile) { throw "No se encontro el JavaScript principal del frontend." }
+            $assetResponse = Invoke-WebRequest -Uri "http://127.0.0.1:4179/assets/$($assetFile.Name)" -TimeoutSec 10
+            if ($assetResponse.StatusCode -ne 200) { throw "El JavaScript principal no se pudo servir desde el paquete." }
+            Write-Host "Prueba local correcta: API, HTML y JavaScript principal."
+          } catch {
+            if (Test-Path $stdout) { Get-Content $stdout }
+            if (Test-Path $stderr) { Get-Content $stderr }
+            throw
+          } finally {
+            if ($serverProcess -and -not $serverProcess.HasExited) {
+              Stop-Process -Id $serverProcess.Id -Force
+            }
+          }
+
+          $installDir = Join-Path $env:RUNNER_TEMP "MILTVPLUS-Installer-Smoke"
+          $installResult = Start-Process -FilePath $installer.FullName -ArgumentList @("/S", "/D=$installDir") -Wait -PassThru
+          if ($installResult.ExitCode -ne 0) { throw "El instalador NSIS termino con codigo $($installResult.ExitCode)." }
+          $installedExe = Join-Path $installDir "MILTVPLUS.exe"
+          if (-not (Test-Path $installedExe)) { throw "El instalador no dejo MILTVPLUS.exe en el directorio elegido." }
+          $uninstaller = Get-ChildItem -Path $installDir -Filter "Uninstall*.exe" -File | Select-Object -First 1
+          if ($uninstaller) {
+            $uninstallResult = Start-Process -FilePath $uninstaller.FullName -ArgumentList @("/S") -Wait -PassThru
+            if ($uninstallResult.ExitCode -ne 0) { throw "El desinstalador NSIS termino con codigo $($uninstallResult.ExitCode)." }
+          }
+          Write-Host "Prueba NSIS correcta: instalacion silenciosa y desinstalacion verificadas."
+
+  publish-windows-release:
+    name: Build and publish Windows x64 release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: validate-windows-runtime
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install application dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build MILTVPLUS web runtime
+        env:
+          VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
+        run: npm run build
+
+      - name: Bundle local Express API for desktop
+        run: npx esbuild server.ts --bundle --platform=node --format=esm --external:vite --outfile=desktop/server.mjs
+
+      - name: Install desktop packaging dependencies
+        run: npm install --prefix desktop --no-audit --no-fund
+
+      - name: Set desktop release version from tag
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          npm pkg set version=$version --prefix desktop
+
+      - name: Build unsigned installer and upload draft release
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --win nsis --x64 --publish always
+
+      - name: Verify release package and update metadata
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem -Path "desktop/release" -Filter "MILTVPLUS-Setup-*.exe" -File
+          $application = "desktop/release/win-unpacked/MILTVPLUS.exe"
+          $manifest = "desktop/release/latest.yml"
+          $updateConfig = "desktop/release/win-unpacked/resources/app-update.yml"
+          if (-not $installer) { throw "No se genero el instalador MILTVPLUS." }
+          if (-not (Test-Path $application)) { throw "No se genero el ejecutable principal MILTVPLUS.exe." }
+          if (-not (Test-Path $manifest)) { throw "No se genero el manifiesto latest.yml para actualizaciones." }
+          if (-not (Test-Path $updateConfig)) { throw "No se genero app-update.yml para electron-updater." }
+          $manifestText = Get-Content $manifest -Raw
+          if ($manifestText -notmatch "sha512:" -or $manifestText -notmatch "size:") {
+            throw "El manifiesto de actualizacion no contiene hash SHA-512 y tamano."
+          }
+          $updateConfigText = Get-Content $updateConfig -Raw
+          if ($updateConfigText -notmatch "provider:\s*github" -or $updateConfigText -notmatch "verifyUpdateCodeSignature:\s*false") {
+            throw "El paquete de lanzamiento no esta configurado para actualizarse desde GitHub sin firma Authenticode."
+          }
+          $releaseSignature = Get-AuthenticodeSignature -FilePath $installer.FullName
+          if ($releaseSignature.Status -ne "NotSigned") {
+            throw "Se esperaba un instalador sin firma Authenticode comercial; estado: $($releaseSignature.Status)."
+          }
+          Write-Host "Instalador sin firma comercial, app-update.yml y manifiesto SHA-512 verificados."
+
+      - name: Publish verified package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit $env:GITHUB_REF_NAME --draft=false --repo PLAYFORJA/MILTVPLUS
+) { throw "La etiqueta debe usar formato vX.Y.Z." }
+          "MILTVPLUS_RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          npm pkg set version=$version --prefix desktop
+
+      - name: Build MILTVPLUS web runtime
+        env:
+          VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
+        run: npm run build
+
+      - name: Bundle local Express API for desktop
+        run: npx esbuild server.ts --bundle --platform=node --format=esm --external:vite --outfile=desktop/server.mjs
+
+      - name: Install desktop packaging dependencies
+        run: npm install --prefix desktop --no-audit --no-fund
+
+      - name: Set desktop release version from tag
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          npm pkg set version=$version --prefix desktop
+
+      - name: Build unsigned installer and upload draft release
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --win nsis --x64 --publish always
+
+      - name: Verify release package and update metadata
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem -Path "desktop/release" -Filter "MILTVPLUS-Setup-*.exe" -File
+          $application = "desktop/release/win-unpacked/MILTVPLUS.exe"
+          $manifest = "desktop/release/latest.yml"
+          $updateConfig = "desktop/release/win-unpacked/resources/app-update.yml"
+          if (-not $installer) { throw "No se genero el instalador MILTVPLUS." }
+          if (-not (Test-Path $application)) { throw "No se genero el ejecutable principal MILTVPLUS.exe." }
+          if (-not (Test-Path $manifest)) { throw "No se genero el manifiesto latest.yml para actualizaciones." }
+          if (-not (Test-Path $updateConfig)) { throw "No se genero app-update.yml para electron-updater." }
+          $manifestText = Get-Content $manifest -Raw
+          if ($manifestText -notmatch "sha512:" -or $manifestText -notmatch "size:") {
+            throw "El manifiesto de actualizacion no contiene hash SHA-512 y tamano."
+          }
+          $updateConfigText = Get-Content $updateConfig -Raw
+          if ($updateConfigText -notmatch "provider:\s*github" -or $updateConfigText -notmatch "verifyUpdateCodeSignature:\s*false") {
+            throw "El paquete de lanzamiento no esta configurado para actualizarse desde GitHub sin firma Authenticode."
+          }
+          $releaseSignature = Get-AuthenticodeSignature -FilePath $installer.FullName
+          if ($releaseSignature.Status -ne "NotSigned") {
+            throw "Se esperaba un instalador sin firma Authenticode comercial; estado: $($releaseSignature.Status)."
+          }
+          Write-Host "Instalador sin firma comercial, app-update.yml y manifiesto SHA-512 verificados."
+
+      - name: Publish verified package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit $env:GITHUB_REF_NAME --draft=false --repo PLAYFORJA/MILTVPLUS
+) { throw "La etiqueta debe usar formato vX.Y.Z." }
+          "MILTVPLUS_RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          npm pkg set version=$version --prefix desktop
+
+      - name: Validate TypeScript and lint
+        run: |
+          npx tsc --noEmit
+          npm run lint
+
+      - name: Build MILTVPLUS web runtime
+        env:
+          VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
+        run: npm run build
+
+      - name: Bundle local Express API for desktop
+        run: npx esbuild server.ts --bundle --platform=node --format=esm --external:vite --outfile=desktop/server.mjs
+
+      - name: Install desktop packaging dependencies
+        run: npm install --prefix desktop --no-audit --no-fund
+
+      - name: Validate Electron main process syntax
+        run: node --check desktop/main.cjs
+
+      - name: Build Windows x64 installer for CI validation
+        working-directory: desktop
+        run: npx electron-builder --win nsis --x64 --publish never
+
+      - name: Verify installer files and smoke-test packaged local API
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem -Path "desktop/release" -Filter "MILTVPLUS-Setup-*.exe" -File | Select-Object -First 1
+          $appExe = "desktop/release/win-unpacked/MILTVPLUS.exe"
+          $resources = (Resolve-Path "desktop/release/win-unpacked/resources").Path
+          $serverBundle = Join-Path $resources "server.mjs"
+          $indexHtml = Join-Path $resources "dist/index.html"
+          $appUpdateConfig = Join-Path $resources "app-update.yml"
+          if (-not $installer) { throw "No se genero el instalador NSIS de MILTVPLUS." }
+          foreach ($required in @($appExe, $serverBundle, $indexHtml, $appUpdateConfig)) {
+            if (-not (Test-Path $required)) { throw "Falta un archivo esencial del paquete: $required" }
+          }
+          $updateConfigText = Get-Content $appUpdateConfig -Raw
+          Write-Host "Configuracion local de electron-updater generada en la compilacion de validacion:"
+          Write-Host $updateConfigText
+          $signature = Get-AuthenticodeSignature -FilePath $installer.FullName
+          if ($signature.Status -ne "NotSigned") {
+            throw "El instalador de validacion debe quedar sin firma Authenticode comercial; estado: $($signature.Status)."
+          }
+          Write-Host "Instalador generado: $($installer.Name) ($($installer.Length) bytes). Firma Authenticode: $($signature.Status)."
+
+          $env:NODE_ENV = "production"
+          $env:VERCEL = "1"
+          $env:PORT = "4179"
+          $stdout = Join-Path $env:RUNNER_TEMP "miltvplus-desktop-api.stdout.log"
+          $stderr = Join-Path $env:RUNNER_TEMP "miltvplus-desktop-api.stderr.log"
+          $serverProcess = Start-Process -FilePath "node" -ArgumentList @(
+            "-e",
+            "import('./server.mjs').then(({ default: app }) => app.listen(4179, '127.0.0.1'))"
+          ) -WorkingDirectory $resources -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          try {
+            $apiResponse = $null
+            for ($attempt = 0; $attempt -lt 30; $attempt++) {
+              if ($serverProcess.HasExited) { throw "El servidor local empaquetado se cerro inesperadamente." }
+              try {
+                $apiResponse = Invoke-RestMethod -Uri "http://127.0.0.1:4179/api/app/version" -TimeoutSec 3
+                break
+              } catch {
+                Start-Sleep -Seconds 1
+              }
+            }
+            if (-not $apiResponse -or $apiResponse.version -ne "2.6.0") {
+              throw "La API local empaquetada no respondio con la version esperada."
+            }
+            $home = Invoke-WebRequest -Uri "http://127.0.0.1:4179/" -TimeoutSec 10
+            if ($home.StatusCode -ne 200 -or $home.Content -notmatch 'id="root"') {
+              throw "La interfaz web empaquetada no se sirvio correctamente."
+            }
+            $assetFile = Get-ChildItem -Path (Join-Path $resources "dist/assets") -Filter "index-*.js" -File | Select-Object -First 1
+            if (-not $assetFile) { throw "No se encontro el JavaScript principal del frontend." }
+            $assetResponse = Invoke-WebRequest -Uri "http://127.0.0.1:4179/assets/$($assetFile.Name)" -TimeoutSec 10
+            if ($assetResponse.StatusCode -ne 200) { throw "El JavaScript principal no se pudo servir desde el paquete." }
+            Write-Host "Prueba local correcta: API, HTML y JavaScript principal."
+          } catch {
+            if (Test-Path $stdout) { Get-Content $stdout }
+            if (Test-Path $stderr) { Get-Content $stderr }
+            throw
+          } finally {
+            if ($serverProcess -and -not $serverProcess.HasExited) {
+              Stop-Process -Id $serverProcess.Id -Force
+            }
+          }
+
+          $installDir = Join-Path $env:RUNNER_TEMP "MILTVPLUS-Installer-Smoke"
+          $installResult = Start-Process -FilePath $installer.FullName -ArgumentList @("/S", "/D=$installDir") -Wait -PassThru
+          if ($installResult.ExitCode -ne 0) { throw "El instalador NSIS termino con codigo $($installResult.ExitCode)." }
+          $installedExe = Join-Path $installDir "MILTVPLUS.exe"
+          if (-not (Test-Path $installedExe)) { throw "El instalador no dejo MILTVPLUS.exe en el directorio elegido." }
+          $uninstaller = Get-ChildItem -Path $installDir -Filter "Uninstall*.exe" -File | Select-Object -First 1
+          if ($uninstaller) {
+            $uninstallResult = Start-Process -FilePath $uninstaller.FullName -ArgumentList @("/S") -Wait -PassThru
+            if ($uninstallResult.ExitCode -ne 0) { throw "El desinstalador NSIS termino con codigo $($uninstallResult.ExitCode)." }
+          }
+          Write-Host "Prueba NSIS correcta: instalacion silenciosa y desinstalacion verificadas."
+
+  publish-windows-release:
+    name: Build and publish Windows x64 release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: validate-windows-runtime
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install application dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build MILTVPLUS web runtime
+        env:
+          VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
+        run: npm run build
+
+      - name: Bundle local Express API for desktop
+        run: npx esbuild server.ts --bundle --platform=node --format=esm --external:vite --outfile=desktop/server.mjs
+
+      - name: Install desktop packaging dependencies
+        run: npm install --prefix desktop --no-audit --no-fund
+
+      - name: Set desktop release version from tag
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          npm pkg set version=$version --prefix desktop
+
+      - name: Build unsigned installer and upload draft release
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --win nsis --x64 --publish always
+
+      - name: Verify release package and update metadata
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem -Path "desktop/release" -Filter "MILTVPLUS-Setup-*.exe" -File
+          $application = "desktop/release/win-unpacked/MILTVPLUS.exe"
+          $manifest = "desktop/release/latest.yml"
+          $updateConfig = "desktop/release/win-unpacked/resources/app-update.yml"
+          if (-not $installer) { throw "No se genero el instalador MILTVPLUS." }
+          if (-not (Test-Path $application)) { throw "No se genero el ejecutable principal MILTVPLUS.exe." }
+          if (-not (Test-Path $manifest)) { throw "No se genero el manifiesto latest.yml para actualizaciones." }
+          if (-not (Test-Path $updateConfig)) { throw "No se genero app-update.yml para electron-updater." }
+          $manifestText = Get-Content $manifest -Raw
+          if ($manifestText -notmatch "sha512:" -or $manifestText -notmatch "size:") {
+            throw "El manifiesto de actualizacion no contiene hash SHA-512 y tamano."
+          }
+          $updateConfigText = Get-Content $updateConfig -Raw
+          if ($updateConfigText -notmatch "provider:\s*github" -or $updateConfigText -notmatch "verifyUpdateCodeSignature:\s*false") {
+            throw "El paquete de lanzamiento no esta configurado para actualizarse desde GitHub sin firma Authenticode."
+          }
+          $releaseSignature = Get-AuthenticodeSignature -FilePath $installer.FullName
+          if ($releaseSignature.Status -ne "NotSigned") {
+            throw "Se esperaba un instalador sin firma Authenticode comercial; estado: $($releaseSignature.Status)."
+          }
+          Write-Host "Instalador sin firma comercial, app-update.yml y manifiesto SHA-512 verificados."
+
+      - name: Publish verified package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit $env:GITHUB_REF_NAME --draft=false --repo PLAYFORJA/MILTVPLUS
+) {
+              $expectedVersion = $Matches[1]
+            }
+            if (-not $apiResponse -or $apiResponse.version -ne $expectedVersion) {
+              throw "La API local empaquetada no respondio con la version esperada ($expectedVersion)."
+            }
+            $home = Invoke-WebRequest -Uri "http://127.0.0.1:4179/" -TimeoutSec 10
+            if ($home.StatusCode -ne 200 -or $home.Content -notmatch 'id="root"') {
+              throw "La interfaz web empaquetada no se sirvio correctamente."
+            }
+            $assetFile = Get-ChildItem -Path (Join-Path $resources "dist/assets") -Filter "index-*.js" -File | Select-Object -First 1
+            if (-not $assetFile) { throw "No se encontro el JavaScript principal del frontend." }
+            $assetResponse = Invoke-WebRequest -Uri "http://127.0.0.1:4179/assets/$($assetFile.Name)" -TimeoutSec 10
+            if ($assetResponse.StatusCode -ne 200) { throw "El JavaScript principal no se pudo servir desde el paquete." }
+            Write-Host "Prueba local correcta: API, HTML y JavaScript principal."
+          } catch {
+            if (Test-Path $stdout) { Get-Content $stdout }
+            if (Test-Path $stderr) { Get-Content $stderr }
+            throw
+          } finally {
+            if ($serverProcess -and -not $serverProcess.HasExited) {
+              Stop-Process -Id $serverProcess.Id -Force
+            }
+          }
+
+          $installDir = Join-Path $env:RUNNER_TEMP "MILTVPLUS-Installer-Smoke"
+          $installResult = Start-Process -FilePath $installer.FullName -ArgumentList @("/S", "/D=$installDir") -Wait -PassThru
+          if ($installResult.ExitCode -ne 0) { throw "El instalador NSIS termino con codigo $($installResult.ExitCode)." }
+          $installedExe = Join-Path $installDir "MILTVPLUS.exe"
+          if (-not (Test-Path $installedExe)) { throw "El instalador no dejo MILTVPLUS.exe en el directorio elegido." }
+          $uninstaller = Get-ChildItem -Path $installDir -Filter "Uninstall*.exe" -File | Select-Object -First 1
+          if ($uninstaller) {
+            $uninstallResult = Start-Process -FilePath $uninstaller.FullName -ArgumentList @("/S") -Wait -PassThru
+            if ($uninstallResult.ExitCode -ne 0) { throw "El desinstalador NSIS termino con codigo $($uninstallResult.ExitCode)." }
+          }
+          Write-Host "Prueba NSIS correcta: instalacion silenciosa y desinstalacion verificadas."
+
+  publish-windows-release:
+    name: Build and publish Windows x64 release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: validate-windows-runtime
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install application dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build MILTVPLUS web runtime
+        env:
+          VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
+        run: npm run build
+
+      - name: Bundle local Express API for desktop
+        run: npx esbuild server.ts --bundle --platform=node --format=esm --external:vite --outfile=desktop/server.mjs
+
+      - name: Install desktop packaging dependencies
+        run: npm install --prefix desktop --no-audit --no-fund
+
+      - name: Set desktop release version from tag
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          npm pkg set version=$version --prefix desktop
+
+      - name: Build unsigned installer and upload draft release
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --win nsis --x64 --publish always
+
+      - name: Verify release package and update metadata
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem -Path "desktop/release" -Filter "MILTVPLUS-Setup-*.exe" -File
+          $application = "desktop/release/win-unpacked/MILTVPLUS.exe"
+          $manifest = "desktop/release/latest.yml"
+          $updateConfig = "desktop/release/win-unpacked/resources/app-update.yml"
+          if (-not $installer) { throw "No se genero el instalador MILTVPLUS." }
+          if (-not (Test-Path $application)) { throw "No se genero el ejecutable principal MILTVPLUS.exe." }
+          if (-not (Test-Path $manifest)) { throw "No se genero el manifiesto latest.yml para actualizaciones." }
+          if (-not (Test-Path $updateConfig)) { throw "No se genero app-update.yml para electron-updater." }
+          $manifestText = Get-Content $manifest -Raw
+          if ($manifestText -notmatch "sha512:" -or $manifestText -notmatch "size:") {
+            throw "El manifiesto de actualizacion no contiene hash SHA-512 y tamano."
+          }
+          $updateConfigText = Get-Content $updateConfig -Raw
+          if ($updateConfigText -notmatch "provider:\s*github" -or $updateConfigText -notmatch "verifyUpdateCodeSignature:\s*false") {
+            throw "El paquete de lanzamiento no esta configurado para actualizarse desde GitHub sin firma Authenticode."
+          }
+          $releaseSignature = Get-AuthenticodeSignature -FilePath $installer.FullName
+          if ($releaseSignature.Status -ne "NotSigned") {
+            throw "Se esperaba un instalador sin firma Authenticode comercial; estado: $($releaseSignature.Status)."
+          }
+          Write-Host "Instalador sin firma comercial, app-update.yml y manifiesto SHA-512 verificados."
+
+      - name: Publish verified package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit $env:GITHUB_REF_NAME --draft=false --repo PLAYFORJA/MILTVPLUS
+) { throw "La etiqueta debe usar formato vX.Y.Z." }
+          "MILTVPLUS_RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          npm pkg set version=$version --prefix desktop
 
       - name: Validate TypeScript and lint
         run: |
