@@ -86,6 +86,8 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [storageUsage, setStorageUsage] = useState<{ used: number; quota: number; percent: number } | null>(null);
+  const [storagePersisted, setStoragePersisted] = useState<boolean | null>(null);
+  const [isRequestingPersistence, setIsRequestingPersistence] = useState(false);
   const [showCacheConfirmation, setShowCacheConfirmation] = useState(false);
   const [isClearingCache, setIsClearingCache] = useState(false);
 
@@ -96,6 +98,11 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
         return;
       }
       const estimate = await navigator.storage.estimate();
+      if (navigator.storage.persisted) {
+        setStoragePersisted(await navigator.storage.persisted());
+      } else {
+        setStoragePersisted(null);
+      }
       if (typeof estimate.usage !== 'number' || typeof estimate.quota !== 'number' || estimate.quota <= 0) {
         setStorageUsage(null);
         return;
@@ -142,6 +149,27 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
 
     return () => { cancelled = true; };
   }, [view, isSignedIn, refreshStorageUsage]);
+
+  const handleRequestPersistentStorage = async () => {
+    if (!navigator.storage?.persist) {
+      setErrorMessage('Este navegador no permite solicitar almacenamiento persistente.');
+      return;
+    }
+    setIsRequestingPersistence(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const granted = await navigator.storage.persist();
+      setStoragePersisted(granted);
+      setStatusMessage(granted
+        ? 'El navegador concedió almacenamiento persistente para reducir el riesgo de borrar datos locales automáticamente.'
+        : 'El navegador no concedió almacenamiento persistente. MILTVPLUS seguirá funcionando con las reglas de almacenamiento del dispositivo.');
+    } catch {
+      setErrorMessage('No se pudo solicitar almacenamiento persistente en este dispositivo.');
+    } finally {
+      setIsRequestingPersistence(false);
+    }
+  };
 
   const handleClearAppCache = async () => {
     if (!('caches' in window)) {
@@ -393,13 +421,23 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
                     <div className="h-full rounded-full bg-gradient-to-r from-[var(--accent)] to-[var(--accent-cyan)]" style={{ width: `${storageUsage.percent}%` }} />
                   </div>
                   <p className="mt-2 text-[11px] text-[var(--text-secondary)]">Cuota estimada: {(storageUsage.quota / 1024 / 1024).toFixed(1)} MB.</p>
+                  {storagePersisted !== null && (
+                    <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+                      Almacenamiento persistente: <strong className={storagePersisted ? 'text-emerald-300' : 'text-amber-200'}>{storagePersisted ? 'concedido por el dispositivo' : 'no concedido'}</strong>
+                    </p>
+                  )}
                 </>
               ) : (
                 <p className="text-xs text-[var(--text-secondary)]">Este navegador no permite consultar la cuota de almacenamiento.</p>
               )}
-              <button type="button" onClick={() => void refreshStorageUsage()} className="tv-focus mt-3 inline-flex items-center gap-2 rounded-xl border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-white">
-                <RefreshCw className="h-3.5 w-3.5" /> Actualizar medición
-              </button>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" onClick={() => void refreshStorageUsage()} className="tv-focus inline-flex items-center gap-2 rounded-xl border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-white">
+                  <RefreshCw className="h-3.5 w-3.5" /> Actualizar medición
+                </button>
+                <button type="button" onClick={() => void handleRequestPersistentStorage()} disabled={isRequestingPersistence || storagePersisted === true} className="tv-focus inline-flex items-center gap-2 rounded-xl border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                  <ShieldCheck className="h-3.5 w-3.5" /> {isRequestingPersistence ? 'Solicitando…' : storagePersisted ? 'Almacenamiento protegido' : 'Solicitar protección'}
+                </button>
+              </div>
               {!showCacheConfirmation ? (
                 <button type="button" onClick={() => setShowCacheConfirmation(true)} disabled={isClearingCache} className="tv-focus ml-2 mt-3 inline-flex items-center gap-2 rounded-xl border border-rose-500/40 px-3 py-2 text-xs font-semibold text-rose-300 disabled:opacity-50">
                   <Trash2 className="h-3.5 w-3.5" /> Limpiar caché
