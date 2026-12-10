@@ -23,16 +23,6 @@ export const FEATURED_PUBLIC_CHANNELS: Channel[] = [
     description: 'Noticias internacionales · disponibilidad sujeta al emisor',
   },
   {
-    id: 'featured-america-tv',
-    name: 'América TV',
-    logoText: 'AMÉRICA',
-    logoBg: 'linear-gradient(135deg, #123d78 0%, #07152f 100%)',
-    group: 'Entretenimiento',
-    country: 'Argentina',
-    streamUrl: 'https://prepublish.f.qaotic.net/a07/americahls-100056/playlist_720p.m3u8',
-    description: 'Señal argentina listada en el catálogo público · disponibilidad sujeta al emisor',
-  },
-  {
     id: 'featured-canal-26',
     name: 'Canal 26',
     logoText: '26',
