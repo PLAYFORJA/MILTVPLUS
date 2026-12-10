@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Baby, Film, Info, Music2, Play, ShieldCheck, Star, Trophy, Tv } from 'lucide-react';
+import { Baby, Clock3, Film, Info, Music2, Play, ShieldCheck, Sparkles, Star, Trophy, Tv } from 'lucide-react';
 import { Channel } from '../types/tv';
 import { ChannelBrandMark } from './ChannelBrandMark';
 import { TarjetaAccesoRestringido } from './TarjetaAccesoRestringido';
@@ -8,6 +8,8 @@ import cinemaBackdrop from '../assets/images/channel_cinema_backdrop_17968483281
 interface HomeViewProps {
   favoritesCount: number;
   featuredChannels: Channel[];
+  recentChannels: Channel[];
+  recommendedChannels: Channel[];
   onPlayFeaturedChannel: (channel: Channel) => void;
   onOpenCine: () => void;
   onOpenSports: () => void;
@@ -68,6 +70,8 @@ const HERO_SLIDES: HeroSlide[] = [
 export const HomeView: React.FC<HomeViewProps> = ({
   favoritesCount,
   featuredChannels,
+  recentChannels,
+  recommendedChannels,
   onPlayFeaturedChannel,
   onOpenCine,
   onOpenSports,
@@ -194,6 +198,46 @@ export const HomeView: React.FC<HomeViewProps> = ({
           })}
         </div>
       </section>
+
+      {recentChannels.length > 0 && (
+        <section aria-label="Canales vistos recientemente" className="miltv-panel rounded-2xl p-4 sm:p-5">
+          <div className="mb-3 flex items-center gap-2">
+            <Clock3 className="h-4 w-4 text-[var(--accent-cyan)]" />
+            <div>
+              <h2 className="font-display text-base font-bold text-white">Volvé a tus canales</h2>
+              <p className="text-[11px] text-[var(--text-secondary)]">Tus señales reproducidas más recientemente</p>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            {recentChannels.map((channel) => (
+              <button key={channel.id} type="button" onClick={() => onPlayFeaturedChannel(channel)} className="tv-focus miltv-card flex min-h-20 items-center gap-3 rounded-xl p-3 text-left">
+                <span className="flex h-10 w-12 shrink-0 items-center justify-center"><ChannelBrandMark channel={channel} /></span>
+                <span className="min-w-0"><strong className="block truncate text-xs text-white">{channel.name}</strong><span className="mt-1 block truncate text-[10px] text-[var(--text-secondary)]">{channel.country || channel.group}</span></span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {recommendedChannels.length > 0 && (
+        <section aria-label="Señales recomendadas" className="miltv-panel rounded-2xl p-4 sm:p-5">
+          <div className="mb-3 flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-[var(--accent-cyan)]" />
+            <div>
+              <h2 className="font-display text-base font-bold text-white">{favoritesCount > 0 ? 'Descubrí señales para vos' : 'Descubrí nuevas señales'}</h2>
+              <p className="text-[11px] text-[var(--text-secondary)]">{favoritesCount > 0 ? 'Sugerencias relacionadas con tus favoritos' : 'Una selección para empezar a explorar'}</p>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            {recommendedChannels.map((channel) => (
+              <button key={channel.id} type="button" onClick={() => onPlayFeaturedChannel(channel)} className="tv-focus miltv-card flex min-h-20 items-center gap-3 rounded-xl p-3 text-left">
+                <span className="flex h-10 w-12 shrink-0 items-center justify-center"><ChannelBrandMark channel={channel} /></span>
+                <span className="min-w-0"><strong className="block truncate text-xs text-white">{channel.name}</strong><span className="mt-1 block truncate text-[10px] text-[var(--text-secondary)]">{channel.country || channel.group}</span></span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Channel strip: logo tiles and quick playback, as in the reference */}
       <section aria-label="Canales en vivo" className="miltv-panel rounded-2xl p-4 sm:p-5">
