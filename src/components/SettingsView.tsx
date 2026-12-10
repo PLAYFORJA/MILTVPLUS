@@ -1427,27 +1427,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="miltv-card flex items-center justify-between rounded-2xl px-5 py-4">
             <div>
               <div className="text-sm font-bold text-[var(--text-primary)]">
-                Reproducción automática al seleccionar canal
-              </div>
-              <div className="text-xs text-[var(--text-secondary)]">
-                Inicia el flujo HLS inmediatamente al abrir un canal
-              </div>
-            </div>
-            <ToggleSwitch
-              checked={controls.autoPlayOnSelect}
-              onChange={() =>
-                onUpdateControls({
-                  ...controls,
-                  autoPlayOnSelect: !controls.autoPlayOnSelect,
-                })
-              }
-              label="Reproducción automática"
-            />
-          </div>
-
-          <div className="miltv-card flex items-center justify-between rounded-2xl px-5 py-4">
-            <div>
-              <div className="text-sm font-bold text-[var(--text-primary)]">
                 Guía de teclado / Control remoto Smart TV
               </div>
               <div className="text-xs text-[var(--text-secondary)]">
