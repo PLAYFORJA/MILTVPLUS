@@ -20,6 +20,7 @@ where parental_pin ~ '^[0-9]{4}$'
   and parental_pin <> '1818'
 on conflict (user_id) do nothing;
 
+drop function if exists public.set_parental_pin(text);
 drop function if exists public.set_parental_pin(text, text);
 
 create or replace function public.set_parental_pin(
