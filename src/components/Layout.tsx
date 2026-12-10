@@ -101,6 +101,17 @@ export const Layout: React.FC<LayoutProps> = ({
   onOpenAccount,
   children,
 }) => {
+  React.useEffect(() => {
+    const userAgent = navigator.userAgent;
+    const isTvRemote = /Android TV|GoogleTV|BRAVIA|AFT|SMART-TV|Tizen|webOS/i.test(userAgent);
+    if (!isTvRemote) return;
+
+    const firstMainControl = document.querySelector<HTMLElement>(
+      '[data-main-viewport] button:not([disabled]), [data-main-viewport] a[href], [data-main-viewport] input:not([disabled]), [data-main-viewport] [tabindex]:not([tabindex="-1"])'
+    );
+    firstMainControl?.focus();
+  }, [activeTab]);
+
   return (
     <div className="miltv-bg flex min-h-screen w-full text-[var(--text-primary)]">
       <Sidebar activeTab={activeTab} onSelectTab={onSelectTab} />
