@@ -521,7 +521,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
         {errorMessage && (
           <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#040B1A]/95 p-6 text-center">
             <AlertTriangle className="mb-2 h-8 w-8 text-amber-400" />
-            <p className="font-display text-base font-bold text-white">Señal offline</p>
+            <p className="font-display text-base font-bold text-white">{activeStreamUrl ? 'Señal offline' : 'Fuente no disponible'}</p>
             <p className="mt-1 max-w-md text-xs text-slate-300">{errorMessage}</p>
             {skipCountdown !== null && (
               <p className="mt-1.5 text-xs font-semibold text-[var(--accent-cyan)]">
