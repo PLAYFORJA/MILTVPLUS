@@ -68,9 +68,9 @@ export function parseM3uPlaylist(
       }
       seenStreamUrls.add(dedupeKey);
       const name = pendingMeta?.name || `Canal ${index}`;
-      const availabilityNote = /\\[Geo-blocked\\]/i.test(name)
+      const availabilityNote = /\[Geo-blocked\]/i.test(name)
         ? 'La fuente informa una restricción geográfica.'
-        : /\\[Not 24\\/7\\]/i.test(name)
+        : /\[Not 24\/7\]/i.test(name)
           ? 'La señal puede no emitir durante todo el día.'
           : undefined;
 
