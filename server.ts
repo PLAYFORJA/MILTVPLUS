@@ -210,7 +210,7 @@ async function createApp() {
       tmdbConfigured: Boolean(token || apiKey),
       releaseNotes: [
         'Motor HLS con recuperación automática y cambio de servidor',
-        'Catálogo en vivo conectado a TMDB API v3',
+        'Integración con TMDB API v3 (requiere credenciales de servidor)',
         'Proxy seguro para listas IPTV (.m3u / .m3u8) sin bloqueos CORS',
         'Zona Privada (+18) aislada con PIN de 4 dígitos y gestor propio',
       ],
