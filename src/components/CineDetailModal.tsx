@@ -3,7 +3,6 @@ import { Clapperboard, Loader2, Lock, Play, Star, Users, X } from 'lucide-react'
 import { fetchTmdbDetails, TmdbDetailsResponse } from '../services/tmdbService';
 import { Channel, CineItem } from '../types/tv';
 import { CineArtwork } from './CineArtwork';
-import { HlsPlayer } from './HlsPlayer';
 
 interface CineDetailModalProps {
   item: CineItem;
@@ -76,10 +75,10 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
   const validYoutubeKey =
     rawYoutubeKey && /^[A-Za-z0-9_-]{6,20}$/.test(rawYoutubeKey) ? rawYoutubeKey : null;
 
-  const toChannel = (useTrailer = false): Channel => ({
+  const toChannel = (): Channel => ({
     id: item.id,
-    name: useTrailer ? `${item.title} (Tráiler)` : item.title,
-    streamUrl: useTrailer ? item.trailerUrl : item.streamUrl,
+    name: item.title,
+    streamUrl: item.streamUrl,
     group: displayGenre,
     country: item.year,
     description: displayDuration,
@@ -92,10 +91,12 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
       onRequestUnlockAdult();
       return;
     }
+    if (!validYoutubeKey) return;
     setPlayingTrailer((v) => !v);
   };
 
   const handlePlayMovie = () => {
+    if (!item.streamUrl) return;
     if (isLockedAdult) {
       onRequestUnlockAdult();
       return;
@@ -164,14 +165,9 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
                   />
                 </div>
               ) : (
-                <HlsPlayer
-                  channel={toChannel(true)}
-                  isFavorite={isFavorite}
-                  autoPlay
-                  isLive={false}
-                  onToggleFavorite={() => onToggleFavorite(toChannel(false))}
-                  onClose={() => setPlayingTrailer(false)}
-                />
+                <div className="miltv-panel flex aspect-video items-center justify-center rounded-2xl bg-black p-6 text-center text-sm text-slate-300">
+                  Este título no tiene un tráiler disponible.
+                </div>
               )}
             </div>
           ) : (
@@ -254,7 +250,8 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
               <button
                 type="button"
                 onClick={handlePlayMovie}
-                className="tv-focus inline-flex items-center gap-2 rounded-xl miltv-active-btn px-6 py-3 text-sm font-bold text-white transition hover:scale-[1.02]"
+                disabled={!item.streamUrl}
+                className="tv-focus inline-flex items-center gap-2 rounded-xl miltv-active-btn px-6 py-3 text-sm font-bold text-white transition hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isLockedAdult ? (
                   <>
@@ -264,7 +261,7 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
                 ) : (
                   <>
                     <Play className="h-4 w-4 fill-white" />
-                    <span>Reproducir</span>
+                    <span>{item.streamUrl ? 'Reproducir' : 'Fuente no disponible'}</span>
                   </>
                 )}
               </button>
@@ -272,15 +269,16 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
               <button
                 type="button"
                 onClick={handleWatchTrailer}
-                className="tv-focus inline-flex items-center gap-2 rounded-xl border border-[var(--border-neon)] bg-[#071534]/85 px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0c2354]"
+                disabled={!validYoutubeKey && !loadingDetails}
+                className="tv-focus inline-flex items-center gap-2 rounded-xl border border-[var(--border-neon)] bg-[#071534]/85 px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0c2354] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Clapperboard className="h-4 w-4 text-[var(--accent-cyan)]" />
-                <span>{playingTrailer ? 'Ocultar Tráiler' : 'Ver Tráiler'}</span>
+                <span>{playingTrailer ? 'Ocultar Tráiler' : loadingDetails ? 'Buscando tráiler...' : validYoutubeKey ? 'Ver Tráiler' : 'Tráiler no disponible'}</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => onToggleFavorite(toChannel(false))}
+                onClick={() => onToggleFavorite(toChannel())}
                 className={`tv-focus inline-flex items-center gap-2 rounded-xl border px-5 py-3 text-sm font-semibold transition ${
                   isFavorite
                     ? 'border-amber-400/70 bg-amber-500/15 text-amber-200'
