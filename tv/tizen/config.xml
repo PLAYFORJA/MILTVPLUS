@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets"
+  xmlns:tizen="http://tizen.org/ns/widgets"
+  id="https://playforja.com/miltvplus/tizen"
+  version="2.6.0"
+  viewmodes="fullscreen">
+  <tizen:application id="pfjtvplus2.MILTVPLUS" package="pfjtvplus2" required_version="5.5"/>
+  <tizen:profile name="tv"/>
+  <content src="index.html"/>
+  <name>MILTVPLUS</name>
+  <icon src="icon.svg"/>
+  <access origin="*" subdomains="true"/>
+  <feature name="http://tizen.org/feature/network.internet"/>
+  <tizen:privilege name="http://tizen.org/privilege/internet"/>
+  <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+  <tizen:setting screen-orientation="landscape"
+    context-menu="disable"
+    background-support="disable"
+    encryption="disable"
+    install-location="auto"
+    hwkey-event="enable"
+    pointing-device-support="disable"/>
+</widget>
