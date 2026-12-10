@@ -315,7 +315,7 @@ async function createApp() {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 9000);
     try {
-      let currentUrl = await assertSafePublicHttpUrl(rawUrl);
+      const currentUrl = await assertSafePublicHttpUrl(rawUrl);
       if (currentUrl.protocol !== 'https:' || !allowedHost(currentUrl.hostname)) {
         res.status(403).json({ error: 'La comprobación solo admite las señales públicas destacadas configuradas.' });
         return;
