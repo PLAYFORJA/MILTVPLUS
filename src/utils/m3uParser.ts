@@ -29,7 +29,7 @@ function isBrowserPlayableStreamUrl(rawUrl: string): boolean {
     ];
     if (unsupportedPageHosts.some((domain) => host === domain || host.endsWith(`.${domain}`))) return false;
     // The current player is HLS + native progressive video, not MPEG-DASH or legacy Flash containers.
-    if (/\\.(?:mpd|flv|mkv)(?:$|\\?)/i.test(parsed.pathname + parsed.search)) return false;
+    if (/\.(?:mpd|flv|mkv)(?:$|\?)/i.test(parsed.pathname + parsed.search)) return false;
     return true;
   } catch {
     return false;
