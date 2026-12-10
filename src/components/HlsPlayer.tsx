@@ -62,11 +62,13 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   const hlsRef = useRef<Hls | null>(null);
   const onNextRef = useRef(onNext);
   const onPrevRef = useRef(onPrev);
+  const onCloseRef = useRef(onClose);
 
   useEffect(() => {
     onNextRef.current = onNext;
     onPrevRef.current = onPrev;
-  }, [onNext, onPrev]);
+    onCloseRef.current = onClose;
+  }, [onNext, onPrev, onClose]);
 
   const effectiveChannel: Channel | null = useMemo(() => {
     if (channel) return channel;
@@ -434,6 +436,13 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
       } else if (e.key === 'ChannelDown' || e.key === 'PageDown' || e.key === 'MediaTrackNext') {
         e.preventDefault();
         onNextRef.current?.();
+      } else if (e.key === 'Escape' || e.key === 'Backspace') {
+        e.preventDefault();
+        if (document.fullscreenElement) {
+          void document.exitFullscreen().catch(() => undefined);
+        } else {
+          onCloseRef.current?.();
+        }
       } else if (e.key === 'MediaPlayPause' || e.key === 'PlayPause') {
         e.preventDefault();
         handleTogglePlay();
