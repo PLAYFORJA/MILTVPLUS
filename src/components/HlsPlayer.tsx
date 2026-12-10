@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Hls from 'hls.js';
 import {
   AlertTriangle,
+  Captions,
   ChevronLeft,
   ChevronRight,
   Maximize2,
@@ -17,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { Channel } from '../types/tv';
+import { DEFAULT_PLAYBACK_PREFERENCES, loadPlaybackPreferencesSupabase, PlaybackPreferences } from '../lib/supabase';
 
 interface HlsPlayerProps {
   channel?: Channel | null;
@@ -97,6 +99,29 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   const [reloadNonce, setReloadNonce] = useState(0);
   const [progressPct, setProgressPct] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [playbackPreferences, setPlaybackPreferences] = useState<PlaybackPreferences>(DEFAULT_PLAYBACK_PREFERENCES);
+  const playbackPreferencesRef = useRef<PlaybackPreferences>(DEFAULT_PLAYBACK_PREFERENCES);
+  const [isSubtitlesEnabled, setIsSubtitlesEnabled] = useState(DEFAULT_PLAYBACK_PREFERENCES.subtitlesEnabled);
+  const [audioTracks, setAudioTracks] = useState<{ index: number; label: string; language: string }[]>([]);
+  const [currentAudioTrack, setCurrentAudioTrack] = useState(-1);
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadPlaybackPreferencesSupabase()
+      .then((preferences) => {
+        if (!cancelled) setPlaybackPreferences(preferences);
+      })
+      .catch(() => {
+        // Keep local defaults if account preferences are unavailable.
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    playbackPreferencesRef.current = playbackPreferences;
+    setIsSubtitlesEnabled(playbackPreferences.subtitlesEnabled);
+    if (videoRef.current) videoRef.current.playbackRate = playbackPreferences.playbackSpeed;
+  }, [playbackPreferences]);
 
   useEffect(() => {
     setServerIndex(0);
@@ -158,6 +183,8 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     setIsBuffering(true);
     setLevels([]);
     setCurrentLevel(-1);
+    setAudioTracks([]);
+    setCurrentAudioTrack(-1);
     setProgressPct(0);
 
     if (hlsRef.current) {
@@ -191,6 +218,33 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
               label: lvl.height ? `${lvl.height}p` : `Nivel ${idx + 1}`,
             }))
           );
+          const preference = playbackPreferencesRef.current;
+          const targetHeight = preference.playbackQuality === 'auto' ? 0 : Number.parseInt(preference.playbackQuality, 10);
+          const matchingLevels = data.levels
+            .map((level, index) => ({ index, height: level.height || 0 }))
+            .filter((level) => targetHeight > 0 && level.height > 0 && level.height <= targetHeight)
+            .sort((a, b) => b.height - a.height);
+          const selectedLevel = targetHeight === 0 ? -1 : matchingLevels[0]?.index ?? 0;
+          hls.currentLevel = selectedLevel;
+          setCurrentLevel(selectedLevel);
+        }
+        const preference = playbackPreferencesRef.current;
+        const availableAudioTracks = hls.audioTracks.map((track, index) => ({
+          index,
+          label: track.name || track.lang || `Audio ${index + 1}`,
+          language: (track.lang || '').toLowerCase(),
+        }));
+        setAudioTracks(availableAudioTracks);
+        if (preference.audioLanguage !== 'Original' && availableAudioTracks.length > 0) {
+          const languageCode = preference.audioLanguage === 'Español' ? 'es' : preference.audioLanguage === 'English' ? 'en' : 'pt';
+          const preferredTrack = availableAudioTracks.find((track) => track.language.startsWith(languageCode));
+          if (preferredTrack) {
+            hls.audioTrack = preferredTrack.index;
+            setCurrentAudioTrack(preferredTrack.index);
+          }
+        }
+        if (hls.subtitleTracks.length > 0) {
+          hls.subtitleTrack = preference.subtitlesEnabled ? 0 : -1;
         }
         if (autoPlay) {
           safePlay(videoEl);
@@ -606,6 +660,46 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                 </span>
               )}
 
+              {audioTracks.length > 1 && (
+                <select
+                  aria-label="Idioma de audio"
+                  value={currentAudioTrack}
+                  onChange={(event) => {
+                    const index = Number(event.target.value);
+                    setCurrentAudioTrack(index);
+                    if (hlsRef.current) hlsRef.current.audioTrack = index;
+                  }}
+                  className="tv-focus max-w-28 rounded-md border border-white/25 bg-[#071430]/85 px-2 py-1 font-mono text-[11px] font-semibold text-white"
+                >
+                  {audioTracks.map((track) => <option key={track.index} value={track.index}>{track.label}</option>)}
+                </select>
+              )}
+              <select
+                aria-label="Velocidad de reproducción"
+                value={String(playbackPreferences.playbackSpeed)}
+                onChange={(event) => {
+                  const speed = Number(event.target.value) as PlaybackPreferences['playbackSpeed'];
+                  const next = { ...playbackPreferences, playbackSpeed: speed };
+                  setPlaybackPreferences(next);
+                  if (videoRef.current) videoRef.current.playbackRate = speed;
+                }}
+                className="tv-focus rounded-md border border-white/25 bg-[#071430]/85 px-2 py-1 font-mono text-[11px] font-semibold text-white"
+              >
+                {[0.5, 0.75, 1, 1.25, 1.5, 2].map((speed) => <option key={speed} value={speed}>{speed}x</option>)}
+              </select>
+              <button
+                type="button"
+                aria-label={isSubtitlesEnabled ? 'Desactivar subtítulos' : 'Activar subtítulos'}
+                disabled={!hlsRef.current?.subtitleTracks.length}
+                onClick={() => {
+                  const enabled = !isSubtitlesEnabled;
+                  setIsSubtitlesEnabled(enabled);
+                  if (hlsRef.current) hlsRef.current.subtitleTrack = enabled ? 0 : -1;
+                }}
+                className={`tv-focus flex h-8 w-8 items-center justify-center rounded-lg border text-white disabled:opacity-40 ${isSubtitlesEnabled ? 'border-[var(--accent-cyan)] bg-[var(--accent)]/30' : 'border-white/20 hover:bg-white/10'}`}
+              >
+                <Captions className="h-4 w-4" />
+              </button>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
