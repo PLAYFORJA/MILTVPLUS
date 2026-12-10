@@ -44,8 +44,8 @@ jobs:
 
       - name: Build web application
         env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
         run: npm run build
 
       - name: Sync Capacitor Android
