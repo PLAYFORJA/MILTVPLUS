@@ -18,10 +18,9 @@ export interface DeviceProfile {
 export function detectDeviceProfile(): DeviceProfile {
   const ua = navigator.userAgent || '';
   const platform = navigator.platform || 'Desconocida';
-  const lowerUa = ua.toLowerCase();
   const cores = Number.isFinite(navigator.hardwareConcurrency) ? navigator.hardwareConcurrency : null;
   const memoryGb = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? null;
-  const touch = navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches;
+  const touch = navigator.maxTouchPoints > 0 || (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches);
   const isAndroid = /android/i.test(ua);
   const isTv = /android tv|google.?tv|googletv|aft[mb]|bravia|smart[- ]?tv|tizen|web0s|webos|hbbtv|appletv/i.test(ua);
   const isTablet = /ipad|tablet|playbook|silk/i.test(ua) || (isAndroid && !/mobile/i.test(ua) && touch);
