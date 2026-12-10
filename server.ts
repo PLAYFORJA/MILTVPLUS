@@ -406,7 +406,7 @@ async function createApp() {
       }
 
       const corsChecks = [corsAllowed, childCorsAllowed, segmentCorsAllowed].filter((value) => value !== null);
-      const playable = manifestResponse.ok && corsChecks.every(Boolean) && segmentCorsAllowed !== false;
+      const playable = manifestResponse.ok && corsAllowed && childCorsAllowed !== false && segmentCorsAllowed === true;
       res.setHeader('Cache-Control', 'no-store, max-age=0');
       res.status(200).json({
         playable,
