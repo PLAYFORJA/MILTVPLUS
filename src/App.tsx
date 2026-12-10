@@ -30,7 +30,7 @@ const DEFAULT_PERSISTED_STATE: PersistedAppState = {
     email: 'miltvplus@usuario.com',
     profiles: [{ id: 'main', name: 'MILTVPLUS', email: 'miltvplus@usuario.com' }],
     activeProfileId: 'main',
-    signedIn: true,
+    signedIn: false,
   },
   privacy: {
     twoFactorEnabled: true,
