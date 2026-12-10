@@ -69,10 +69,12 @@ jobs:
             if (-not (Test-Path $required)) { throw "Falta un archivo esencial del paquete: $required" }
           }
           $updateConfigText = Get-Content $appUpdateConfig -Raw
-          if ($updateConfigText -notmatch "provider:\s*github" -or $updateConfigText -notmatch "verifyUpdateCodeSignature:\s*false") {
-            throw "La configuracion empaquetada de electron-updater no coincide con el canal GitHub sin firma comercial."
-          }
+          Write-Host "Configuracion local de electron-updater generada en la compilacion de validacion:"
+          Write-Host $updateConfigText
           $signature = Get-AuthenticodeSignature -FilePath $installer.FullName
+          if ($signature.Status -ne "NotSigned") {
+            throw "El instalador de validacion debe quedar sin firma Authenticode comercial; estado: $($signature.Status)."
+          }
           Write-Host "Instalador generado: $($installer.Name) ($($installer.Length) bytes). Firma Authenticode: $($signature.Status)."
 
           $env:NODE_ENV = "production"
@@ -179,14 +181,24 @@ jobs:
           $installer = Get-ChildItem -Path "desktop/release" -Filter "MILTVPLUS-Setup-*.exe" -File
           $application = "desktop/release/win-unpacked/MILTVPLUS.exe"
           $manifest = "desktop/release/latest.yml"
+          $updateConfig = "desktop/release/win-unpacked/resources/app-update.yml"
           if (-not $installer) { throw "No se genero el instalador MILTVPLUS." }
           if (-not (Test-Path $application)) { throw "No se genero el ejecutable principal MILTVPLUS.exe." }
           if (-not (Test-Path $manifest)) { throw "No se genero el manifiesto latest.yml para actualizaciones." }
+          if (-not (Test-Path $updateConfig)) { throw "No se genero app-update.yml para electron-updater." }
           $manifestText = Get-Content $manifest -Raw
           if ($manifestText -notmatch "sha512:" -or $manifestText -notmatch "size:") {
             throw "El manifiesto de actualizacion no contiene hash SHA-512 y tamano."
           }
-          Write-Host "Instalador y manifiesto de actualizacion verificados."
+          $updateConfigText = Get-Content $updateConfig -Raw
+          if ($updateConfigText -notmatch "provider:\s*github" -or $updateConfigText -notmatch "verifyUpdateCodeSignature:\s*false") {
+            throw "El paquete de lanzamiento no esta configurado para actualizarse desde GitHub sin firma Authenticode."
+          }
+          $releaseSignature = Get-AuthenticodeSignature -FilePath $installer.FullName
+          if ($releaseSignature.Status -ne "NotSigned") {
+            throw "Se esperaba un instalador sin firma Authenticode comercial; estado: $($releaseSignature.Status)."
+          }
+          Write-Host "Instalador sin firma comercial, app-update.yml y manifiesto SHA-512 verificados."
 
       - name: Publish verified package
         shell: pwsh
