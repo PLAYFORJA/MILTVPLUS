@@ -52,21 +52,6 @@ jobs:
           VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
         run: npm run build:vercel
 
-      - name: Package Smart TV staging archives
-        run: |
-          npm run package:smart-tv
-          npm run validate:smart-tv
-
-      - name: Upload Smart TV staging packages
-        uses: actions/upload-artifact@v4
-        with:
-          name: MILTVPLUS-SmartTV-staging
-          path: |
-            tv/build/MILTVPLUS-TizenTV-*.zip
-            tv/build/MILTVPLUS-webOSTV-*.zip
-          if-no-files-found: error
-          retention-days: 30
-
       - name: Verify PWA and Vercel output
         run: |
           test -s dist/index.html
@@ -92,7 +77,7 @@ jobs:
           expected_version="$(node -e "console.log(JSON.parse(require('fs').readFileSync('package.json', 'utf8')).version)")"
           for attempt in $(seq 1 45); do
             response="$(curl -fsS http://127.0.0.1:3100/api/app/version 2>/dev/null || true)"
-            if printf '%s' "$response" | grep -q "\"version\":\"${expected_version}\""; then
+            if printf '%s' "$response" | grep -q "\"version\":\"\${expected_version}\""; then
               echo "Express API smoke test passed for version ${expected_version}."
               exit 0
             fi
