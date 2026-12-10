@@ -299,6 +299,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         return;
       }
       onUpdatePrivacy({ ...privacy, parentalLockEnabled: false });
+      onToggleAdultLockSession();
       setShowDisablePinForm(false);
       setDisablePinDraft('');
       setParentalLockError(null);
@@ -922,18 +923,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {activePrivacyPanel === 'data' && (
                 <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-5 py-3.5 text-xs">
                   <span className="text-[var(--text-secondary)]">
-                    Compartir métricas de reproducción anónimas
+                    No se recopilan ni envían métricas de reproducción en esta versión.
                   </span>
-                  <ToggleSwitch
-                    checked={privacy.dataAnalyticsEnabled}
-                    onChange={() =>
-                      onUpdatePrivacy({
-                        ...privacy,
-                        dataAnalyticsEnabled: !privacy.dataAnalyticsEnabled,
-                      })
-                    }
-                    label="Métricas anónimas"
-                  />
+                  <span className="shrink-0 rounded-full border border-[var(--border-subtle)] px-3 py-1 font-semibold text-[var(--text-secondary)]">
+                    Desactivado
+                  </span>
                 </div>
               )}
             </div>
