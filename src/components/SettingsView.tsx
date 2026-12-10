@@ -39,6 +39,7 @@ import {
   updatePasswordSupabase,
   setParentalPinSupabase,
   setParentalLockEnabledSupabase,
+  supabase,
 } from '../lib/supabase';
 import {
   AccountState,
@@ -54,6 +55,7 @@ import {
 } from '../types/tv';
 import { SettingsExtendedViews } from './SettingsExtendedViews';
 import { SettingsUpdatesView } from './SettingsUpdatesView';
+import { MfaSettingsPanel } from './MfaSettingsPanel';
 
 interface SettingsViewProps {
   subView: SettingsSubView;
@@ -158,6 +160,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [authUsername, setAuthUsername] = useState('');
   const [authMessage, setAuthMessage] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
+  const [loginMfaChallenge, setLoginMfaChallenge] = useState<{ factorId: string; challengeId: string } | null>(null);
+  const [loginMfaCode, setLoginMfaCode] = useState('');
+  const [loginMfaLoading, setLoginMfaLoading] = useState(false);
 
   // Privacidad interactive states
   const [activePrivacyPanel, setActivePrivacyPanel] = useState<
@@ -226,9 +231,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         setAuthMessage(res.error);
         return;
       }
+      if (supabase) {
+        const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (assuranceError) {
+          setAuthMessage('No se pudo comprobar el nivel de seguridad de la sesión.');
+          return;
+        }
+        if (assurance.currentLevel === 'aal1' && assurance.nextLevel === 'aal2') {
+          const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
+          const verifiedFactor = (factors?.totp || []).find((factor) => factor.status === 'verified');
+          if (factorsError || !verifiedFactor) {
+            setAuthMessage('La cuenta requiere MFA, pero no se pudo localizar un factor autenticador verificado.');
+            return;
+          }
+          const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: verifiedFactor.id });
+          if (challengeError) {
+            setAuthMessage(challengeError.message);
+            return;
+          }
+          setLoginMfaChallenge({ factorId: verifiedFactor.id, challengeId: challenge.id });
+          setLoginMfaCode('');
+          setAuthMessage('La cuenta tiene verificación en dos pasos. Ingresá el código de tu app autenticadora.');
+          return;
+        }
+      }
       setAuthMessage('Sesión iniciada y sincronizada con Supabase.');
       setShowAuthForm(false);
       setAuthPassword('');
+      setLoginMfaChallenge(null);
       onAuthSessionChanged();
     } else {
       const res = await signUpWithSupabase(
@@ -250,6 +280,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       }
       setAuthPassword('');
     }
+  };
+
+  const handleVerifyLoginMfa = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!supabase || !loginMfaChallenge || !/^\\d{6}$/.test(loginMfaCode)) {
+      setAuthMessage('Ingresá el código de seis dígitos de tu app autenticadora.');
+      return;
+    }
+    setLoginMfaLoading(true);
+    setAuthMessage(null);
+    const { error } = await supabase.auth.mfa.verify({
+      factorId: loginMfaChallenge.factorId,
+      challengeId: loginMfaChallenge.challengeId,
+      code: loginMfaCode,
+    });
+    setLoginMfaLoading(false);
+    if (error) {
+      setAuthMessage(error.message);
+      return;
+    }
+    const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (assuranceError || assurance.currentLevel !== 'aal2') {
+      setAuthMessage('El código fue aceptado, pero la sesión no alcanzó AAL2. Volvé a iniciar sesión.');
+      return;
+    }
+    setLoginMfaChallenge(null);
+    setLoginMfaCode('');
+    setAuthMessage('Verificación MFA correcta. Sesión protegida con AAL2.');
+    setShowAuthForm(false);
+    setAuthPassword('');
+    onAuthSessionChanged();
   };
 
   const handleAddProfile = (e: React.FormEvent) => {
@@ -668,6 +729,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
                 </form>
               )}
+              {loginMfaChallenge && (
+                <form onSubmit={handleVerifyLoginMfa} className="border-t border-[var(--border-subtle)] px-5 py-4 space-y-3">
+                  <div className="text-sm font-semibold text-[var(--text-primary)]">Verificación de inicio de sesión</div>
+                  <p className="text-xs text-[var(--text-secondary)]">Ingresá el código temporal generado por tu aplicación autenticadora para completar el acceso.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={loginMfaCode} onChange={(event) => setLoginMfaCode(event.target.value.replace(/\\D/g, '').slice(0, 6))} placeholder="000000" className="w-40 rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-center font-mono text-lg tracking-[0.3em] text-white" />
+                    <button type="submit" disabled={loginMfaLoading || loginMfaCode.length !== 6} className="rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{loginMfaLoading ? 'Verificando…' : 'Confirmar código'}</button>
+                  </div>
+                </form>
+              )}
             </div>
 
             {/* Cambiar contraseña */}
@@ -846,23 +917,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           />
 
           <div className="space-y-3">
-            {/* Estado de MFA real: no marcar como activo hasta implementar enrollment y challenge */}
-            <div className="miltv-panel flex items-center justify-between gap-4 rounded-2xl px-5 py-4">
-              <div className="flex items-center gap-3.5">
-                <ShieldCheck className="h-6 w-6 text-[var(--accent-cyan)]" />
-                <div>
-                  <div className="text-sm font-bold text-[var(--text-primary)]">
-                    Verificación en dos pasos
-                  </div>
-                  <div className="text-xs text-[var(--text-secondary)]">
-                    La autenticación MFA real todavía no está implementada; no se muestra como activa.
-                  </div>
-                </div>
-              </div>
-              <span className="shrink-0 rounded-full border border-[var(--border-subtle)] px-3 py-1 text-[10px] font-semibold text-[var(--text-secondary)]">
-                Pendiente
-              </span>
-            </div>
+            <MfaSettingsPanel isSignedIn={account.signedIn} />
 
             {/* Privacidad de datos */}
             <div className="miltv-card rounded-2xl">
