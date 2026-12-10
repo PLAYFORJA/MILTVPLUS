@@ -5,6 +5,7 @@ on:
     branches:
       - fix/secure-parental-pin
       - feat/windows-desktop-installer-updates
+      - 'feat/**'
     tags:
       - 'v*'
   pull_request:
