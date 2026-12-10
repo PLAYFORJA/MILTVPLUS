@@ -70,14 +70,6 @@ const DEVICE_ICON = {
   unknown: MonitorSmartphone,
 } as const;
 
-const DEVICE_LABEL = {
-  desktop: 'Computadora',
-  mobile: 'Móvil',
-  tablet: 'Tablet',
-  tv: 'Smart TV / TV Box',
-  unknown: 'Dispositivo',
-} as const;
-
 export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
   view,
   isSignedIn,
