@@ -70,7 +70,7 @@ jobs:
       - name: Verify installer files and smoke-test packaged local API
         shell: pwsh
         run: |
-          $installer = Get-ChildItem -Path "desktop/release" -Filter "MILTVPLUS-Setup-*.exe" -File | Where-Object { $_.Name -notmatch '\.__uninstaller\.exe } | Select-Object -First 1
+          $installer = Get-ChildItem -Path "desktop/release" -Filter "MILTVPLUS-Setup-*.exe" -File | Where-Object { $_.Name -notmatch '\.__uninstaller\.exe$' } | Select-Object -First 1
           $appExe = "desktop/release/win-unpacked/MILTVPLUS.exe"
           $resources = (Resolve-Path "desktop/release/win-unpacked/resources").Path
           $serverBundle = Join-Path $resources "server.mjs"
@@ -215,7 +215,7 @@ jobs:
       - name: Verify release package and update metadata
         shell: pwsh
         run: |
-          $installer = Get-ChildItem -Path "desktop/release" -Filter "MILTVPLUS-Setup-*.exe" -File | Where-Object { $_.Name -notmatch '\.__uninstaller\.exe } | Select-Object -First 1
+          $installer = Get-ChildItem -Path "desktop/release" -Filter "MILTVPLUS-Setup-*.exe" -File | Where-Object { $_.Name -notmatch '\.__uninstaller\.exe$' } | Select-Object -First 1
           $application = "desktop/release/win-unpacked/MILTVPLUS.exe"
           $manifest = "desktop/release/latest.yml"
           $updateConfig = "desktop/release/win-unpacked/resources/app-update.yml"
