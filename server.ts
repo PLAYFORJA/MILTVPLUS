@@ -18,13 +18,6 @@ const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
 const TMDB_POSTER_BASE = 'https://image.tmdb.org/t/p/w500';
 const TMDB_BACKDROP_BASE = 'https://image.tmdb.org/t/p/w1280';
 
-const HLS_DEMO_STREAMS = [
-  'https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8',
-  'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
-  'https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8',
-  'https://test-streams.mux.dev/pts_shift/master.m3u8',
-];
-
 const GENRE_NAME_MAP: Record<number, string> = {
   28: 'Acción',
   12: 'Aventura',
@@ -115,9 +108,6 @@ function mapTmdbItem(row: TmdbRawResult, index: number, forcedKind?: 'Película'
     .slice(0, 2);
 
   const vote = typeof row.vote_average === 'number' ? row.vote_average : 7.5;
-  const isHighRes = vote >= 7.0;
-  const streamUrl = HLS_DEMO_STREAMS[row.id % HLS_DEMO_STREAMS.length] || HLS_DEMO_STREAMS[0];
-  const trailerUrl = HLS_DEMO_STREAMS[(row.id + 2) % HLS_DEMO_STREAMS.length] || HLS_DEMO_STREAMS[2];
 
   const categories = ['Todo', ...genreNames];
   if (isSeries) categories.push('Series');
@@ -132,10 +122,10 @@ function mapTmdbItem(row: TmdbRawResult, index: number, forcedKind?: 'Película'
     year,
     genre: genreNames.length > 0 ? genreNames.join(' / ') : isSeries ? 'Serie' : 'Cine',
     categories: Array.from(new Set(categories)),
-    duration: isSeries ? 'Serie HD' : '2h 05 min',
-    ageRating: row.adult ? '+18' : vote >= 7.5 ? '+13' : 'ATP',
-    qualityBadge: isHighRes ? '4K' : 'HD',
-    techTags: isHighRes ? ['4K ULTRA HD', 'HDR', '5.1'] : ['1080p HD', '5.1', 'ES'],
+    duration: isSeries ? 'Serie' : 'Duración no disponible',
+    ageRating: row.adult ? '+18' : 'Sin clasificación',
+    qualityBadge: 'TMDB',
+    techTags: [],
     rating: Number(vote.toFixed(1)),
     cast: ['Cargando reparto...'],
     synopsis:
@@ -143,8 +133,8 @@ function mapTmdbItem(row: TmdbRawResult, index: number, forcedKind?: 'Película'
       'Título disponible en alta definición dentro del catálogo oficial de MILTVPLUS impulsado por TMDB.',
     posterUrl: row.poster_path ? `${TMDB_POSTER_BASE}${row.poster_path}` : undefined,
     backdropUrl: row.backdrop_path ? `${TMDB_BACKDROP_BASE}${row.backdrop_path}` : undefined,
-    streamUrl,
-    trailerUrl,
+    streamUrl: '',
+    trailerUrl: '',
     gradient: 'linear-gradient(155deg, #071a42 0%, #0b132b 60%, #040b1a 100%)',
     artTheme: isSeries ? 'cyber' : index % 2 === 0 ? 'future' : 'action',
     isFeatured: index < 5,
