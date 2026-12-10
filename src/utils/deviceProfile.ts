@@ -22,11 +22,14 @@ export function detectDeviceProfile(): DeviceProfile {
   const memoryGb = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? null;
   const touch = navigator.maxTouchPoints > 0 || (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches);
   const isAndroid = /android/i.test(ua);
-  const isTv = /android tv|google.?tv|googletv|aft[mb]|bravia|smart[- ]?tv|tizen|web0s|webos|hbbtv|appletv/i.test(ua);
+  const isFireTv = /fire ?tv|aft[a-z0-9]+/i.test(ua);
+  const isTv = /android tv|google.?tv|googletv|bravia|smart[- ]?tv|tizen|web0s|webos|hbbtv|appletv/i.test(ua);
   const isTablet = /ipad|tablet|playbook|silk/i.test(ua) || (isAndroid && !/mobile/i.test(ua) && touch);
   const isMobile = !isTablet && (/mobile|iphone|ipod|windows phone/i.test(ua) || (isAndroid && /mobile/i.test(ua)));
-  const kind: DeviceKind = isTv
-    ? 'smart-tv'
+  const kind: DeviceKind = isFireTv
+    ? 'android-tv-box'
+    : isTv
+      ? 'smart-tv'
     : isAndroid && !isMobile && !isTablet
       ? 'android-tv-box'
       : isTablet
