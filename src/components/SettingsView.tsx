@@ -7,7 +7,6 @@ import {
   Ban,
   Check,
   ChevronRight,
-  Cookie,
   Database,
   Eye,
   Globe,
