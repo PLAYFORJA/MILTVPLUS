@@ -54,6 +54,10 @@ const fixture = [
   '#EXTINF:-1 group-title="Noticias",Requiere cabeceras',
   '#EXTVLCOPT:http-user-agent=ExternalPlayer',
   'https://example.com/headers/index.m3u8',
+  '#EXTINF:-1 group-title="Noticias",Página Twitch no reproducible',
+  'https://www.twitch.tv/abcnewsal',
+  '#EXTINF:-1 group-title="Noticias",MPEG DASH no soportado',
+  'https://example.com/live/manifest.mpd',
 ].join('\n');
 
 const parsed = parseM3uPlaylist(fixture);
