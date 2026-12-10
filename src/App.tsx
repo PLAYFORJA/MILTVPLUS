@@ -9,7 +9,7 @@ import { LiveTvView } from './components/LiveTvView';
 import { PinGateModal } from './components/PinGateModal';
 import { SettingsView } from './components/SettingsView';
 import { ZonaPrivadaView } from './components/ZonaPrivadaView';
-import { CINE_CATALOG, FREE_TEST_CHANNELS } from './data/playlists';
+import { CINE_CATALOG, FEATURED_PUBLIC_CHANNELS } from './data/playlists';
 import {
   clearHistorySupabase,
   clearLocalAppCache,
@@ -68,7 +68,7 @@ export function App() {
   const [state, setState] = useState<PersistedAppState>(DEFAULT_PERSISTED_STATE);
   const [hydrated, setHydrated] = useState(false);
 
-  const [activeChannel, setActiveChannel] = useState<Channel | null>(FREE_TEST_CHANNELS[0]);
+  const [activeChannel, setActiveChannel] = useState<Channel | null>(FEATURED_PUBLIC_CHANNELS[0]);
   const [isAdultUnlocked, setIsAdultUnlocked] = useState(false);
   const [pendingAdultAction, setPendingAdultAction] = useState<(() => void) | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
@@ -101,7 +101,7 @@ export function App() {
         authEpochRef.current += 1;
         setIsAdultUnlocked(false);
         setPendingAdultAction(null);
-        setActiveChannel(FREE_TEST_CHANNELS[0]);
+        setActiveChannel(FEATURED_PUBLIC_CHANNELS[0]);
         setTheaterFavoriteChannel(null);
         setState(DEFAULT_PERSISTED_STATE);
         setHydrated(true);
@@ -147,7 +147,7 @@ export function App() {
   }, [state.appearance]);
 
   const allBaseChannels = useMemo(
-    () => [...state.customChannels, ...FREE_TEST_CHANNELS],
+    () => [...state.customChannels, ...FEATURED_PUBLIC_CHANNELS],
     [state.customChannels]
   );
 
@@ -206,10 +206,10 @@ export function App() {
     if (channels.length === 0) return;
     setState((prev) => {
       const existingUrls = new Set(
-        [...FREE_TEST_CHANNELS, ...prev.customChannels].map((channel) => channel.streamUrl.trim())
+        [...FEATURED_PUBLIC_CHANNELS, ...prev.customChannels].map((channel) => channel.streamUrl.trim())
       );
       const existingIds = new Set(
-        [...FREE_TEST_CHANNELS, ...prev.customChannels].map((channel) => channel.id)
+        [...FEATURED_PUBLIC_CHANNELS, ...prev.customChannels].map((channel) => channel.id)
       );
       const uniqueNew = channels.filter((channel) => {
         const streamUrl = channel.streamUrl.trim();
