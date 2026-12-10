@@ -524,6 +524,7 @@ export interface RegisteredDevice {
   platform: string;
   lastSeenAt: string;
   createdAt: string;
+  isCurrentDevice: boolean;
 }
 
 const PLAYBACK_STORAGE_KEY = 'miltvplus_playback_preferences_v1';
@@ -731,6 +732,7 @@ export async function loadAndRegisterCurrentDeviceSupabase(): Promise<Registered
     platform: String(device.platform),
     lastSeenAt: String(device.last_seen_at),
     createdAt: String(device.created_at),
+    isCurrentDevice: String(device.device_key) === identity.deviceKey,
   }));
 }
 
