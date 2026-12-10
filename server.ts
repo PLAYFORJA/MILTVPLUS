@@ -400,7 +400,7 @@ async function createApp() {
     }
   });
 
-  if (process.env.NODE_ENV !== 'production') {
+  if (process.env.NODE_ENV !== 'production' && process.env.VERCEL !== '1') {
     const { createServer } = await import('vite');
     const vite = await createServer({
       server: { middlewareMode: true, hmr: false, ws: false },
@@ -444,10 +444,17 @@ let willUnload = false;`
     });
   }
 
+  return app;
+}
+
+const app = await createApp();
+export default app;
+
+// Local development uses the same Express app. Vercel imports the default
+// export and owns the serverless request lifecycle.
+if (process.env.VERCEL !== '1') {
   const port = Number(process.env.PORT) || 3000;
   app.listen(port, '0.0.0.0', () => {
     console.log(`MILTVPLUS server listening on http://0.0.0.0:${port}`);
   });
 }
-
-void createApp();
