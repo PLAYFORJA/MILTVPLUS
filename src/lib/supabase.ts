@@ -170,7 +170,7 @@ export async function updatePasswordSupabase(
 
 export async function loadPersistedState(
   defaults: PersistedAppState,
-  options: { includeCloud?: boolean } = {}
+  options: { includeCloud?: boolean; strictCloud?: boolean } = {}
 ): Promise<PersistedAppState> {
   let merged = defaults;
 
@@ -312,6 +312,7 @@ export async function loadPersistedState(
     } catch (error) {
       hasVerifiedServerPreferences = false;
       reportSupabaseSyncError('No se pudo cargar el estado de la cuenta', error as { message?: string });
+      if (options.strictCloud) throw error;
     }
   }
 
