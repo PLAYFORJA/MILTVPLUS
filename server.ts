@@ -210,17 +210,30 @@ async function createApp() {
 
   app.get('/api/app/version', (_req: Request, res: Response) => {
     const { token, apiKey } = getTmdbAuth();
+    res.setHeader('Cache-Control', 'no-store, max-age=0');
     res.json({
-      version: '2.5.0',
+      version: '2.6.0',
       buildDate: '2026-12-10',
+      releaseType: 'Mejoras y nuevas funciones',
+      summary: 'Actualización del centro de versiones: comprobación real de archivos web, instalación PWA con consentimiento explícito y separación clara del canal Android.',
+      termsVersion: 'MILTVPLUS-UPDATE-2.6.0',
+      platforms: {
+        web: {
+          supported: true,
+          method: 'Service Worker PWA con descarga en segundo plano y activación confirmada por el usuario.',
+        },
+        android: {
+          apkAvailable: false,
+          message: 'Todavía no hay un APK de versión firmado publicado para instalación directa. El APK de depuración de CI no se distribuye como actualización.',
+        },
+      },
       tmdbConfigured: Boolean(token || apiKey),
       releaseNotes: [
-        'TV en Vivo incorpora el directorio mundial de señales públicas con filtros dinámicos por país y catálogo.',
-        'Modo Cine amplía sus estanterías con próximos lanzamientos, cartelera, títulos populares y series en emisión.',
-        'Los catálogos admiten paginación para recorrer más resultados sin limitarse a la primera página.',
-        'Acerca de MILTVPLUS incorpora información desplegable sobre funciones, privacidad, seguridad y compatibilidad.',
-        'Dispositivos y Almacenamiento añade solicitud de persistencia y controles de caché propios.',
-        'Se sustituyeron señales destacadas bloqueadas por fuentes públicas con manifiestos HLS comprobados.',
+        'Actualizaciones web/PWA ahora esperan la aceptación expresa antes de activar una nueva versión.',
+        'Ajustes muestra versión, fecha, tipo de actualización, resumen y lista de cambios publicados.',
+        'La comprobación distingue entre versión anunciada y archivos web realmente descargados por el navegador.',
+        'Se separa el canal Android: no se ofrece un APK de depuración como instalador de producción.',
+        'Se conserva el contenido y la identidad visual de MILTVPLUS mientras se reorganiza el proceso de actualización.',
       ],
     });
   });
