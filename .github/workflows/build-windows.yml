@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/secure-parental-pin
+      - feat/windows-desktop-installer-updates
     tags:
       - 'v*'
   pull_request:
