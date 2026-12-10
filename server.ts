@@ -315,7 +315,8 @@ async function createApp() {
       return;
     }
 
-    const { mediaType, id } = req.params;
+    const mediaType = typeof req.params.mediaType === 'string' ? req.params.mediaType : '';
+    const id = typeof req.params.id === 'string' ? req.params.id : '';
     if ((mediaType !== 'movie' && mediaType !== 'tv') || !/^\d{1,12}$/.test(id)) {
       res.status(400).json({ error: 'Parámetros de TMDB inválidos.' });
       return;
