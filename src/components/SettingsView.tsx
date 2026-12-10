@@ -32,6 +32,7 @@ import {
   signUpWithSupabase,
   updatePasswordSupabase,
   setParentalPinSupabase,
+  setParentalLockEnabledSupabase,
 } from '../lib/supabase';
 import { fetchTmdbCatalog } from '../services/tmdbService';
 import {
@@ -67,7 +68,6 @@ interface SettingsViewProps {
   onSyncChannels: (channels: Channel[]) => void;
   isAdultUnlocked: boolean;
   onToggleAdultLockSession: () => void;
-  onVerifyParentalPin: (pin: string) => Promise<{ valid: boolean; error?: string }>;
 }
 
 const ToggleSwitch: React.FC<{
@@ -113,7 +113,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onSyncChannels,
   isAdultUnlocked,
   onToggleAdultLockSession,
-  onVerifyParentalPin,
 }) => {
   // Cuentas interactive states
   const [editingProfile, setEditingProfile] = useState(false);
@@ -145,6 +144,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [showDisablePinForm, setShowDisablePinForm] = useState(false);
   const [disablePinDraft, setDisablePinDraft] = useState('');
   const [disablePinError, setDisablePinError] = useState<string | null>(null);
+  const [parentalLockError, setParentalLockError] = useState<string | null>(null);
   const [isCheckingDisablePin, setIsCheckingDisablePin] = useState(false);
 
   // Real Actualizaciones & Catalog Sync state
@@ -263,21 +263,43 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     window.setTimeout(() => setPinUpdated(false), 2500);
   };
 
+  const handleEnableParentalLock = async () => {
+    setParentalLockError(null);
+    const result = await setParentalLockEnabledSupabase(true);
+    if (result.error) {
+      setParentalLockError(result.error);
+      return;
+    }
+    onUpdatePrivacy({ ...privacy, parentalLockEnabled: true });
+  };
+
+  const handleRequestParentalLockToggle = () => {
+    if (privacy.parentalLockEnabled) {
+      setShowDisablePinForm(true);
+      setDisablePinError(null);
+      setDisablePinDraft('');
+      setParentalLockError(null);
+      return;
+    }
+    void handleEnableParentalLock();
+  };
+
   const handleConfirmDisableParentalLock = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!/^\d{4}$/.test(disablePinDraft) || isCheckingDisablePin) return;
     setIsCheckingDisablePin(true);
     setDisablePinError(null);
     try {
-      const result = await onVerifyParentalPin(disablePinDraft);
-      if (!result.valid) {
-        setDisablePinError(result.error || 'PIN incorrecto.');
+      const result = await setParentalLockEnabledSupabase(false, disablePinDraft);
+      if (result.error) {
+        setDisablePinError(result.error);
         setDisablePinDraft('');
         return;
       }
       onUpdatePrivacy({ ...privacy, parentalLockEnabled: false });
       setShowDisablePinForm(false);
       setDisablePinDraft('');
+      setParentalLockError(null);
     } catch {
       setDisablePinError('No se pudo verificar el PIN. Intentá nuevamente.');
     } finally {
@@ -1012,15 +1034,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </span>
                     <ToggleSwitch
                       checked={privacy.parentalLockEnabled}
-                      onChange={() => {
-                        if (privacy.parentalLockEnabled) {
-                          setShowDisablePinForm(true);
-                          setDisablePinError(null);
-                          setDisablePinDraft('');
-                        } else {
-                          onUpdatePrivacy({ ...privacy, parentalLockEnabled: true });
-                        }
-                      }}
+                      onChange={handleRequestParentalLockToggle}
                       label="Bloqueo de contenido +18"
                     />
                   </div>
@@ -1035,6 +1049,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       {disablePinError && <p className="text-xs font-medium text-rose-400">{disablePinError}</p>}
                     </form>
                   )}
+                  {parentalLockError && <p className="text-xs font-medium text-rose-400">{parentalLockError}</p>}
                   <form onSubmit={handleSavePin} className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <input
@@ -1329,7 +1344,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             subtitle="Preferencias de mando a distancia y control parental"
           />
 
-          <div className="miltv-card flex items-center justify-between rounded-2xl px-5 py-4">
+                            {showDisablePinForm && privacy.parentalLockEnabled && (
+                    <form onSubmit={handleConfirmDisableParentalLock} className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-2">
+                      <p className="text-xs text-amber-200">Confirmá tu PIN actual para desactivar la protección +18.</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input type="password" inputMode="numeric" maxLength={4} value={disablePinDraft} onChange={(e) => { setDisablePinDraft(e.target.value.replace(/\D/g, '').slice(0, 4)); setDisablePinError(null); }} placeholder="PIN actual" className="w-36 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]" />
+                        <button type="submit" disabled={!account.signedIn || disablePinDraft.length !== 4 || isCheckingDisablePin} className="rounded-xl miltv-active-btn px-3.5 py-1.5 text-xs font-semibold text-white">{isCheckingDisablePin ? 'Verificando…' : 'Confirmar y desactivar'}</button>
+                        <button type="button" onClick={() => { setShowDisablePinForm(false); setDisablePinDraft(''); setDisablePinError(null); }} className="rounded-xl border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">Cancelar</button>
+                      </div>
+                      {disablePinError && <p className="text-xs font-medium text-rose-400">{disablePinError}</p>}
+                    </form>
+                  )}
+                  {parentalLockError && <p className="text-xs font-medium text-rose-400">{parentalLockError}</p>}
+<div className="miltv-card flex items-center justify-between rounded-2xl px-5 py-4">
             <div>
               <div className="text-sm font-bold text-[var(--text-primary)]">
                 Control parental (+18) con PIN
@@ -1340,12 +1367,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
             <ToggleSwitch
               checked={privacy.parentalLockEnabled}
-              onChange={() =>
-                onUpdatePrivacy({
-                  ...privacy,
-                  parentalLockEnabled: !privacy.parentalLockEnabled,
-                })
-              }
+              onChange={handleRequestParentalLockToggle}
               label="Control parental"
             />
           </div>
