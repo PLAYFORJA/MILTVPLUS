@@ -29,9 +29,9 @@ import { Channel, NavTab, SettingsSubView } from './types/tv';
 const DEFAULT_PERSISTED_STATE: PersistedAppState = {
   account: {
     authUserId: null,
-    username: 'MILTVPLUS',
-    email: 'miltvplus@usuario.com',
-    profiles: [{ id: 'main', name: 'MILTVPLUS', email: 'miltvplus@usuario.com' }],
+    username: 'Invitado',
+    email: '',
+    profiles: [{ id: 'main', name: 'Invitado', email: '' }],
     activeProfileId: 'main',
     signedIn: false,
   },
@@ -39,7 +39,7 @@ const DEFAULT_PERSISTED_STATE: PersistedAppState = {
     twoFactorEnabled: false,
     dataAnalyticsEnabled: false,
     parentalLockEnabled: true,
-    cookiesAccepted: true,
+    cookiesAccepted: false,
   },
   appearance: {
     theme: 'azul-neon',
