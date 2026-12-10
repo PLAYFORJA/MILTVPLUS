@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ArrowLeft,
   Bell,
@@ -38,7 +38,6 @@ import {
   setParentalPinSupabase,
   setParentalLockEnabledSupabase,
 } from '../lib/supabase';
-import { fetchTmdbCatalog } from '../services/tmdbService';
 import {
   AccountState,
   AppearanceState,
@@ -51,9 +50,8 @@ import {
   SettingsSubView,
   WatchHistoryEntry,
 } from '../types/tv';
-import { parseM3uPlaylist } from '../utils/m3uParser';
-import { PWAInstallButton } from './PWAInstallButton';
 import { SettingsExtendedViews } from './SettingsExtendedViews';
+import { SettingsUpdatesView } from './SettingsUpdatesView';
 
 interface SettingsViewProps {
   subView: SettingsSubView;
@@ -151,33 +149,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [disablePinError, setDisablePinError] = useState<string | null>(null);
   const [parentalLockError, setParentalLockError] = useState<string | null>(null);
   const [isCheckingDisablePin, setIsCheckingDisablePin] = useState(false);
-
-  // Real Actualizaciones & Catalog Sync state
-  const [isUpdatingApp, setIsUpdatingApp] = useState(false);
-  const [updateProgress, setUpdateProgress] = useState(0);
-  const [updateStepLabel, setUpdateStepLabel] = useState<string | null>(null);
-  const [updateCheckedMsg, setUpdateCheckedMsg] = useState<string | null>(null);
-  const [appVersionInfo, setAppVersionInfo] = useState<{
-    version: string;
-    buildDate: string;
-    releaseNotes: string[];
-  } | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    void fetch('/api/app/version')
-      .then(async (response) => {
-        if (!response.ok) throw new Error('No se pudo consultar la versión.');
-        return response.json() as Promise<{ version: string; buildDate: string; releaseNotes: string[] }>;
-      })
-      .then((info) => {
-        if (!cancelled) setAppVersionInfo(info);
-      })
-      .catch(() => {
-        if (!cancelled) setAppVersionInfo(null);
-      });
-    return () => { cancelled = true; };
-  }, []);
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
@@ -328,121 +299,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setDisablePinError('No se pudo verificar el PIN. Intentá nuevamente.');
     } finally {
       setIsCheckingDisablePin(false);
-    }
-  };
-
-  const handleRunRealUpdateSync = async () => {
-    if (isUpdatingApp) return;
-    setIsUpdatingApp(true);
-    setUpdateProgress(12);
-    setUpdateCheckedMsg(null);
-    setUpdateStepLabel('Consultando versión del servidor (/api/app/version)...');
-
-    let versionLabel = appVersionInfo?.version || '2.5.0';
-    let versionStatus: 'ok' | 'error' = 'error';
-    let m3uStatus: 'ok' | 'empty' | 'error' = 'error';
-    let tmdbStatus: 'ok' | 'not_configured' | 'error' = 'error';
-    let serviceWorkerStatus: 'updated' | 'not_available' | 'error' = 'not_available';
-    let detectedChannelsCount = 0;
-    let consultedTitlesCount = 0;
-
-    try {
-      const verRes = await fetch('/api/app/version');
-      if (verRes.ok) {
-        const verData = (await verRes.json()) as {
-          version: string;
-          buildDate: string;
-          releaseNotes: string[];
-        };
-        versionLabel = verData.version;
-        versionStatus = 'ok';
-        setAppVersionInfo(verData);
-      }
-
-      setUpdateProgress(42);
-      setUpdateStepLabel('Consultando señales IPTV en español (.m3u)...');
-      try {
-        const m3uRes = await fetch(
-          `/api/iptv/playlist?url=${encodeURIComponent('https://iptv-org.github.io/iptv/languages/spa.m3u')}`
-        );
-        if (!m3uRes.ok) throw new Error(`HTTP ${m3uRes.status}`);
-        const m3uText = await m3uRes.text();
-        const parsed = parseM3uPlaylist(m3uText, 'Entretenimiento', 'Global').slice(0, 25);
-        if (parsed.length === 0) {
-          m3uStatus = 'empty';
-        } else {
-          onSyncChannels(parsed);
-          detectedChannelsCount = parsed.length;
-          m3uStatus = 'ok';
-        }
-      } catch {
-        m3uStatus = 'error';
-      }
-
-      setUpdateProgress(75);
-      setUpdateStepLabel('Consultando catálogo de películas y series con TMDB API...');
-      try {
-        const tmdbRes = await fetchTmdbCatalog('Todo');
-        if (!tmdbRes.configured) {
-          tmdbStatus = 'not_configured';
-        } else {
-          consultedTitlesCount = tmdbRes.items.length;
-          tmdbStatus = 'ok';
-        }
-      } catch {
-        tmdbStatus = 'error';
-      }
-
-      setUpdateProgress(92);
-      setUpdateStepLabel('Verificando Service Worker PWA...');
-      try {
-        if ('serviceWorker' in navigator) {
-          const reg = await navigator.serviceWorker.getRegistration();
-          if (reg) {
-            await reg.update();
-            serviceWorkerStatus = 'updated';
-          }
-        }
-      } catch {
-        serviceWorkerStatus = 'error';
-      }
-
-      const nowTime = new Date().toLocaleTimeString('es-ES', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-      const details = [
-        versionStatus === 'ok' ? 'versión del servidor verificada' : 'versión del servidor no verificada',
-        m3uStatus === 'ok'
-          ? `${detectedChannelsCount} canales IPTV válidos encontrados`
-          : m3uStatus === 'empty'
-            ? 'la lista IPTV no devolvió canales válidos'
-            : 'la lista IPTV no se pudo consultar',
-        tmdbStatus === 'ok'
-          ? `${consultedTitlesCount} títulos TMDB consultados`
-          : tmdbStatus === 'not_configured'
-            ? 'TMDB requiere el token privado del servidor'
-            : 'TMDB no está disponible',
-        serviceWorkerStatus === 'updated'
-          ? 'PWA verificada'
-          : serviceWorkerStatus === 'error'
-            ? 'no se pudo verificar la PWA'
-            : 'PWA no disponible en este entorno',
-      ];
-      const hasWarnings =
-        versionStatus !== 'ok' || m3uStatus !== 'ok' || tmdbStatus !== 'ok' || serviceWorkerStatus !== 'updated';
-      setUpdateProgress(100);
-      setUpdateStepLabel(hasWarnings ? 'Verificación finalizada con avisos' : 'Verificación completada');
-      setUpdateCheckedMsg(
-        `v${versionLabel} · ${hasWarnings ? 'Resultado parcial' : 'Todo correcto'} (${nowTime}) · ${details.join(' · ')}.`
-      );
-    } catch {
-      setUpdateStepLabel('No se pudo completar la verificación');
-      setUpdateCheckedMsg(
-        'No se pudo consultar la versión del servidor. Revisá la conexión y volvé a intentar.'
-      );
-    } finally {
-      setIsUpdatingApp(false);
     }
   };
 
@@ -1666,73 +1522,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     );
   }
 
-  // 8. SUBSCREEN: ACTUALIZACIONES (Versión real + Sincronización M3U/TMDB + Barra de progreso)
+  // SUBSCREEN: ACTUALIZACIONES
   return (
     <div className="pb-20 md:pb-6">
       <div className="miltv-panel rounded-3xl p-6 sm:p-8 space-y-5">
         <BackHeader
-          icon={<RefreshCw className={`h-6 w-6 ${isUpdatingApp ? 'animate-spin' : ''}`} />}
+          icon={<RefreshCw className="h-6 w-6" />}
           title="Actualizaciones"
-          subtitle="Sincroniza listas de canales, catálogo TMDB y Service Worker PWA"
+          subtitle="Versiones verificadas, cambios y consentimiento de instalación"
         />
-
-        <div className="miltv-card rounded-2xl p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <div className="text-sm font-bold text-[var(--text-primary)]">
-                MILTVPLUS {appVersionInfo ? `v${appVersionInfo.version}` : 'v2.4.0'} · Sincronización en vivo
-              </div>
-              <div className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                {updateCheckedMsg ||
-                  updateStepLabel ||
-                  'Verificá la versión del servidor y actualizá canales IPTV y estrenos TMDB.'}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <PWAInstallButton />
-              <button
-                type="button"
-                disabled={isUpdatingApp}
-                onClick={handleRunRealUpdateSync}
-                className="tv-focus inline-flex items-center gap-2 rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${isUpdatingApp ? 'animate-spin' : ''}`} />
-                <span>{isUpdatingApp ? 'Sincronizando...' : 'Buscar y sincronizar'}</span>
-              </button>
-            </div>
-          </div>
-
-          {(isUpdatingApp || updateProgress > 0) && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] font-medium text-[var(--text-secondary)]">
-                <span>{updateStepLabel}</span>
-                <span className="font-mono font-bold text-[var(--accent-cyan)]">
-                  {updateProgress}%
-                </span>
-              </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
-                <div
-                  style={{ width: `${updateProgress}%` }}
-                  className="h-full rounded-full bg-gradient-to-r from-[var(--accent)] to-[var(--accent-cyan)] shadow-[var(--glow-active)] transition-all duration-300"
-                />
-              </div>
-            </div>
-          )}
-
-          {appVersionInfo?.releaseNotes && appVersionInfo.releaseNotes.length > 0 && (
-            <div className="border-t border-[var(--border-subtle)] pt-3">
-              <div className="text-xs font-bold text-[var(--text-primary)]">
-                Novedades de la versión {appVersionInfo.version} ({appVersionInfo.buildDate}):
-              </div>
-              <ul className="mt-1.5 space-y-1 text-xs text-[var(--text-secondary)]">
-                {appVersionInfo.releaseNotes.map((note) => (
-                  <li key={note}>• {note}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
+        <SettingsUpdatesView />
       </div>
     </div>
   );
