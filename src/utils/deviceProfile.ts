@@ -30,15 +30,15 @@ export function detectDeviceProfile(): DeviceProfile {
     ? 'android-tv-box'
     : isTv
       ? 'smart-tv'
-    : isAndroid && !isMobile && !isTablet
-      ? 'android-tv-box'
-      : isTablet
-        ? 'tablet'
-        : isMobile
-          ? 'mobile'
-          : ua
-            ? 'desktop'
-            : 'unknown';
+      : isAndroid && !isMobile && !isTablet
+        ? 'android-tv-box'
+        : isTablet
+          ? 'tablet'
+          : isMobile
+            ? 'mobile'
+            : ua
+              ? 'desktop'
+              : 'unknown';
 
   let storageAvailable = false;
   try {
