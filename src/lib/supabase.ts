@@ -181,11 +181,14 @@ export async function loadPersistedState(
     // Fallback cleanly to defaults
   }
 
+  let hasAuthenticatedSession = false;
+
   if (supabase) {
     try {
       const { data: sessionData } = await supabase.auth.getSession();
       const user = sessionData.session?.user;
       if (user) {
+        hasAuthenticatedSession = true;
         const [profileRes, prefsRes, favRes, histRes, customRes] = await Promise.all([
           supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
           supabase.from('app_settings').select('user_id,theme,screen_mode,font_size,visual_effects,two_factor_enabled,data_analytics_enabled,parental_lock_enabled,cookies_accepted,remote_navigation_hints,auto_play_on_select,language,country,timezone,updated_at').eq('user_id', user.id).maybeSingle(),
@@ -224,7 +227,7 @@ export async function loadPersistedState(
                 parentalLockEnabled: Boolean(prefs.parental_lock_enabled),
                 cookiesAccepted: Boolean(prefs.cookies_accepted),
               }
-            : merged.privacy,
+            : { ...merged.privacy, parentalLockEnabled: true },
           appearance: prefs
             ? {
                 theme: (prefs.theme as AppTheme) || 'azul-neon',
@@ -279,6 +282,16 @@ export async function loadPersistedState(
     } catch {
       // Keep local cache if Supabase tables aren't created yet
     }
+  }
+
+  // Never trust a cached "parental lock disabled" value without an active
+  // authenticated session and a server-owned preference row.
+  if (!hasAuthenticatedSession) {
+    merged = {
+      ...merged,
+      account: { ...defaults.account, signedIn: false },
+      privacy: { ...merged.privacy, parentalLockEnabled: true },
+    };
   }
 
   return merged;
