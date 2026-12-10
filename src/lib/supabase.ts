@@ -196,6 +196,15 @@ export async function loadPersistedState(
       const user = sessionData.session?.user;
       if (user) {
         hasAuthenticatedSession = true;
+        merged = {
+          ...merged,
+          account: {
+            ...merged.account,
+            authUserId: user.id,
+            email: user.email || merged.account.email,
+            signedIn: true,
+          },
+        };
         const [profileRes, prefsRes, favRes, histRes, customRes] = await Promise.all([
           supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
           supabase.from('app_settings').select('user_id,theme,screen_mode,font_size,visual_effects,two_factor_enabled,data_analytics_enabled,parental_lock_enabled,cookies_accepted,remote_navigation_hints,auto_play_on_select,language,country,timezone,updated_at').eq('user_id', user.id).maybeSingle(),
