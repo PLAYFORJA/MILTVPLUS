@@ -54,6 +54,19 @@ jobs:
           VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
         run: npm run build:vercel
 
+      - name: Package and validate Samsung Tizen and LG webOS staging bundles
+        run: |
+          npm run package:smart-tv
+          npm run validate:smart-tv
+
+      - name: Upload Smart TV staging bundles
+        uses: actions/upload-artifact@v4
+        with:
+          name: MILTVPLUS-SmartTV-staging
+          path: tv/build/*.zip
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Verify PWA and Vercel output
         run: |
           test -s dist/index.html
