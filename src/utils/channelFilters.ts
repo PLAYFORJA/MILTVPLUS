@@ -119,6 +119,24 @@ export function filterChannelsStrictlyByCountry(
   );
 }
 
+/**
+ * Applies the app-wide country scope to a channel collection.
+ * ALL means every channel with a verifiable country, never untagged signals.
+ */
+export function filterChannelsForCountryScope(
+  channels: Channel[],
+  countryCode: string,
+  countryName?: string
+): Channel[] {
+  if (countryCode.toUpperCase() !== 'ALL') {
+    return filterChannelsStrictlyByCountry(channels, countryCode, countryName);
+  }
+
+  return dedupeChannelsByStreamUrl(
+    channels.filter((channel) => !channel.isAdult && Boolean(getCanonicalChannelCountryCode(channel)))
+  );
+}
+
 export function dedupeChannelsByStreamUrl(channels: Channel[]): Channel[] {
   const seen = new Set<string>();
   return channels.filter((channel) => {
