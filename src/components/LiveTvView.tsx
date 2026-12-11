@@ -510,7 +510,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   void handleLoadPlaylist(country);
                 }}
                 className={`tv-focus flex min-w-0 items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition ${
-                  selectedCountry === country.id
+                  selectedCountryCode === country.id.toUpperCase()
                     ? 'miltv-active-btn border-[var(--accent-cyan)] text-white'
                     : 'border-[var(--border-subtle)] bg-[#040B1A]/75 text-slate-200 hover:border-[var(--accent-cyan)]'
                 }`}
