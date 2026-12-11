@@ -31,6 +31,27 @@ function loadUserEnvFile() {
   }
 }
 
+function readPersistedBackendPort() {
+  const portFile = path.join(app.getPath('userData'), 'local-server-port.json');
+  if (!fs.existsSync(portFile)) return null;
+
+  const saved = JSON.parse(fs.readFileSync(portFile, 'utf8'));
+  const port = Number(saved?.port);
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+    throw new Error('El puerto local guardado está dañado. Se detuvo el inicio para no cambiar el origen y ocultar los datos locales.');
+  }
+  return port;
+}
+
+function persistBackendPort(port) {
+  const userDataPath = app.getPath('userData');
+  const portFile = path.join(userDataPath, 'local-server-port.json');
+  const temporaryFile = `${portFile}.tmp`;
+  fs.mkdirSync(userDataPath, { recursive: true });
+  fs.writeFileSync(temporaryFile, JSON.stringify({ port }), { encoding: 'utf8', mode: 0o600 });
+  fs.renameSync(temporaryFile, portFile);
+}
+
 async function startLocalBackend() {
   loadUserEnvFile();
   process.env.NODE_ENV = 'production';
@@ -41,8 +62,11 @@ async function startLocalBackend() {
 
   const serverModule = path.join(process.resourcesPath, 'server.mjs');
   const { default: apiApp } = await import(pathToFileURL(serverModule).href);
+  const persistedPort = readPersistedBackendPort();
 
-  backendServer = apiApp.listen(0, '127.0.0.1');
+  // localStorage and Supabase Auth are origin-scoped. Reuse the same loopback
+  // port across launches and app upgrades so the browser storage remains visible.
+  backendServer = apiApp.listen(persistedPort ?? 0, '127.0.0.1');
   backendServer.on('error', (error) => writeRuntimeLog('Servidor local', error));
   await new Promise((resolve, reject) => {
     const onError = (error) => {
@@ -61,7 +85,9 @@ async function startLocalBackend() {
   if (!address || typeof address === 'string') {
     throw new Error('El servidor local no informó un puerto válido.');
   }
+  if (persistedPort === null) persistBackendPort(address.port);
   localOrigin = `http://127.0.0.1:${address.port}`;
+  writeRuntimeLog('Origen local estable', localOrigin);
   return localOrigin;
 }
 
