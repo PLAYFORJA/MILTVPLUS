@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { CATEGORY_PLAYLISTS } from '../src/data/playlists.ts';
 import {
   CATEGORY_SECTION_CONFIGS,
+  filterChannelsForCountryScope,
   filterChannelsStrictlyByCountry,
   LIVE_TV_PILL_FILTERS,
   matchesLiveTvCategory,
@@ -87,6 +88,25 @@ test('filterChannelsStrictlyByCountry never mixes countries and returns empty fo
   const cl = filterChannelsStrictlyByCountry(pool, 'cl', 'Chile');
   assert.equal(cl.length, 0);
   assert.equal(matchesSelectedCountry(pool[0], 'es', 'España'), false);
+});
+
+test('filterChannelsForCountryScope keeps only verified countries in Todos los países', () => {
+  const pool: Channel[] = [
+    { id: 'ar-1', name: 'Canal AR', group: 'Noticias', countryCode: 'AR', country: 'Argentina', streamUrl: 'https://a.test/ar.m3u8' },
+    { id: 'es-1', name: 'Canal ES', group: 'Noticias', countryCode: 'ES', country: 'España', streamUrl: 'https://a.test/es.m3u8' },
+    { id: 'unknown', name: 'Canal sin país', group: 'General', country: 'Sin país', streamUrl: 'https://a.test/unknown.m3u8' },
+    { id: 'adult', name: 'Canal adulto', group: '+18', countryCode: 'AR', country: 'Argentina', streamUrl: 'https://a.test/adult.m3u8', isAdult: true },
+    { id: 'duplicate', name: 'Duplicado AR', group: 'Noticias', countryCode: 'AR', country: 'Argentina', streamUrl: 'https://a.test/ar.m3u8' },
+  ];
+
+  const allCountries = filterChannelsForCountryScope(pool, 'ALL', 'Todos los países');
+  assert.deepEqual(allCountries.map((channel) => channel.id), ['ar-1', 'es-1']);
+  assert.ok(allCountries.every((channel) => Boolean(channel.countryCode || channel.country)));
+  assert.ok(allCountries.every((channel) => !channel.isAdult));
+  assert.deepEqual(
+    filterChannelsForCountryScope(pool, 'AR', 'Argentina').map((channel) => channel.id),
+    ['ar-1']
+  );
 });
 
 test('matchesLiveTvCategory matches Cultura and Noticias cleanly', () => {
