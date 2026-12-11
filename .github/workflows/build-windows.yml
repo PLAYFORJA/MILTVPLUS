@@ -211,6 +211,10 @@ jobs:
           if ($legacyInstall.ExitCode -ne 0) { throw "La instalación anterior 2.5.9 terminó con código $($legacyInstall.ExitCode)." }
           $installedExe = Join-Path $installDir "MILTVPLUS.exe"
           if (-not (Test-Path $installedExe)) { throw "La versión anterior no instaló MILTVPLUS.exe." }
+          $legacyProductVersion = (Get-Item $installedExe).VersionInfo.ProductVersion
+          if ($legacyProductVersion -notlike "2.5.9*") {
+            throw "El primer instalador no dejó instalada la versión anterior 2.5.9 (detectada: $legacyProductVersion)."
+          }
           # Use one explicit Chromium profile path for both installer versions.
           # Electron maps --user-data-dir to app.getPath('userData').
           $userDataDir = Join-Path $env:RUNNER_TEMP "MILTVPLUS-UserData-Smoke"
@@ -239,6 +243,10 @@ jobs:
           $upgradeResult = Start-Process -FilePath $installer.FullName -ArgumentList @("/S", "/D=$installDir") -Wait -PassThru
           if ($upgradeResult.ExitCode -ne 0) { throw "La actualización 2.5.9 -> 2.6.0 terminó con código $($upgradeResult.ExitCode)." }
           if (-not (Test-Path $installedExe)) { throw "La actualización eliminó MILTVPLUS.exe." }
+          $currentProductVersion = (Get-Item $installedExe).VersionInfo.ProductVersion
+          if ($currentProductVersion -notlike "$expectedInstallerVersion*") {
+            throw "La actualización no instaló la versión esperada $expectedInstallerVersion (detectada: $currentProductVersion)."
+          }
           if (-not (Test-Path $markerFile) -or (Get-Content $markerFile -Raw).Trim() -ne "created-by-2.5.9") {
             throw "La actualización entre versiones no conservó los datos de usuario creados en 2.5.9."
           }
