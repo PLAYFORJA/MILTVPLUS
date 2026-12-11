@@ -14,7 +14,10 @@ const LiveTvView = lazy(() => import('./components/LiveTvView').then((module) =>
 const PinGateModal = lazy(() => import('./components/PinGateModal').then((module) => ({ default: module.PinGateModal })));
 const SettingsView = lazy(() => import('./components/SettingsView').then((module) => ({ default: module.SettingsView })));
 const ZonaPrivadaView = lazy(() => import('./components/ZonaPrivadaView').then((module) => ({ default: module.ZonaPrivadaView })));
-import { CINE_CATALOG, FEATURED_PUBLIC_CHANNELS } from './data/playlists';
+import { CINE_CATALOG, FEATURED_PUBLIC_CHANNELS, COUNTRY_PLAYLISTS, GLOBAL_PLAYLISTS } from './data/playlists';
+import { resolveCountryCode } from './data/countries';
+import { filterChannelsStrictlyByCountry } from './utils/channelFilters';
+import { fetchPlaylistChannelsCached } from './services/playlistCache';
 import {
   checkSessionAssuranceSupabase,
   clearHistorySupabase,
@@ -88,6 +91,8 @@ export function App() {
   const [cineInitialCategory, setCineInitialCategory] = useState<string | null>(null);
 
   const [state, setState] = useState<PersistedAppState>(DEFAULT_PERSISTED_STATE);
+  const [countryPlaylistChannels, setCountryPlaylistChannels] = useState<Channel[]>([]);
+  const [countryPlaylistLoading, setCountryPlaylistLoading] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
   const [activeChannel, setActiveChannel] = useState<Channel | null>(FEATURED_PUBLIC_CHANNELS[0]);
@@ -346,6 +351,67 @@ export function App() {
     [state.customChannels]
   );
 
+  const selectedCountryCode = state.controls.country === 'Todos los países'
+    ? 'ALL'
+    : resolveCountryCode(state.controls.country) || 'AR';
+  const selectedCountryName = selectedCountryCode === 'ALL'
+    ? 'Todos los países'
+    : COUNTRY_PLAYLISTS.find((country) => country.id.toUpperCase() === selectedCountryCode)?.label || state.controls.country;
+
+  useEffect(() => {
+    const source = selectedCountryCode === 'ALL'
+      ? GLOBAL_PLAYLISTS.find((playlist) => playlist.id === 'world-country')
+      : COUNTRY_PLAYLISTS.find((country) => country.id.toUpperCase() === selectedCountryCode);
+    if (!source) {
+      setCountryPlaylistChannels([]);
+      return;
+    }
+    const controller = new AbortController();
+    setCountryPlaylistLoading(true);
+    setCountryPlaylistChannels([]);
+    void fetchPlaylistChannelsCached(source, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setCountryPlaylistChannels(result.channels.filter((channel) => !channel.isAdult));
+      })
+      .catch((error) => {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+        if (!controller.signal.aborted) setCountryPlaylistChannels([]);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setCountryPlaylistLoading(false);
+      });
+    return () => controller.abort();
+  }, [selectedCountryCode]);
+
+  const appChannels = useMemo(() => {
+    const combined = [...countryPlaylistChannels, ...allBaseChannels];
+    if (selectedCountryCode === 'ALL') return combined.filter((channel) => !channel.isAdult);
+    return filterChannelsStrictlyByCountry(combined, selectedCountryCode, selectedCountryName);
+  }, [allBaseChannels, countryPlaylistChannels, selectedCountryCode, selectedCountryName]);
+
+  const handleSelectCountry = useCallback((country: string) => {
+    const nextCode = country === 'Todos los países' ? 'ALL' : resolveCountryCode(country);
+    const nextName = nextCode === 'ALL'
+      ? 'Todos los países'
+      : COUNTRY_PLAYLISTS.find((item) => item.id.toUpperCase() === nextCode)?.label || country;
+    const timezoneByCode: Record<string, string> = {
+      AR: 'America/Argentina/Buenos_Aires', BR: 'America/Sao_Paulo', CL: 'America/Santiago',
+      UY: 'America/Montevideo', MX: 'America/Mexico_City', ES: 'Europe/Madrid',
+      CO: 'America/Bogota', PE: 'America/Lima', US: 'America/New_York',
+    };
+    setState((previous) => ({
+      ...previous,
+      controls: {
+        ...previous.controls,
+        country: nextName,
+        ...(nextCode && timezoneByCode[nextCode] ? { timezone: timezoneByCode[nextCode] } : {}),
+      },
+    }));
+    setActiveChannel(null);
+  }, []);
+
+
   // Strictly isolated list for Zona Privada (+18)
   const privateChannels = useMemo<Channel[]>(() => {
     const adultFromChannels = allBaseChannels.filter((ch) => ch.isAdult && Boolean(ch.streamUrl));
@@ -371,12 +437,12 @@ export function App() {
     const preferred = state.favorites.filter((channel) => !channel.isAdult);
     const preferredGroups = new Set(preferred.map((channel) => channel.group).filter(Boolean));
     const preferredCountries = new Set(preferred.map((channel) => channel.country).filter(Boolean));
-    return allBaseChannels.filter((channel) => {
+    return appChannels.filter((channel) => {
       if (channel.isAdult || favoriteIds.includes(channel.id)) return false;
       if (preferred.length === 0) return true;
       return preferredGroups.has(channel.group) || Boolean(channel.country && preferredCountries.has(channel.country));
     }).slice(0, 5);
-  }, [allBaseChannels, favoriteIds, state.favorites]);
+  }, [appChannels, favoriteIds, state.favorites]);
 
   const handleToggleFavorite = useCallback((channel: Channel) => {
     setState((prev) => {
@@ -552,7 +618,10 @@ export function App() {
 
         {activeTab === 'tv' && (
           <LiveTvView
-            baseChannels={allBaseChannels}
+            baseChannels={appChannels}
+            selectedCountryCode={selectedCountryCode}
+            selectedCountryName={selectedCountryName}
+            onCountryChange={handleSelectCountry}
             activeChannel={activeChannel}
             favoriteIds={favoriteIds}
             autoPlayOnSelect={state.controls.autoPlayOnSelect}
@@ -567,7 +636,10 @@ export function App() {
         {(activeTab === 'deportes' || activeTab === 'infantil' || activeTab === 'musica') && (
           <CategoryChannelsView
             section={activeTab}
-            baseChannels={allBaseChannels}
+            baseChannels={appChannels}
+            selectedCountryCode={selectedCountryCode}
+            selectedCountryName={selectedCountryName}
+            onCountryChange={handleSelectCountry}
             activeChannel={activeChannel}
             favoriteIds={favoriteIds}
             autoPlayOnSelect={state.controls.autoPlayOnSelect}
@@ -581,6 +653,7 @@ export function App() {
         {activeTab === 'cine' && (
           <CineView
             favoriteIds={favoriteIds}
+            countryCode={selectedCountryCode === 'ALL' ? undefined : selectedCountryCode}
             initialCategory={cineInitialCategory}
             deviceProfile={deviceProfile}
             onToggleFavorite={handleToggleFavorite}
@@ -590,7 +663,7 @@ export function App() {
 
         {activeTab === 'favoritos' && (
           <FavoritesView
-            channels={state.favorites}
+            channels={selectedCountryCode === 'ALL' ? state.favorites : filterChannelsStrictlyByCountry(state.favorites, selectedCountryCode, selectedCountryName)}
             onPlayChannel={(ch) => {
               handlePlayChannel(ch);
               const isCine = ch.id.startsWith('tmdb-') || ch.group.startsWith('Modo Cine');
