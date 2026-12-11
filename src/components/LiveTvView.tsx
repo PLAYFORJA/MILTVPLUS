@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Globe, Loader2, RefreshCw, Search, Star, Tv, X } from 'lucide-react';
+import { Globe, Loader2, RefreshCw, Search, Star, Tv } from 'lucide-react';
 import {
   CATEGORY_PLAYLISTS,
   COUNTRY_PLAYLISTS,
@@ -275,7 +275,6 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       return;
     }
     setActivePill(pill);
-    setSelectedCountry(null);
     setVisibleLimit(25);
     if (playlistId) {
       const source = CATEGORY_PLAYLISTS.find((p) => p.id === playlistId)
