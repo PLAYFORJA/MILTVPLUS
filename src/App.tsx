@@ -671,8 +671,13 @@ export function App() {
             channels={filterChannelsForCountryScope(state.favorites, selectedCountryCode, selectedCountryName)}
             groupByCountry={selectedCountryCode === 'ALL'}
             onPlayChannel={(ch) => {
-              handlePlayChannel(ch);
               const isCine = ch.id.startsWith('tmdb-') || ch.group.startsWith('Modo Cine');
+              if (isCine && !ch.streamUrl.trim()) {
+                setCineInitialCategory('Todo');
+                setActiveTab('cine');
+                return;
+              }
+              handlePlayChannel(ch);
               const groupLower = ch.group.toLowerCase();
               if (isCine) {
                 setTheaterFavoriteChannel(ch);
