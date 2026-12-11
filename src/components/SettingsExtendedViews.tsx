@@ -436,6 +436,27 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
 
             <div className="miltv-card flex items-center justify-between gap-4 rounded-2xl px-5 py-4">
               <div>
+                <div className="text-sm font-bold text-[var(--text-primary)]">Velocidad de reproducción</div>
+                <div className="text-xs text-[var(--text-secondary)]">Se aplica a los videos compatibles y se conserva como preferencia.</div>
+              </div>
+              <select
+                aria-label="Velocidad de reproducción"
+                value={playback.playbackSpeed}
+                disabled={saving || loading}
+                onChange={(event) => void savePlayback({ ...playback, playbackSpeed: Number(event.target.value) as PlaybackPreferences['playbackSpeed'] })}
+                className="rounded-xl border border-[var(--border-neon)] bg-[#040B1A] px-3 py-2 text-xs text-white"
+              >
+                <option value={0.5}>0,5x</option>
+                <option value={0.75}>0,75x</option>
+                <option value={1}>1x · Normal</option>
+                <option value={1.25}>1,25x</option>
+                <option value={1.5}>1,5x</option>
+                <option value={2}>2x</option>
+              </select>
+            </div>
+
+            <div className="miltv-card flex items-center justify-between gap-4 rounded-2xl px-5 py-4">
+              <div>
                 <div className="text-sm font-bold text-[var(--text-primary)]">Reproducción automática</div>
                 <div className="text-xs text-[var(--text-secondary)]">Iniciar el contenido al seleccionar un canal o título.</div>
               </div>
