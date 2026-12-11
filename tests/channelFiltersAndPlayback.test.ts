@@ -5,6 +5,7 @@ import {
   CATEGORY_SECTION_CONFIGS,
   filterChannelsForCountryScope,
   filterChannelsStrictlyByCountry,
+  getCanonicalChannelCountryName,
   matchesCountryScope,
   LIVE_TV_PILL_FILTERS,
   matchesLiveTvCategory,
@@ -105,6 +106,7 @@ test('filterChannelsForCountryScope keeps only verified countries in Todos los p
   assert.ok(allCountries.every((channel) => Boolean(channel.countryCode || channel.country)));
   assert.ok(allCountries.every((channel) => !channel.isAdult));
   assert.equal(matchesCountryScope(pool[0], 'ALL'), true);
+  assert.equal(getCanonicalChannelCountryName({ id: 'code-only', name: 'Canal', group: 'General', countryCode: 'AR', streamUrl: 'https://a.test/code-only.m3u8' }), 'Argentina');
   assert.equal(matchesCountryScope(pool[2], 'ALL'), false);
   assert.equal(matchesCountryScope(pool[3], 'ALL'), false);
   assert.equal(matchesCountryScope(pool[0], 'ES', 'España'), false);
