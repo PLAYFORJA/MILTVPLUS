@@ -9,6 +9,7 @@ import { HlsPlayer } from './HlsPlayer';
 
 interface CineViewProps {
   favoriteIds: string[];
+  countryCode?: string;
   initialCategory?: string | null;
   deviceProfile?: DeviceProfile | null;
   onToggleFavorite: (channel: Channel) => void;
@@ -38,7 +39,8 @@ function itemToChannel(item: CineItem): Channel {
     id: item.id,
     name: item.title,
     group: `Modo Cine · ${item.genre}`,
-    country: item.year,
+    country: item.originCountry || item.availableCountryName || 'Sin país',
+    countryCode: item.originCountryCode || item.availableCountryCode,
     description: `${item.kind} · ${item.duration}`,
     logoUrl: item.posterUrl,
     streamUrl: item.streamUrl,
@@ -284,6 +286,7 @@ const CinePosterCard = React.memo<{
 
 export const CineView: React.FC<CineViewProps> = ({
   favoriteIds,
+  countryCode,
   initialCategory,
   deviceProfile,
   onToggleFavorite,
@@ -318,7 +321,7 @@ export const CineView: React.FC<CineViewProps> = ({
       setIsLoadingTmdb(true);
       setTmdbError(null);
       try {
-        const data = await fetchTmdbCatalog(activeFilter, searchQuery, page, controller.signal);
+        const data = await fetchTmdbCatalog(activeFilter, searchQuery, page, controller.signal, countryCode);
         if (!controller.signal.aborted) {
           setTmdbConfigured(data.configured);
           setTmdbItems((previous) => (page === 1
@@ -348,20 +351,35 @@ export const CineView: React.FC<CineViewProps> = ({
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [activeFilter, searchQuery, page, reloadNonce]);
+  }, [activeFilter, searchQuery, page, reloadNonce, countryCode]);
+
+  const countryItems = useMemo(() => countryCode
+    ? tmdbItems.filter((item) => item.availableCountryCode === countryCode || item.originCountryCode === countryCode)
+    : tmdbItems.filter((item) => Boolean(item.originCountryCode)), [countryCode, tmdbItems]);
 
   const featuredSlides = useMemo(() => {
-    const featured = tmdbItems.filter((c) => c.isFeatured);
-    return (featured.length > 0 ? featured : tmdbItems).slice(0, 5);
-  }, [tmdbItems]);
+    const featured = countryItems.filter((item) => item.isFeatured);
+    return (featured.length > 0 ? featured : countryItems).slice(0, 5);
+  }, [countryItems]);
 
   const gridItems = useMemo(() => {
-    if (!activeFeaturedId) return tmdbItems;
+    if (!activeFeaturedId) return countryItems;
     if (activeFilter === 'Todo' && !searchQuery.trim()) {
-      return tmdbItems.filter((item) => item.id !== activeFeaturedId);
+      return countryItems.filter((item) => item.id !== activeFeaturedId);
     }
-    return tmdbItems;
-  }, [activeFeaturedId, activeFilter, searchQuery, tmdbItems]);
+    return countryItems;
+  }, [activeFeaturedId, activeFilter, countryItems, searchQuery]);
+
+  const groupedGridItems = useMemo(() => {
+    const groups = new Map<string, CineItem[]>();
+    for (const item of gridItems) {
+      const country = item.originCountry || item.availableCountryName || 'País sin identificar';
+      const current = groups.get(country) || [];
+      current.push(item);
+      groups.set(country, current);
+    }
+    return Array.from(groups.entries()).sort(([left], [right]) => left.localeCompare(right, 'es'));
+  }, [gridItems]);
 
   const handlePlayFullscreen = useCallback((item: CineItem) => {
     if (!item.streamUrl) return;
@@ -505,17 +523,26 @@ export const CineView: React.FC<CineViewProps> = ({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          {gridItems.map((item) => (
-            <CinePosterCard
-              key={item.id}
-              item={item}
-              isFavorite={favoriteSet.has(item.id)}
-              failedImage={failedImages[item.id]}
-              onToggleFavorite={onToggleFavorite}
-              onOpenDetail={setDetailItem}
-              onImageError={handleImageError}
-            />
+        <div className="space-y-5">
+          {groupedGridItems.map(([country, items]) => (
+            <section key={country} className="space-y-3">
+              {!countryCode && (
+                <h2 className="border-b border-[var(--border-neon)]/60 pb-2 text-sm font-bold text-white">{country}</h2>
+              )}
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+                {items.map((item) => (
+                  <CinePosterCard
+                    key={item.id}
+                    item={item}
+                    isFavorite={favoriteSet.has(item.id)}
+                    failedImage={failedImages[item.id]}
+                    onToggleFavorite={onToggleFavorite}
+                    onOpenDetail={setDetailItem}
+                    onImageError={handleImageError}
+                  />
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       )}
