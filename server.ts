@@ -546,7 +546,29 @@ export async function createApp(options: CreateAppOptions = {}) {
         endpoint += endpoint.includes('?') ? `&page=${page}` : `?page=${page}`;
       }
 
-      const data = await fetchTmdbJson<{ results?: TmdbRawResult[]; total_pages?: number }>(endpoint);
+      let data: { results?: TmdbRawResult[]; total_pages?: number };
+      if (countryCode && !rawSearch && rawCategory === 'Todo') {
+        const discoverParams = new URLSearchParams({
+          language,
+          sort_by: 'popularity.desc',
+          with_origin_country: countryCode,
+          include_adult: 'false',
+          page: String(page),
+        });
+        const [movies, series] = await Promise.all([
+          fetchTmdbJson<{ results?: TmdbRawResult[]; total_pages?: number }>(`/discover/movie?${discoverParams.toString()}`),
+          fetchTmdbJson<{ results?: TmdbRawResult[]; total_pages?: number }>(`/discover/tv?${discoverParams.toString()}`),
+        ]);
+        data = {
+          results: [
+            ...(movies.results || []),
+            ...(series.results || []).map((row) => ({ ...row, media_type: 'tv' })),
+          ],
+          total_pages: Math.max(movies.total_pages || 1, series.total_pages || 1),
+        };
+      } else {
+        data = await fetchTmdbJson<{ results?: TmdbRawResult[]; total_pages?: number }>(endpoint);
+      }
       const forcedKind = isSeries ? 'Serie' : undefined;
       const items = (data.results || [])
         .filter((row) => row.media_type !== 'person' && !row.adult && (row.poster_path || row.backdrop_path))
