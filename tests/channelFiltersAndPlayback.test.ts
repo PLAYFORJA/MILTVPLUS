@@ -5,6 +5,7 @@ import {
   CATEGORY_SECTION_CONFIGS,
   filterChannelsForCountryScope,
   filterChannelsStrictlyByCountry,
+  matchesCountryScope,
   LIVE_TV_PILL_FILTERS,
   matchesLiveTvCategory,
   matchesSelectedCountry,
@@ -103,6 +104,10 @@ test('filterChannelsForCountryScope keeps only verified countries in Todos los p
   assert.deepEqual(allCountries.map((channel) => channel.id), ['ar-1', 'es-1']);
   assert.ok(allCountries.every((channel) => Boolean(channel.countryCode || channel.country)));
   assert.ok(allCountries.every((channel) => !channel.isAdult));
+  assert.equal(matchesCountryScope(pool[0], 'ALL'), true);
+  assert.equal(matchesCountryScope(pool[2], 'ALL'), false);
+  assert.equal(matchesCountryScope(pool[3], 'ALL'), false);
+  assert.equal(matchesCountryScope(pool[0], 'ES', 'España'), false);
   assert.deepEqual(
     filterChannelsForCountryScope(pool, 'AR', 'Argentina').map((channel) => channel.id),
     ['ar-1']
