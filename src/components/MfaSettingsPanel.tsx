@@ -23,7 +23,6 @@ interface MfaChallenge {
 export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: () => Promise<void> | void }> = ({ isSignedIn, onMfaVerified }) => {
   const [factors, setFactors] = useState<TotpFactor[]>([]);
   const [factorsLoaded, setFactorsLoaded] = useState(false);
-  const [assuranceUnavailable, setAssuranceUnavailable] = useState(false);
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
@@ -35,7 +34,6 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
   const refresh = useCallback(async () => {
     if (!supabase || !isSignedIn) return;
     setError(null);
-    setAssuranceUnavailable(false);
     setFactorsLoaded(false);
     const { data: factorData, error: factorError } = await supabase.auth.mfa.listFactors();
     if (factorError) throw factorError;
@@ -47,7 +45,6 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
     setFactorsLoaded(true);
     const { data: levelData, error: levelError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if (levelError || !levelData) {
-      setAssuranceUnavailable(true);
       setAssurance('unknown');
       throw levelError || new Error('Supabase no devolvió el nivel de seguridad de la sesión.');
     }
