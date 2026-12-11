@@ -18,6 +18,7 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
       manifest: {
+        lang: 'es',
         id: '/',
         name: 'MILTVPLUS',
         short_name: 'MILTVPLUS',
