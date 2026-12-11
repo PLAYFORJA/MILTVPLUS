@@ -14,6 +14,13 @@ Este documento separa lo que ya está implementado de los requisitos que depende
 - Revisar las plantillas de confirmación y recuperación: si usan un destino explícito, debe respetar `{{ .RedirectTo }}` cuando corresponda.
 - Probar registro con confirmación habilitada y deshabilitada, inicio de sesión, enlace vencido, enlace reutilizado y cambio de contraseña con una cuenta temporal.
 
+## Configuración del backend local Windows
+
+- El proceso Electron carga opcionalmente un archivo `.env` desde `app.getPath('userData')` antes de iniciar el Express local. En Windows, el archivo queda junto a `local-server-port.json` dentro de la carpeta de datos de MILTVPLUS (normalmente `%APPDATA%\\miltvplus\\.env`).
+- Para habilitar consultas TMDB en el escritorio, configurar en ese archivo `TMDB_API_READ_TOKEN` o `TMDB_API_KEY` con credenciales propias. No se incrustan tokens privados en el instalador.
+- No colocar `SUPABASE_SERVICE_ROLE_KEY`, `VAPID_PRIVATE_KEY` ni otros secretos de servidor en el archivo local del cliente. El endpoint de push usa un backend remoto confiable.
+- El proveedor Cine/VOD sigue sin estar configurado en el proyecto conectado: `CINE_PLAYBACK_PROVIDER_URL` y `CINE_PLAYBACK_PROVIDER_TOKEN` deben corresponder a un proveedor autorizado. Sin ellos, el endpoint devuelve `available=false`; no se inventan enlaces de reproducción.
+
 ## MFA
 
 - La aplicación implementa enrolamiento TOTP, QR/secreto, challenge, verify, consulta de factores, comprobación de AAL2 y baja de factores.
