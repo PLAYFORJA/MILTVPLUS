@@ -832,27 +832,36 @@ export async function removeWebPushSubscriptionSupabase(): Promise<void> {
   const subscription = await registration?.pushManager.getSubscription();
   if (!subscription) return;
 
-  // Always stop delivery to this browser before reporting a server-side cleanup
-  // error. This matters when an MFA-pending or expired session cannot pass the AAL2 RLS policy.
-  const unsubscribeResult = await subscription.unsubscribe();
-  if (!userId) {
-    throw new Error(unsubscribeResult
-      ? 'La suscripción local se canceló. Iniciá sesión para completar la limpieza del registro remoto.'
-      : 'No hay una sesión activa y el navegador no confirmó la cancelación de la suscripción.');
+  // Attempt both cleanup paths: a browser API failure must not prevent the
+  // server-side endpoint from being removed, and an AAL2 RLS failure must not
+  // leave this browser subscribed after sign-out.
+  let unsubscribeResult = false;
+  let unsubscribeError: unknown = null;
+  try {
+    unsubscribeResult = await subscription.unsubscribe();
+  } catch (error) {
+    unsubscribeError = error;
   }
 
-  const { error } = await supabase
+  if (!userId) {
+    if (unsubscribeError || !unsubscribeResult) {
+      throw new Error('No hay una sesión activa y el navegador no confirmó la cancelación de la suscripción.');
+    }
+    return;
+  }
+
+  const { error: deleteError } = await supabase
     .from('push_subscriptions')
     .delete()
     .eq('user_id', userId)
     .eq('endpoint', subscription.endpoint);
-  if (error) {
+  if (deleteError) {
     throw new Error(unsubscribeResult
       ? 'La suscripción local se canceló, pero no se pudo eliminar el registro remoto. Volvé a iniciar sesión con MFA para completar la limpieza.'
       : 'No se pudo cancelar la suscripción local ni eliminar su registro remoto.');
   }
-  if (!unsubscribeResult) {
-    throw new Error('El navegador no pudo confirmar la cancelación de la suscripción push.');
+  if (unsubscribeError || !unsubscribeResult) {
+    throw new Error('El registro remoto se eliminó, pero el navegador no confirmó la cancelación local.');
   }
 }
 
