@@ -652,12 +652,14 @@ export async function loadPlaybackPreferencesSupabase(): Promise<PlaybackPrefere
       .maybeSingle();
     if (error) throw error;
 
-    const preferences = normalizePlaybackPreferences(data ? {
-      playbackQuality: data.playback_quality,
-      subtitlesEnabled: data.subtitles_enabled,
-      audioLanguage: data.audio_language,
-      playbackSpeed: data.playback_speed,
-    } : null, local);
+    const preferences = data
+      ? normalizePlaybackPreferences({
+          playbackQuality: data.playback_quality,
+          subtitlesEnabled: data.subtitles_enabled,
+          audioLanguage: data.audio_language,
+          playbackSpeed: data.playback_speed,
+        }, DEFAULT_PLAYBACK_PREFERENCES)
+      : DEFAULT_PLAYBACK_PREFERENCES;
     writeLocalPreferences(PLAYBACK_STORAGE_KEY, preferences);
     playbackPrefsCache = { userId, expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: preferences };
     return preferences;
