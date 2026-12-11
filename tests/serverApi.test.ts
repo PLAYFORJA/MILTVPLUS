@@ -37,6 +37,10 @@ test('isPrivateIpAddress and assertSafePublicHttpUrl block internal, loopback, m
   assert.equal(isPrivateIpAddress('100.64.10.1'), true);
   assert.equal(isPrivateIpAddress('::1'), true);
   assert.equal(isPrivateIpAddress('fe80::1'), true);
+  assert.equal(isPrivateIpAddress('fe90::1'), true);
+  assert.equal(isPrivateIpAddress('febf::1'), true);
+  assert.equal(isPrivateIpAddress('fec0::1'), true);
+  assert.equal(isPrivateIpAddress('feff::1'), true);
   // Dotted IPv4-mapped IPv6 is normalized; hexadecimal forms fail closed.
   assert.equal(isPrivateIpAddress('::ffff:127.0.0.1'), true);
   assert.equal(isPrivateIpAddress('::ffff:7f00:1'), true);
