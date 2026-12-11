@@ -63,6 +63,7 @@ async function fetchPlaylist(url: string): Promise<string> {
 }
 
 async function probeHls(rawUrl: string): Promise<ProbeResult> {
+  let failureStage: 'manifest' | 'variant' | 'segment' = 'manifest';
   try {
     let response = await safePublicHttpRequest(rawUrl, {
       requireHttps: true,
@@ -84,6 +85,7 @@ async function probeHls(rawUrl: string): Promise<ProbeResult> {
     const lines = manifest.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     const streamInfoIndex = lines.findIndex((line) => line.startsWith('#EXT-X-STREAM-INF'));
     if (streamInfoIndex >= 0) {
+      failureStage = 'variant';
       const variant = lines.slice(streamInfoIndex + 1).find((line) => !line.startsWith('#'));
       if (!variant) {
         return { ok: false, stage: 'variant', detail: 'Master playlist has no variant URI' };
@@ -114,6 +116,7 @@ async function probeHls(rawUrl: string): Promise<ProbeResult> {
       return { ok: false, stage: 'segment', detail: 'No media segment found' };
     }
 
+    failureStage = 'segment';
     const segmentUrl = new URL(segment, response.finalUrl).toString();
     const segmentResult = await safePublicHttpRequest(segmentUrl, {
       requireHttps: true,
@@ -136,7 +139,7 @@ async function probeHls(rawUrl: string): Promise<ProbeResult> {
       return { ok: false, stage: 'timeout', detail: error.message };
     }
     if (error instanceof PayloadTooLargeError) {
-      return { ok: false, stage: 'manifest', detail: error.message };
+      return { ok: false, stage: failureStage, detail: error.message };
     }
     return {
       ok: false,
@@ -171,6 +174,9 @@ async function probeDirectMedia(rawUrl: string): Promise<ProbeResult> {
   } catch (error) {
     if (error instanceof RequestTimeoutError) {
       return { ok: false, stage: 'timeout', detail: error.message };
+    }
+    if (error instanceof PayloadTooLargeError) {
+      return { ok: false, stage: 'media', detail: error.message };
     }
     return {
       ok: false,
