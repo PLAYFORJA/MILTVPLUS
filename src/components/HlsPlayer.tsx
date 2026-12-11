@@ -160,7 +160,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     playbackPreferencesRef.current = playbackPreferences;
     setIsSubtitlesEnabled(playbackPreferences.subtitlesEnabled);
     if (videoRef.current) {
-      videoRef.current.playbackRate = 1;
+      videoRef.current.playbackRate = playbackPreferences.playbackSpeed;
       Array.from(videoRef.current.textTracks).forEach((track) => {
         track.mode = playbackPreferences.subtitlesEnabled ? 'showing' : 'hidden';
       });
