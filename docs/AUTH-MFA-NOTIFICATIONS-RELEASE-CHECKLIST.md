@@ -51,9 +51,22 @@ La función `send-push` debe permanecer con verificación JWT activada y solo ac
 4. Confirmar recepción con la app cerrada, abrir el destino al tocar la notificación y comprobar que una suscripción vencida se elimina.
 5. Repetir en Chrome/Windows y al menos un navegador móvil compatible.
 
-## Distribución Windows firmada
+## Distribución firmada
+
+### Windows
 
 El workflow de release exige `WINDOWS_CERTIFICATE_BASE64` y `WINDOWS_CERTIFICATE_PASSWORD`, fuerza firma Authenticode y verifica el instalador y el ejecutable. Si falta el certificado o la verificación no es válida, el workflow debe detenerse; no publicar un instalador sin firma como si fuera una release comercial.
+
+### Android
+
+El workflow de tags exige:
+
+- `ANDROID_KEYSTORE_BASE64`.
+- `ANDROID_KEYSTORE_PASSWORD`.
+- `ANDROID_KEY_ALIAS`.
+- `ANDROID_KEY_PASSWORD`.
+
+En tags `vX.Y.Z` genera APK y AAB release, verifica sus firmas con `apksigner` y `jarsigner`, publica los artefactos como workflow artifacts y elimina el keystore temporal al finalizar. La compilación debug de CI no sustituye una prueba de instalación del APK firmado en un dispositivo físico.
 
 ## Estado de verificación del entorno conectado
 
