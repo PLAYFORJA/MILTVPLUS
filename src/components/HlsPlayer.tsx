@@ -18,7 +18,8 @@ import {
   X,
 } from 'lucide-react';
 import { Channel } from '../types/tv';
-import { DEFAULT_PLAYBACK_PREFERENCES, loadPlaybackPreferencesSupabase, PlaybackPreferences } from '../lib/supabase';
+import { DEFAULT_PLAYBACK_PREFERENCES, loadPlaybackPreferencesSupabase, PlaybackPreferences, savePlaybackPreferencesSupabase } from '../lib/supabase';
+import { audioLanguagePreferenceFromTrack, resolvePreferredAudioTrackIndex } from '../utils/playbackTrackPreferences';
 import { classifyStreamUrl } from '../utils/streamClassification';
 import { detectDeviceProfile, DeviceProfile, getPlaybackEngineProfile } from '../utils/deviceProfile';
 
@@ -181,20 +182,14 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     setCurrentLevel(selectedLevel);
 
     if (hls.audioTracks.length > 0) {
-      const languageCode = playbackPreferences.audioLanguage === 'Español'
-        ? 'es'
-        : playbackPreferences.audioLanguage === 'English'
-          ? 'en'
-          : playbackPreferences.audioLanguage === 'Português'
-            ? 'pt'
-            : '';
-      const preferredIndex = languageCode
-        ? hls.audioTracks.findIndex((track) => (track.lang || '').toLowerCase().startsWith(languageCode))
-        : -1;
-      const defaultIndex = hls.audioTracks.findIndex((track) => track.default);
-      const selectedIndex = preferredIndex >= 0 ? preferredIndex : defaultIndex >= 0 ? defaultIndex : 0;
-      hls.audioTrack = selectedIndex;
-      setCurrentAudioTrack(selectedIndex);
+      const selectedIndex = resolvePreferredAudioTrackIndex(
+        hls.audioTracks.map((track) => ({ language: track.lang, isDefault: track.default })),
+        playbackPreferences.audioLanguage,
+      );
+      if (selectedIndex >= 0) {
+        hls.audioTrack = selectedIndex;
+        setCurrentAudioTrack(selectedIndex);
+      }
     }
     if (hls.subtitleTracks.length > 0) {
       hls.subtitleTrack = playbackPreferences.subtitlesEnabled ? 0 : -1;
@@ -327,21 +322,15 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
         setCurrentAudioTrack(hls.audioTrack);
         const preference = playbackPreferencesRef.current;
         if (availableAudioTracks.length > 0) {
-          const languageCode = preference.audioLanguage === 'Español'
-            ? 'es'
-            : preference.audioLanguage === 'English'
-              ? 'en'
-              : preference.audioLanguage === 'Português'
-                ? 'pt'
-                : '';
-          const preferredTrack = languageCode
-            ? availableAudioTracks.find((track) => track.language.startsWith(languageCode))
-            : undefined;
-          const defaultTrack = availableAudioTracks.find((track) => hls.audioTracks[track.index]?.default);
-          const selectedTrack = preferredTrack?.index ?? defaultTrack?.index ?? availableAudioTracks[0].index;
-          // Always select a valid stream track when the requested language is unavailable.
-          hls.audioTrack = selectedTrack;
-          setCurrentAudioTrack(selectedTrack);
+          const selectedTrack = resolvePreferredAudioTrackIndex(
+            hls.audioTracks.map((track) => ({ language: track.lang, isDefault: track.default })),
+            preference.audioLanguage,
+          );
+          if (selectedTrack >= 0) {
+            // Always select a valid stream track when the requested language is unavailable.
+            hls.audioTrack = selectedTrack;
+            setCurrentAudioTrack(selectedTrack);
+          }
         }
       };
 
@@ -903,6 +892,15 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                         : 0;
                     setCurrentAudioTrack(selectedIndex);
                     if (hls && hls.audioTracks.length > 0) hls.audioTrack = selectedIndex;
+                    const nextPreferences: PlaybackPreferences = {
+                      ...playbackPreferencesRef.current,
+                      audioLanguage: audioLanguagePreferenceFromTrack(hls?.audioTracks[selectedIndex]?.lang),
+                    };
+                    playbackPreferencesRef.current = nextPreferences;
+                    setPlaybackPreferences(nextPreferences);
+                    void savePlaybackPreferencesSupabase(nextPreferences).catch((error) => {
+                      console.warn('[MILTVPLUS] No se pudo guardar la preferencia de audio:', error);
+                    });
                   }}
                   className="tv-focus max-w-36 rounded-md border border-white/25 bg-[#071430]/90 px-2 py-1 font-mono text-[11px] font-semibold text-white"
                 >
@@ -922,6 +920,15 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                   const enabled = !isSubtitlesEnabled;
                   setIsSubtitlesEnabled(enabled);
                   if (hlsRef.current) hlsRef.current.subtitleTrack = enabled ? 0 : -1;
+                  const nextPreferences: PlaybackPreferences = {
+                    ...playbackPreferencesRef.current,
+                    subtitlesEnabled: enabled,
+                  };
+                  playbackPreferencesRef.current = nextPreferences;
+                  setPlaybackPreferences(nextPreferences);
+                  void savePlaybackPreferencesSupabase(nextPreferences).catch((error) => {
+                    console.warn('[MILTVPLUS] No se pudo guardar la preferencia de subtítulos:', error);
+                  });
                 }}
                 className={`tv-focus flex h-8 w-8 items-center justify-center rounded-lg border text-white disabled:opacity-40 ${isSubtitlesEnabled ? 'border-[var(--accent-cyan)] bg-[var(--accent)]/30' : 'border-white/20 hover:bg-white/10'}`}
               >
