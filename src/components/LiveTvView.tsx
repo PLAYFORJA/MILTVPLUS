@@ -312,7 +312,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       return dedupeChannelsByStreamUrl([...matchingLocal, ...taggedLoaded]);
     }
     return dedupeChannelsByStreamUrl(matchingLocal);
-  }, [activePill, loadedChannels, publicBaseChannels, selectedPlaylist]);
+  }, [activePill, loadedChannels, publicBaseChannels, selectedPlaylist, selectedCountryCode, selectedCountryName]);
 
   const filteredChannels = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -463,7 +463,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-xs font-bold text-white">
               <Globe className="h-4 w-4 text-[var(--accent-cyan)]" />
-              <span>Seleccioná un país para ver exclusivamente sus canales</span>
+              <span>Elegí país para filtrar toda MILTVPLUS sin mezclar canales</span>
             </div>
             <span className="text-[10px] text-slate-400">{COUNTRY_PLAYLISTS.length} países y territorios</span>
           </div>
@@ -526,7 +526,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             <p className="py-4 text-center text-xs text-slate-400">No se encontró ese país.</p>
           )}
           <p className="text-[10px] leading-relaxed text-slate-400">
-            Cada país filtra estrictamente por código y metadatos oficiales. No se mezclan canales sin país ni canales de otros países.
+            En un país se muestran únicamente señales con país identificado y coincidente. «Todos los países» habilita el catálogo internacional.
           </p>
         </section>
       )}
