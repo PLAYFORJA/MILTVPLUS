@@ -6,6 +6,8 @@ import {
   CATEGORY_SECTION_CONFIGS,
   CategorySectionKey,
   dedupeChannelsByStreamUrl,
+  filterChannelsStrictlyByCountry,
+  matchesSelectedCountry,
 } from '../utils/channelFilters';
 import { checkHlsStreamInBrowser, fetchPlaylistChannelsCached } from '../services/playlistCache';
 import type { DeviceProfile } from '../utils/deviceProfile';
@@ -15,6 +17,8 @@ import { HlsPlayer } from './HlsPlayer';
 interface CategoryChannelsViewProps {
   section: CategorySectionKey;
   baseChannels: Channel[];
+  selectedCountryCode: string;
+  selectedCountryName: string;
   activeChannel: Channel | null;
   favoriteIds: string[];
   autoPlayOnSelect: boolean;
@@ -129,6 +133,8 @@ const CategoryChannelCard = React.memo<{
 export const CategoryChannelsView: React.FC<CategoryChannelsViewProps> = ({
   section,
   baseChannels,
+  selectedCountryCode,
+  selectedCountryName,
   activeChannel,
   favoriteIds,
   autoPlayOnSelect,
@@ -203,8 +209,11 @@ export const CategoryChannelsView: React.FC<CategoryChannelsViewProps> = ({
     const customMatching = baseChannels.filter(
       (channel) => !channel.isAdult && config.groupMatcher(channel.group)
     );
-    return dedupeChannelsByStreamUrl([...loadedChannels, ...customMatching]);
-  }, [baseChannels, config, loadedChannels]);
+    const scopedLoaded = selectedCountryCode === 'ALL'
+      ? loadedChannels.filter((channel) => !channel.isAdult)
+      : filterChannelsStrictlyByCountry(loadedChannels, selectedCountryCode, selectedCountryName);
+    return dedupeChannelsByStreamUrl([...scopedLoaded, ...customMatching]);
+  }, [baseChannels, config, loadedChannels, selectedCountryCode, selectedCountryName]);
 
   const filteredChannels = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -222,12 +231,24 @@ export const CategoryChannelsView: React.FC<CategoryChannelsViewProps> = ({
     [filteredChannels, visibleLimit]
   );
 
+  const groupedDisplayedChannels = useMemo(() => {
+    const groups = new Map<string, Channel[]>();
+    for (const channel of displayedChannels) {
+      const country = channel.country && channel.country !== 'Sin país' ? channel.country : 'País sin identificar';
+      const current = groups.get(country) || [];
+      current.push(channel);
+      groups.set(country, current);
+    }
+    return Array.from(groups.entries()).sort(([left], [right]) => left.localeCompare(right, 'es'));
+  }, [displayedChannels]);
+
   const playerChannel = useMemo(() => {
-    if (activeChannel && !activeChannel.isAdult && config.groupMatcher(activeChannel.group)) {
+    if (activeChannel && !activeChannel.isAdult && config.groupMatcher(activeChannel.group) &&
+      (selectedCountryCode === 'ALL' || matchesSelectedCountry(activeChannel, selectedCountryCode, selectedCountryName))) {
       return activeChannel;
     }
     return sectionChannels[0] || null;
-  }, [activeChannel, config, sectionChannels]);
+  }, [activeChannel, config, sectionChannels, selectedCountryCode, selectedCountryName]);
 
   const handleStep = useCallback((dir: -1 | 1) => {
     if (displayedChannels.length === 0) return;
@@ -340,21 +361,30 @@ export const CategoryChannelsView: React.FC<CategoryChannelsViewProps> = ({
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
-            {displayedChannels.map((ch) => (
-              <CategoryChannelCard
-                key={ch.id}
-                channel={ch}
-                isSelected={playerChannel?.id === ch.id}
-                isFavorite={favoriteSet.has(ch.id)}
-                healthStatus={channelHealth[ch.id]}
-                isCheckingHealth={checkingIds.includes(ch.id)}
-                failedLogo={failedLogos[ch.id]}
-                onSelect={onSelectChannel}
-                onToggleFavorite={onToggleFavorite}
-                onCheckHealth={handleCheckHealth}
-                onImageError={handleLogoError}
-              />
+          <div className="space-y-5">
+            {groupedDisplayedChannels.map(([country, channels]) => (
+              <section key={country} className="space-y-3">
+                {selectedCountryCode === 'ALL' && (
+                  <h2 className="border-b border-[var(--border-neon)]/60 pb-2 text-sm font-bold text-white">{country}</h2>
+                )}
+                <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
+                  {channels.map((ch) => (
+                    <CategoryChannelCard
+                      key={ch.id}
+                      channel={ch}
+                      isSelected={playerChannel?.id === ch.id}
+                      isFavorite={favoriteSet.has(ch.id)}
+                      healthStatus={channelHealth[ch.id]}
+                      isCheckingHealth={checkingIds.includes(ch.id)}
+                      failedLogo={failedLogos[ch.id]}
+                      onSelect={onSelectChannel}
+                      onToggleFavorite={onToggleFavorite}
+                      onCheckHealth={handleCheckHealth}
+                      onImageError={handleLogoError}
+                    />
+                  ))}
+                </div>
+              </section>
             ))}
           </div>
 
