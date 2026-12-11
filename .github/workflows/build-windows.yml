@@ -62,7 +62,6 @@ jobs:
           VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
           VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
           VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
-          VITE_AUTH_REDIRECT_URL: https://miltvplus-preview.vercel.app
         run: npm run build
 
       - name: Bundle local Express API for desktop
@@ -339,7 +338,6 @@ jobs:
           VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
           VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
           VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
-          VITE_AUTH_REDIRECT_URL: https://miltvplus-preview.vercel.app
         run: npm run build
 
       - name: Bundle local Express API for desktop
