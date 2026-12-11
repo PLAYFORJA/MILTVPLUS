@@ -92,6 +92,7 @@ export function App() {
 
   const [state, setState] = useState<PersistedAppState>(DEFAULT_PERSISTED_STATE);
   const [countryPlaylistChannels, setCountryPlaylistChannels] = useState<Channel[]>([]);
+  const [countryPlaylistLoading, setCountryPlaylistLoading] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
   const [activeChannel, setActiveChannel] = useState<Channel | null>(FEATURED_PUBLIC_CHANNELS[0]);
@@ -366,6 +367,7 @@ export function App() {
       return;
     }
     const controller = new AbortController();
+    setCountryPlaylistLoading(true);
     setCountryPlaylistChannels([]);
     void fetchPlaylistChannelsCached(source, controller.signal)
       .then((result) => {
@@ -622,6 +624,7 @@ export function App() {
             baseChannels={appChannels}
             selectedCountryCode={selectedCountryCode}
             selectedCountryName={selectedCountryName}
+            isCountryLoading={countryPlaylistLoading}
             onCountryChange={handleSelectCountry}
             activeChannel={activeChannel}
             favoriteIds={favoriteIds}
