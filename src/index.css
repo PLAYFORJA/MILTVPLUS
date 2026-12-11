@@ -113,12 +113,15 @@
   border: 1.5px solid var(--border-neon);
   box-shadow: var(--glow-panel);
   backdrop-filter: blur(10px);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
 .miltv-card {
   background: var(--bg-card);
+  background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.035), transparent 52%);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--glow-panel);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
 }
 
 .miltv-grid-card {
@@ -127,8 +130,10 @@
 }
 
 .miltv-card:hover,
-.miltv-card:focus-visible {
+.miltv-card:focus-visible,
+.miltv-card:focus-within {
   border-color: var(--border-neon);
+  box-shadow: var(--glow-panel);
 }
 
 .miltv-active-btn {
@@ -190,4 +195,17 @@ textarea:focus-visible {
 
 [data-performance-mode="lite"] .miltv-card {
   box-shadow: 0 0 8px rgba(0, 163, 255, 0.08);
+}
+
+
+/* Respect system accessibility preferences while keeping the visual hierarchy. */
+@media (prefers-reduced-motion: reduce) {
+  .miltv-panel,
+  .miltv-card,
+  .miltv-active-btn,
+  .tv-focus {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
