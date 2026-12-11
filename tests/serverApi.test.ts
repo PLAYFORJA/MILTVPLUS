@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import {
   assertSafePublicHttpUrl,
   createRateLimiter,
+  getRedirectRequestHeaders,
   isPrivateIpAddress,
 } from '../src/server/security.ts';
 
@@ -53,6 +54,27 @@ test('isPrivateIpAddress and assertSafePublicHttpUrl block internal, loopback, m
   await assert.rejects(() => assertSafePublicHttpUrl('http://169.254.169.254/latest/meta-data/'), /PRIVATE_IP_NOT_ALLOWED/);
   await assert.rejects(() => assertSafePublicHttpUrl('http://localhost/internal.m3u'), /HOST_NOT_ALLOWED/);
   await assert.rejects(() => assertSafePublicHttpUrl('file:///etc/passwd'), /PROTOCOL_NOT_ALLOWED/);
+});
+
+test('safe HTTP redirects never forward credentials to a different origin', () => {
+  const headers = {
+    Accept: 'application/json',
+    Authorization: 'Bearer private-provider-token',
+    'X-Api-Key': 'private-api-key',
+  };
+  const sameOrigin = getRedirectRequestHeaders(
+    headers,
+    new URL('https://provider.example/api'),
+    new URL('https://provider.example/v2/api'),
+  );
+  assert.deepEqual(sameOrigin, headers);
+
+  const crossOrigin = getRedirectRequestHeaders(
+    headers,
+    new URL('https://provider.example/api'),
+    new URL('https://cdn.example/manifest.json'),
+  );
+  assert.deepEqual(crossOrigin, { Accept: 'application/json' });
 });
 
 test('Express API routes return accurate status and block SSRF playlist probes', async () => {
