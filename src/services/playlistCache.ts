@@ -1,6 +1,7 @@
 import { Channel, PlaylistSource } from '../types/tv';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 import { parseM3uPlaylist } from '../utils/m3uParser';
+import { classifyStreamUrl } from '../utils/streamClassification';
 
 const PLAYLIST_CACHE_TTL_MS = 5 * 60 * 1000;
 
