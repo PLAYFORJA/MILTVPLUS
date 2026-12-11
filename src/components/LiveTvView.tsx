@@ -347,19 +347,15 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
 
   // When a country is selected, keep the player scoped strictly to that country's channels.
   const safeActiveChannel = useMemo(() => {
-    if (selectedPlaylist?.scope === 'country') {
-      if (
-        activeChannel &&
-        !activeChannel.isAdult &&
-        matchesSelectedCountry(activeChannel, selectedPlaylist.id, selectedPlaylist.label)
-      ) {
+    if (selectedCountryCode !== 'ALL') {
+      if (activeChannel && matchesSelectedCountry(activeChannel, selectedCountryCode, selectedCountryName)) {
         return activeChannel;
       }
       return activePool[0] || null;
     }
     if (activeChannel && !activeChannel.isAdult) return activeChannel;
-    return publicBaseChannels[0] || null;
-  }, [activeChannel, activePool, publicBaseChannels, selectedPlaylist]);
+    return activePool[0] || publicBaseChannels[0] || null;
+  }, [activeChannel, activePool, publicBaseChannels, selectedCountryCode, selectedCountryName]);
 
   const handleStep = useCallback((dir: -1 | 1) => {
     const stepList = displayedChannels.length > 0 ? displayedChannels : activePool;
