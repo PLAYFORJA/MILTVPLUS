@@ -1,5 +1,5 @@
 import React from 'react';
-import { Film, Play, Star, Trash2, Tv } from 'lucide-react';
+import { Film, Info, Play, Star, Trash2, Tv } from 'lucide-react';
 import { Channel } from '../types/tv';
 import { getCanonicalChannelCountryName } from '../utils/channelFilters';
 
@@ -112,8 +112,10 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                     onClick={() => onPlayChannel(ch)}
                     className="tv-focus inline-flex items-center gap-1.5 rounded-xl miltv-active-btn px-3.5 py-2 text-xs font-semibold text-white"
                   >
-                    <Play className="h-3.5 w-3.5 fill-white" />
-                    <span>Ver</span>
+                    {isCine && !ch.streamUrl.trim()
+                      ? <Info className="h-3.5 w-3.5" />
+                      : <Play className="h-3.5 w-3.5 fill-white" />}
+                    <span>{isCine && !ch.streamUrl.trim() ? 'Catálogo' : 'Ver'}</span>
                   </button>
                   <button
                     type="button"
