@@ -355,7 +355,7 @@ export const CineView: React.FC<CineViewProps> = ({
 
   const countryItems = useMemo(() => countryCode
     ? tmdbItems.filter((item) => item.availableCountryCode === countryCode || item.originCountryCode === countryCode)
-    : tmdbItems, [countryCode, tmdbItems]);
+    : tmdbItems.filter((item) => Boolean(item.originCountryCode)), [countryCode, tmdbItems]);
 
   const featuredSlides = useMemo(() => {
     const featured = countryItems.filter((item) => item.isFeatured);
@@ -369,6 +369,17 @@ export const CineView: React.FC<CineViewProps> = ({
     }
     return countryItems;
   }, [activeFeaturedId, activeFilter, countryItems, searchQuery]);
+
+  const groupedGridItems = useMemo(() => {
+    const groups = new Map<string, CineItem[]>();
+    for (const item of gridItems) {
+      const country = item.originCountry || item.availableCountryName || 'País sin identificar';
+      const current = groups.get(country) || [];
+      current.push(item);
+      groups.set(country, current);
+    }
+    return Array.from(groups.entries()).sort(([left], [right]) => left.localeCompare(right, 'es'));
+  }, [gridItems]);
 
   const handlePlayFullscreen = useCallback((item: CineItem) => {
     if (!item.streamUrl) return;
@@ -512,17 +523,26 @@ export const CineView: React.FC<CineViewProps> = ({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          {gridItems.map((item) => (
-            <CinePosterCard
-              key={item.id}
-              item={item}
-              isFavorite={favoriteSet.has(item.id)}
-              failedImage={failedImages[item.id]}
-              onToggleFavorite={onToggleFavorite}
-              onOpenDetail={setDetailItem}
-              onImageError={handleImageError}
-            />
+        <div className="space-y-5">
+          {groupedGridItems.map(([country, items]) => (
+            <section key={country} className="space-y-3">
+              {!countryCode && (
+                <h2 className="border-b border-[var(--border-neon)]/60 pb-2 text-sm font-bold text-white">{country}</h2>
+              )}
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+                {items.map((item) => (
+                  <CinePosterCard
+                    key={item.id}
+                    item={item}
+                    isFavorite={favoriteSet.has(item.id)}
+                    failedImage={failedImages[item.id]}
+                    onToggleFavorite={onToggleFavorite}
+                    onOpenDetail={setDetailItem}
+                    onImageError={handleImageError}
+                  />
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       )}
