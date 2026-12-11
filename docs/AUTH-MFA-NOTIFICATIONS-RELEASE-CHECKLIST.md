@@ -6,8 +6,10 @@ Este documento separa lo que ya está implementado de los requisitos que depende
 
 - El cliente usa Supabase Auth para registro, inicio de sesión, confirmación de correo y recuperación de contraseña.
 - El trigger `on_auth_user_created_miltv` crea los registros iniciales de usuario, perfil y preferencias en una transacción.
-- Los correos de recuperación enviados desde Windows se redirigen a `https://miltvplus-preview.vercel.app` mediante `VITE_AUTH_REDIRECT_URL`; el usuario completa el cambio en la app web y luego puede iniciar sesión en el escritorio.
-- Configurar el Site URL de Supabase en `https://miltvplus-preview.vercel.app` y confirmar que esa URL esté en la allow list de Auth.
+- `VITE_AUTH_REDIRECT_URL` debe apuntar a un dominio web público y sin SSO; no fijar el instalador a un alias Preview de Vercel.
+- El proyecto Vercel conectado tiene SSO habilitado para todos los dominios `vercel.app` y no tiene un dominio público personalizado asociado. `miltvplus-preview.vercel.app` requiere SSO y no sirve como destino de correos de recuperación para usuarios normales.
+- Hasta asociar un dominio público, los builds Windows dejan `VITE_AUTH_REDIRECT_URL` sin definir y el cliente usa el origen local persistente de la aplicación como fallback. La allow list de Supabase debe admitir el origen loopback real; esto aún requiere prueba con una cuenta temporal.
+- Al conectar el dominio público, configurar ese dominio como Site URL de Supabase, añadirlo a la allow list de Auth y establecerlo en `VITE_AUTH_REDIRECT_URL` para builds Windows.
 - Revisar las plantillas de confirmación y recuperación: si usan un destino explícito, debe respetar `{{ .RedirectTo }}` cuando corresponda.
 - Probar registro con confirmación habilitada y deshabilitada, inicio de sesión, enlace vencido, enlace reutilizado y cambio de contraseña con una cuenta temporal.
 
@@ -44,7 +46,7 @@ En los secretos de la Edge Function `send-push`, configurar:
 - `VAPID_PUBLIC_KEY`.
 - `VAPID_PRIVATE_KEY`.
 - `VAPID_SUBJECT`: identificador de contacto válido, normalmente `mailto:...`.
-- `ALLOWED_ORIGINS`: orígenes web autorizados separados por comas; para producción incluir `https://miltvplus-preview.vercel.app`.
+- `ALLOWED_ORIGINS`: orígenes web autorizados separados por comas; para producción incluir únicamente el dominio público personalizado que no requiera SSO; no usar alias `vercel.app` protegidos.
 
 La función `send-push` debe permanecer con verificación JWT activada y solo aceptar llamadas con token de rol `service_role`. La función está desplegada actualmente con `verify_jwt=true`; la entrega real depende de que existan los secretos VAPID y un emisor de confianza del lado servidor.
 
