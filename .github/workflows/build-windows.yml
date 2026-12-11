@@ -197,6 +197,18 @@ jobs:
             }
           }
 
+          # Install the same build over the existing installation without uninstalling.
+          # This exercises the NSIS in-place replacement path and checks userData survives.
+          $upgradeResult = Start-Process -FilePath $installer.FullName -ArgumentList @("/S", "/D=$installDir") -Wait -PassThru
+          if ($upgradeResult.ExitCode -ne 0) { throw "La reinstalacion sobre la version existente termino con codigo $($upgradeResult.ExitCode)." }
+          if (-not (Test-Path $installedExe)) { throw "La reinstalacion elimino MILTVPLUS.exe." }
+          if (-not (Test-Path $portFile.FullName)) { throw "La reinstalacion elimino el archivo de puerto persistente." }
+          if (-not (Test-Path $markerFile) -or (Get-Content $markerFile -Raw).Trim() -ne "user-data-preserved") {
+            throw "La reinstalacion sobre la instalacion existente no conservo los datos de usuario."
+          }
+          $uninstaller = Get-ChildItem -Path $installDir -Filter "Uninstall*.exe" -File | Select-Object -First 1
+          if (-not $uninstaller) { throw "La reinstalacion no genero el desinstalador NSIS esperado." }
+
           $secondLaunch = Start-Process -FilePath $installedExe -PassThru
           try {
             Start-Sleep -Seconds 5
