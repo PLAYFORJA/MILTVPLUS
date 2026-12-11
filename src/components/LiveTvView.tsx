@@ -14,6 +14,7 @@ import {
   LIVE_TV_PILL_FILTERS,
   LiveTvPillId,
   matchesLiveTvCategory,
+  matchesCountryScope,
   matchesSelectedCountry,
 } from '../utils/channelFilters';
 import {
@@ -360,7 +361,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       }
       return activePool[0] || null;
     }
-    if (activeChannel && !activeChannel.isAdult) return activeChannel;
+    if (activeChannel && matchesCountryScope(activeChannel, 'ALL')) return activeChannel;
     return activePool[0] || publicBaseChannels[0] || null;
   }, [activeChannel, activePool, publicBaseChannels, selectedCountryCode, selectedCountryName]);
 
