@@ -1,9 +1,10 @@
 import React from 'react';
-import { CheckCircle2, Circle, Cpu, Loader2, ShieldCheck, Wifi } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Circle, Cpu, Loader2, ShieldCheck, Wifi } from 'lucide-react';
 
 interface StartupScreenProps {
   completedSteps: number;
   status: string;
+  notice?: string | null;
   deviceLabel: string;
 }
 
@@ -13,7 +14,7 @@ const STARTUP_TASKS = [
   { title: 'Preparar la pantalla principal', description: 'Carga real del módulo inicial antes de entrar.' },
 ];
 
-export const StartupScreen: React.FC<StartupScreenProps> = ({ completedSteps, status, deviceLabel }) => {
+export const StartupScreen: React.FC<StartupScreenProps> = ({ completedSteps, status, notice, deviceLabel }) => {
   const safeCompleted = Math.max(0, Math.min(STARTUP_TASKS.length, completedSteps));
   const progress = Math.round((safeCompleted / STARTUP_TASKS.length) * 100);
   const completed = safeCompleted === STARTUP_TASKS.length;
@@ -46,6 +47,8 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ completedSteps, st
         <div className="h-3 overflow-hidden rounded-full border border-[var(--border-subtle)] bg-[#020817]" role="progressbar" aria-label="Tareas reales completadas durante el inicio" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
           <div className="h-full rounded-full bg-gradient-to-r from-blue-600 via-cyan-400 to-violet-500 shadow-[0_0_18px_rgba(0,212,255,0.7)] transition-[width] duration-500" style={{ width: `${progress}%` }} />
         </div>
+
+        {notice && <div role="status" className="mt-5 flex items-start gap-3 rounded-2xl border border-amber-400/30 bg-amber-400/5 p-4 text-xs leading-5 text-amber-100"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" /><span>{notice}</span></div>}
 
         <ol className="mt-7 space-y-3">
           {STARTUP_TASKS.map((task, index) => {

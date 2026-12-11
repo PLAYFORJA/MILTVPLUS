@@ -105,6 +105,7 @@ export function App() {
   const [deviceProfile, setDeviceProfile] = useState<DeviceProfile | null>(null);
   const [startupStep, setStartupStep] = useState(0);
   const [startupStatus, setStartupStatus] = useState('Iniciando motor de arranque…');
+  const [startupNotice, setStartupNotice] = useState<string | null>(null);
   const [startupComplete, setStartupComplete] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [cloudReady, setCloudReady] = useState(!supabase);
@@ -150,6 +151,7 @@ export function App() {
   useEffect(() => {
     let cancelled = false;
     const startApplication = async () => {
+      let startupNoticeMessage: string | null = null;
       setStartupStatus('Detectando el dispositivo y sus capacidades…');
       const detected = detectDeviceProfile();
       if (cancelled) return;
@@ -162,6 +164,7 @@ export function App() {
       try {
         localState = await loadPersistedState(DEFAULT_PERSISTED_STATE, { includeCloud: false });
       } catch (error) {
+        startupNoticeMessage = 'No se pudieron recuperar los ajustes guardados; se usarán las preferencias predeterminadas.';
         console.error('[MILTVPLUS] No se pudo leer la configuración local:', error);
       }
       if (cancelled) return;
@@ -174,13 +177,17 @@ export function App() {
       setStartupStatus('Preparando las pantallas esenciales…');
       const preloadResults = await Promise.allSettled([import('./components/HomeView')]);
       const failedPreloads = preloadResults.some((result) => result.status === 'rejected');
+      if (failedPreloads) {
+        startupNoticeMessage = [startupNoticeMessage, 'La pantalla principal no pudo precargarse; se intentará cargar al entrar.'].filter(Boolean).join(' ');
+      }
       if (cancelled) return;
+      setStartupNotice(startupNoticeMessage);
       setStartupStep(3);
-      setStartupStatus(failedPreloads ? 'Preparando acceso local; algunas pantallas se cargarán al abrirlas…' : 'Verificando navegación y controles…');
+      setStartupStatus(startupNoticeMessage ? 'Inicio completado con una advertencia' : 'Verificando navegación y controles…');
       await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
       if (cancelled) return;
       setStartupStep(3);
-      setStartupStatus(navigator.onLine ? 'MILTVPLUS está lista' : 'Lista en modo local; sincronizará al reconectar');
+      setStartupStatus(startupNoticeMessage ? 'MILTVPLUS está lista con una advertencia' : navigator.onLine ? 'MILTVPLUS está lista' : 'Lista en modo local; sincronizará al reconectar');
       setStartupComplete(true);
       if (supabase && !cloudSyncInFlightRef.current) {
         const startupAuthEpoch = authEpochRef.current;
@@ -545,7 +552,7 @@ export function App() {
   const handleOpenMusicSection = useCallback(() => setActiveTab('musica'), []);
 
   if (!startupComplete || !deviceProfile) {
-    return <StartupScreen completedSteps={startupStep} status={startupStatus} deviceLabel={deviceProfile ? `${deviceProfile.label} · Perfil ${deviceProfile.performanceMode === 'lite' ? 'ligero' : 'equilibrado'}${deviceProfile.supportsRemote ? ' · teclado/mando compatible' : ''}` : 'Analizando…'} />;
+    return <StartupScreen completedSteps={startupStep} status={startupStatus} notice={startupNotice} deviceLabel={deviceProfile ? `${deviceProfile.label} · Perfil ${deviceProfile.performanceMode === 'lite' ? 'ligero' : 'equilibrado'}${deviceProfile.supportsRemote ? ' · teclado/mando compatible' : ''}` : 'Analizando…'} />;
   }
 
   return (

@@ -525,6 +525,13 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
 
         {view === 'notificaciones' && (
           <div className="space-y-3">
+            <div className="flex items-start gap-3 rounded-2xl border border-amber-400/30 bg-amber-400/5 p-4">
+              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-amber-200" />
+              <div>
+                <p className="text-xs font-bold text-amber-100">Estado de los avisos automáticos</p>
+                <p className="mt-1 text-xs leading-5 text-amber-100/80">Estas preferencias se guardan en tu dispositivo o cuenta. Los avisos automáticos por estrenos, recordatorios y actividad todavía no están conectados a un servicio de eventos en esta versión. La notificación de prueba solo funciona si el backend y las claves VAPID están configurados.</p>
+              </div>
+            </div>
             {([
               ['newReleases', 'Nuevos estrenos', 'Avisos cuando se agreguen estrenos al catálogo.'],
               ['newMovies', 'Nuevas películas', 'Avisos de películas incorporadas a Modo Cine.'],
