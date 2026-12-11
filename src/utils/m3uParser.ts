@@ -57,7 +57,7 @@ export function parseM3uPlaylist(
       const group = !rawGroup || rawGroup.toLowerCase() === 'undefined' ? fallbackGroup : rawGroup;
       const lower = `${group} ${name}`.toLowerCase();
       const isAdult = /(?:^|[^a-z0-9])(?:xxx|adult|porn(?:ography)?|nsfw|hentai|erotic|explicit)(?:$|[^a-z0-9])/i.test(lower)
-        || /(?:^|\\s)(?:18\\+|\\+18)(?:$|\\s)/i.test(lower);
+        || /(?:^|\s)(?:18\+|\+18)(?:$|\s)/i.test(lower);
 
       const rawLogo = logoMatch?.[1]?.trim();
       const safeLogo = rawLogo && isValidStreamUrl(rawLogo) ? rawLogo : undefined;
