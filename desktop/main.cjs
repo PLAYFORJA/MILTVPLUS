@@ -70,7 +70,7 @@ async function createSplashWindow() {
 }
 
 function updateSplash(status, progress) {
-  if (!splashWindow || splashWindow.isDestroyed() || splashWindow.webContents.isDestroyed()) return;
+  if (!splashWindow || splashWindow.isDestroyed() || splashWindow.webContents.isDestroyed()) return Promise.resolve();
   const safeProgress = Math.max(0, Math.min(100, Math.round(progress)));
   const script = `(() => {
     const status = document.getElementById('status');
@@ -81,8 +81,9 @@ function updateSplash(status, progress) {
     if (fill) fill.style.width = ${JSON.stringify(`${safeProgress}%`)};
     if (percent) percent.textContent = ${JSON.stringify(`${safeProgress}%`)};
     if (bar) bar.setAttribute('aria-valuenow', ${JSON.stringify(String(safeProgress))});
+    return new Promise((resolve) => requestAnimationFrame(() => resolve(true)));
   })();`;
-  void splashWindow.webContents.executeJavaScript(script).catch(() => {});
+  return splashWindow.webContents.executeJavaScript(script).catch(() => {});
 }
 
 function closeSplashWindow() {
@@ -226,8 +227,8 @@ function createMainWindow(origin, onReady = () => {}, onLoadFailure = () => {}) 
     }
   });
 
-  mainWindow.once('ready-to-show', () => {
-    onReady();
+  mainWindow.once('ready-to-show', async () => {
+    await onReady();
     if (mainWindow) mainWindow.show();
   });
 
@@ -300,8 +301,8 @@ if (!hasSingleInstanceLock) {
       await createSplashWindow();
       updateSplash('Preparando el entorno de MILTVPLUS…', 5);
       const origin = await startLocalBackend((status, progress) => updateSplash(status, progress));
-      createMainWindow(origin, () => {
-        updateSplash('Interfaz lista. Entrando a MILTVPLUS…', 100);
+      createMainWindow(origin, async () => {
+        await updateSplash('Interfaz lista. Entrando a MILTVPLUS…', 100);
         closeSplashWindow();
       }, () => closeSplashWindow());
       configureAutomaticUpdates();
