@@ -249,12 +249,15 @@ test('removed UI blocks stay absent and playback speed is available in settings'
   const homeView = readFileSync(resolve('src/components/HomeView.tsx'), 'utf8');
   const player = readFileSync(resolve('src/components/HlsPlayer.tsx'), 'utf8');
   const settingsExt = readFileSync(resolve('src/components/SettingsExtendedViews.tsx'), 'utf8');
+  const cineView = readFileSync(resolve('src/components/CineView.tsx'), 'utf8');
 
   assert.equal(liveTv.includes('Canales públicos destacados'), false);
   assert.equal(homeView.includes('Volvé a tus canales'), false);
   assert.equal(homeView.includes('Más señales disponibles'), false);
   assert.equal(player.includes('Velocidad de reproducción'), false);
   assert.equal(settingsExt.includes('Velocidad de reproducción'), true);
+  assert.ok(cineView.includes('isLockedAdult={Boolean(detailItem.isAdult && !isAdultUnlocked)}'), 'Modo Cine debe aplicar el bloqueo +18 a las fichas adultas.');
+  assert.ok(cineView.includes('if (item.isAdult && !isAdultUnlocked)'), 'La reproducción directa de títulos +18 debe solicitar el desbloqueo.');
   assert.equal(player.includes('videoRef.current.playbackRate = playbackPreferences.playbackSpeed;'), true);
   assert.equal(player.includes('resolvePreferredAudioTrackIndex('), true);
 });
