@@ -1492,10 +1492,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <BackHeader
             icon={<Globe className="h-6 w-6" />}
             title="Idioma y Región"
-            subtitle="Configura el idioma de la interfaz, país y zona horaria"
+            subtitle="Configura el idioma de la interfaz y la zona horaria"
           />
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="miltv-card rounded-2xl p-4">
               <label className="block text-xs font-semibold text-[var(--text-secondary)]">
                 Idioma
@@ -1514,25 +1514,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <p className="mt-2 text-[11px] leading-relaxed text-amber-200">
                 La interfaz completa de esta versión está disponible en español. English y Português aparecen como próximos idiomas, pero todavía no se aplican a todas las pantallas.
               </p>
-            </div>
-
-            <div className="miltv-card rounded-2xl p-4">
-              <label className="block text-xs font-semibold text-[var(--text-secondary)]">
-                País principal
-              </label>
-              <select
-                value={controls.country}
-                onChange={(e) =>
-                  onUpdateControls({ ...controls, country: e.target.value })
-                }
-                className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-sm text-white"
-              >
-                <option value="Argentina">Argentina</option>
-                <option value="España">España</option>
-                <option value="México">México</option>
-                <option value="Estados Unidos">Estados Unidos</option>
-                <option value="Colombia">Colombia</option>
-              </select>
             </div>
 
             <div className="miltv-card rounded-2xl p-4">
@@ -1664,7 +1645,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {
         title: "Idioma, país y zona horaria",
         icon: <Globe className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "La sección regional guarda el idioma preferido, el país principal y la zona horaria elegida. La zona horaria seleccionada se utiliza al mostrar las horas del historial. El país principal queda guardado como preferencia; todavía no cambia automáticamente la lista de canales ni la región de todas las pantallas.\n\nEn esta versión, la interfaz completa todavía se presenta en español; cambiar el campo de idioma no significa que todas las pantallas, mensajes y catálogos estén traducidos. Esa preferencia no debe anunciarse como una traducción integral hasta que exista una localización verificada.",
+        body: "La sección regional guarda el idioma preferido, el país principal y la zona horaria elegida. La zona horaria seleccionada se utiliza al mostrar las horas del historial. El país activo se elige desde «Elegí país» en TV en Vivo y se aplica a las secciones de contenido compatibles.\n\nEn esta versión, la interfaz completa todavía se presenta en español; cambiar el campo de idioma no significa que todas las pantallas, mensajes y catálogos estén traducidos. Esa preferencia no debe anunciarse como una traducción integral hasta que exista una localización verificada.",
       },
       {
         title: "Notificaciones",
