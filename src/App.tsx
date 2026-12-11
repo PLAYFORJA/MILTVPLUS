@@ -16,7 +16,7 @@ const SettingsView = lazy(() => import('./components/SettingsView').then((module
 const ZonaPrivadaView = lazy(() => import('./components/ZonaPrivadaView').then((module) => ({ default: module.ZonaPrivadaView })));
 import { CINE_CATALOG, FEATURED_PUBLIC_CHANNELS, COUNTRY_PLAYLISTS, GLOBAL_PLAYLISTS } from './data/playlists';
 import { resolveCountryCode } from './data/countries';
-import { filterChannelsForCountryScope, filterChannelsStrictlyByCountry } from './utils/channelFilters';
+import { filterChannelsForCountryScope } from './utils/channelFilters';
 import { fetchPlaylistChannelsCached } from './services/playlistCache';
 import {
   checkSessionAssuranceSupabase,
