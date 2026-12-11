@@ -697,12 +697,13 @@ export function App() {
                 setActiveTab('cine');
                 return;
               }
-              handlePlayChannel(ch);
               const groupLower = ch.group.toLowerCase();
               if (groupLower.includes('radio')) {
                 setRadioInitialStation(ch);
                 setActiveTab('radios');
-              } else if (isCine) {
+              } else {
+                handlePlayChannel(ch);
+                if (isCine) {
                 setTheaterFavoriteChannel(ch);
               } else if (groupLower.includes('deport') || groupLower.includes('sport') || groupLower.includes('auto')) {
                 setActiveTab('deportes');
@@ -710,8 +711,9 @@ export function App() {
                 setActiveTab('infantil');
               } else if (groupLower.includes('músic') || groupLower.includes('music')) {
                 setActiveTab('musica');
-              } else {
-                setActiveTab('tv');
+                } else {
+                  setActiveTab('tv');
+                }
               }
             }}
             onRemoveFavorite={handleToggleFavorite}
