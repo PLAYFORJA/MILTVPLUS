@@ -117,6 +117,23 @@ test('filterChannelsForCountryScope keeps only verified countries in Todos los p
   );
 });
 
+test('Live TV subcategories point to existing playlists and classify their channel groups', () => {
+  const expected = [
+    ['Comedia', 'comedy', 'Comedy'], ['Cocina', 'cooking', 'Cooking'],
+    ['Viajes', 'travel', 'Travel'], ['Ciencia', 'science', 'Science'],
+    ['Educación', 'education', 'Education'], ['Negocios', 'business', 'Business'],
+    ['Clima', 'weather', 'Weather'], ['TV clásica', 'classic', 'Classic'],
+    ['Autos', 'auto', 'Auto'],
+  ] as const;
+  for (const [pillId, playlistId, group] of expected) {
+    const pill = LIVE_TV_PILL_FILTERS.find((option) => option.id === pillId);
+    assert.equal(pill?.playlistId, playlistId, `${pillId} debe usar su lista correspondiente`);
+    assert.ok(CATEGORY_PLAYLISTS.some((source) => source.id === playlistId), `${playlistId} debe existir`);
+    const channel: Channel = { id: playlistId, name: pillId, group, streamUrl: `https://a.test/${playlistId}.m3u8` };
+    assert.equal(matchesLiveTvCategory(channel, pillId), true, `${group} debe coincidir con ${pillId}`);
+  }
+});
+
 test('matchesLiveTvCategory matches Cultura and Noticias cleanly', () => {
   const cultureCh: Channel = { id: 'c1', name: 'Canal Cultura', group: 'Culture', streamUrl: 'https://a.test/c.m3u8' };
   const newsCh: Channel = { id: 'n1', name: 'Noticias 24', group: 'News', streamUrl: 'https://a.test/n.m3u8' };
