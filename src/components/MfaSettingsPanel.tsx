@@ -15,28 +15,39 @@ interface Enrollment {
   secret: string;
 }
 
-export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean }> = ({ isSignedIn }) => {
+interface MfaChallenge {
+  factorId: string;
+  challengeId: string;
+}
+
+export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: () => Promise<void> | void }> = ({ isSignedIn, onMfaVerified }) => {
   const [factors, setFactors] = useState<TotpFactor[]>([]);
+  const [factorsLoaded, setFactorsLoaded] = useState(false);
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [assurance, setAssurance] = useState<'aal1' | 'aal2' | 'unknown'>('unknown');
+  const [challenge, setChallenge] = useState<MfaChallenge | null>(null);
 
   const refresh = useCallback(async () => {
     if (!supabase || !isSignedIn) return;
-    const [{ data: factorData, error: factorError }, { data: levelData, error: levelError }] = await Promise.all([
-      supabase.auth.mfa.listFactors(),
-      supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
-    ]);
+    setError(null);
+    setFactorsLoaded(false);
+    const { data: factorData, error: factorError } = await supabase.auth.mfa.listFactors();
     if (factorError) throw factorError;
-    if (levelError) throw levelError;
     setFactors((factorData.totp || []).map((factor) => ({
       id: factor.id,
       friendly_name: factor.friendly_name || undefined,
       status: factor.status as 'verified' | 'unverified',
     })));
+    setFactorsLoaded(true);
+    const { data: levelData, error: levelError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (levelError || !levelData) {
+      setAssurance('unknown');
+      throw levelError || new Error('Supabase no devolvió el nivel de seguridad de la sesión.');
+    }
     setAssurance(levelData.currentLevel === 'aal2' ? 'aal2' : 'aal1');
   }, [isSignedIn]);
 
@@ -44,7 +55,10 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean }> = ({ isSignedIn
     let cancelled = false;
     if (!isSignedIn) {
       setFactors([]);
+      setFactorsLoaded(false);
       setAssurance('unknown');
+      setChallenge(null);
+      setCode('');
       return;
     }
     setLoading(true);
@@ -53,6 +67,17 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean }> = ({ isSignedIn
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [isSignedIn, refresh]);
+
+  const handleRefresh = async () => {
+    setLoading(true);
+    try {
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo consultar el estado MFA.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleEnroll = async () => {
     if (!supabase) return;
@@ -107,6 +132,74 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean }> = ({ isSignedIn
     }
   };
 
+  const handleStartSessionChallenge = async () => {
+    if (!supabase) return;
+    const verifiedFactor = factors.find((factor) => factor.status === 'verified');
+    if (!verifiedFactor) {
+      setError('No se encontró un factor TOTP verificado para esta cuenta.');
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const { data, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: verifiedFactor.id });
+      if (challengeError) throw challengeError;
+      if (!data?.id) throw new Error('Supabase no devolvió un desafío MFA válido.');
+      setChallenge({ factorId: verifiedFactor.id, challengeId: data.id });
+      setCode('');
+      setMessage('Ingresá el código actual de tu aplicación autenticadora para recuperar la sesión protegida.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo iniciar el desafío TOTP.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifySessionChallenge = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!supabase || !challenge || !isValidSixDigitCode(code)) {
+      setError('Ingresá el código TOTP actual de seis dígitos.');
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const { error: verifyError } = await supabase.auth.mfa.verify({
+        factorId: challenge.factorId,
+        challengeId: challenge.challengeId,
+        code,
+      });
+      if (verifyError) throw verifyError;
+      setChallenge(null);
+      setCode('');
+      const { data: levelData, error: levelError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (levelError || !levelData || levelData.currentLevel !== 'aal2') {
+        setAssurance('unknown');
+        setError('El código fue aceptado, pero no se pudo confirmar AAL2. Reintentá la comprobación MFA antes de continuar.');
+        return;
+      }
+      setAssurance('aal2');
+      setMessage('Sesión verificada con MFA. Se está reanudando la sincronización protegida.');
+      let postVerificationWarning: string | null = null;
+      try {
+        await onMfaVerified();
+      } catch {
+        postVerificationWarning = 'MFA verificado correctamente, pero no se pudo completar la sincronización de la cuenta. Reintentá cuando haya conexión.';
+      }
+      try {
+        await refresh();
+      } catch {
+        postVerificationWarning = 'MFA verificado correctamente, pero no se pudo actualizar el estado de seguridad. Reintentá la comprobación MFA.';
+      }
+      if (postVerificationWarning) setError(postVerificationWarning);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo verificar el desafío TOTP.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleRemove = async (factorId: string) => {
     if (!supabase) return;
     setLoading(true);
@@ -148,8 +241,8 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean }> = ({ isSignedIn
             <p className="text-xs text-[var(--text-secondary)]">Códigos temporales de una app autenticadora (TOTP).</p>
           </div>
         </div>
-        <span className={`rounded-full border px-3 py-1 text-[10px] font-bold ${factors.some((factor) => factor.status === 'verified') ? 'border-emerald-400/40 text-emerald-200' : 'border-amber-400/40 text-amber-200'}`}>
-          {loading ? 'Comprobando…' : factors.some((factor) => factor.status === 'verified') ? `Activo · ${assurance.toUpperCase()}` : 'No activado'}
+        <span className={`rounded-full border px-3 py-1 text-[10px] font-bold ${factorsLoaded && assurance === 'aal2' && factors.some((factor) => factor.status === 'verified') ? 'border-emerald-400/40 text-emerald-200' : 'border-amber-400/40 text-amber-200'}`}>
+          {loading ? 'Comprobando…' : !factorsLoaded || assurance === 'unknown' ? 'Estado sin verificar' : factors.some((factor) => factor.status === 'verified') ? `Activo · ${assurance.toUpperCase()}` : 'No activado'}
         </span>
       </div>
 
@@ -178,18 +271,57 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean }> = ({ isSignedIn
             <button type="button" onClick={() => { setEnrollment(null); setCode(''); }} className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs text-[var(--text-secondary)]">Cancelar alta</button>
           </div>
         </form>
+      ) : !factorsLoaded ? (
+        <div className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-4">
+          <p className="mb-3 text-xs text-amber-100">No se pudo confirmar todavía si esta cuenta tiene factores registrados. No se ofrecerá un alta nueva hasta completar la consulta.</p>
+          <button type="button" disabled={loading} onClick={() => void handleRefresh()} className="rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+            {loading ? 'Comprobando…' : 'Reintentar consulta MFA'}
+          </button>
+        </div>
       ) : factors.every((factor) => factor.status !== 'verified') ? (
         <button type="button" disabled={loading} onClick={() => void handleEnroll()} className="tv-focus rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
           {loading ? <><Loader2 className="mr-2 inline h-3.5 w-3.5 animate-spin" /> Preparando…</> : 'Configurar app autenticadora'}
         </button>
+      ) : assurance === 'unknown' ? (
+        <div className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-4">
+          <p className="mb-3 text-xs text-amber-100">El factor está registrado, pero no se pudo confirmar el nivel de seguridad. El acceso a datos protegidos permanece pausado hasta verificarlo.</p>
+          <button type="button" disabled={loading} onClick={() => void handleRefresh()} className="rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+            {loading ? 'Comprobando…' : 'Reintentar comprobación MFA'}
+          </button>
+        </div>
       ) : (
         <p className="text-xs text-[var(--text-secondary)]">El segundo factor está registrado. En este momento la sesión informa {assurance.toUpperCase()}.</p>
       )}
 
       {factors.some((factor) => factor.status === 'verified') && assurance === 'aal1' && (
-        <p className="rounded-lg border border-amber-400/30 bg-amber-400/5 p-3 text-xs text-amber-200">
-          Esta sesión está en nivel AAL1 con un factor verificado pendiente. Debés completar el desafío TOTP desde Cuentas para acceder a datos protegidos o quitar el factor. Si perdiste acceso a tu app autenticadora, un administrador del proyecto debe restablecer el factor desde Supabase Auth.
-        </p>
+        challenge ? (
+          <form onSubmit={handleVerifySessionChallenge} className="space-y-3 rounded-xl border border-amber-400/30 bg-amber-400/5 p-4">
+            <p className="text-xs text-amber-100">La sesión está en AAL1. Confirmá tu código TOTP para recuperar el acceso a los datos protegidos.</p>
+            <input
+              value={code}
+              onChange={(event) => setCode(sanitizeDigits(event.target.value, 6))}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              placeholder="Código de 6 dígitos"
+              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-center font-mono text-lg tracking-[0.3em] text-white"
+            />
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" disabled={loading || !isValidSixDigitCode(code)} className="rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                {loading ? 'Verificando…' : 'Confirmar sesión AAL2'}
+              </button>
+              <button type="button" disabled={loading} onClick={() => { setChallenge(null); setCode(''); }} className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs text-[var(--text-secondary)] disabled:opacity-50">Cancelar</button>
+            </div>
+          </form>
+        ) : (
+          <div className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-4">
+            <p className="mb-3 text-xs text-amber-100">Hay un factor verificado, pero esta sesión todavía está en AAL1. Podés completar el desafío sin cerrar sesión.</p>
+            <button type="button" disabled={loading} onClick={() => void handleStartSessionChallenge()} className="rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+              {loading ? 'Preparando verificación…' : 'Verificar sesión ahora'}
+            </button>
+            <p className="mt-3 text-[11px] text-[var(--text-secondary)]">Si perdiste acceso a tu app autenticadora, un administrador del proyecto debe restablecer el factor desde Supabase Auth.</p>
+          </div>
+        )
       )}
       {message && <p className="rounded-lg border border-emerald-400/30 bg-emerald-400/5 p-3 text-xs text-emerald-200">{message}</p>}
       {error && <p role="alert" className="rounded-lg border border-rose-400/30 bg-rose-400/5 p-3 text-xs text-rose-200">{error}</p>}

@@ -18,7 +18,11 @@ def releaseVersionCode = releaseVersionParts
 
 android {
     namespace = "com.playforja.miltvplus"
-    compileSdk = rootProject.ext.compileSdkVersion
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     defaultConfig {
         applicationId "com.playforja.miltvplus"
         minSdkVersion rootProject.ext.minSdkVersion

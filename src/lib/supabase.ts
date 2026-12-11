@@ -148,23 +148,34 @@ export async function signUpWithSupabase(
 export async function checkSessionAssuranceSupabase(): Promise<{
   signedIn: boolean;
   requiresMfaChallenge: boolean;
+  assuranceCheckFailed: boolean;
   userId?: string;
   email?: string;
 }> {
-  if (!supabase) return { signedIn: false, requiresMfaChallenge: false };
+  if (!supabase) return { signedIn: false, requiresMfaChallenge: false, assuranceCheckFailed: false };
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError || !sessionData.session?.user) {
-    return { signedIn: false, requiresMfaChallenge: false };
+  if (sessionError) {
+    return { signedIn: false, requiresMfaChallenge: false, assuranceCheckFailed: true };
+  }
+  if (!sessionData.session?.user) {
+    return { signedIn: false, requiresMfaChallenge: false, assuranceCheckFailed: false };
   }
   const user = sessionData.session.user;
   const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (assuranceError) {
-    return { signedIn: true, requiresMfaChallenge: false, userId: user.id, email: user.email || undefined };
+  if (assuranceError || !assurance) {
+    return {
+      signedIn: true,
+      requiresMfaChallenge: false,
+      assuranceCheckFailed: true,
+      userId: user.id,
+      email: user.email || undefined,
+    };
   }
   const requiresMfaChallenge = assurance.currentLevel === 'aal1' && assurance.nextLevel === 'aal2';
   return {
     signedIn: true,
     requiresMfaChallenge,
+    assuranceCheckFailed: false,
     userId: user.id,
     email: user.email || undefined,
   };

@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  DEFAULT_PLAYBACK_PREFERENCES,
+  normalizePlaybackPreferences,
+} from '../src/utils/playbackPreferences.ts';
+
+test('normalizes all supported playback preferences without changing valid values', () => {
+  assert.deepEqual(normalizePlaybackPreferences({
+    playbackQuality: '720p',
+    subtitlesEnabled: false,
+    audioLanguage: 'English',
+    playbackSpeed: 1.5,
+  }), {
+    playbackQuality: '720p',
+    subtitlesEnabled: false,
+    audioLanguage: 'English',
+    playbackSpeed: 1.5,
+  });
+});
+
+test('falls back for null, missing, unsupported and non-finite preference values', () => {
+  assert.deepEqual(normalizePlaybackPreferences({
+    playbackQuality: '2160p',
+    subtitlesEnabled: null,
+    audioLanguage: 'French',
+    playbackSpeed: Number.NaN,
+  }), DEFAULT_PLAYBACK_PREFERENCES);
+  assert.deepEqual(normalizePlaybackPreferences({
+    playbackQuality: null,
+    subtitlesEnabled: undefined,
+    audioLanguage: null,
+    playbackSpeed: 'Infinity',
+  }, {
+    playbackQuality: '480p',
+    subtitlesEnabled: false,
+    audioLanguage: 'Original',
+    playbackSpeed: 0.75,
+  }), {
+    playbackQuality: '480p',
+    subtitlesEnabled: false,
+    audioLanguage: 'Original',
+    playbackSpeed: 0.75,
+  });
+});
+
+test('accepts only the exact playback speed values supported by the player', () => {
+  for (const speed of [0.5, 0.75, 1, 1.25, 1.5, 2]) {
+    assert.equal(normalizePlaybackPreferences({ playbackSpeed: speed }).playbackSpeed, speed);
+  }
+  for (const speed of [0, 0.6, 1.1, 1.75, 3, -1]) {
+    assert.equal(normalizePlaybackPreferences({ playbackSpeed: speed }).playbackSpeed, 1);
+  }
+});
