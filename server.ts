@@ -527,7 +527,7 @@ export async function createApp(options: CreateAppOptions = {}) {
       const language = countryCode === 'AR' ? 'es-AR' : countryCode === 'ES' ? 'es-ES' : 'es-MX';
       let endpoint = CATEGORY_TO_TMDB_PATH[rawCategory] || CATEGORY_TO_TMDB_PATH.Todo;
       if (countryCode && !rawSearch) {
-        const genreMatch = endpoint.match(/[?&]with_genres=(\\d+)/);
+        const genreMatch = endpoint.match(/[?&]with_genres=(\d+)/);
         const sortBy = rawCategory.includes('valoradas') ? 'vote_average.desc' : 'popularity.desc';
         const params = new URLSearchParams({
           language,
