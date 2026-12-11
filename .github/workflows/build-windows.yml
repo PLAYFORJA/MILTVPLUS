@@ -3,6 +3,7 @@ name: Build MILTVPLUS Windows Installer
 on:
   push:
     branches:
+      - main
       - fix/secure-parental-pin
       - 'fix/**'
       - feat/windows-desktop-installer-updates
