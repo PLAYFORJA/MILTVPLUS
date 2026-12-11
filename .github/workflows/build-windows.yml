@@ -107,7 +107,11 @@ jobs:
         shell: pwsh
         run: |
           $expectedInstallerVersion = "2.6.0"
-          if ($env:GITHUB_REF_NAME -match '^v([0-9]+[.][0-9]+[.][0-9]+)
+          if ($env:GITHUB_REF_NAME -like "v*") {
+            $expectedInstallerVersion = $env:GITHUB_REF_NAME.Substring(1)
+          }
+          $installerPath = "desktop/release/MILTVPLUS-Setup-$expectedInstallerVersion-x64.exe"
+          $installer = if (Test-Path $installerPath) { Get-Item $installerPath } else { $null }
           $appExe = "desktop/release/win-unpacked/MILTVPLUS.exe"
           $resources = (Resolve-Path "desktop/release/win-unpacked/resources").Path
           $serverBundle = Join-Path $resources "server.mjs"
