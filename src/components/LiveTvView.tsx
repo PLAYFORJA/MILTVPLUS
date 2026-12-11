@@ -35,6 +35,7 @@ interface LiveTvViewProps {
   onOpenImportModal: () => void;
   selectedCountryCode: string;
   selectedCountryName: string;
+  isCountryLoading: boolean;
   onCountryChange: (country: string) => void;
 }
 
@@ -150,6 +151,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   onOpenImportModal,
   selectedCountryCode,
   selectedCountryName,
+  isCountryLoading,
   onCountryChange,
 }) => {
   const [activePill, setActivePill] = useState<LiveTvPillId>('Todos');
@@ -571,7 +573,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       )}
 
       {/* Channel Grid */}
-      {isLoadingPlaylist ? (
+      {isLoadingPlaylist || isCountryLoading ? (
         <div className="miltv-panel flex items-center justify-center gap-3 rounded-2xl p-12 text-sm text-white">
           <Loader2 className="h-5 w-5 animate-spin text-[var(--accent-cyan)]" />
           <span>Cargando canales desde {selectedPlaylist?.label}...</span>
@@ -594,7 +596,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             onClick={handleResetFilters}
             className="mt-4 rounded-full miltv-active-btn px-5 py-2 text-xs font-semibold text-white"
           >
-            Ver canales de {selectedCountryName}
+            {selectedCountryCode === 'ALL' ? 'Volver a todos los canales' : `Ver canales de ${selectedCountryName}`}
           </button>
         </div>
       ) : (
