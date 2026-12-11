@@ -212,6 +212,13 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
       setPushEnabled(false);
       setPushMessage('La suscripción push de este navegador fue cancelada.');
     } catch (error) {
+      try {
+        const registration = await navigator.serviceWorker.getRegistration();
+        const remaining = await registration?.pushManager.getSubscription();
+        setPushEnabled(Boolean(remaining));
+      } catch {
+        // Keep the last known state if the browser cannot query its push subscription.
+      }
       setErrorMessage(error instanceof Error ? error.message : 'No se pudo cancelar la suscripción push.');
     } finally {
       setPushBusy(false);
