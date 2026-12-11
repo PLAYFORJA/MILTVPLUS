@@ -103,7 +103,7 @@ export function App() {
   const [theaterFavoriteChannel, setTheaterFavoriteChannel] = useState<Channel | null>(null);
   const authEpochRef = useRef(0);
   const [deviceProfile, setDeviceProfile] = useState<DeviceProfile | null>(null);
-  const [startupProgress, setStartupProgress] = useState(0);
+  const [startupStep, setStartupStep] = useState(0);
   const [startupStatus, setStartupStatus] = useState('Iniciando motor de arranque…');
   const [startupComplete, setStartupComplete] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
@@ -155,7 +155,7 @@ export function App() {
       if (cancelled) return;
       setDeviceProfile(detected);
       document.documentElement.dataset.performanceMode = detected.performanceMode;
-      setStartupProgress(18);
+      setStartupStep(1);
 
       setStartupStatus('Cargando preferencias guardadas en este dispositivo…');
       let localState = DEFAULT_PERSISTED_STATE;
@@ -169,17 +169,17 @@ export function App() {
       stateRef.current = localState;
       setState(localState);
       setHydrated(true);
-      setStartupProgress(42);
+      setStartupStep(2);
 
       setStartupStatus('Preparando las pantallas esenciales…');
       const preloadResults = await Promise.allSettled([import('./components/HomeView')]);
       const failedPreloads = preloadResults.some((result) => result.status === 'rejected');
       if (cancelled) return;
-      setStartupProgress(88);
+      setStartupStep(3);
       setStartupStatus(failedPreloads ? 'Preparando acceso local; algunas pantallas se cargarán al abrirlas…' : 'Verificando navegación y controles…');
       await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
       if (cancelled) return;
-      setStartupProgress(100);
+      setStartupStep(3);
       setStartupStatus(navigator.onLine ? 'MILTVPLUS está lista' : 'Lista en modo local; sincronizará al reconectar');
       setStartupComplete(true);
       if (supabase && !cloudSyncInFlightRef.current) {
@@ -545,7 +545,7 @@ export function App() {
   const handleOpenMusicSection = useCallback(() => setActiveTab('musica'), []);
 
   if (!startupComplete || !deviceProfile) {
-    return <StartupScreen progress={startupProgress} status={startupStatus} deviceLabel={deviceProfile ? `${deviceProfile.label} · Perfil ${deviceProfile.performanceMode === 'lite' ? 'ligero' : 'equilibrado'}${deviceProfile.supportsRemote ? ' · teclado/mando compatible' : ''}` : 'Analizando…'} />;
+    return <StartupScreen completedSteps={startupStep} status={startupStatus} deviceLabel={deviceProfile ? `${deviceProfile.label} · Perfil ${deviceProfile.performanceMode === 'lite' ? 'ligero' : 'equilibrado'}${deviceProfile.supportsRemote ? ' · teclado/mando compatible' : ''}` : 'Analizando…'} />;
   }
 
   return (

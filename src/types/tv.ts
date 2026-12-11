@@ -21,7 +21,7 @@ export type SettingsSubView =
   | 'reproduccion'
   | 'notificaciones'
   | 'dispositivos'
-  | 'herramientas';
+;
 
 export type AppTheme = 'azul-neon' | 'morado' | 'oscuro';
 export type ScreenMode = 'auto' | 'light' | 'dark';

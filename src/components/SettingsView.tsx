@@ -30,7 +30,6 @@ import {
   Tv,
   User,
   Users,
-  Wrench,
 } from 'lucide-react';
 import {
   isSupabaseConfigured,
@@ -57,7 +56,6 @@ import {
   WatchHistoryEntry,
 } from '../types/tv';
 import { SettingsExtendedViews } from './SettingsExtendedViews';
-import { SettingsToolsView } from './SettingsToolsView';
 import { SettingsUpdatesView } from './SettingsUpdatesView';
 import { MfaSettingsPanel } from './MfaSettingsPanel';
 import { isValidSixDigitCode, sanitizeDigits } from '../utils/validation';
@@ -496,132 +494,86 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     </div>
   );
 
-  // 1. MAIN SETTINGS 3x2 GRID + ACTUALIZACIONES BAR
+  // Menú principal agrupado por tareas para que cada opción sea fácil de encontrar.
   if (subView === 'menu') {
-    const cards: {
-      id: SettingsSubView;
+    const groups: {
       title: string;
-      desc: string;
-      icon: React.ReactNode;
-      highlighted?: boolean;
+      description: string;
+      cards: { id: SettingsSubView; title: string; desc: string; icon: React.ReactNode; accent: string }[];
     }[] = [
       {
-        id: 'cuentas',
-        title: 'Cuentas',
-        desc: 'Gestiona tu cuenta y perfiles',
-        icon: <User className="h-9 w-9" />,
-        highlighted: true,
+        title: 'Cuenta y protección',
+        description: 'Tu perfil, acceso y seguridad personal.',
+        cards: [
+          { id: 'cuentas', title: 'Cuentas y perfiles', desc: 'Sesión, datos y perfiles', icon: <User className="h-6 w-6" />, accent: 'from-sky-500/25 to-blue-600/5' },
+          { id: 'privacidad', title: 'Privacidad y seguridad', desc: 'PIN, historial y protección', icon: <ShieldCheck className="h-6 w-6" />, accent: 'from-emerald-500/20 to-teal-600/5' },
+        ],
       },
       {
-        id: 'privacidad',
-        title: 'Privacidad y Seguridad',
-        desc: 'Protege tu información',
-        icon: <Shield className="h-9 w-9" />,
+        title: 'Experiencia y reproducción',
+        description: 'Personalizá cómo se ve y cómo funciona la aplicación.',
+        cards: [
+          { id: 'apariencia', title: 'Apariencia', desc: 'Temas, pantalla y tipografía', icon: <Monitor className="h-6 w-6" />, accent: 'from-violet-500/25 to-fuchsia-600/5' },
+          { id: 'controles', title: 'Controles y preferencias', desc: 'Navegación y accesibilidad', icon: <Sliders className="h-6 w-6" />, accent: 'from-amber-500/20 to-orange-600/5' },
+          { id: 'idioma', title: 'Idioma y región', desc: 'País, idioma y zona horaria', icon: <Globe className="h-6 w-6" />, accent: 'from-cyan-500/20 to-sky-600/5' },
+          { id: 'reproduccion', title: 'Reproducción', desc: 'Inicio automático y preferencias', icon: <PlayCircle className="h-6 w-6" />, accent: 'from-rose-500/20 to-pink-600/5' },
+        ],
       },
       {
-        id: 'apariencia',
-        title: 'Apariencia',
-        desc: 'Tema, diseño y pantalla',
-        icon: <Monitor className="h-9 w-9" />,
-      },
-      {
-        id: 'controles',
-        title: 'Controles y Preferencias',
-        desc: 'Mando a distancia y control parental',
-        icon: <Sliders className="h-9 w-9" />,
-      },
-      {
-        id: 'idioma',
-        title: 'Idioma y Región',
-        desc: 'Idioma, país y zona horaria',
-        icon: <Globe className="h-9 w-9" />,
-      },
-      {
-        id: 'reproduccion',
-        title: 'Reproducción',
-        desc: 'Calidad, subtítulos y audio',
-        icon: <PlayCircle className="h-9 w-9" />,
-      },
-      {
-        id: 'notificaciones',
-        title: 'Notificaciones',
-        desc: 'Preferencias de avisos',
-        icon: <Bell className="h-9 w-9" />,
-      },
-      {
-        id: 'dispositivos',
-        title: 'Dispositivos y Almacenamiento',
-        desc: 'Equipos registrados y espacio',
-        icon: <MonitorSmartphone className="h-9 w-9" />,
-      },
-      {
-        id: 'actualizaciones',
-        title: 'Actualizaciones',
-        desc: 'Versiones y sincronización',
-        icon: <RefreshCw className="h-9 w-9" />,
-      },
-      {
-        id: 'herramientas',
-        title: 'Herramientas del sistema',
-        desc: 'Diagnóstico, copias de ajustes y mantenimiento',
-        icon: <Wrench className="h-9 w-9" />,
-      },
-      {
-        id: 'acerca',
-        title: 'Acerca de',
-        desc: 'Información de la app',
-        icon: <Info className="h-9 w-9" />,
+        title: 'Aplicación y dispositivos',
+        description: 'Servicios disponibles, equipos y datos de versión.',
+        cards: [
+          { id: 'notificaciones', title: 'Notificaciones', desc: 'Avisos y permisos', icon: <Bell className="h-6 w-6" />, accent: 'from-yellow-500/20 to-amber-600/5' },
+          { id: 'dispositivos', title: 'Dispositivos y almacenamiento', desc: 'Equipos vinculados y espacio', icon: <MonitorSmartphone className="h-6 w-6" />, accent: 'from-indigo-500/25 to-blue-600/5' },
+          { id: 'actualizaciones', title: 'Actualizaciones', desc: 'Versión y nuevas funciones', icon: <RefreshCw className="h-6 w-6" />, accent: 'from-teal-500/20 to-cyan-600/5' },
+          { id: 'acerca', title: 'Acerca de MILTVPLUS', desc: 'Información, ayuda y límites', icon: <Info className="h-6 w-6" />, accent: 'from-slate-400/20 to-slate-600/5' },
+        ],
       },
     ];
 
     return (
       <div className="pb-20 md:pb-6">
-        <div className="miltv-panel rounded-3xl p-6 sm:p-8">
-          <BackHeader
-            icon={<Settings className="h-6 w-6" />}
-            title="Configuración"
-            subtitle="Personaliza tu experiencia en MILTVPLUS"
-          />
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {cards.map((card) => (
-              <button
-                key={card.id}
-                type="button"
-                onClick={() => onChangeSubView(card.id)}
-                className={`tv-focus flex flex-col items-center justify-center rounded-2xl p-6 text-center transition-transform duration-150 hover:-translate-y-0.5 ${
-                  card.highlighted
-                    ? 'miltv-panel bg-gradient-to-b from-[var(--accent)]/40 to-[var(--bg-card)]'
-                    : 'miltv-card'
-                }`}
-              >
-                <div className="mb-3 text-[var(--accent-cyan)]">{card.icon}</div>
-                <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
-                  {card.title}
-                </h2>
-                <p className="mt-1 text-xs text-[var(--text-secondary)]">{card.desc}</p>
-              </button>
+        <div className="miltv-panel overflow-hidden rounded-3xl">
+          <div className="relative overflow-hidden border-b border-[var(--border-subtle)] bg-gradient-to-br from-[var(--accent)]/20 via-transparent to-violet-500/10 p-6 sm:p-8">
+            <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-cyan-400/10 blur-3xl" />
+            <BackHeader icon={<Settings className="h-6 w-6" />} title="Configuración" subtitle="Un espacio claro para adaptar MILTVPLUS a tu manera." />
+            <div className="mt-5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-secondary)]">
+              <span className="rounded-full border border-[var(--border-neon)]/60 bg-[var(--bg-card)] px-3 py-1.5 font-semibold text-[var(--accent-cyan)]">10 secciones organizadas</span>
+              <span className="rounded-full border border-white/10 bg-black/10 px-3 py-1.5">Los cambios se aplican en la sección correspondiente</span>
+            </div>
+          </div>
+          <div className="space-y-8 p-5 sm:p-8">
+            {groups.map((group) => (
+              <section key={group.title} aria-labelledby={`settings-${group.title.replace(/\\s+/g, '-').toLowerCase()}`}>
+                <div className="mb-4">
+                  <h2 className="font-display text-base font-extrabold tracking-wide text-[var(--text-primary)]">{group.title}</h2>
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">{group.description}</p>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {group.cards.map((card) => (
+                    <button
+                      key={card.id}
+                      type="button"
+                      onClick={() => onChangeSubView(card.id)}
+                      className="tv-focus group relative flex min-h-28 items-center gap-4 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 text-left shadow-[0_8px_26px_rgba(0,0,0,0.16)] transition duration-200 hover:-translate-y-1 hover:border-[var(--border-neon)] hover:shadow-[var(--glow-panel)]"
+                    >
+                      <span aria-hidden="true" className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${card.accent} opacity-80 transition-opacity group-hover:opacity-100`} />
+                      <span className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-[#07152f]/80 text-[var(--accent-cyan)] shadow-inner transition-transform group-hover:scale-105">
+                        {card.icon}
+                      </span>
+                      <span className="relative min-w-0 flex-1">
+                        <span className="block font-display text-sm font-bold leading-snug text-[var(--text-primary)]">{card.title}</span>
+                        <span className="mt-1.5 block text-xs leading-relaxed text-[var(--text-secondary)]">{card.desc}</span>
+                      </span>
+                      <ChevronRight className="relative h-5 w-5 shrink-0 text-[var(--accent-cyan)] transition-transform group-hover:translate-x-1" />
+                    </button>
+                  ))}
+                </div>
+              </section>
             ))}
           </div>
-
         </div>
       </div>
-    );
-  }
-
-  if (subView === 'herramientas') {
-    return (
-      <SettingsToolsView
-        account={account}
-        privacy={privacy}
-        appearance={appearance}
-        controls={controls}
-        onUpdateAccount={onUpdateAccount}
-        onUpdatePrivacy={onUpdatePrivacy}
-        onUpdateAppearance={onUpdateAppearance}
-        onUpdateControls={onUpdateControls}
-        onBack={() => onChangeSubView('menu')}
-      />
     );
   }
 
