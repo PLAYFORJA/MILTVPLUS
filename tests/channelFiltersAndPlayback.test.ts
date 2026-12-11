@@ -13,6 +13,8 @@ import {
   shouldRecordSharedWatchHistory,
 } from '../src/utils/channelFilters.ts';
 import { extractCountryCodeFromTvgId, parseM3uPlaylist } from '../src/utils/m3uParser.ts';
+import { checkStreamInBrowser } from '../src/services/playlistCache.ts';
+import { classifyStreamUrl } from '../src/utils/streamClassification.ts';
 import { getPlaybackEngineProfile, type DeviceProfile } from '../src/utils/deviceProfile.ts';
 import { Channel } from '../src/types/tv.ts';
 
@@ -263,6 +265,44 @@ test('removed UI blocks stay absent and playback speed is available in settings'
   assert.ok(app.includes("activeTab !== previousTab"), 'El PIN debe volver a exigirse al abandonar una sección protegida.');
   assert.equal(player.includes('videoRef.current.playbackRate = playbackPreferences.playbackSpeed;'), true);
   assert.equal(player.includes('resolvePreferredAudioTrackIndex('), true);
+});
+
+test('stream availability probe supports progressive media and HLS, and rejects unsupported formats', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith('.mp4')) {
+        return new Response(new Uint8Array([0, 0, 0, 1]), {
+          status: 206,
+          headers: { 'content-type': 'video/mp4' },
+        });
+      }
+      if (url.endsWith('.m3u8')) {
+        return new Response('#EXTM3U\\n#EXTINF:5,\\nsegment.ts', {
+          status: 200,
+          headers: { 'content-type': 'application/vnd.apple.mpegurl' },
+        });
+      }
+      if (url.endsWith('segment.ts')) {
+        return new Response(new Uint8Array([1, 2, 3]), {
+          status: 206,
+          headers: { 'content-type': 'video/mp2t' },
+        });
+      }
+      return new Response('<html>not media</html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      });
+    };
+
+    assert.equal(classifyStreamUrl('https://cdn.example.com/movie.mp4').kind, 'progressive');
+    assert.equal(await checkStreamInBrowser('https://cdn.example.com/movie.mp4'), true);
+    assert.equal(await checkStreamInBrowser('https://cdn.example.com/live.m3u8'), true);
+    assert.equal(await checkStreamInBrowser('https://cdn.example.com/unsupported.mpd'), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test('shared watch history excludes all adult/private channel activity', () => {
