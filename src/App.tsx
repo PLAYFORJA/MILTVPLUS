@@ -364,6 +364,7 @@ export function App() {
       : COUNTRY_PLAYLISTS.find((country) => country.id.toUpperCase() === selectedCountryCode);
     if (!source) {
       setCountryPlaylistChannels([]);
+      setCountryPlaylistLoading(false);
       return;
     }
     const controller = new AbortController();
@@ -379,6 +380,7 @@ export function App() {
         if (!controller.signal.aborted) setCountryPlaylistChannels([]);
       })
       .finally(() => {
+        if (!controller.signal.aborted) setCountryPlaylistLoading(false);
       });
     return () => controller.abort();
   }, [selectedCountryCode]);
