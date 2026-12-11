@@ -332,6 +332,19 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     [filteredChannels, visibleLimit]
   );
 
+  const groupedDisplayedChannels = useMemo(() => {
+    const groups = new Map<string, Channel[]>();
+    for (const channel of displayedChannels) {
+      const country = channel.country && channel.country !== 'Sin país'
+        ? channel.country
+        : 'País sin identificar';
+      const current = groups.get(country) || [];
+      current.push(channel);
+      groups.set(country, current);
+    }
+    return Array.from(groups.entries()).sort(([left], [right]) => left.localeCompare(right, 'es'));
+  }, [displayedChannels]);
+
   // When a country is selected, keep the player scoped strictly to that country's channels.
   const safeActiveChannel = useMemo(() => {
     if (selectedPlaylist?.scope === 'country') {
@@ -599,21 +612,30 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
-            {displayedChannels.map((ch) => (
-              <LiveChannelCard
-                key={ch.id}
-                channel={ch}
-                isSelected={safeActiveChannel?.id === ch.id}
-                isFavorite={favoriteSet.has(ch.id)}
-                healthStatus={channelHealth[ch.id]}
-                isCheckingHealth={checkingChannelIds.includes(ch.id)}
-                failedLogo={failedLogos[ch.id]}
-                onSelect={onSelectChannel}
-                onToggleFavorite={onToggleFavorite}
-                onCheckHealth={checkChannelHealth}
-                onImageError={handleLogoError}
-              />
+          <div className="space-y-5">
+            {groupedDisplayedChannels.map(([country, channels]) => (
+              <section key={country} className="space-y-3">
+                {selectedCountryCode === 'ALL' && (
+                  <h2 className="border-b border-[var(--border-neon)]/60 pb-2 text-sm font-bold text-white">{country}</h2>
+                )}
+                <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
+                  {channels.map((ch) => (
+                    <LiveChannelCard
+                      key={ch.id}
+                      channel={ch}
+                      isSelected={safeActiveChannel?.id === ch.id}
+                      isFavorite={favoriteSet.has(ch.id)}
+                      healthStatus={channelHealth[ch.id]}
+                      isCheckingHealth={checkingChannelIds.includes(ch.id)}
+                      failedLogo={failedLogos[ch.id]}
+                      onSelect={onSelectChannel}
+                      onToggleFavorite={onToggleFavorite}
+                      onCheckHealth={checkChannelHealth}
+                      onImageError={handleLogoError}
+                    />
+                  ))}
+                </div>
+              </section>
             ))}
           </div>
 
