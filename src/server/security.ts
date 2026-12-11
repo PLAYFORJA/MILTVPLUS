@@ -30,12 +30,17 @@ export function isPrivateIpAddress(ip: string): boolean {
   }
 
   if (net.isIPv6(cleanIp)) {
+    const firstHextet = Number.parseInt(cleanIp.split(':')[0] || '0', 16);
+    const isLinkLocal = (firstHextet & 0xffc0) === 0xfe80; // fe80::/10
+    const isDeprecatedSiteLocal = (firstHextet & 0xffc0) === 0xfec0; // fec0::/10
+
     return (
       cleanIp === '::' ||
       cleanIp === '::1' ||
       cleanIp.startsWith('fc') ||
       cleanIp.startsWith('fd') ||
-      cleanIp.startsWith('fe80') ||
+      isLinkLocal ||
+      isDeprecatedSiteLocal ||
       cleanIp.startsWith('ff')
     );
   }
