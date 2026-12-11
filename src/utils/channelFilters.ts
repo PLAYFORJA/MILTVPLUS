@@ -109,6 +109,18 @@ export function matchesSelectedCountry(
   return channelCode === targetCode;
 }
 
+export function matchesCountryScope(
+  channel: Channel,
+  countryCode: string,
+  countryName?: string
+): boolean {
+  if (channel.isAdult) return false;
+  if (countryCode.toUpperCase() === 'ALL') {
+    return Boolean(getCanonicalChannelCountryCode(channel));
+  }
+  return matchesSelectedCountry(channel, countryCode, countryName);
+}
+
 export function filterChannelsStrictlyByCountry(
   channels: Channel[],
   countryCode: string,
@@ -133,7 +145,7 @@ export function filterChannelsForCountryScope(
   }
 
   return dedupeChannelsByStreamUrl(
-    channels.filter((channel) => !channel.isAdult && Boolean(getCanonicalChannelCountryCode(channel)))
+    channels.filter((channel) => matchesCountryScope(channel, 'ALL'))
   );
 }
 
