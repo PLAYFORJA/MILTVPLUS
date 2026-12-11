@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 
-const DEFAULT_ALLOWED_ORIGINS = ["https://miltvplus-preview.vercel.app"];
+const DEFAULT_ALLOWED_ORIGINS: string[] = [];
 
 function resolveAllowedOrigins(): string[] {
   const raw = Deno.env.get("ALLOWED_ORIGINS") || "";
