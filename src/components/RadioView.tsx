@@ -51,6 +51,7 @@ export const RadioView: React.FC<RadioViewProps> = ({
   const [playing, setPlaying] = useState(false);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [failedLogos, setFailedLogos] = useState<Record<string, boolean>>({});
+  const [reloadNonce, setReloadNonce] = useState(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
@@ -97,7 +98,7 @@ export const RadioView: React.FC<RadioViewProps> = ({
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [activeGenre, search]);
+  }, [activeGenre, search, reloadNonce]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -116,9 +117,13 @@ export const RadioView: React.FC<RadioViewProps> = ({
   const selectedChannel = selectedStation ? stationToChannel(selectedStation) : null;
 
   const handlePlay = (station: RadioStation) => {
-    if (selectedStation?.stationuuid === station.stationuuid && playing) {
-      audioRef.current?.pause();
-      setPlaying(false);
+    if (selectedStation?.stationuuid === station.stationuuid) {
+      if (playing) {
+        audioRef.current?.pause();
+        setPlaying(false);
+      } else {
+        void audioRef.current?.play().catch(() => setPlaybackError('No se pudo reanudar esta emisora.'));
+      }
       return;
     }
     setSelectedStation(station);
@@ -172,7 +177,7 @@ export const RadioView: React.FC<RadioViewProps> = ({
           <h2 className="font-display text-lg font-bold text-white">Explorá emisoras</h2>
           <p className="text-xs text-[var(--text-secondary)]">{loading ? 'Actualizando directorio…' : `${stations.length} emisoras compatibles encontradas`}</p>
         </div>
-        <button type="button" onClick={() => { setSearch((value) => value); setActiveGenre((value) => value); }} className="tv-focus inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] px-3 py-2 text-xs font-semibold text-white hover:border-[var(--border-neon)]">
+        <button type="button" onClick={() => setReloadNonce((value) => value + 1)} className="tv-focus inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] px-3 py-2 text-xs font-semibold text-white hover:border-[var(--border-neon)]">
           <RefreshCw className="h-4 w-4" /> Actualizar
         </button>
       </div>
@@ -221,7 +226,6 @@ export const RadioView: React.FC<RadioViewProps> = ({
         </div>
       ) : null}
 
-      <audio ref={audioRef} controls preload="none" onError={handleAudioError} onPlay={() => { setPlaying(true); setPlaybackError(null); }} onPause={() => setPlaying(false)} className="sr-only" aria-label="Reproductor de radio" />
       {selectedStation && selectedChannel && (
         <section className="miltv-panel fixed inset-x-3 bottom-3 z-30 mx-auto max-w-5xl rounded-2xl border border-[var(--border-neon)] p-3 shadow-[var(--glow-active)] md:bottom-5">
           <div className="flex items-center gap-3">
@@ -231,9 +235,7 @@ export const RadioView: React.FC<RadioViewProps> = ({
               <p className="truncate text-sm font-bold text-white">{selectedStation.name}</p>
               {playbackError && <p role="alert" className="truncate text-[10px] text-rose-300">{playbackError}</p>}
             </div>
-            <button type="button" onClick={() => { if (playing) { audioRef.current?.pause(); } else { void audioRef.current?.play().catch(() => setPlaybackError('No se pudo reanudar la emisora.')); } }} className="tv-focus flex h-10 w-10 shrink-0 items-center justify-center rounded-xl miltv-active-btn text-white" aria-label={playing ? 'Pausar radio' : 'Reanudar radio'}>
-              {playing ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5 fill-current" />}
-            </button>
+            <audio ref={audioRef} controls preload="none" onError={handleAudioError} onPlay={() => { setPlaying(true); setPlaybackError(null); }} onPause={() => setPlaying(false)} className="h-9 min-w-0 w-36 shrink-0" aria-label="Controles de reproducción de radio" />
             <button type="button" onClick={() => { audioRef.current?.pause(); audioRef.current?.removeAttribute('src'); audioRef.current?.load(); setSelectedStation(null); setPlaying(false); setPlaybackError(null); }} className="tv-focus rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-slate-200 hover:border-rose-400/60 hover:text-rose-200">Cerrar</button>
           </div>
         </section>
