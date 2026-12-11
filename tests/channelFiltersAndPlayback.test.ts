@@ -210,5 +210,7 @@ test('removed UI blocks stay absent and playback speed is available in settings'
   assert.equal(homeView.includes('Más señales disponibles'), false);
   assert.equal(player.includes('Velocidad de reproducción'), false);
   assert.equal(settingsExt.includes('Velocidad de reproducción'), true);
+  assert.equal(player.includes('videoRef.current.playbackRate = playbackPreferences.playbackSpeed;'), true);
+  assert.equal(player.includes('const selectedIndex = preferredIndex >= 0 ? preferredIndex : defaultIndex >= 0 ? defaultIndex : 0;'), true);
 });
 
