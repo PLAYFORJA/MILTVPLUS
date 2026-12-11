@@ -12,6 +12,8 @@ interface CineViewProps {
   countryCode?: string;
   initialCategory?: string | null;
   deviceProfile?: DeviceProfile | null;
+  isAdultUnlocked: boolean;
+  onRequestUnlockAdult: () => void;
   onToggleFavorite: (channel: Channel) => void;
   onWatchLog: (item: Channel) => void;
 }
@@ -289,6 +291,8 @@ export const CineView: React.FC<CineViewProps> = ({
   countryCode,
   initialCategory,
   deviceProfile,
+  isAdultUnlocked,
+  onRequestUnlockAdult,
   onToggleFavorite,
   onWatchLog,
 }) => {
@@ -383,11 +387,15 @@ export const CineView: React.FC<CineViewProps> = ({
 
   const handlePlayFullscreen = useCallback((item: CineItem) => {
     if (!item.streamUrl) return;
+    if (item.isAdult && !isAdultUnlocked) {
+      onRequestUnlockAdult();
+      return;
+    }
     const ch = itemToChannel(item);
     setDetailItem(null);
     setFullscreenItem(ch);
     onWatchLog(ch);
-  }, [onWatchLog]);
+  }, [isAdultUnlocked, onRequestUnlockAdult, onWatchLog]);
 
   const handleImageError = useCallback((key: string) => {
     setFailedImages((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
@@ -579,11 +587,11 @@ export const CineView: React.FC<CineViewProps> = ({
         <CineDetailModal
           item={detailItem}
           isFavorite={favoriteSet.has(detailItem.id)}
-          isLockedAdult={false}
+          isLockedAdult={Boolean(detailItem.isAdult && !isAdultUnlocked)}
           onClose={() => setDetailItem(null)}
           onPlayFull={handlePlayFullscreen}
           onToggleFavorite={onToggleFavorite}
-          onRequestUnlockAdult={() => {}}
+          onRequestUnlockAdult={onRequestUnlockAdult}
         />
       )}
     </div>
