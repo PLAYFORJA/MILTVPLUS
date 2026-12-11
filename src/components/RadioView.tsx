@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, AudioLines, Heart, Loader2, Play, Radio, RefreshCw, Search, Signal, Volume2 } from 'lucide-react';
+import { AlertCircle, AudioLines, Heart, Loader2, Pause, Play, Radio, RefreshCw, Search, Signal, Volume2 } from 'lucide-react';
 import type { Channel } from '../types/tv';
 import { fetchRadioStations, type RadioStation } from '../services/radioService';
 
