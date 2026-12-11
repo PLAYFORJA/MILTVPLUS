@@ -32,7 +32,9 @@ import {
   registerWebPushSubscriptionSupabase,
   isCurrentWebPushSubscriptionRegisteredSupabase,
   removeWebPushSubscriptionSupabase,
+  supabase,
 } from '../lib/supabase';
+import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 
 type ExtendedSettingsView = Extract<SettingsSubView, 'reproduccion' | 'notificaciones' | 'dispositivos'>;
 
@@ -202,9 +204,42 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
         : 'No se concedió permiso para mostrar notificaciones.');
       await registerWebPushSubscriptionSupabase(pushPublicKey);
       setPushEnabled(true);
-      setPushMessage('Este dispositivo quedó suscripto y vinculado a tu cuenta. El envío de avisos del servidor requiere configurar las claves privadas VAPID.');
+      setPushMessage('Este dispositivo quedó suscripto y vinculado a tu cuenta. Si el servidor está configurado, ya podés enviar una notificación de prueba.');
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'No se pudo activar la suscripción push.');
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const handleSendPushTest = async () => {
+    if (!supabase) {
+      setErrorMessage('Supabase no está configurado en esta instancia.');
+      return;
+    }
+    setPushBusy(true);
+    setErrorMessage(null);
+    setPushMessage(null);
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error('La sesión venció. Volvé a iniciar sesión para enviar la prueba.');
+
+      const response = await fetch(resolveApiUrl('/api/notifications/push-test'), {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      const result = await response.json().catch(() => ({})) as { sent?: number; error?: string };
+      if (!response.ok) {
+        throw new Error(result.error || 'El servidor no pudo enviar la notificación de prueba.');
+      }
+      setPushMessage(`El servidor envió ${result.sent || 0} notificación(es). Revisá este dispositivo.`);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'No se pudo enviar la notificación de prueba.');
     } finally {
       setPushBusy(false);
     }
@@ -511,9 +546,11 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
                 <button type="button" disabled={pushBusy || pushEnabled || !isSignedIn} onClick={() => void handleEnablePush()} className="tv-focus rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
                   {pushBusy ? 'Procesando…' : pushEnabled ? 'Suscripción activa en este dispositivo' : 'Activar notificaciones push'}
                 </button>
+                {pushEnabled && hasApiBackend() && <button type="button" disabled={pushBusy} onClick={() => void handleSendPushTest()} className="tv-focus rounded-xl border border-[var(--border-neon)] px-4 py-2 text-xs font-semibold text-[var(--accent-cyan)] disabled:opacity-50">{pushBusy ? 'Enviando prueba…' : 'Enviar notificación de prueba'}</button>}
                 {pushEnabled && <button type="button" disabled={pushBusy} onClick={() => void handleDisablePush()} className="tv-focus rounded-xl border border-rose-400/40 px-4 py-2 text-xs font-semibold text-rose-200 disabled:opacity-50">Desactivar en este dispositivo</button>}
               </div>
               {pushMessage && <p className="text-xs text-emerald-200">{pushMessage}</p>}
+              {pushEnabled && hasApiBackend() && <p className="text-[11px] text-[var(--text-secondary)]">La prueba envía un aviso fijo únicamente a tu cuenta. Requiere que el backend tenga configurada la clave privada de servicio y las claves VAPID.</p>}
               <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
                 Permiso del navegador: {typeof Notification === 'undefined' ? 'no compatible' : Notification.permission}. {pushEnabled ? 'La suscripción se guardó en Supabase.' : 'La suscripción aún no está activa.'}
               </p>
