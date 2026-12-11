@@ -250,6 +250,7 @@ test('removed UI blocks stay absent and playback speed is available in settings'
   const player = readFileSync(resolve('src/components/HlsPlayer.tsx'), 'utf8');
   const settingsExt = readFileSync(resolve('src/components/SettingsExtendedViews.tsx'), 'utf8');
   const cineView = readFileSync(resolve('src/components/CineView.tsx'), 'utf8');
+  const app = readFileSync(resolve('src/App.tsx'), 'utf8');
 
   assert.equal(liveTv.includes('Canales públicos destacados'), false);
   assert.equal(homeView.includes('Volvé a tus canales'), false);
@@ -258,6 +259,8 @@ test('removed UI blocks stay absent and playback speed is available in settings'
   assert.equal(settingsExt.includes('Velocidad de reproducción'), true);
   assert.ok(cineView.includes('isLockedAdult={Boolean(detailItem.isAdult && !isAdultUnlocked)}'), 'Modo Cine debe aplicar el bloqueo +18 a las fichas adultas.');
   assert.ok(cineView.includes('if (item.isAdult && !isAdultUnlocked)'), 'La reproducción directa de títulos +18 debe solicitar el desbloqueo.');
+  assert.ok(app.includes("previousTab === 'cine' || previousTab === 'zona-privada'"), 'Salir de Modo Cine o Zona Privada debe volver a bloquear el acceso +18.');
+  assert.ok(app.includes("activeTab !== previousTab"), 'El PIN debe volver a exigirse al abandonar una sección protegida.');
   assert.equal(player.includes('videoRef.current.playbackRate = playbackPreferences.playbackSpeed;'), true);
   assert.equal(player.includes('resolvePreferredAudioTrackIndex('), true);
 });
