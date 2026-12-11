@@ -34,7 +34,7 @@ import {
   removeWebPushSubscriptionSupabase,
   supabase,
 } from '../lib/supabase';
-import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
+import { getApiBaseUrl, hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 
 type ExtendedSettingsView = Extract<SettingsSubView, 'reproduccion' | 'notificaciones' | 'dispositivos'>;
 
@@ -102,6 +102,10 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
   const [pushBusy, setPushBusy] = useState(false);
   const [pushMessage, setPushMessage] = useState<string | null>(null);
   const pushPublicKey = import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY as string | undefined;
+  const canSendPushTest = hasApiBackend() && (
+    Boolean(getApiBaseUrl()) ||
+    (typeof window !== 'undefined' && !['localhost', '127.0.0.1'].includes(window.location.hostname))
+  );
 
   const refreshStorageUsage = useCallback(async () => {
     try {
@@ -546,7 +550,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
                 <button type="button" disabled={pushBusy || pushEnabled || !isSignedIn} onClick={() => void handleEnablePush()} className="tv-focus rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
                   {pushBusy ? 'Procesando…' : pushEnabled ? 'Suscripción activa en este dispositivo' : 'Activar notificaciones push'}
                 </button>
-                {pushEnabled && hasApiBackend() && <button type="button" disabled={pushBusy} onClick={() => void handleSendPushTest()} className="tv-focus rounded-xl border border-[var(--border-neon)] px-4 py-2 text-xs font-semibold text-[var(--accent-cyan)] disabled:opacity-50">{pushBusy ? 'Enviando prueba…' : 'Enviar notificación de prueba'}</button>}
+                {pushEnabled && canSendPushTest && <button type="button" disabled={pushBusy} onClick={() => void handleSendPushTest()} className="tv-focus rounded-xl border border-[var(--border-neon)] px-4 py-2 text-xs font-semibold text-[var(--accent-cyan)] disabled:opacity-50">{pushBusy ? 'Enviando prueba…' : 'Enviar notificación de prueba'}</button>}
                 {pushEnabled && <button type="button" disabled={pushBusy} onClick={() => void handleDisablePush()} className="tv-focus rounded-xl border border-rose-400/40 px-4 py-2 text-xs font-semibold text-rose-200 disabled:opacity-50">Desactivar en este dispositivo</button>}
               </div>
               {pushMessage && <p className="text-xs text-emerald-200">{pushMessage}</p>}
