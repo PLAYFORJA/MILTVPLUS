@@ -180,17 +180,20 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     hls.currentLevel = selectedLevel;
     setCurrentLevel(selectedLevel);
 
-    if (playbackPreferences.audioLanguage !== 'Original' && hls.audioTracks.length > 0) {
+    if (hls.audioTracks.length > 0) {
       const languageCode = playbackPreferences.audioLanguage === 'Español'
         ? 'es'
         : playbackPreferences.audioLanguage === 'English'
           ? 'en'
-          : 'pt';
-      const index = hls.audioTracks.findIndex((track) => (track.lang || '').toLowerCase().startsWith(languageCode));
-      if (index >= 0) {
-        hls.audioTrack = index;
-        setCurrentAudioTrack(index);
-      }
+          : playbackPreferences.audioLanguage === 'Português'
+            ? 'pt'
+            : '';
+      const index = languageCode
+        ? hls.audioTracks.findIndex((track) => (track.lang || '').toLowerCase().startsWith(languageCode))
+        : -1;
+      // Reset to HLS automatic selection when Original is selected or the requested language is unavailable.
+      hls.audioTrack = index;
+      setCurrentAudioTrack(index);
     }
     if (hls.subtitleTracks.length > 0) {
       hls.subtitleTrack = playbackPreferences.subtitlesEnabled ? 0 : -1;
@@ -322,13 +325,21 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
         setAudioTracks(availableAudioTracks);
         setCurrentAudioTrack(hls.audioTrack);
         const preference = playbackPreferencesRef.current;
-        if (preference.audioLanguage !== 'Original' && availableAudioTracks.length > 0) {
-          const languageCode = preference.audioLanguage === 'Español' ? 'es' : preference.audioLanguage === 'English' ? 'en' : 'pt';
-          const preferredTrack = availableAudioTracks.find((track) => track.language.startsWith(languageCode));
-          if (preferredTrack) {
-            hls.audioTrack = preferredTrack.index;
-            setCurrentAudioTrack(preferredTrack.index);
-          }
+        if (availableAudioTracks.length > 0) {
+          const languageCode = preference.audioLanguage === 'Español'
+            ? 'es'
+            : preference.audioLanguage === 'English'
+              ? 'en'
+              : preference.audioLanguage === 'Português'
+                ? 'pt'
+                : '';
+          const preferredTrack = languageCode
+            ? availableAudioTracks.find((track) => track.language.startsWith(languageCode))
+            : undefined;
+          const selectedTrack = preferredTrack?.index ?? -1;
+          // A missing preferred language must not leave a stale track selected from the previous stream.
+          hls.audioTrack = selectedTrack;
+          setCurrentAudioTrack(selectedTrack);
         }
       };
 
