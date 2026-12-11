@@ -6,7 +6,7 @@ import {
   CATEGORY_SECTION_CONFIGS,
   CategorySectionKey,
   dedupeChannelsByStreamUrl,
-  filterChannelsStrictlyByCountry,
+  filterChannelsForCountryScope,
   matchesSelectedCountry,
 } from '../utils/channelFilters';
 import { checkHlsStreamInBrowser, fetchPlaylistChannelsCached } from '../services/playlistCache';
@@ -206,12 +206,16 @@ export const CategoryChannelsView: React.FC<CategoryChannelsViewProps> = ({
   }, [config.subcategories, selectedSubId]);
 
   const sectionChannels = useMemo(() => {
-    const customMatching = baseChannels.filter(
-      (channel) => !channel.isAdult && config.groupMatcher(channel.group)
+    const customMatching = filterChannelsForCountryScope(
+      baseChannels.filter((channel) => config.groupMatcher(channel.group)),
+      selectedCountryCode,
+      selectedCountryName
     );
-    const scopedLoaded = selectedCountryCode === 'ALL'
-      ? loadedChannels.filter((channel) => !channel.isAdult)
-      : filterChannelsStrictlyByCountry(loadedChannels, selectedCountryCode, selectedCountryName);
+    const scopedLoaded = filterChannelsForCountryScope(
+      loadedChannels,
+      selectedCountryCode,
+      selectedCountryName
+    );
     return dedupeChannelsByStreamUrl([...scopedLoaded, ...customMatching]);
   }, [baseChannels, config, loadedChannels, selectedCountryCode, selectedCountryName]);
 
