@@ -55,6 +55,18 @@ function jsonResponse(request: Request, status: number, body: Record<string, unk
   });
 }
 
+function normalizeInternalNotificationPath(value: unknown): string {
+  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) return "/";
+  try {
+    const base = new URL("https://miltvplus.invalid/");
+    const parsed = new URL(value, base);
+    if (parsed.origin !== base.origin) return "/";
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`.slice(0, 500);
+  } catch {
+    return "/";
+  }
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: buildCorsHeaders(request) });
   if (request.method !== "POST") return jsonResponse(request, 405, { error: "Method not allowed" });
@@ -100,9 +112,7 @@ Deno.serve(async (request: Request) => {
   }
   const title = typeof payload.title === "string" ? payload.title.trim().slice(0, 100) : "";
   const body = typeof payload.body === "string" ? payload.body.trim().slice(0, 240) : "";
-  const url = typeof payload.url === "string" && payload.url.startsWith("/") && !payload.url.startsWith("//")
-    ? payload.url.slice(0, 500)
-    : "/";
+  const url = normalizeInternalNotificationPath(payload.url);
   if (!title || !body) return jsonResponse(request, 400, { error: "Title and body are required." });
 
   const admin = createClient(supabaseUrl, serviceRoleKey, {
