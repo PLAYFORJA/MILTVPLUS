@@ -171,17 +171,28 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
         code,
       });
       if (verifyError) throw verifyError;
-      const { data: levelData, error: levelError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (levelError) throw levelError;
-      if (!levelData || levelData.currentLevel !== 'aal2') {
-        throw new Error('El código fue aceptado, pero la sesión no alcanzó el nivel AAL2.');
-      }
-      setAssurance('aal2');
       setChallenge(null);
       setCode('');
+      const { data: levelData, error: levelError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (levelError || !levelData || levelData.currentLevel !== 'aal2') {
+        setAssurance('unknown');
+        setError('El código fue aceptado, pero no se pudo confirmar AAL2. Reintentá la comprobación MFA antes de continuar.');
+        return;
+      }
+      setAssurance('aal2');
       setMessage('Sesión verificada con MFA. Se está reanudando la sincronización protegida.');
-      await onMfaVerified();
-      await refresh();
+      let postVerificationWarning: string | null = null;
+      try {
+        await onMfaVerified();
+      } catch {
+        postVerificationWarning = 'MFA verificado correctamente, pero no se pudo completar la sincronización de la cuenta. Reintentá cuando haya conexión.';
+      }
+      try {
+        await refresh();
+      } catch {
+        postVerificationWarning = 'MFA verificado correctamente, pero no se pudo actualizar el estado de seguridad. Reintentá la comprobación MFA.';
+      }
+      if (postVerificationWarning) setError(postVerificationWarning);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo verificar el desafío TOTP.');
     } finally {
