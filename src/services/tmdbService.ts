@@ -79,9 +79,11 @@ export async function fetchTmdbCatalog(
   category: string,
   search?: string,
   page = 1,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  countryCode?: string
 ): Promise<TmdbCatalogResponse> {
   const params = new URLSearchParams({ category: category || 'Todo', page: String(page) });
+  if (countryCode && /^[A-Z]{2}$/.test(countryCode)) params.set('country', countryCode);
   const trimmedSearch = search?.trim();
   if (trimmedSearch) {
     params.set('search', trimmedSearch);
