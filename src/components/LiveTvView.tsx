@@ -199,6 +199,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
 
     setSelectedPlaylist(source);
     setSelectedCountry(source.scope === 'country' ? source.id : null);
+    if (source.scope === 'country') onCountryChange(source.label);
     setLoadedChannels([]);
     setIsLoadingPlaylist(true);
     setPlaylistNotice(null);
