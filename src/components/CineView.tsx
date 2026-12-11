@@ -9,6 +9,7 @@ import { HlsPlayer } from './HlsPlayer';
 
 interface CineViewProps {
   favoriteIds: string[];
+  countryCode?: string;
   initialCategory?: string | null;
   deviceProfile?: DeviceProfile | null;
   onToggleFavorite: (channel: Channel) => void;
@@ -38,7 +39,8 @@ function itemToChannel(item: CineItem): Channel {
     id: item.id,
     name: item.title,
     group: `Modo Cine · ${item.genre}`,
-    country: item.year,
+    country: item.originCountry || item.availableCountryName || 'Sin país',
+    countryCode: item.originCountryCode || item.availableCountryCode,
     description: `${item.kind} · ${item.duration}`,
     logoUrl: item.posterUrl,
     streamUrl: item.streamUrl,
@@ -284,6 +286,7 @@ const CinePosterCard = React.memo<{
 
 export const CineView: React.FC<CineViewProps> = ({
   favoriteIds,
+  countryCode,
   initialCategory,
   deviceProfile,
   onToggleFavorite,
@@ -350,18 +353,22 @@ export const CineView: React.FC<CineViewProps> = ({
     };
   }, [activeFilter, searchQuery, page, reloadNonce]);
 
+  const countryItems = useMemo(() => countryCode
+    ? tmdbItems.filter((item) => item.availableCountryCode === countryCode || item.originCountryCode === countryCode)
+    : tmdbItems, [countryCode, tmdbItems]);
+
   const featuredSlides = useMemo(() => {
-    const featured = tmdbItems.filter((c) => c.isFeatured);
-    return (featured.length > 0 ? featured : tmdbItems).slice(0, 5);
-  }, [tmdbItems]);
+    const featured = countryItems.filter((item) => item.isFeatured);
+    return (featured.length > 0 ? featured : countryItems).slice(0, 5);
+  }, [countryItems]);
 
   const gridItems = useMemo(() => {
-    if (!activeFeaturedId) return tmdbItems;
+    if (!activeFeaturedId) return countryItems;
     if (activeFilter === 'Todo' && !searchQuery.trim()) {
-      return tmdbItems.filter((item) => item.id !== activeFeaturedId);
+      return countryItems.filter((item) => item.id !== activeFeaturedId);
     }
-    return tmdbItems;
-  }, [activeFeaturedId, activeFilter, searchQuery, tmdbItems]);
+    return countryItems;
+  }, [activeFeaturedId, activeFilter, countryItems, searchQuery]);
 
   const handlePlayFullscreen = useCallback((item: CineItem) => {
     if (!item.streamUrl) return;
