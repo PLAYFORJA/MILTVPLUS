@@ -544,9 +544,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
           <div className="space-y-8 p-5 sm:p-8">
             {groups.map((group) => (
-              <section key={group.title} aria-labelledby={`settings-${group.title.replace(/\\s+/g, '-').toLowerCase()}`}>
+              <section key={group.title} aria-labelledby={`settings-group-${group.cards[0].id}`}>
                 <div className="mb-4">
-                  <h2 className="font-display text-base font-extrabold tracking-wide text-[var(--text-primary)]">{group.title}</h2>
+                  <h2 id={`settings-group-${group.cards[0].id}`} className="font-display text-base font-extrabold tracking-wide text-[var(--text-primary)]">{group.title}</h2>
                   <p className="mt-1 text-xs text-[var(--text-secondary)]">{group.description}</p>
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -1577,7 +1577,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {
         title: "Búsqueda y exploración de canales",
         icon: <Search className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "La búsqueda de TV en Vivo permite localizar señales por nombre, país, grupo o descripción dentro de la lista cargada. Los resultados se presentan de forma progresiva para evitar renderizar miles de tarjetas a la vez y facilitar la navegación con pantallas pequeñas o controles remotos.\n\nEl buscador trabaja sobre los datos recibidos. Si una lista externa está caída, incompleta o no se puede descargar, la búsqueda no puede recuperar canales que nunca llegaron al dispositivo.",
+        body: "La búsqueda de TV en Vivo permite localizar señales por nombre, país, grupo o descripción dentro de la lista cargada. Los resultados filtrados se muestran en el listado completo disponible para facilitar la exploración; la interfaz utiliza renderizado optimizado para reducir el trabajo visual en pantallas pequeñas o equipos modestos.\n\nEl buscador trabaja sobre los datos recibidos. Si una lista externa está caída, incompleta o no se puede descargar, la búsqueda no puede recuperar canales que nunca llegaron al dispositivo.",
       },
       {
         title: "Importación de listas M3U",
