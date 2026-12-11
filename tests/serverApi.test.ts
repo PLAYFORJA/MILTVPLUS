@@ -37,9 +37,15 @@ test('isPrivateIpAddress and assertSafePublicHttpUrl block internal, loopback, m
   assert.equal(isPrivateIpAddress('100.64.10.1'), true);
   assert.equal(isPrivateIpAddress('::1'), true);
   assert.equal(isPrivateIpAddress('fe80::1'), true);
+  // Dotted IPv4-mapped IPv6 is normalized; hexadecimal forms fail closed.
+  assert.equal(isPrivateIpAddress('::ffff:127.0.0.1'), true);
+  assert.equal(isPrivateIpAddress('::ffff:7f00:1'), true);
+  assert.equal(isPrivateIpAddress('::ffff:a00:1'), true);
+  assert.equal(isPrivateIpAddress('::ffff:0808:0808'), true);
   assert.equal(isPrivateIpAddress('8.8.8.8'), false);
 
   await assert.rejects(() => assertSafePublicHttpUrl('http://127.0.0.1:8080/list.m3u'), /PRIVATE_IP_NOT_ALLOWED/);
+  await assert.rejects(() => assertSafePublicHttpUrl('https://[::ffff:7f00:1]/internal'), /PRIVATE_IP_NOT_ALLOWED/);
   await assert.rejects(() => assertSafePublicHttpUrl('http://169.254.169.254/latest/meta-data/'), /PRIVATE_IP_NOT_ALLOWED/);
   await assert.rejects(() => assertSafePublicHttpUrl('http://localhost/internal.m3u'), /HOST_NOT_ALLOWED/);
   await assert.rejects(() => assertSafePublicHttpUrl('file:///etc/passwd'), /PROTOCOL_NOT_ALLOWED/);
