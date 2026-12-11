@@ -96,6 +96,9 @@ jobs:
           } finally {
             Pop-Location
             git checkout HEAD -- desktop/main.cjs desktop/package.json
+            if (-not [string]::IsNullOrWhiteSpace($env:MILTVPLUS_RELEASE_VERSION)) {
+              npm pkg set version=$env:MILTVPLUS_RELEASE_VERSION --prefix desktop
+            }
           }
 
       - name: Build current Windows x64 installer for CI validation
