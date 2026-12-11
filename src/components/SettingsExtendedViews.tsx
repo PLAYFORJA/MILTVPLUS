@@ -102,10 +102,11 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
   const [pushBusy, setPushBusy] = useState(false);
   const [pushMessage, setPushMessage] = useState<string | null>(null);
   const pushPublicKey = import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY as string | undefined;
-  const canSendPushTest = hasApiBackend() && (
+  const hasRemotePushApi = hasApiBackend() && (
     Boolean(getApiBaseUrl()) ||
     (typeof window !== 'undefined' && !['localhost', '127.0.0.1'].includes(window.location.hostname))
   );
+  const canSendPushTest = Boolean(pushPublicKey) && hasRemotePushApi;
 
   const refreshStorageUsage = useCallback(async () => {
     try {
@@ -189,16 +190,16 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
       setErrorMessage('Iniciá sesión para vincular las notificaciones a tu cuenta.');
       return;
     }
-    if (!canSendPushTest) {
+    if (!pushPublicKey) {
+      setErrorMessage('La clave pública VAPID todavía no está configurada en el entorno de publicación.');
+      return;
+    }
+    if (!hasRemotePushApi) {
       setErrorMessage('Las notificaciones push requieren un backend público configurado. No se activará una suscripción que el servidor no pueda enviar.');
       return;
     }
     if (!('Notification' in window)) {
       setErrorMessage('Este navegador no admite notificaciones web.');
-      return;
-    }
-    if (!pushPublicKey) {
-      setErrorMessage('La clave pública VAPID todavía no está configurada en el entorno de publicación.');
       return;
     }
     setPushBusy(true);
@@ -559,7 +560,8 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
               </div>
               {pushMessage && <p className="text-xs text-emerald-200">{pushMessage}</p>}
               {pushEnabled && hasApiBackend() && <p className="text-[11px] text-[var(--text-secondary)]">La prueba envía un aviso fijo únicamente a tu cuenta. Requiere que el backend tenga configurada la clave privada de servicio y las claves VAPID.</p>}
-              {!canSendPushTest && <p className="text-[11px] text-amber-200">Push no disponible: esta versión no tiene un backend público configurado. No se registrará una suscripción que no pueda recibir avisos.</p>}
+              {!pushPublicKey && <p className="text-[11px] text-amber-200">Push no disponible: falta configurar `VITE_WEB_PUSH_PUBLIC_KEY`.</p>}
+              {pushPublicKey && !hasRemotePushApi && <p className="text-[11px] text-amber-200">Push no disponible: esta versión no tiene un backend público configurado. No se registrará una suscripción que no pueda recibir avisos.</p>}
               <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
                 Permiso del navegador: {typeof Notification === 'undefined' ? 'no compatible' : Notification.permission}. {pushEnabled ? 'La suscripción se guardó en Supabase.' : 'La suscripción aún no está activa.'}
               </p>
