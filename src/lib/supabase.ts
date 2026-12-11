@@ -708,7 +708,9 @@ export async function loadNotificationPreferencesSupabase(): Promise<Notificatio
     .eq('user_id', userId)
     .maybeSingle();
   if (error) throw error;
-  if (!data) return local;
+  // A signed-in account without a server row must start from account defaults,
+  // not another user's device-local notification choices.
+  if (!data) return DEFAULT_NOTIFICATION_PREFERENCES;
 
   const preferences: NotificationPreferences = {
     newReleases: Boolean(data.new_releases),
@@ -805,13 +807,23 @@ export async function removeWebPushSubscriptionSupabase(): Promise<void> {
   const registration = await navigator.serviceWorker.getRegistration();
   const subscription = await registration?.pushManager.getSubscription();
   if (!subscription) return;
+
+  // Always stop delivery to this browser before reporting a server-side cleanup
+  // error. This matters when an MFA-pending session cannot pass the table's AAL2 RLS policy.
+  const unsubscribeResult = await subscription.unsubscribe();
   const { error } = await supabase
     .from('push_subscriptions')
     .delete()
     .eq('user_id', userId)
     .eq('endpoint', subscription.endpoint);
-  if (error) throw error;
-  await subscription.unsubscribe();
+  if (error) {
+    throw new Error(unsubscribeResult
+      ? 'La suscripción local se canceló, pero no se pudo eliminar el registro remoto. Volvé a iniciar sesión con MFA para completar la limpieza.'
+      : 'No se pudo cancelar la suscripción local ni eliminar su registro remoto.');
+  }
+  if (!unsubscribeResult) {
+    throw new Error('El navegador no pudo confirmar la cancelación de la suscripción push.');
+  }
 }
 
 function getCurrentDeviceIdentity(): {
