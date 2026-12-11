@@ -801,16 +801,21 @@ export async function removeWebPushSubscriptionSupabase(): Promise<void> {
   if (!supabase) throw new Error('Supabase no está configurado.');
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError) throw sessionError;
-  const userId = sessionData.session?.user?.id;
-  if (!userId) throw new Error('Iniciá sesión para administrar tus notificaciones.');
+  const userId = sessionData.session?.user?.id ?? null;
   if (!('serviceWorker' in navigator)) return;
   const registration = await navigator.serviceWorker.getRegistration();
   const subscription = await registration?.pushManager.getSubscription();
   if (!subscription) return;
 
   // Always stop delivery to this browser before reporting a server-side cleanup
-  // error. This matters when an MFA-pending session cannot pass the table's AAL2 RLS policy.
+  // error. This matters when an MFA-pending or expired session cannot pass the AAL2 RLS policy.
   const unsubscribeResult = await subscription.unsubscribe();
+  if (!userId) {
+    throw new Error(unsubscribeResult
+      ? 'La suscripción local se canceló. Iniciá sesión para completar la limpieza del registro remoto.'
+      : 'No hay una sesión activa y el navegador no confirmó la cancelación de la suscripción.');
+  }
+
   const { error } = await supabase
     .from('push_subscriptions')
     .delete()
