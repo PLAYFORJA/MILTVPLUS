@@ -28,8 +28,9 @@ export const SettingsToolsView: React.FC<SettingsToolsViewProps> = ({
     },
   }), [account, privacy, appearance, controls]);
 
-  const refreshDiagnostics = useCallback(async () => {
-    setBusy(true); setError(null); setStatus(null);
+  const refreshDiagnostics = useCallback(async (clearMessages = true) => {
+    setBusy(true);
+    if (clearMessages) { setError(null); setStatus(null); }
     const next: Record<string, string> = {
       'Conexión': navigator.onLine ? 'Conectado' : 'Sin conexión',
       'Navegador': navigator.userAgent,
@@ -119,8 +120,8 @@ export const SettingsToolsView: React.FC<SettingsToolsViewProps> = ({
     try {
       const names = await caches.keys(); const targets = names.filter((name) => /workbox|miltvplus/i.test(name));
       const results = await Promise.all(targets.map((name) => caches.delete(name)));
+      await refreshDiagnostics(false);
       setStatus(`Se eliminaron ${results.filter(Boolean).length} caché(s) de la aplicación. El contenido se descargará nuevamente al navegar.`);
-      await refreshDiagnostics();
     } catch { setError('No se pudo limpiar la caché de la aplicación.'); }
     finally { setBusy(false); }
   };
@@ -132,8 +133,8 @@ export const SettingsToolsView: React.FC<SettingsToolsViewProps> = ({
       const registration = await navigator.serviceWorker.getRegistration();
       if (!registration) throw new Error('No hay un Service Worker registrado en esta instalación.');
       await registration.update();
+      await refreshDiagnostics(false);
       setStatus(registration.waiting ? 'Hay una actualización descargada. Recargá la aplicación para aplicarla.' : 'Se consultó el servidor. Si existe una nueva versión, el Service Worker la descargará en segundo plano.');
-      await refreshDiagnostics();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo consultar actualizaciones.'); }
     finally { setBusy(false); }
   };
