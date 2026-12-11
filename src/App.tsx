@@ -11,6 +11,7 @@ const HomeView = lazy(() => import('./components/HomeView').then((module) => ({ 
 const HlsPlayer = lazy(() => import('./components/HlsPlayer').then((module) => ({ default: module.HlsPlayer })));
 const ImportM3uModal = lazy(() => import('./components/ImportM3uModal').then((module) => ({ default: module.ImportM3uModal })));
 const LiveTvView = lazy(() => import('./components/LiveTvView').then((module) => ({ default: module.LiveTvView })));
+const RadioView = lazy(() => import('./components/RadioView').then((module) => ({ default: module.RadioView })));
 const PinGateModal = lazy(() => import('./components/PinGateModal').then((module) => ({ default: module.PinGateModal })));
 const SettingsView = lazy(() => import('./components/SettingsView').then((module) => ({ default: module.SettingsView })));
 const ZonaPrivadaView = lazy(() => import('./components/ZonaPrivadaView').then((module) => ({ default: module.ZonaPrivadaView })));
@@ -90,6 +91,7 @@ export function App() {
   const [settingsSubView, setSettingsSubView] = useState<SettingsSubView>('menu');
   const [tvInitialGroup, setTvInitialGroup] = useState<string | null>(null);
   const [cineInitialCategory, setCineInitialCategory] = useState<string | null>(null);
+  const [radioInitialStation, setRadioInitialStation] = useState<Channel | null>(null);
 
   const [state, setState] = useState<PersistedAppState>(DEFAULT_PERSISTED_STATE);
   const [countryPlaylistChannels, setCountryPlaylistChannels] = useState<Channel[]>([]);
@@ -542,7 +544,9 @@ export function App() {
             ? 'Infantil'
             : activeTab === 'musica'
               ? 'Música'
-              : activeTab === 'zona-privada'
+              : activeTab === 'radios'
+                ? 'Radios'
+                : activeTab === 'zona-privada'
                 ? 'Zona Privada (+18)'
                 : undefined;
 
@@ -662,6 +666,15 @@ export function App() {
           />
         )}
 
+        {activeTab === 'radios' && (
+          <RadioView
+            favoriteIds={favoriteIds}
+            initialStation={radioInitialStation}
+            onInitialStationConsumed={() => setRadioInitialStation(null)}
+            onToggleFavorite={handleToggleFavorite}
+          />
+        )}
+
         {activeTab === 'cine' && (
           <CineView
             favoriteIds={favoriteIds}
@@ -686,7 +699,10 @@ export function App() {
               }
               handlePlayChannel(ch);
               const groupLower = ch.group.toLowerCase();
-              if (isCine) {
+              if (groupLower.includes('radio')) {
+                setRadioInitialStation(ch);
+                setActiveTab('radios');
+              } else if (isCine) {
                 setTheaterFavoriteChannel(ch);
               } else if (groupLower.includes('deport') || groupLower.includes('sport') || groupLower.includes('auto')) {
                 setActiveTab('deportes');
