@@ -116,9 +116,11 @@ export function App() {
   const cloudSyncInFlightRef = useRef(false);
   const prevActiveTabRef = useRef<NavTab>(activeTab);
 
-  // Automatically re-lock Zona Privada (+18) whenever the user exits it via any route.
+  // Re-lock adult access whenever the user leaves either protected section.
+  // This prevents a PIN unlock in Modo Cine from remaining active after navigation.
   useEffect(() => {
-    if (prevActiveTabRef.current === 'zona-privada' && activeTab !== 'zona-privada') {
+    const previousTab = prevActiveTabRef.current;
+    if ((previousTab === 'cine' || previousTab === 'zona-privada') && activeTab !== previousTab) {
       setIsAdultUnlocked(false);
     }
     prevActiveTabRef.current = activeTab;
