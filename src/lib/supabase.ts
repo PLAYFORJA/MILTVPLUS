@@ -12,6 +12,9 @@ import {
   WatchHistoryEntry,
 } from '../types/tv';
 import { isValidEmail, isValidFourDigitPin } from '../utils/validation';
+import { DEFAULT_PLAYBACK_PREFERENCES, normalizePlaybackPreferences, type PlaybackPreferences } from '../utils/playbackPreferences';
+export { DEFAULT_PLAYBACK_PREFERENCES } from '../utils/playbackPreferences';
+export type { PlaybackPreferences } from '../utils/playbackPreferences';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -563,20 +566,6 @@ export async function deleteCustomChannelSupabase(channelId: string): Promise<vo
 
 
 
-export interface PlaybackPreferences {
-  playbackQuality: 'auto' | '1080p' | '720p' | '480p';
-  subtitlesEnabled: boolean;
-  audioLanguage: 'Español' | 'English' | 'Português' | 'Original';
-  playbackSpeed: 0.5 | 0.75 | 1 | 1.25 | 1.5 | 2;
-}
-
-export const DEFAULT_PLAYBACK_PREFERENCES: PlaybackPreferences = {
-  playbackQuality: 'auto',
-  subtitlesEnabled: true,
-  audioLanguage: 'Español',
-  playbackSpeed: 1,
-};
-
 export interface NotificationPreferences {
   newReleases: boolean;
   newMovies: boolean;
@@ -627,29 +616,30 @@ function writeLocalPreferences<T>(key: string, value: T): void {
   }
 }
 
-let playbackPrefsCache: { expiresAt: number; data: PlaybackPreferences } | null = null;
-let playbackPrefsInFlight: Promise<PlaybackPreferences> | null = null;
+let playbackPrefsCache: { userId: string | null; expiresAt: number; data: PlaybackPreferences } | null = null;
+let playbackPrefsInFlight: { userId: string | null; promise: Promise<PlaybackPreferences> } | null = null;
 const PREFS_CACHE_TTL_MS = 60 * 1000;
 
 export async function loadPlaybackPreferencesSupabase(): Promise<PlaybackPreferences> {
-  if (playbackPrefsCache && playbackPrefsCache.expiresAt > Date.now()) {
+  const { data: sessionData, error: sessionError } = supabase
+    ? await supabase.auth.getSession()
+    : { data: { session: null }, error: null };
+  if (sessionError) throw sessionError;
+  const userId = sessionData.session?.user?.id ?? null;
+
+  if (playbackPrefsCache && playbackPrefsCache.userId === userId && playbackPrefsCache.expiresAt > Date.now()) {
     return playbackPrefsCache.data;
   }
-  if (playbackPrefsInFlight) {
-    return playbackPrefsInFlight;
+  if (playbackPrefsInFlight?.userId === userId) {
+    return playbackPrefsInFlight.promise;
   }
 
-  playbackPrefsInFlight = (async () => {
-    const local = readLocalPreferences(PLAYBACK_STORAGE_KEY, DEFAULT_PLAYBACK_PREFERENCES);
-    if (!supabase) {
-      playbackPrefsCache = { expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: local };
-      return local;
-    }
-    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-    if (sessionError) throw sessionError;
-    const userId = sessionData.session?.user?.id;
-    if (!userId) {
-      playbackPrefsCache = { expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: local };
+  const promise = (async () => {
+    const local = normalizePlaybackPreferences(
+      readLocalPreferences(PLAYBACK_STORAGE_KEY, DEFAULT_PLAYBACK_PREFERENCES),
+    );
+    if (!supabase || !userId) {
+      playbackPrefsCache = { userId, expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: local };
       return local;
     }
 
@@ -659,44 +649,45 @@ export async function loadPlaybackPreferencesSupabase(): Promise<PlaybackPrefere
       .eq('user_id', userId)
       .maybeSingle();
     if (error) throw error;
-    if (!data) {
-      playbackPrefsCache = { expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: local };
-      return local;
-    }
 
-    const preferences: PlaybackPreferences = {
-      playbackQuality: data.playback_quality || local.playbackQuality,
-      subtitlesEnabled: Boolean(data.subtitles_enabled),
-      audioLanguage: data.audio_language || local.audioLanguage,
-      playbackSpeed: Number(data.playback_speed) as PlaybackPreferences['playbackSpeed'],
-    };
+    const preferences = normalizePlaybackPreferences(data ? {
+      playbackQuality: data.playback_quality,
+      subtitlesEnabled: data.subtitles_enabled,
+      audioLanguage: data.audio_language,
+      playbackSpeed: data.playback_speed,
+    } : null, local);
     writeLocalPreferences(PLAYBACK_STORAGE_KEY, preferences);
-    playbackPrefsCache = { expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: preferences };
+    playbackPrefsCache = { userId, expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: preferences };
     return preferences;
-  })().finally(() => {
-    playbackPrefsInFlight = null;
-  });
+  })();
 
-  return playbackPrefsInFlight;
+  playbackPrefsInFlight = { userId, promise };
+  try {
+    return await promise;
+  } finally {
+    if (playbackPrefsInFlight?.promise === promise) playbackPrefsInFlight = null;
+  }
 }
 
 export async function savePlaybackPreferencesSupabase(
   preferences: PlaybackPreferences
 ): Promise<{ synced: boolean }> {
-  writeLocalPreferences(PLAYBACK_STORAGE_KEY, preferences);
-  playbackPrefsCache = { expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: preferences };
-  if (!supabase) return { synced: false };
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  const normalized = normalizePlaybackPreferences(preferences);
+  writeLocalPreferences(PLAYBACK_STORAGE_KEY, normalized);
+  const { data: sessionData, error: sessionError } = supabase
+    ? await supabase.auth.getSession()
+    : { data: { session: null }, error: null };
   if (sessionError) throw sessionError;
-  const userId = sessionData.session?.user?.id;
-  if (!userId) return { synced: false };
+  const userId = sessionData.session?.user?.id ?? null;
+  playbackPrefsCache = { userId, expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: normalized };
+  if (!supabase || !userId) return { synced: false };
 
   const { error } = await supabase.from('app_settings').upsert({
     user_id: userId,
-    playback_quality: preferences.playbackQuality,
-    subtitles_enabled: preferences.subtitlesEnabled,
-    audio_language: preferences.audioLanguage,
-    playback_speed: preferences.playbackSpeed,
+    playback_quality: normalized.playbackQuality,
+    subtitles_enabled: normalized.subtitlesEnabled,
+    audio_language: normalized.audioLanguage,
+    playback_speed: normalized.playbackSpeed,
     updated_at: new Date().toISOString(),
   }, { onConflict: 'user_id' });
   if (error) throw error;
