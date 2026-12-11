@@ -439,7 +439,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             }`}
           >
             <Globe className="h-3.5 w-3.5" />
-            <span>{selectedCountryName || 'Elegí país'}</span>
+            <span>Elegí país: {selectedCountryName}</span>
           </button>
         </div>
       </div>
@@ -539,24 +539,24 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
         </section>
       )}
 
-      {selectedPlaylist?.scope === 'country' && (
+      {selectedCountryCode !== 'ALL' && (
         <div className="miltv-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
           <div className="flex items-center gap-3">
             <img
-              src={getCountryFlagUrl(selectedPlaylist.id)}
-              alt={`Bandera de ${selectedPlaylist.label}`}
+              src={getCountryFlagUrl(selectedCountryCode.toLowerCase())}
+              alt={`Bandera de ${selectedCountryName}`}
               width="28"
               height="20"
               className="h-5 w-7 rounded-sm object-cover"
             />
             <div>
               <p className="text-sm font-bold text-white">
-                Canales exclusivos de {selectedPlaylist.label}
+                Canales exclusivos de {selectedCountryName}
               </p>
               <p className="text-[11px] text-[var(--text-secondary)]">
                 {isLoadingPlaylist
                   ? 'Consultando directorio del país...'
-                  : `${filteredChannels.length} ${filteredChannels.length === 1 ? 'canal disponible' : 'canales disponibles'} en ${selectedPlaylist.label}`}
+                  : `${filteredChannels.length} ${filteredChannels.length === 1 ? 'canal disponible' : 'canales disponibles'} en ${selectedCountryName}`}
               </p>
             </div>
           </div>
@@ -580,13 +580,13 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
         <div className="miltv-panel flex flex-col items-center justify-center rounded-2xl p-12 text-center">
           <Tv className="mb-3 h-8 w-8 text-[var(--accent-cyan)]" />
           <p className="font-display text-base font-bold text-white">
-            {selectedPlaylist?.scope === 'country'
-              ? `No hay canales disponibles para ${selectedPlaylist.label}`
+            {selectedCountryCode !== 'ALL'
+              ? `No hay canales disponibles para ${selectedCountryName}`
               : 'No se encontraron canales disponibles para esta categoría'}
           </p>
           <p className="mt-1 max-w-md text-xs text-[var(--text-secondary)]">
-            {selectedPlaylist?.scope === 'country'
-              ? 'No existen señales reproducibles registradas para este país en este momento. No se muestran canales de otros países.'
+            {selectedCountryCode !== 'ALL'
+              ? 'No existen señales con país verificable para esta selección. No se muestran canales de otros países.'
               : 'Probá con otro filtro o volvé al listado principal de TV en Vivo.'}
           </p>
           <button
