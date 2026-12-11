@@ -47,6 +47,13 @@ test('isPrivateIpAddress and assertSafePublicHttpUrl block internal, loopback, m
 
 test('Express API routes return accurate status and block SSRF playlist probes', async () => {
   await withTestServer(async (baseUrl) => {
+    const pushTestWithoutSession = await fetch(`${baseUrl}/api/notifications/push-test`, {
+      method: 'POST',
+    });
+    assert.equal(pushTestWithoutSession.status, 401);
+    const pushTestBody = await pushTestWithoutSession.json() as { error?: string };
+    assert.match(pushTestBody.error || '', /Iniciá sesión/);
+
     const versionRes = await fetch(`${baseUrl}/api/app/version`);
     assert.equal(versionRes.status, 200);
     const versionBody = (await versionRes.json()) as {
