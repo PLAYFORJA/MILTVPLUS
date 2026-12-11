@@ -8,6 +8,15 @@ export type LiveTvPillId =
   | 'Cultura'
   | 'Entretenimiento'
   | 'Documentales'
+  | 'Comedia'
+  | 'Cocina'
+  | 'Viajes'
+  | 'Ciencia'
+  | 'Educación'
+  | 'Negocios'
+  | 'Clima'
+  | 'TV clásica'
+  | 'Autos'
   | 'Cargar listas M3U';
 
 export interface LiveTvPillOption {
@@ -26,6 +35,15 @@ export const LIVE_TV_PILL_FILTERS: LiveTvPillOption[] = [
   { id: 'Cultura', label: 'Cultura', playlistId: 'culture' },
   { id: 'Entretenimiento', label: 'Entretenimiento', playlistId: 'entertainment' },
   { id: 'Documentales', label: 'Documentales', playlistId: 'documentary' },
+  { id: 'Comedia', label: 'Comedia', playlistId: 'comedy' },
+  { id: 'Cocina', label: 'Cocina', playlistId: 'cooking' },
+  { id: 'Viajes', label: 'Viajes', playlistId: 'travel' },
+  { id: 'Ciencia', label: 'Ciencia', playlistId: 'science' },
+  { id: 'Educación', label: 'Educación', playlistId: 'education' },
+  { id: 'Negocios', label: 'Negocios', playlistId: 'business' },
+  { id: 'Clima', label: 'Clima', playlistId: 'weather' },
+  { id: 'TV clásica', label: 'TV clásica', playlistId: 'classic' },
+  { id: 'Autos', label: 'Autos y motor', playlistId: 'auto' },
   { id: 'Cargar listas M3U', label: 'Cargar listas M3U' },
 ];
 
@@ -187,6 +205,15 @@ export function matchesLiveTvCategory(channel: Channel, pillId: LiveTvPillId): b
   if (pillId === 'Cultura') return group.includes('cultur') || group.includes('educa') || group.includes('arte');
   if (pillId === 'Entretenimiento') return group.includes('entreten') || group.includes('entertain') || group.includes('general');
   if (pillId === 'Documentales') return group.includes('document');
+  if (pillId === 'Comedia') return group.includes('comedy') || group.includes('comedia');
+  if (pillId === 'Cocina') return group.includes('cooking') || group.includes('cocin');
+  if (pillId === 'Viajes') return group.includes('travel') || group.includes('viaj');
+  if (pillId === 'Ciencia') return group.includes('science') || group.includes('cienc');
+  if (pillId === 'Educación') return group.includes('education') || group.includes('educa');
+  if (pillId === 'Negocios') return group.includes('business') || group.includes('negocio');
+  if (pillId === 'Clima') return group.includes('weather') || group.includes('clima');
+  if (pillId === 'TV clásica') return group.includes('classic') || group.includes('clásic') || group.includes('clasica');
+  if (pillId === 'Autos') return group.includes('auto') || group.includes('motor');
   return true;
 }
 
