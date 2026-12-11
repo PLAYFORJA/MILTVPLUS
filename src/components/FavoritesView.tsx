@@ -1,12 +1,14 @@
 import React from 'react';
 import { Film, Play, Star, Trash2, Tv } from 'lucide-react';
 import { Channel } from '../types/tv';
+import { getCanonicalChannelCountryName } from '../utils/channelFilters';
 
 interface FavoritesViewProps {
   channels: Channel[];
   onPlayChannel: (channel: Channel) => void;
   onRemoveFavorite: (channel: Channel) => void;
   onExploreTv: () => void;
+  groupByCountry?: boolean;
 }
 
 export const FavoritesView: React.FC<FavoritesViewProps> = ({
@@ -14,8 +16,18 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
   onPlayChannel,
   onRemoveFavorite,
   onExploreTv,
+  groupByCountry = false,
 }) => {
   const publicFavorites = channels.filter((ch) => !ch.isAdult);
+  const favoriteGroups = groupByCountry
+    ? Array.from(publicFavorites.reduce((groups, channel) => {
+        const country = getCanonicalChannelCountryName(channel);
+        const current = groups.get(country) || [];
+        current.push(channel);
+        groups.set(country, current);
+        return groups;
+      }, new Map<string, Channel[]>()).entries()).sort(([left], [right]) => left.localeCompare(right, 'es'))
+    : [['', publicFavorites] as [string, Channel[]]];
 
   return (
     <div className="space-y-6 pb-20 md:pb-6">
@@ -51,8 +63,16 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {publicFavorites.map((ch) => {
+        <div className="space-y-6">
+          {favoriteGroups.map(([country, groupedFavorites]) => (
+            <section key={country || 'all-favorites'} className="space-y-3">
+              {groupByCountry && (
+                <h2 className="font-display text-sm font-bold uppercase tracking-wide text-[var(--accent-cyan)]">
+                  {country}
+                </h2>
+              )}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {groupedFavorites.map((ch) => {
             const isCine = ch.id.startsWith('tmdb-') || ch.group.startsWith('Modo Cine');
             return (
               <div
@@ -107,6 +127,9 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
               </div>
             );
           })}
+              </div>
+            </section>
+          ))}
         </div>
       )}
     </div>

@@ -1,4 +1,4 @@
-import { resolveCountryCode } from '../data/countries';
+import { getCountryName, resolveCountryCode } from '../data/countries';
 import { Channel } from '../types/tv';
 
 export type LiveTvPillId =
@@ -96,6 +96,11 @@ export function getCanonicalChannelCountryCode(channel: Channel): string | undef
   return resolveCountryCode(channel.countryCode) || resolveCountryCode(channel.country);
 }
 
+export function getCanonicalChannelCountryName(channel: Channel): string {
+  const code = getCanonicalChannelCountryCode(channel);
+  return code ? getCountryName(code, 'País sin identificar') : 'País sin identificar';
+}
+
 export function matchesSelectedCountry(
   channel: Channel,
   countryCode: string,
@@ -109,6 +114,18 @@ export function matchesSelectedCountry(
   return channelCode === targetCode;
 }
 
+export function matchesCountryScope(
+  channel: Channel,
+  countryCode: string,
+  countryName?: string
+): boolean {
+  if (channel.isAdult) return false;
+  if (countryCode.toUpperCase() === 'ALL') {
+    return Boolean(getCanonicalChannelCountryCode(channel));
+  }
+  return matchesSelectedCountry(channel, countryCode, countryName);
+}
+
 export function filterChannelsStrictlyByCountry(
   channels: Channel[],
   countryCode: string,
@@ -116,6 +133,24 @@ export function filterChannelsStrictlyByCountry(
 ): Channel[] {
   return dedupeChannelsByStreamUrl(
     channels.filter((channel) => matchesSelectedCountry(channel, countryCode, countryName))
+  );
+}
+
+/**
+ * Applies the app-wide country scope to a channel collection.
+ * ALL means every channel with a verifiable country, never untagged signals.
+ */
+export function filterChannelsForCountryScope(
+  channels: Channel[],
+  countryCode: string,
+  countryName?: string
+): Channel[] {
+  if (countryCode.toUpperCase() !== 'ALL') {
+    return filterChannelsStrictlyByCountry(channels, countryCode, countryName);
+  }
+
+  return dedupeChannelsByStreamUrl(
+    channels.filter((channel) => matchesCountryScope(channel, 'ALL'))
   );
 }
 

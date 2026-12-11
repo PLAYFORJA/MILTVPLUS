@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Globe, Loader2, RefreshCw, Search, Star, Tv, X } from 'lucide-react';
+import { Globe, Loader2, RefreshCw, Search, Star, Tv } from 'lucide-react';
 import {
   CATEGORY_PLAYLISTS,
   COUNTRY_PLAYLISTS,
@@ -9,10 +9,13 @@ import { Channel, PlaylistSource } from '../types/tv';
 import { getCountryFlagUrl } from '../data/countries';
 import {
   dedupeChannelsByStreamUrl,
+  filterChannelsForCountryScope,
   filterChannelsStrictlyByCountry,
+  getCanonicalChannelCountryName,
   LIVE_TV_PILL_FILTERS,
   LiveTvPillId,
   matchesLiveTvCategory,
+  matchesCountryScope,
   matchesSelectedCountry,
 } from '../utils/channelFilters';
 import {
@@ -33,6 +36,10 @@ interface LiveTvViewProps {
   onSelectChannel: (channel: Channel) => void;
   onToggleFavorite: (channel: Channel) => void;
   onOpenImportModal: () => void;
+  selectedCountryCode: string;
+  selectedCountryName: string;
+  isCountryLoading: boolean;
+  onCountryChange: (country: string) => void;
 }
 
 interface LiveChannelCardProps {
@@ -145,10 +152,13 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   onSelectChannel,
   onToggleFavorite,
   onOpenImportModal,
+  selectedCountryCode,
+  selectedCountryName,
+  isCountryLoading,
+  onCountryChange,
 }) => {
   const [activePill, setActivePill] = useState<LiveTvPillId>('Todos');
   const [selectedPlaylist, setSelectedPlaylist] = useState<PlaylistSource | null>(null);
-  const [selectedCountry, setSelectedCountry] = useState<string | null>(null);
   const [countrySelectorOpen, setCountrySelectorOpen] = useState(false);
   const [countryQuery, setCountryQuery] = useState('');
   const [loadedChannels, setLoadedChannels] = useState<Channel[]>([]);
@@ -192,7 +202,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     const requestSeq = ++playlistRequestSeqRef.current;
 
     setSelectedPlaylist(source);
-    setSelectedCountry(source.scope === 'country' ? source.id : null);
+    if (source.scope === 'country') onCountryChange(source.label);
     setLoadedChannels([]);
     setIsLoadingPlaylist(true);
     setPlaylistNotice(null);
@@ -229,7 +239,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
         setIsLoadingPlaylist(false);
       }
     }
-  }, []);
+  }, [onCountryChange]);
 
   const handleResetFilters = useCallback(() => {
     playlistAbortRef.current?.abort();
@@ -237,7 +247,6 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     setIsLoadingPlaylist(false);
     setActivePill('Todos');
     setSelectedPlaylist(null);
-    setSelectedCountry(null);
     setLoadedChannels([]);
     setPlaylistNotice(null);
     setSearchQuery('');
@@ -271,7 +280,6 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       return;
     }
     setActivePill(pill);
-    setSelectedCountry(null);
     setVisibleLimit(25);
     if (playlistId) {
       const source = CATEGORY_PLAYLISTS.find((p) => p.id === playlistId)
@@ -284,12 +292,12 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
 
   const activePool = useMemo(() => {
     if (selectedPlaylist?.scope === 'country') {
-      const localCountryMatches = filterChannelsStrictlyByCountry(
+      const localCountryMatches = filterChannelsForCountryScope(
         publicBaseChannels,
         selectedPlaylist.id,
         selectedPlaylist.label
       );
-      return filterChannelsStrictlyByCountry(
+      return filterChannelsForCountryScope(
         [...localCountryMatches, ...loadedChannels],
         selectedPlaylist.id,
         selectedPlaylist.label
@@ -297,16 +305,24 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     }
 
     if (activePill === 'Todos' && !selectedPlaylist) {
-      return publicBaseChannels;
+      return filterChannelsForCountryScope(publicBaseChannels, selectedCountryCode, selectedCountryName);
     }
 
-    const matchingLocal = publicBaseChannels.filter((ch) => matchesLiveTvCategory(ch, activePill));
+    const matchingLocal = filterChannelsForCountryScope(
+      publicBaseChannels.filter((ch) => matchesLiveTvCategory(ch, activePill)),
+      selectedCountryCode,
+      selectedCountryName
+    );
     if (loadedChannels.length > 0) {
-      const taggedLoaded = loadedChannels.filter((channel) => !channel.isAdult);
+      const taggedLoaded = filterChannelsForCountryScope(
+        loadedChannels,
+        selectedCountryCode,
+        selectedCountryName
+      );
       return dedupeChannelsByStreamUrl([...matchingLocal, ...taggedLoaded]);
     }
     return dedupeChannelsByStreamUrl(matchingLocal);
-  }, [activePill, loadedChannels, publicBaseChannels, selectedPlaylist]);
+  }, [activePill, loadedChannels, publicBaseChannels, selectedPlaylist, selectedCountryCode, selectedCountryName]);
 
   const filteredChannels = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -325,21 +341,28 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     [filteredChannels, visibleLimit]
   );
 
+  const groupedDisplayedChannels = useMemo(() => {
+    const groups = new Map<string, Channel[]>();
+    for (const channel of displayedChannels) {
+      const country = getCanonicalChannelCountryName(channel);
+      const current = groups.get(country) || [];
+      current.push(channel);
+      groups.set(country, current);
+    }
+    return Array.from(groups.entries()).sort(([left], [right]) => left.localeCompare(right, 'es'));
+  }, [displayedChannels]);
+
   // When a country is selected, keep the player scoped strictly to that country's channels.
   const safeActiveChannel = useMemo(() => {
-    if (selectedPlaylist?.scope === 'country') {
-      if (
-        activeChannel &&
-        !activeChannel.isAdult &&
-        matchesSelectedCountry(activeChannel, selectedPlaylist.id, selectedPlaylist.label)
-      ) {
+    if (selectedCountryCode !== 'ALL') {
+      if (activeChannel && matchesSelectedCountry(activeChannel, selectedCountryCode, selectedCountryName)) {
         return activeChannel;
       }
       return activePool[0] || null;
     }
-    if (activeChannel && !activeChannel.isAdult) return activeChannel;
-    return publicBaseChannels[0] || null;
-  }, [activeChannel, activePool, publicBaseChannels, selectedPlaylist]);
+    if (activeChannel && matchesCountryScope(activeChannel, 'ALL')) return activeChannel;
+    return activePool[0] || publicBaseChannels[0] || null;
+  }, [activeChannel, activePool, publicBaseChannels, selectedCountryCode, selectedCountryName]);
 
   const handleStep = useCallback((dir: -1 | 1) => {
     const stepList = displayedChannels.length > 0 ? displayedChannels : activePool;
@@ -425,7 +448,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             }`}
           >
             <Globe className="h-3.5 w-3.5" />
-            <span>{selectedPlaylist?.scope === 'country' ? selectedPlaylist.label : 'Seleccionar país'}</span>
+            <span>Elegí país: {selectedCountryName}</span>
           </button>
         </div>
       </div>
@@ -457,7 +480,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-xs font-bold text-white">
               <Globe className="h-4 w-4 text-[var(--accent-cyan)]" />
-              <span>Seleccioná un país para ver exclusivamente sus canales</span>
+              <span>Elegí país para filtrar toda MILTVPLUS sin mezclar canales</span>
             </div>
             <span className="text-[10px] text-slate-400">{COUNTRY_PLAYLISTS.length} países y territorios</span>
           </div>
@@ -471,6 +494,20 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
               className="w-full bg-transparent text-sm text-white placeholder:text-slate-500 focus:outline-none"
             />
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              onCountryChange('Todos los países');
+              setCountrySelectorOpen(false);
+              setCountryQuery('');
+              setSearchQuery('');
+              handleResetFilters();
+            }}
+            className={`tv-focus mb-2 flex w-full items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition ${selectedCountryCode === 'ALL' ? 'miltv-active-btn border-[var(--accent-cyan)] text-white' : 'border-[var(--border-subtle)] bg-[#040B1A]/75 text-slate-200 hover:border-[var(--accent-cyan)]'}`}
+          >
+            <Globe className="h-4 w-4" />
+            Todos los países · catálogo internacional
+          </button>
           <div className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 lg:grid-cols-4">
             {filteredCountryList.map((country) => (
               <button
@@ -484,7 +521,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                   void handleLoadPlaylist(country);
                 }}
                 className={`tv-focus flex min-w-0 items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition ${
-                  selectedCountry === country.id
+                  selectedCountryCode === country.id.toUpperCase()
                     ? 'miltv-active-btn border-[var(--accent-cyan)] text-white'
                     : 'border-[var(--border-subtle)] bg-[#040B1A]/75 text-slate-200 hover:border-[var(--accent-cyan)]'
                 }`}
@@ -506,40 +543,33 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             <p className="py-4 text-center text-xs text-slate-400">No se encontró ese país.</p>
           )}
           <p className="text-[10px] leading-relaxed text-slate-400">
-            Cada país filtra estrictamente por código y metadatos oficiales. No se mezclan canales sin país ni canales de otros países.
+            En un país se muestran únicamente señales con país identificado y coincidente. «Todos los países» habilita el catálogo internacional.
           </p>
         </section>
       )}
 
-      {selectedPlaylist?.scope === 'country' && (
+      {selectedCountryCode !== 'ALL' && (
         <div className="miltv-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
           <div className="flex items-center gap-3">
             <img
-              src={getCountryFlagUrl(selectedPlaylist.id)}
-              alt={`Bandera de ${selectedPlaylist.label}`}
+              src={getCountryFlagUrl(selectedCountryCode.toLowerCase())}
+              alt={`Bandera de ${selectedCountryName}`}
               width="28"
               height="20"
               className="h-5 w-7 rounded-sm object-cover"
             />
             <div>
               <p className="text-sm font-bold text-white">
-                Canales exclusivos de {selectedPlaylist.label}
+                Canales exclusivos de {selectedCountryName}
               </p>
               <p className="text-[11px] text-[var(--text-secondary)]">
                 {isLoadingPlaylist
                   ? 'Consultando directorio del país...'
-                  : `${filteredChannels.length} ${filteredChannels.length === 1 ? 'canal disponible' : 'canales disponibles'} en ${selectedPlaylist.label}`}
+                  : `${filteredChannels.length} ${filteredChannels.length === 1 ? 'canal disponible' : 'canales disponibles'} en ${selectedCountryName}`}
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={handleResetFilters}
-            className="tv-focus inline-flex items-center gap-1.5 rounded-full border border-[var(--border-neon)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/10"
-          >
-            <X className="h-3.5 w-3.5" />
-            <span>Quitar filtro de país</span>
-          </button>
+          <span className="text-[11px] text-[var(--text-secondary)]">Para cambiar de país, usá «Elegí país».</span>
         </div>
       )}
 
@@ -550,7 +580,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       )}
 
       {/* Channel Grid */}
-      {isLoadingPlaylist ? (
+      {isLoadingPlaylist || isCountryLoading ? (
         <div className="miltv-panel flex items-center justify-center gap-3 rounded-2xl p-12 text-sm text-white">
           <Loader2 className="h-5 w-5 animate-spin text-[var(--accent-cyan)]" />
           <span>Cargando canales desde {selectedPlaylist?.label}...</span>
@@ -559,13 +589,13 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
         <div className="miltv-panel flex flex-col items-center justify-center rounded-2xl p-12 text-center">
           <Tv className="mb-3 h-8 w-8 text-[var(--accent-cyan)]" />
           <p className="font-display text-base font-bold text-white">
-            {selectedPlaylist?.scope === 'country'
-              ? `No hay canales disponibles para ${selectedPlaylist.label}`
+            {selectedCountryCode !== 'ALL'
+              ? `No hay canales disponibles para ${selectedCountryName}`
               : 'No se encontraron canales disponibles para esta categoría'}
           </p>
           <p className="mt-1 max-w-md text-xs text-[var(--text-secondary)]">
-            {selectedPlaylist?.scope === 'country'
-              ? 'No existen señales reproducibles registradas para este país en este momento. No se muestran canales de otros países.'
+            {selectedCountryCode !== 'ALL'
+              ? 'No existen señales con país verificable para esta selección. No se muestran canales de otros países.'
               : 'Probá con otro filtro o volvé al listado principal de TV en Vivo.'}
           </p>
           <button
@@ -573,26 +603,35 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             onClick={handleResetFilters}
             className="mt-4 rounded-full miltv-active-btn px-5 py-2 text-xs font-semibold text-white"
           >
-            Ver todos los canales
+            {selectedCountryCode === 'ALL' ? 'Volver a todos los canales' : `Ver canales de ${selectedCountryName}`}
           </button>
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
-            {displayedChannels.map((ch) => (
-              <LiveChannelCard
-                key={ch.id}
-                channel={ch}
-                isSelected={safeActiveChannel?.id === ch.id}
-                isFavorite={favoriteSet.has(ch.id)}
-                healthStatus={channelHealth[ch.id]}
-                isCheckingHealth={checkingChannelIds.includes(ch.id)}
-                failedLogo={failedLogos[ch.id]}
-                onSelect={onSelectChannel}
-                onToggleFavorite={onToggleFavorite}
-                onCheckHealth={checkChannelHealth}
-                onImageError={handleLogoError}
-              />
+          <div className="space-y-5">
+            {groupedDisplayedChannels.map(([country, channels]) => (
+              <section key={country} className="space-y-3">
+                {selectedCountryCode === 'ALL' && (
+                  <h2 className="border-b border-[var(--border-neon)]/60 pb-2 text-sm font-bold text-white">{country}</h2>
+                )}
+                <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
+                  {channels.map((ch) => (
+                    <LiveChannelCard
+                      key={ch.id}
+                      channel={ch}
+                      isSelected={safeActiveChannel?.id === ch.id}
+                      isFavorite={favoriteSet.has(ch.id)}
+                      healthStatus={channelHealth[ch.id]}
+                      isCheckingHealth={checkingChannelIds.includes(ch.id)}
+                      failedLogo={failedLogos[ch.id]}
+                      onSelect={onSelectChannel}
+                      onToggleFavorite={onToggleFavorite}
+                      onCheckHealth={checkChannelHealth}
+                      onImageError={handleLogoError}
+                    />
+                  ))}
+                </div>
+              </section>
             ))}
           </div>
 
