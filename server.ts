@@ -85,6 +85,7 @@ interface TmdbRawResult {
   genre_ids?: number[];
   vote_average?: number;
   adult?: boolean;
+  origin_country?: string[];
 }
 
 function getTmdbAuth(): { token?: string; apiKey?: string } {
@@ -175,6 +176,10 @@ function mapTmdbItem(row: TmdbRawResult, index: number, forcedKind?: 'Película'
     trailerUrl: '',
     gradient: 'linear-gradient(155deg, #071a42 0%, #0b132b 60%, #040b1a 100%)',
     artTheme: isSeries ? 'cyber' : index % 2 === 0 ? 'future' : 'action',
+    originCountryCode: row.origin_country?.[0],
+    originCountry: row.origin_country?.[0]
+      ? new Intl.DisplayNames(['es'], { type: 'region' }).of(row.origin_country[0]) || row.origin_country[0]
+      : undefined,
     isFeatured: index < 5,
     isAdult: Boolean(row.adult),
   };
@@ -512,22 +517,42 @@ export async function createApp(options: CreateAppOptions = {}) {
 
     const rawCategory = typeof req.query.category === 'string' ? req.query.category : 'Todo';
     const rawSearch = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 80) : '';
+    const requestedCountry = typeof req.query.country === 'string' ? req.query.country.toUpperCase() : '';
+    const countryCode = /^[A-Z]{2}$/.test(requestedCountry) ? requestedCountry : undefined;
 
     try {
       const requestedPage = typeof req.query.page === 'string' ? Number.parseInt(req.query.page, 10) : 1;
       const page = Number.isFinite(requestedPage) ? Math.min(500, Math.max(1, requestedPage)) : 1;
+      const isSeries = rawCategory.startsWith('Series');
+      const language = countryCode === 'AR' ? 'es-AR' : countryCode === 'ES' ? 'es-ES' : 'es-MX';
       let endpoint = CATEGORY_TO_TMDB_PATH[rawCategory] || CATEGORY_TO_TMDB_PATH.Todo;
-      if (rawSearch.length > 0) {
-        endpoint = `/search/multi?language=es-MX&include_adult=false&query=${encodeURIComponent(rawSearch)}`;
+      if (countryCode && !rawSearch) {
+        const genreMatch = endpoint.match(/[?&]with_genres=(\\d+)/);
+        const sortBy = rawCategory.includes('valoradas') ? 'vote_average.desc' : 'popularity.desc';
+        const params = new URLSearchParams({
+          language,
+          sort_by: sortBy,
+          with_origin_country: countryCode,
+          include_adult: 'false',
+          page: String(page),
+        });
+        if (genreMatch) params.set('with_genres', genreMatch[1]);
+        if (rawCategory === 'Próximamente') params.set('primary_release_date.gte', new Date().toISOString().slice(0, 10));
+        endpoint = `/discover/${isSeries ? 'tv' : 'movie'}?${params.toString()}`;
+      } else if (rawSearch.length > 0) {
+        endpoint = `/search/multi?language=${language}&include_adult=false&query=${encodeURIComponent(rawSearch)}`;
+        endpoint += endpoint.includes('?') ? `&page=${page}` : `?page=${page}`;
+      } else {
+        endpoint += endpoint.includes('?') ? `&page=${page}` : `?page=${page}`;
       }
-      endpoint += endpoint.includes('?') ? `&page=${page}` : `?page=${page}`;
 
       const data = await fetchTmdbJson<{ results?: TmdbRawResult[]; total_pages?: number }>(endpoint);
-      const forcedKind = rawCategory === 'Series' ? 'Serie' : undefined;
+      const forcedKind = isSeries ? 'Serie' : undefined;
       const items = (data.results || [])
         .filter((row) => row.media_type !== 'person' && !row.adult && (row.poster_path || row.backdrop_path))
-        .slice(0, 20)
-        .map((row, idx) => mapTmdbItem(row, idx, forcedKind));
+        .map((row, idx) => mapTmdbItem(row, idx, forcedKind))
+        .filter((item) => !countryCode || item.originCountryCode === countryCode)
+        .slice(0, 20);
 
       res.json({ configured: true, items, hasMore: page < (data.total_pages || 1), page });
     } catch {
