@@ -29,6 +29,10 @@ Este documento separa lo que ya está implementado de los requisitos que depende
 
 ### Variables necesarias
 
+En el entorno del servidor Express/Vercel, configurar:
+
+- `SUPABASE_SERVICE_ROLE_KEY`: clave privada de rol de servicio para validar el envío desde el backend. Nunca usar una variable `VITE_*`, incluirla en el frontend ni copiarla al repositorio.
+
 En builds web/Windows, configurar:
 
 - `VITE_WEB_PUSH_PUBLIC_KEY`: clave pública VAPID.
@@ -42,6 +46,8 @@ En los secretos de la Edge Function `send-push`, configurar:
 - `ALLOWED_ORIGINS`: orígenes web autorizados separados por comas; para producción incluir `https://miltvplus.vercel.app`.
 
 La función `send-push` debe permanecer con verificación JWT activada y solo aceptar llamadas con token de rol `service_role`. La función está desplegada actualmente con `verify_jwt=true`; la entrega real depende de que existan los secretos VAPID y un emisor de confianza del lado servidor.
+
+El backend incluye `POST /api/notifications/push-test`: valida el token Supabase del usuario y envía un mensaje fijo únicamente a su propio `user_id`. El endpoint está limitado por IP y nunca acepta destinatario, título, cuerpo ni URL arbitrarios desde el cliente. Para habilitarlo, configurar `SUPABASE_SERVICE_ROLE_KEY` en el entorno server-side de Vercel/Express. El botón aparece en Ajustes > Notificaciones cuando existe una suscripción local activa y un backend API accesible. El modo de prueba puede saltar las preferencias de categoría solo para este mensaje explícito; los envíos normales siguen respetándolas.
 
 ### Prueba de entrega antes de anunciar la función como operativa
 
