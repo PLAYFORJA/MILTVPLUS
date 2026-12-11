@@ -284,7 +284,7 @@ export async function createApp(options: CreateAppOptions = {}) {
       return;
     }
 
-    let authClient;
+    let authClient: ReturnType<typeof createClient>;
     try {
       authClient = createClient(supabaseUrl, anonKey, {
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
