@@ -232,6 +232,15 @@ export function App() {
       cloudSyncInFlightRef.current = true;
       const authEpoch = authEpochRef.current;
       try {
+        const assurance = await checkSessionAssuranceSupabase();
+        if (authEpochRef.current !== authEpoch) return;
+        if (assurance.requiresMfaChallenge || assurance.assuranceCheckFailed) {
+          // Keep cloud data blocked during reconnects until the session is confirmed at AAL2.
+          setCloudReady(false);
+          setActiveTab('config');
+          setSettingsSubView('cuentas');
+          return;
+        }
         const remoteState = await loadPersistedState(DEFAULT_PERSISTED_STATE, { strictCloud: true });
         if (authEpochRef.current !== authEpoch) return;
         const merged = mergeCloudStatePreservingLocalChanges(
