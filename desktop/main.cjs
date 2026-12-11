@@ -136,17 +136,17 @@ function persistBackendPort(port) {
 }
 
 async function startLocalBackend(onProgress = () => {}) {
-  onProgress('Leyendo la configuración privada de este equipo…', 10);
   loadUserEnvFile();
+  onProgress('Configuración privada del equipo leída…', 10);
   process.env.NODE_ENV = 'production';
   process.env.VERCEL = '1';
   process.env.MILTVPLUS_DESKTOP = '1';
   process.env.MILTVPLUS_RELEASE_VERSION = app.getVersion();
   process.chdir(process.resourcesPath);
 
-  onProgress('Cargando el motor local de MILTVPLUS…', 35);
   const serverModule = path.join(process.resourcesPath, 'server.mjs');
   const { default: apiApp } = await import(pathToFileURL(serverModule).href);
+  onProgress('Motor Express local cargado…', 35);
   const persistedPort = readPersistedBackendPort();
   onProgress('Iniciando el servidor local seguro…', 60);
 
@@ -299,7 +299,7 @@ if (!hasSingleInstanceLock) {
     app.setAppUserModelId('com.playforja.miltvplus.desktop');
     try {
       await createSplashWindow();
-      updateSplash('Preparando el entorno de MILTVPLUS…', 5);
+      updateSplash('Preparando el entorno de MILTVPLUS…', 0);
       const origin = await startLocalBackend((status, progress) => updateSplash(status, progress));
       createMainWindow(origin, async () => {
         await updateSplash('Interfaz lista. Entrando a MILTVPLUS…', 100);
