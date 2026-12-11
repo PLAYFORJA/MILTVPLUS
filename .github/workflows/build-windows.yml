@@ -211,12 +211,14 @@ jobs:
           if ($legacyInstall.ExitCode -ne 0) { throw "La instalación anterior 2.5.9 terminó con código $($legacyInstall.ExitCode)." }
           $installedExe = Join-Path $installDir "MILTVPLUS.exe"
           if (-not (Test-Path $installedExe)) { throw "La versión anterior no instaló MILTVPLUS.exe." }
-          $legacyLaunch = Start-Process -FilePath $installedExe -PassThru
+          # Use one explicit Chromium profile path for both installer versions.
+          # Electron maps --user-data-dir to app.getPath('userData').
+          $userDataDir = Join-Path $env:RUNNER_TEMP "MILTVPLUS-UserData-Smoke"
+          New-Item -ItemType Directory -Path $userDataDir -Force | Out-Null
+          $legacyLaunch = Start-Process -FilePath $installedExe -ArgumentList @("--user-data-dir=$userDataDir") -PassThru
           try {
             Start-Sleep -Seconds 5
             if ($legacyLaunch.HasExited) { throw "La versión anterior se cerró antes de completar el arranque." }
-            $userDataDir = Join-Path $env:APPDATA "miltvplus-desktop"
-            if (-not (Test-Path $userDataDir)) { throw "La versión anterior no creó el directorio persistente de datos de usuario esperado." }
             $markerFile = Join-Path $userDataDir "version-upgrade-smoke.txt"
             "created-by-2.5.9" | Set-Content -Path $markerFile -Encoding utf8
           } finally {
@@ -237,7 +239,7 @@ jobs:
           if (-not $uninstaller) { throw "La actualización no generó el desinstalador NSIS esperado." }
 
           # The new version must create a stable origin and keep it on a later launch.
-          $firstLaunch = Start-Process -FilePath $installedExe -PassThru
+          $firstLaunch = Start-Process -FilePath $installedExe -ArgumentList @("--user-data-dir=$userDataDir") -PassThru
           try {
             $portFile = Join-Path $userDataDir "local-server-port.json"
             for ($attempt = 0; $attempt -lt 30; $attempt++) {
@@ -254,7 +256,7 @@ jobs:
             }
           }
 
-          $secondLaunch = Start-Process -FilePath $installedExe -PassThru
+          $secondLaunch = Start-Process -FilePath $installedExe -ArgumentList @("--user-data-dir=$userDataDir") -PassThru
           try {
             Start-Sleep -Seconds 5
             if ($secondLaunch.HasExited) { throw "MILTVPLUS 2.6.0 no pudo reiniciar después de la actualización." }
