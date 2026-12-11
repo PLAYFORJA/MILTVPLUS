@@ -56,7 +56,6 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
     if (!isSignedIn) {
       setFactors([]);
       setFactorsLoaded(false);
-      setAssuranceUnavailable(false);
       setAssurance('unknown');
       setChallenge(null);
       setCode('');
