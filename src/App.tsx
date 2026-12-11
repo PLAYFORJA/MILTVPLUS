@@ -523,6 +523,11 @@ export function App() {
 
   const canEnterZonaPrivada = !state.privacy.parentalLockEnabled || isAdultUnlocked;
 
+  const requestAdultUnlock = useCallback(() => {
+    if (isAdultUnlocked) return;
+    setPendingAdultAction(() => () => undefined);
+  }, [isAdultUnlocked]);
+
   const openZonaPrivadaWithGate = useCallback(() => {
     if (!state.privacy.parentalLockEnabled || isAdultUnlocked) {
       setActiveTab('zona-privada');
@@ -681,6 +686,8 @@ export function App() {
             countryCode={selectedCountryCode === 'ALL' ? undefined : selectedCountryCode}
             initialCategory={cineInitialCategory}
             deviceProfile={deviceProfile}
+            isAdultUnlocked={isAdultUnlocked}
+            onRequestUnlockAdult={requestAdultUnlock}
             onToggleFavorite={handleToggleFavorite}
             onWatchLog={handlePlayChannel}
           />
