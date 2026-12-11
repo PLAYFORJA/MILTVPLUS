@@ -154,7 +154,6 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
 }) => {
   const [activePill, setActivePill] = useState<LiveTvPillId>('Todos');
   const [selectedPlaylist, setSelectedPlaylist] = useState<PlaylistSource | null>(null);
-  const [selectedCountry, setSelectedCountry] = useState<string | null>(null);
   const [countrySelectorOpen, setCountrySelectorOpen] = useState(false);
   const [countryQuery, setCountryQuery] = useState('');
   const [loadedChannels, setLoadedChannels] = useState<Channel[]>([]);
@@ -198,7 +197,6 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     const requestSeq = ++playlistRequestSeqRef.current;
 
     setSelectedPlaylist(source);
-    setSelectedCountry(source.scope === 'country' ? source.id : null);
     if (source.scope === 'country') onCountryChange(source.label);
     setLoadedChannels([]);
     setIsLoadingPlaylist(true);
@@ -244,7 +242,6 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     setIsLoadingPlaylist(false);
     setActivePill('Todos');
     setSelectedPlaylist(null);
-    setSelectedCountry(null);
     setLoadedChannels([]);
     setPlaylistNotice(null);
     setSearchQuery('');
@@ -562,14 +559,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={handleResetFilters}
-            className="tv-focus inline-flex items-center gap-1.5 rounded-full border border-[var(--border-neon)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/10"
-          >
-            <X className="h-3.5 w-3.5" />
-            <span>Quitar filtro de país</span>
-          </button>
+          <span className="text-[11px] text-[var(--text-secondary)]">Para cambiar de país, usá «Elegí país».</span>
         </div>
       )}
 
