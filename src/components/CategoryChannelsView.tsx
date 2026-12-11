@@ -7,6 +7,7 @@ import {
   CategorySectionKey,
   dedupeChannelsByStreamUrl,
   filterChannelsForCountryScope,
+  getCanonicalChannelCountryName,
   matchesCountryScope,
 } from '../utils/channelFilters';
 import { checkHlsStreamInBrowser, fetchPlaylistChannelsCached } from '../services/playlistCache';
@@ -238,7 +239,7 @@ export const CategoryChannelsView: React.FC<CategoryChannelsViewProps> = ({
   const groupedDisplayedChannels = useMemo(() => {
     const groups = new Map<string, Channel[]>();
     for (const channel of displayedChannels) {
-      const country = channel.country && channel.country !== 'Sin país' ? channel.country : 'País sin identificar';
+      const country = getCanonicalChannelCountryName(channel);
       const current = groups.get(country) || [];
       current.push(channel);
       groups.set(country, current);
