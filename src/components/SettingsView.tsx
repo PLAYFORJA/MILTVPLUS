@@ -239,17 +239,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setPasswordStatus('La contraseña debe tener al menos 6 caracteres.');
       return;
     }
-    const res = await updatePasswordSupabase(newPassword);
-    if (res.error) {
-      setPasswordStatus(res.error);
-      return;
+    try {
+      const res = await updatePasswordSupabase(newPassword);
+      if (res.error) {
+        setPasswordStatus(res.error);
+        return;
+      }
+      setPasswordStatus('Contraseña actualizada correctamente.');
+      setNewPassword('');
+      window.setTimeout(() => {
+        setPasswordStatus(null);
+        setShowPasswordBox(false);
+      }, 1800);
+    } catch (error) {
+      setPasswordStatus(error instanceof Error
+        ? error.message
+        : 'No se pudo actualizar la contraseña. Comprobá la conexión e intentá nuevamente.');
     }
-    setPasswordStatus('Contraseña actualizada correctamente.');
-    setNewPassword('');
-    window.setTimeout(() => {
-      setPasswordStatus(null);
-      setShowPasswordBox(false);
-    }, 1800);
   };
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
@@ -261,61 +267,67 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setAuthLoading(true);
     setAuthMessage(null);
 
-    if (authMode === 'login') {
-      const res = await signInWithSupabase(authEmail.trim(), authPassword);
-      setAuthLoading(false);
-      if (res.error) {
-        setAuthMessage(res.error);
-        return;
-      }
-      if (supabase) {
-        const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-        if (assuranceError) {
-          setAuthMessage('No se pudo comprobar el nivel de seguridad de la sesión.');
+    try {
+      if (authMode === 'login') {
+        const res = await signInWithSupabase(authEmail.trim(), authPassword);
+        if (res.error) {
+          setAuthMessage(res.error);
           return;
         }
-        if (assurance.currentLevel === 'aal1' && assurance.nextLevel === 'aal2') {
-          const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
-          const verifiedFactor = (factors?.totp || []).find((factor) => factor.status === 'verified');
-          if (factorsError || !verifiedFactor) {
-            setAuthMessage('La cuenta requiere MFA, pero no se pudo localizar un factor autenticador verificado.');
+        if (supabase) {
+          const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+          if (assuranceError) {
+            setAuthMessage('No se pudo comprobar el nivel de seguridad de la sesión.');
             return;
           }
-          const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: verifiedFactor.id });
-          if (challengeError) {
-            setAuthMessage(challengeError.message);
+          if (assurance.currentLevel === 'aal1' && assurance.nextLevel === 'aal2') {
+            const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
+            const verifiedFactor = (factors?.totp || []).find((factor) => factor.status === 'verified');
+            if (factorsError || !verifiedFactor) {
+              setAuthMessage('La cuenta requiere MFA, pero no se pudo localizar un factor autenticador verificado.');
+              return;
+            }
+            const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: verifiedFactor.id });
+            if (challengeError) {
+              setAuthMessage(challengeError.message);
+              return;
+            }
+            setLoginMfaChallenge({ factorId: verifiedFactor.id, challengeId: challenge.id });
+            setLoginMfaCode('');
+            setAuthMessage('La cuenta tiene verificación en dos pasos. Ingresá el código de tu app autenticadora.');
             return;
           }
-          setLoginMfaChallenge({ factorId: verifiedFactor.id, challengeId: challenge.id });
-          setLoginMfaCode('');
-          setAuthMessage('La cuenta tiene verificación en dos pasos. Ingresá el código de tu app autenticadora.');
-          return;
         }
-      }
-      setAuthMessage('Sesión iniciada y sincronizada con Supabase.');
-      setShowAuthForm(false);
-      setAuthPassword('');
-      setLoginMfaChallenge(null);
-      onAuthSessionChanged();
-    } else {
-      const res = await signUpWithSupabase(
-        authEmail.trim(),
-        authPassword,
-        authUsername.trim() || authEmail.split('@')[0]
-      );
-      setAuthLoading(false);
-      if (res.error) {
-        setAuthMessage(res.error);
-        return;
-      }
-      if (res.needsConfirmation) {
-        setAuthMessage('Cuenta creada. Revisa tu correo para confirmar y luego inicia sesión.');
-      } else {
-        setAuthMessage('Registro completado y conectado con Supabase.');
+        setAuthMessage('Sesión iniciada y sincronizada con Supabase.');
         setShowAuthForm(false);
+        setAuthPassword('');
+        setLoginMfaChallenge(null);
         onAuthSessionChanged();
+      } else {
+        const res = await signUpWithSupabase(
+          authEmail.trim(),
+          authPassword,
+          authUsername.trim() || authEmail.split('@')[0]
+        );
+        if (res.error) {
+          setAuthMessage(res.error);
+          return;
+        }
+        if (res.needsConfirmation) {
+          setAuthMessage('Cuenta creada. Revisa tu correo para confirmar y luego inicia sesión.');
+        } else {
+          setAuthMessage('Registro completado y conectado con Supabase.');
+          setShowAuthForm(false);
+          onAuthSessionChanged();
+        }
+        setAuthPassword('');
       }
-      setAuthPassword('');
+    } catch (error) {
+      setAuthMessage(error instanceof Error
+        ? error.message
+        : 'No se pudo completar la autenticación. Comprobá tu conexión e intentá nuevamente.');
+    } finally {
+      setAuthLoading(false);
     }
   };
 
@@ -327,35 +339,49 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
     setLoginMfaLoading(true);
     setAuthMessage(null);
-    const { error } = await supabase.auth.mfa.verify({
-      factorId: loginMfaChallenge.factorId,
-      challengeId: loginMfaChallenge.challengeId,
-      code: loginMfaCode,
-    });
-    setLoginMfaLoading(false);
-    if (error) {
-      setAuthMessage(error.message);
-      return;
+    try {
+      const { error } = await supabase.auth.mfa.verify({
+        factorId: loginMfaChallenge.factorId,
+        challengeId: loginMfaChallenge.challengeId,
+        code: loginMfaCode,
+      });
+      if (error) {
+        setAuthMessage(error.message);
+        return;
+      }
+      const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (assuranceError || assurance.currentLevel !== 'aal2') {
+        setAuthMessage('El código fue aceptado, pero la sesión no alcanzó AAL2. Volvé a iniciar sesión.');
+        return;
+      }
+      setLoginMfaChallenge(null);
+      setLoginMfaCode('');
+      setAuthMessage('Verificación MFA correcta. Sesión protegida con AAL2.');
+      setShowAuthForm(false);
+      setAuthPassword('');
+      onAuthSessionChanged();
+    } catch (error) {
+      setAuthMessage(error instanceof Error
+        ? error.message
+        : 'No se pudo completar la verificación MFA. Intentá nuevamente.');
+    } finally {
+      setLoginMfaLoading(false);
     }
-    const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (assuranceError || assurance.currentLevel !== 'aal2') {
-      setAuthMessage('El código fue aceptado, pero la sesión no alcanzó AAL2. Volvé a iniciar sesión.');
-      return;
-    }
-    setLoginMfaChallenge(null);
-    setLoginMfaCode('');
-    setAuthMessage('Verificación MFA correcta. Sesión protegida con AAL2.');
-    setShowAuthForm(false);
-    setAuthPassword('');
-    onAuthSessionChanged();
   };
 
   const handlePasswordRecovery = async () => {
     setAuthLoading(true);
     setAuthMessage(null);
-    const result = await sendPasswordRecoverySupabase(authEmail);
-    setAuthLoading(false);
-    setAuthMessage(result.error || 'Si el correo está registrado, Supabase enviará un enlace para recuperar la contraseña. Revisá también la carpeta de spam.');
+    try {
+      const result = await sendPasswordRecoverySupabase(authEmail);
+      setAuthMessage(result.error || 'Si el correo está registrado, Supabase enviará un enlace para recuperar la contraseña. Revisá también la carpeta de spam.');
+    } catch (error) {
+      setAuthMessage(error instanceof Error
+        ? error.message
+        : 'No se pudo solicitar la recuperación. Comprobá la conexión e intentá nuevamente.');
+    } finally {
+      setAuthLoading(false);
+    }
   };
 
   const handleAddProfile = (e: React.FormEvent) => {
