@@ -219,6 +219,13 @@ jobs:
           try {
             Start-Sleep -Seconds 5
             if ($legacyLaunch.HasExited) { throw "La versión anterior se cerró antes de completar el arranque." }
+            $localStorageDb = Join-Path $userDataDir "Local Storage/leveldb"
+            for ($attempt = 0; $attempt -lt 15; $attempt++) {
+              if (Test-Path $localStorageDb) { break }
+              if ($legacyLaunch.HasExited) { throw "La versión anterior se cerró antes de inicializar el almacenamiento del navegador." }
+              Start-Sleep -Seconds 1
+            }
+            if (-not (Test-Path $localStorageDb)) { throw "La versión anterior no inicializó el almacenamiento local de Chromium." }
             $markerFile = Join-Path $userDataDir "version-upgrade-smoke.txt"
             "created-by-2.5.9" | Set-Content -Path $markerFile -Encoding utf8
           } finally {
@@ -234,6 +241,9 @@ jobs:
           if (-not (Test-Path $installedExe)) { throw "La actualización eliminó MILTVPLUS.exe." }
           if (-not (Test-Path $markerFile) -or (Get-Content $markerFile -Raw).Trim() -ne "created-by-2.5.9") {
             throw "La actualización entre versiones no conservó los datos de usuario creados en 2.5.9."
+          }
+          if (-not (Test-Path $localStorageDb)) {
+            throw "La actualización eliminó el almacenamiento local de Chromium de la versión anterior."
           }
           $uninstaller = Get-ChildItem -Path $installDir -Filter "Uninstall*.exe" -File | Select-Object -First 1
           if (-not $uninstaller) { throw "La actualización no generó el desinstalador NSIS esperado." }
