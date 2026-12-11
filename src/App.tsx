@@ -409,6 +409,7 @@ export function App() {
       },
     }));
     setActiveChannel(null);
+    setTheaterFavoriteChannel(null);
   }, []);
 
 
@@ -663,7 +664,8 @@ export function App() {
 
         {activeTab === 'favoritos' && (
           <FavoritesView
-            channels={selectedCountryCode === 'ALL' ? state.favorites : filterChannelsStrictlyByCountry(state.favorites, selectedCountryCode, selectedCountryName)}
+            channels={filterChannelsForCountryScope(state.favorites, selectedCountryCode, selectedCountryName)}
+            groupByCountry={selectedCountryCode === 'ALL'}
             onPlayChannel={(ch) => {
               handlePlayChannel(ch);
               const isCine = ch.id.startsWith('tmdb-') || ch.group.startsWith('Modo Cine');
