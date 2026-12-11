@@ -188,12 +188,13 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
           : playbackPreferences.audioLanguage === 'Português'
             ? 'pt'
             : '';
-      const index = languageCode
+      const preferredIndex = languageCode
         ? hls.audioTracks.findIndex((track) => (track.lang || '').toLowerCase().startsWith(languageCode))
         : -1;
-      // Reset to HLS automatic selection when Original is selected or the requested language is unavailable.
-      hls.audioTrack = index;
-      setCurrentAudioTrack(index);
+      const defaultIndex = hls.audioTracks.findIndex((track) => track.default);
+      const selectedIndex = preferredIndex >= 0 ? preferredIndex : defaultIndex >= 0 ? defaultIndex : 0;
+      hls.audioTrack = selectedIndex;
+      setCurrentAudioTrack(selectedIndex);
     }
     if (hls.subtitleTracks.length > 0) {
       hls.subtitleTrack = playbackPreferences.subtitlesEnabled ? 0 : -1;
@@ -336,8 +337,9 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
           const preferredTrack = languageCode
             ? availableAudioTracks.find((track) => track.language.startsWith(languageCode))
             : undefined;
-          const selectedTrack = preferredTrack?.index ?? -1;
-          // A missing preferred language must not leave a stale track selected from the previous stream.
+          const defaultTrack = availableAudioTracks.find((track) => hls.audioTracks[track.index]?.default);
+          const selectedTrack = preferredTrack?.index ?? defaultTrack?.index ?? availableAudioTracks[0].index;
+          // Always select a valid stream track when the requested language is unavailable.
           hls.audioTrack = selectedTrack;
           setCurrentAudioTrack(selectedTrack);
         }
@@ -891,9 +893,16 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                   title="Cambiar pista o idioma de audio disponible en esta señal"
                   value={currentAudioTrack}
                   onChange={(event) => {
-                    const index = Number(event.target.value);
-                    setCurrentAudioTrack(index);
-                    if (hlsRef.current) hlsRef.current.audioTrack = index;
+                    const requestedIndex = Number(event.target.value);
+                    const hls = hlsRef.current;
+                    const defaultIndex = hls?.audioTracks.findIndex((track) => track.default) ?? -1;
+                    const selectedIndex = requestedIndex >= 0
+                      ? requestedIndex
+                      : defaultIndex >= 0
+                        ? defaultIndex
+                        : 0;
+                    setCurrentAudioTrack(selectedIndex);
+                    if (hls && hls.audioTracks.length > 0) hls.audioTrack = selectedIndex;
                   }}
                   className="tv-focus max-w-36 rounded-md border border-white/25 bg-[#071430]/90 px-2 py-1 font-mono text-[11px] font-semibold text-white"
                 >
