@@ -14,6 +14,7 @@ on:
       - main
       - master
       - fix/secure-parental-pin
+  workflow_dispatch:
 
 permissions:
   contents: read
