@@ -305,7 +305,9 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
 
     const matchingLocal = publicBaseChannels.filter((ch) => matchesLiveTvCategory(ch, activePill));
     if (loadedChannels.length > 0) {
-      const taggedLoaded = loadedChannels.filter((channel) => !channel.isAdult);
+      const taggedLoaded = loadedChannels.filter((channel) =>
+        !channel.isAdult && (selectedCountryCode === 'ALL' || matchesSelectedCountry(channel, selectedCountryCode, selectedCountryName))
+      );
       return dedupeChannelsByStreamUrl([...matchingLocal, ...taggedLoaded]);
     }
     return dedupeChannelsByStreamUrl(matchingLocal);
@@ -592,7 +594,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             onClick={handleResetFilters}
             className="mt-4 rounded-full miltv-active-btn px-5 py-2 text-xs font-semibold text-white"
           >
-            Ver todos los canales
+            Ver canales de {selectedCountryName}
           </button>
         </div>
       ) : (
