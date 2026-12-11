@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 
-const DEFAULT_ALLOWED_ORIGINS = ["https://miltvplus.vercel.app"];
+const DEFAULT_ALLOWED_ORIGINS: string[] = [];
 
 function resolveAllowedOrigins(): string[] {
   const raw = Deno.env.get("ALLOWED_ORIGINS") || "";
@@ -16,18 +16,16 @@ function resolveAllowedOrigins(): string[] {
 function buildCorsHeaders(request: Request): Record<string, string> {
   const allowed = resolveAllowedOrigins();
   const origin = request.headers.get("Origin") || "";
-  const matchedOrigin = allowed.includes("*")
-    ? "*"
-    : allowed.includes(origin)
-      ? origin
-      : allowed[0];
-
-  return {
-    "Access-Control-Allow-Origin": matchedOrigin,
+  const originAllowed = !origin || allowed.includes("*") || allowed.includes(origin);
+  const headers: Record<string, string> = {
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Vary": "Origin",
   };
+  if (origin && originAllowed) {
+    headers["Access-Control-Allow-Origin"] = allowed.includes("*") ? "*" : origin;
+  }
+  return headers;
 }
 
 const preferenceColumn: Record<string, string> = {
@@ -86,6 +84,7 @@ Deno.serve(async (request: Request) => {
     body?: string;
     url?: string;
     tag?: string;
+    test?: boolean;
   };
   try {
     payload = await request.json();
@@ -109,24 +108,28 @@ Deno.serve(async (request: Request) => {
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data: preferences, error: preferencesError } = await admin
-    .from("notification_preferences")
-    .select("new_releases,new_movies,new_series,reminders,app_updates,account_activity")
-    .eq("user_id", payload.userId)
-    .maybeSingle();
-  if (preferencesError) return jsonResponse(request, 500, { error: "Could not read notification preferences." });
+  // Explicit self-test notifications may bypass category preferences, but only
+  // after the service-role authorization check above. Normal notifications never bypass them.
+  if (payload.test !== true) {
+    const { data: preferences, error: preferencesError } = await admin
+      .from("notification_preferences")
+      .select("new_releases,new_movies,new_series,reminders,app_updates,account_activity")
+      .eq("user_id", payload.userId)
+      .maybeSingle();
+    if (preferencesError) return jsonResponse(request, 500, { error: "Could not read notification preferences." });
 
-  const column = preferenceColumn[payload.category];
-  const defaults: Record<string, boolean> = {
-    new_releases: true,
-    new_movies: true,
-    new_series: true,
-    reminders: true,
-    app_updates: false,
-    account_activity: true,
-  };
-  const enabled = preferences ? Boolean(preferences[column]) : defaults[column];
-  if (!enabled) return jsonResponse(request, 200, { sent: 0, skipped: "Notification category disabled by user." });
+    const column = preferenceColumn[payload.category];
+    const defaults: Record<string, boolean> = {
+      new_releases: true,
+      new_movies: true,
+      new_series: true,
+      reminders: true,
+      app_updates: false,
+      account_activity: true,
+    };
+    const enabled = preferences ? Boolean(preferences[column]) : defaults[column];
+    if (!enabled) return jsonResponse(request, 200, { sent: 0, skipped: "Notification category disabled by user." });
+  }
 
   const { data: subscriptions, error: subscriptionsError } = await admin
     .from("push_subscriptions")

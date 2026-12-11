@@ -6,6 +6,7 @@ on:
       - main
       - master
       - fix/secure-parental-pin
+      - 'fix/**'
       - feat/real-update-center
       - 'feat/**'
   pull_request:
@@ -13,6 +14,7 @@ on:
       - main
       - master
       - fix/secure-parental-pin
+      - 'fix/**'
   workflow_dispatch:
 
 jobs:
@@ -68,6 +70,22 @@ jobs:
           find public/assets -maxdepth 1 -name 'index-*.js' -print -quit | grep -q .
           find public/assets -maxdepth 1 -name 'index-*.css' -print -quit | grep -q .
           echo "PWA and Vercel Express output verified successfully."
+
+      - name: Package Smart TV builds
+        run: npm run package:smart-tv
+
+      - name: Validate Tizen and webOS packages
+        run: npm run validate:smart-tv
+
+      - name: Upload Smart TV packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: MILTVPLUS-Smart-TV-${{ github.sha }}
+          path: |
+            tv/build/MILTVPLUS-TizenTV-*.zip
+            tv/build/MILTVPLUS-webOSTV-*.zip
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Smoke test Express API
         run: |

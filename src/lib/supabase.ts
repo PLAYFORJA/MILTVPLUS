@@ -12,6 +12,10 @@ import {
   WatchHistoryEntry,
 } from '../types/tv';
 import { isValidEmail, isValidFourDigitPin } from '../utils/validation';
+import { resolveAuthRedirectUrl } from '../utils/authRedirect';
+import { DEFAULT_PLAYBACK_PREFERENCES, normalizePlaybackPreferences, type PlaybackPreferences } from '../utils/playbackPreferences';
+export { DEFAULT_PLAYBACK_PREFERENCES } from '../utils/playbackPreferences';
+export type { PlaybackPreferences } from '../utils/playbackPreferences';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -205,8 +209,9 @@ export async function sendPasswordRecoverySupabase(email: string): Promise<{ err
   if (!isValidEmail(normalizedEmail)) {
     return { error: 'Ingresá un correo electrónico válido para recuperar la contraseña.' };
   }
+  const configuredRedirect = import.meta.env.VITE_AUTH_REDIRECT_URL as string | undefined;
   const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
-    redirectTo: window.location.origin,
+    redirectTo: resolveAuthRedirectUrl(configuredRedirect, window.location.origin),
   });
   return error ? { error: error.message } : {};
 }
@@ -563,20 +568,6 @@ export async function deleteCustomChannelSupabase(channelId: string): Promise<vo
 
 
 
-export interface PlaybackPreferences {
-  playbackQuality: 'auto' | '1080p' | '720p' | '480p';
-  subtitlesEnabled: boolean;
-  audioLanguage: 'Español' | 'English' | 'Português' | 'Original';
-  playbackSpeed: 0.5 | 0.75 | 1 | 1.25 | 1.5 | 2;
-}
-
-export const DEFAULT_PLAYBACK_PREFERENCES: PlaybackPreferences = {
-  playbackQuality: 'auto',
-  subtitlesEnabled: true,
-  audioLanguage: 'Español',
-  playbackSpeed: 1,
-};
-
 export interface NotificationPreferences {
   newReleases: boolean;
   newMovies: boolean;
@@ -627,29 +618,30 @@ function writeLocalPreferences<T>(key: string, value: T): void {
   }
 }
 
-let playbackPrefsCache: { expiresAt: number; data: PlaybackPreferences } | null = null;
-let playbackPrefsInFlight: Promise<PlaybackPreferences> | null = null;
+let playbackPrefsCache: { userId: string | null; expiresAt: number; data: PlaybackPreferences } | null = null;
+let playbackPrefsInFlight: { userId: string | null; promise: Promise<PlaybackPreferences> } | null = null;
 const PREFS_CACHE_TTL_MS = 60 * 1000;
 
 export async function loadPlaybackPreferencesSupabase(): Promise<PlaybackPreferences> {
-  if (playbackPrefsCache && playbackPrefsCache.expiresAt > Date.now()) {
+  const { data: sessionData, error: sessionError } = supabase
+    ? await supabase.auth.getSession()
+    : { data: { session: null }, error: null };
+  if (sessionError) throw sessionError;
+  const userId = sessionData.session?.user?.id ?? null;
+
+  if (playbackPrefsCache && playbackPrefsCache.userId === userId && playbackPrefsCache.expiresAt > Date.now()) {
     return playbackPrefsCache.data;
   }
-  if (playbackPrefsInFlight) {
-    return playbackPrefsInFlight;
+  if (playbackPrefsInFlight?.userId === userId) {
+    return playbackPrefsInFlight.promise;
   }
 
-  playbackPrefsInFlight = (async () => {
-    const local = readLocalPreferences(PLAYBACK_STORAGE_KEY, DEFAULT_PLAYBACK_PREFERENCES);
-    if (!supabase) {
-      playbackPrefsCache = { expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: local };
-      return local;
-    }
-    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-    if (sessionError) throw sessionError;
-    const userId = sessionData.session?.user?.id;
-    if (!userId) {
-      playbackPrefsCache = { expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: local };
+  const promise = (async () => {
+    const local = normalizePlaybackPreferences(
+      readLocalPreferences(PLAYBACK_STORAGE_KEY, DEFAULT_PLAYBACK_PREFERENCES),
+    );
+    if (!supabase || !userId) {
+      playbackPrefsCache = { userId, expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: local };
       return local;
     }
 
@@ -659,44 +651,47 @@ export async function loadPlaybackPreferencesSupabase(): Promise<PlaybackPrefere
       .eq('user_id', userId)
       .maybeSingle();
     if (error) throw error;
-    if (!data) {
-      playbackPrefsCache = { expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: local };
-      return local;
-    }
 
-    const preferences: PlaybackPreferences = {
-      playbackQuality: data.playback_quality || local.playbackQuality,
-      subtitlesEnabled: Boolean(data.subtitles_enabled),
-      audioLanguage: data.audio_language || local.audioLanguage,
-      playbackSpeed: Number(data.playback_speed) as PlaybackPreferences['playbackSpeed'],
-    };
+    const preferences = data
+      ? normalizePlaybackPreferences({
+          playbackQuality: data.playback_quality,
+          subtitlesEnabled: data.subtitles_enabled,
+          audioLanguage: data.audio_language,
+          playbackSpeed: data.playback_speed,
+        }, DEFAULT_PLAYBACK_PREFERENCES)
+      : DEFAULT_PLAYBACK_PREFERENCES;
     writeLocalPreferences(PLAYBACK_STORAGE_KEY, preferences);
-    playbackPrefsCache = { expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: preferences };
+    playbackPrefsCache = { userId, expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: preferences };
     return preferences;
-  })().finally(() => {
-    playbackPrefsInFlight = null;
-  });
+  })();
 
-  return playbackPrefsInFlight;
+  playbackPrefsInFlight = { userId, promise };
+  try {
+    return await promise;
+  } finally {
+    if (playbackPrefsInFlight?.promise === promise) playbackPrefsInFlight = null;
+  }
 }
 
 export async function savePlaybackPreferencesSupabase(
   preferences: PlaybackPreferences
 ): Promise<{ synced: boolean }> {
-  writeLocalPreferences(PLAYBACK_STORAGE_KEY, preferences);
-  playbackPrefsCache = { expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: preferences };
-  if (!supabase) return { synced: false };
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  const normalized = normalizePlaybackPreferences(preferences);
+  writeLocalPreferences(PLAYBACK_STORAGE_KEY, normalized);
+  const { data: sessionData, error: sessionError } = supabase
+    ? await supabase.auth.getSession()
+    : { data: { session: null }, error: null };
   if (sessionError) throw sessionError;
-  const userId = sessionData.session?.user?.id;
-  if (!userId) return { synced: false };
+  const userId = sessionData.session?.user?.id ?? null;
+  playbackPrefsCache = { userId, expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: normalized };
+  if (!supabase || !userId) return { synced: false };
 
   const { error } = await supabase.from('app_settings').upsert({
     user_id: userId,
-    playback_quality: preferences.playbackQuality,
-    subtitles_enabled: preferences.subtitlesEnabled,
-    audio_language: preferences.audioLanguage,
-    playback_speed: preferences.playbackSpeed,
+    playback_quality: normalized.playbackQuality,
+    subtitles_enabled: normalized.subtitlesEnabled,
+    audio_language: normalized.audioLanguage,
+    playback_speed: normalized.playbackSpeed,
     updated_at: new Date().toISOString(),
   }, { onConflict: 'user_id' });
   if (error) throw error;
@@ -717,7 +712,9 @@ export async function loadNotificationPreferencesSupabase(): Promise<Notificatio
     .eq('user_id', userId)
     .maybeSingle();
   if (error) throw error;
-  if (!data) return local;
+  // A signed-in account without a server row must start from account defaults,
+  // not another user's device-local notification choices.
+  if (!data) return DEFAULT_NOTIFICATION_PREFERENCES;
 
   const preferences: NotificationPreferences = {
     newReleases: Boolean(data.new_releases),
@@ -804,23 +801,68 @@ export async function registerWebPushSubscriptionSupabase(vapidPublicKey: string
   if (error) throw error;
 }
 
+export async function isCurrentWebPushSubscriptionRegisteredSupabase(): Promise<boolean> {
+  if (!supabase || !('serviceWorker' in navigator)) return false;
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  const userId = sessionData.session?.user?.id;
+  if (!userId) return false;
+
+  const registration = await navigator.serviceWorker.getRegistration();
+  const subscription = await registration?.pushManager.getSubscription();
+  if (!subscription) return false;
+
+  const { data, error } = await supabase
+    .from('push_subscriptions')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('endpoint', subscription.endpoint)
+    .maybeSingle();
+  if (error) throw error;
+  return Boolean(data?.id);
+}
+
 export async function removeWebPushSubscriptionSupabase(): Promise<void> {
   if (!supabase) throw new Error('Supabase no está configurado.');
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError) throw sessionError;
-  const userId = sessionData.session?.user?.id;
-  if (!userId) throw new Error('Iniciá sesión para administrar tus notificaciones.');
+  const userId = sessionData.session?.user?.id ?? null;
   if (!('serviceWorker' in navigator)) return;
   const registration = await navigator.serviceWorker.getRegistration();
   const subscription = await registration?.pushManager.getSubscription();
   if (!subscription) return;
-  const { error } = await supabase
+
+  // Attempt both cleanup paths: a browser API failure must not prevent the
+  // server-side endpoint from being removed, and an AAL2 RLS failure must not
+  // leave this browser subscribed after sign-out.
+  let unsubscribeResult = false;
+  let unsubscribeError: unknown = null;
+  try {
+    unsubscribeResult = await subscription.unsubscribe();
+  } catch (error) {
+    unsubscribeError = error;
+  }
+
+  if (!userId) {
+    if (unsubscribeError || !unsubscribeResult) {
+      throw new Error('No hay una sesión activa y el navegador no confirmó la cancelación de la suscripción.');
+    }
+    return;
+  }
+
+  const { error: deleteError } = await supabase
     .from('push_subscriptions')
     .delete()
     .eq('user_id', userId)
     .eq('endpoint', subscription.endpoint);
-  if (error) throw error;
-  await subscription.unsubscribe();
+  if (deleteError) {
+    throw new Error(unsubscribeResult
+      ? 'La suscripción local se canceló, pero no se pudo eliminar el registro remoto. Volvé a iniciar sesión con MFA para completar la limpieza.'
+      : 'No se pudo cancelar la suscripción local ni eliminar su registro remoto.');
+  }
+  if (unsubscribeError || !unsubscribeResult) {
+    throw new Error('El registro remoto se eliminó, pero el navegador no confirmó la cancelación local.');
+  }
 }
 
 function getCurrentDeviceIdentity(): {

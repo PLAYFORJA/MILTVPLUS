@@ -6,6 +6,7 @@ on:
       - main
       - master
       - fix/secure-parental-pin
+      - 'fix/**'
       - feat/real-update-center
       - 'feat/**'
     tags:
@@ -15,6 +16,7 @@ on:
       - main
       - master
       - fix/secure-parental-pin
+      - 'fix/**'
   workflow_dispatch:
 
 jobs:
@@ -97,7 +99,6 @@ jobs:
 
       - name: Build web application
         env:
-          VITE_API_BASE_URL: https://miltvplus-preview.vercel.app
           VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
           VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
           VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}

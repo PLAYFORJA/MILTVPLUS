@@ -1,4 +1,5 @@
 import express from 'express';
+import { createClient } from '@supabase/supabase-js';
 import type { Request, Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -261,6 +262,110 @@ export async function createApp(options: CreateAppOptions = {}) {
   const tmdbLimiter = options.disableRateLimit
     ? (_req: Request, _res: Response, next: express.NextFunction) => next()
     : createRateLimiter({ windowMs: 60_000, maxRequests: 90, keyPrefix: 'tmdb' });
+
+  const pushTestLimiter = options.disableRateLimit
+    ? (_req: Request, _res: Response, next: express.NextFunction) => next()
+    : createRateLimiter({ windowMs: 60_000, maxRequests: 3, keyPrefix: 'push-test' });
+
+  // This endpoint can only send a fixed test message to the authenticated caller.
+  // The service-role key remains server-side and is never exposed to the browser.
+  app.post('/api/notifications/push-test', pushTestLimiter, async (req: Request, res: Response) => {
+    const authorization = req.headers.authorization || '';
+    const bearer = authorization.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
+    if (!bearer) {
+      res.status(401).json({ error: 'Iniciá sesión para enviar una notificación de prueba.' });
+      return;
+    }
+
+    const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '');
+    const anonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
+    if (!supabaseUrl || !anonKey) {
+      res.status(503).json({ error: 'El backend no tiene configurada la conexión de autenticación de Supabase.' });
+      return;
+    }
+
+    let authClient: ReturnType<typeof createClient>;
+    try {
+      authClient = createClient(supabaseUrl, anonKey, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      });
+    } catch {
+      res.status(503).json({ error: 'La configuración de Supabase del backend no es válida.' });
+      return;
+    }
+
+    try {
+      const { data: userData, error: userError } = await authClient.auth.getUser(bearer);
+      if (userError || !userData.user) {
+        res.status(401).json({ error: 'La sesión no es válida o venció. Volvé a iniciar sesión.' });
+        return;
+      }
+
+      const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+      if (!serviceRoleKey) {
+        res.status(503).json({ error: 'El backend todavía no tiene configurada la credencial privada para enviar notificaciones.' });
+        return;
+      }
+
+      const parsedSupabaseUrl = new URL(supabaseUrl);
+      if (parsedSupabaseUrl.protocol !== 'https:' && parsedSupabaseUrl.hostname !== 'localhost' && parsedSupabaseUrl.hostname !== '127.0.0.1') {
+        res.status(503).json({ error: 'La URL del proyecto Supabase debe usar HTTPS.' });
+        return;
+      }
+
+      const pushResponse = await fetch(`${supabaseUrl}/functions/v1/send-push`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${serviceRoleKey}`,
+          apikey: serviceRoleKey,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          userId: userData.user.id,
+          category: 'accountActivity',
+          title: 'MILTVPLUS · Notificación de prueba',
+          body: 'La recepción de notificaciones push está funcionando en este dispositivo.',
+          url: '/',
+          tag: 'miltvplus-push-test',
+          test: true,
+        }),
+        signal: AbortSignal.timeout(12_000),
+      });
+
+      const pushResult = await pushResponse.json().catch(() => ({})) as {
+        sent?: number;
+        expired?: number;
+        failed?: number;
+        error?: string;
+      };
+      if (!pushResponse.ok) {
+        res.status(pushResponse.status === 503 ? 503 : 502).json({
+          error: pushResult.error || 'El servicio de notificaciones no pudo procesar el envío.',
+        });
+        return;
+      }
+      if (!Number.isFinite(pushResult.sent) || (pushResult.sent || 0) < 1) {
+        res.status(409).json({
+          error: pushResult.expired
+            ? 'La suscripción del navegador venció. Desactivá y volvé a activar las notificaciones.'
+            : 'No hay una suscripción push activa para esta cuenta.',
+          sent: pushResult.sent || 0,
+          expired: pushResult.expired || 0,
+          failed: pushResult.failed || 0,
+        });
+        return;
+      }
+
+      res.setHeader('Cache-Control', 'no-store, max-age=0');
+      res.status(200).json({
+        sent: pushResult.sent,
+        expired: pushResult.expired || 0,
+        failed: pushResult.failed || 0,
+      });
+    } catch {
+      res.status(502).json({ error: 'No se pudo contactar al servicio de notificaciones. Intentá nuevamente.' });
+    }
+  });
 
   app.get('/api/app/version', (_req: Request, res: Response) => {
     const { token, apiKey } = getTmdbAuth();

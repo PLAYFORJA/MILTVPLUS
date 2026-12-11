@@ -30,8 +30,11 @@ import {
   saveNotificationPreferencesSupabase,
   savePlaybackPreferencesSupabase,
   registerWebPushSubscriptionSupabase,
+  isCurrentWebPushSubscriptionRegisteredSupabase,
   removeWebPushSubscriptionSupabase,
+  supabase,
 } from '../lib/supabase';
+import { getApiBaseUrl, hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 
 type ExtendedSettingsView = Extract<SettingsSubView, 'reproduccion' | 'notificaciones' | 'dispositivos'>;
 
@@ -99,6 +102,11 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
   const [pushBusy, setPushBusy] = useState(false);
   const [pushMessage, setPushMessage] = useState<string | null>(null);
   const pushPublicKey = import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY as string | undefined;
+  const hasRemotePushApi = hasApiBackend() && (
+    Boolean(getApiBaseUrl()) ||
+    (typeof window !== 'undefined' && !['localhost', '127.0.0.1'].includes(window.location.hostname))
+  );
+  const canSendPushTest = Boolean(pushPublicKey) && hasRemotePushApi;
 
   const refreshStorageUsage = useCallback(async () => {
     try {
@@ -161,11 +169,17 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
 
   useEffect(() => {
     let cancelled = false;
-    if (view === 'notificaciones' && isSignedIn && 'serviceWorker' in navigator) {
-      void navigator.serviceWorker.ready
-        .then((registration) => registration.pushManager.getSubscription())
-        .then((subscription) => { if (!cancelled) setPushEnabled(Boolean(subscription)); })
-        .catch(() => { if (!cancelled) setPushEnabled(false); });
+    if (view === 'notificaciones' && isSignedIn) {
+      void isCurrentWebPushSubscriptionRegisteredSupabase()
+        .then((registered) => { if (!cancelled) setPushEnabled(registered); })
+        .catch((error) => {
+          if (!cancelled) {
+            setPushEnabled(false);
+            setErrorMessage(error instanceof Error
+              ? error.message
+              : 'No se pudo comprobar la suscripción push de esta cuenta.');
+          }
+        });
     }
     if (view === 'notificaciones' && !isSignedIn) setPushEnabled(false);
     return () => { cancelled = true; };
@@ -176,12 +190,16 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
       setErrorMessage('Iniciá sesión para vincular las notificaciones a tu cuenta.');
       return;
     }
-    if (!('Notification' in window)) {
-      setErrorMessage('Este navegador no admite notificaciones web.');
-      return;
-    }
     if (!pushPublicKey) {
       setErrorMessage('La clave pública VAPID todavía no está configurada en el entorno de publicación.');
+      return;
+    }
+    if (!hasRemotePushApi) {
+      setErrorMessage('Las notificaciones push requieren un backend público configurado. No se activará una suscripción que el servidor no pueda enviar.');
+      return;
+    }
+    if (!('Notification' in window)) {
+      setErrorMessage('Este navegador no admite notificaciones web.');
       return;
     }
     setPushBusy(true);
@@ -195,9 +213,42 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
         : 'No se concedió permiso para mostrar notificaciones.');
       await registerWebPushSubscriptionSupabase(pushPublicKey);
       setPushEnabled(true);
-      setPushMessage('Este dispositivo quedó suscripto y vinculado a tu cuenta. El envío de avisos del servidor requiere configurar las claves privadas VAPID.');
+      setPushMessage('Este dispositivo quedó suscripto y vinculado a tu cuenta. Si el servidor está configurado, ya podés enviar una notificación de prueba.');
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'No se pudo activar la suscripción push.');
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const handleSendPushTest = async () => {
+    if (!supabase) {
+      setErrorMessage('Supabase no está configurado en esta instancia.');
+      return;
+    }
+    setPushBusy(true);
+    setErrorMessage(null);
+    setPushMessage(null);
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error('La sesión venció. Volvé a iniciar sesión para enviar la prueba.');
+
+      const response = await fetch(resolveApiUrl('/api/notifications/push-test'), {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      const result = await response.json().catch(() => ({})) as { sent?: number; error?: string };
+      if (!response.ok) {
+        throw new Error(result.error || 'El servidor no pudo enviar la notificación de prueba.');
+      }
+      setPushMessage(`El servidor envió ${result.sent || 0} notificación(es). Revisá este dispositivo.`);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'No se pudo enviar la notificación de prueba.');
     } finally {
       setPushBusy(false);
     }
@@ -212,6 +263,13 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
       setPushEnabled(false);
       setPushMessage('La suscripción push de este navegador fue cancelada.');
     } catch (error) {
+      try {
+        const registration = await navigator.serviceWorker.getRegistration();
+        const remaining = await registration?.pushManager.getSubscription();
+        setPushEnabled(Boolean(remaining));
+      } catch {
+        // Keep the last known state if the browser cannot query its push subscription.
+      }
       setErrorMessage(error instanceof Error ? error.message : 'No se pudo cancelar la suscripción push.');
     } finally {
       setPushBusy(false);
@@ -491,21 +549,25 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
             <div className="miltv-card space-y-3 rounded-2xl p-5">
               <div>
                 <div className="text-sm font-bold text-[var(--text-primary)]">Notificaciones push en este dispositivo</div>
-                <p className="text-xs text-[var(--text-secondary)]">Solicita permiso del navegador y registra una suscripción segura asociada a tu cuenta.</p>
+                <p className="text-xs text-[var(--text-secondary)]">Solicita permiso y registra la suscripción solo cuando hay un backend público disponible para enviar los avisos.</p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={pushBusy || pushEnabled || !isSignedIn} onClick={() => void handleEnablePush()} className="tv-focus rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                <button type="button" disabled={pushBusy || pushEnabled || !isSignedIn || !canSendPushTest} onClick={() => void handleEnablePush()} className="tv-focus rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
                   {pushBusy ? 'Procesando…' : pushEnabled ? 'Suscripción activa en este dispositivo' : 'Activar notificaciones push'}
                 </button>
+                {pushEnabled && canSendPushTest && <button type="button" disabled={pushBusy} onClick={() => void handleSendPushTest()} className="tv-focus rounded-xl border border-[var(--border-neon)] px-4 py-2 text-xs font-semibold text-[var(--accent-cyan)] disabled:opacity-50">{pushBusy ? 'Enviando prueba…' : 'Enviar notificación de prueba'}</button>}
                 {pushEnabled && <button type="button" disabled={pushBusy} onClick={() => void handleDisablePush()} className="tv-focus rounded-xl border border-rose-400/40 px-4 py-2 text-xs font-semibold text-rose-200 disabled:opacity-50">Desactivar en este dispositivo</button>}
               </div>
               {pushMessage && <p className="text-xs text-emerald-200">{pushMessage}</p>}
+              {pushEnabled && canSendPushTest && <p className="text-[11px] text-[var(--text-secondary)]">La prueba envía un aviso fijo únicamente a tu cuenta. Requiere que el backend tenga configurada la clave privada de servicio y las claves VAPID.</p>}
+              {!pushPublicKey && <p className="text-[11px] text-amber-200">Push no disponible: falta configurar `VITE_WEB_PUSH_PUBLIC_KEY`.</p>}
+              {pushPublicKey && !hasRemotePushApi && <p className="text-[11px] text-amber-200">Push no disponible: esta versión no tiene un backend público configurado. No se registrará una suscripción que no pueda recibir avisos.</p>}
               <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
                 Permiso del navegador: {typeof Notification === 'undefined' ? 'no compatible' : Notification.permission}. {pushEnabled ? 'La suscripción se guardó en Supabase.' : 'La suscripción aún no está activa.'}
               </p>
             </div>
             <p className="rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-xs text-amber-200">
-              Las preferencias y las suscripciones ya pueden guardarse. El envío de avisos reales desde el servidor todavía requiere configurar las claves privadas VAPID y desplegar el emisor de notificaciones.
+              El envío real requiere backend público, `SUPABASE_SERVICE_ROLE_KEY` solo en servidor, claves VAPID coincidentes y la Edge Function `send-push` desplegada. Si falta alguno, la activación permanece deshabilitada.
             </p>
           </div>
         )}

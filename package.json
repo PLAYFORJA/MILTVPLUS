@@ -16,7 +16,8 @@
     "validate:iptv": "tsx scripts/validate-iptv-sources.ts",
     "validate:iptv:live": "tsx scripts/check-iptv-streams.ts",
     "package:smart-tv": "node scripts/package-smart-tv.mjs",
-    "validate:smart-tv": "node scripts/validate-smart-tv.mjs"
+    "validate:smart-tv": "node scripts/validate-smart-tv.mjs",
+    "validate:iptv:playback": "tsx scripts/check-iptv-playback.ts"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.1",
