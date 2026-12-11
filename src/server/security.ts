@@ -251,6 +251,18 @@ function executePinnedRequest(
   });
 }
 
+export function getRedirectRequestHeaders(
+  headers: Record<string, string>,
+  sourceUrl: URL,
+  destinationUrl: URL
+): Record<string, string> {
+  if (sourceUrl.origin === destinationUrl.origin) return { ...headers };
+  const safeCrossOriginHeaders = new Set(['accept', 'accept-language', 'user-agent', 'range', 'if-range']);
+  return Object.fromEntries(
+    Object.entries(headers).filter(([name]) => safeCrossOriginHeaders.has(name.toLowerCase()))
+  );
+}
+
 export async function safePublicHttpRequest(
   rawUrl: string,
   options: {
@@ -269,6 +281,7 @@ export async function safePublicHttpRequest(
   const deadlineAt = Date.now() + timeoutMs;
 
   let currentRaw = rawUrl;
+  let currentHeaders = { ...(options.headers || {}) };
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
     const target = await assertSafePublicHttpUrl(currentRaw, {
       requireHttps: options.requireHttps,
@@ -280,7 +293,7 @@ export async function safePublicHttpRequest(
 
     const result = await executePinnedRequest(
       target,
-      options.headers || {},
+      currentHeaders,
       timeoutMs,
       maxBytes,
       deadlineAt
@@ -294,7 +307,9 @@ export async function safePublicHttpRequest(
       if (hop === maxRedirects) {
         throw new Error('TOO_MANY_REDIRECTS');
       }
-      currentRaw = new URL(location, target.url).toString();
+      const redirectUrl = new URL(location, target.url);
+      currentHeaders = getRedirectRequestHeaders(currentHeaders, target.url, redirectUrl);
+      currentRaw = redirectUrl.toString();
       continue;
     }
 
