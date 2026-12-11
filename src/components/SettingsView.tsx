@@ -178,6 +178,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     null | 'data' | 'history' | 'block' | 'localData'
   >('block');
   const [pinDraft, setPinDraft] = useState('');
+  const [confirmPinDraft, setConfirmPinDraft] = useState('');
   const [currentPinDraft, setCurrentPinDraft] = useState('');
   const [pinUpdated, setPinUpdated] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
@@ -405,6 +406,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setPinError('El PIN debe tener exactamente 4 dígitos numéricos.');
       return;
     }
+    if (pinDraft !== confirmPinDraft) {
+      setPinError('Los dos campos del nuevo PIN deben coincidir.');
+      return;
+    }
     setPinError(null);
     const result = await setParentalPinSupabase(pinDraft, currentPinDraft);
     if (result.error) {
@@ -412,6 +417,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       return;
     }
     setPinDraft('');
+    setConfirmPinDraft('');
     setCurrentPinDraft('');
     onToggleAdultLockSession();
     setPinUpdated(true);
@@ -1149,9 +1155,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         placeholder="Nuevo PIN (4 dígitos)"
                         className="w-40 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]"
                       />
+                      <input
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={4}
+                        value={confirmPinDraft}
+                        onChange={(e) => {
+                          setConfirmPinDraft(e.target.value.replace(/\D/g, '').slice(0, 4));
+                          setPinError(null);
+                        }}
+                        placeholder="Repetir nuevo PIN"
+                        aria-label="Confirmar nuevo PIN parental"
+                        className="w-40 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]"
+                      />
                       <button
                         type="submit"
-                        disabled={!account.signedIn || pinDraft.length !== 4}
+                        disabled={!account.signedIn || pinDraft.length !== 4 || confirmPinDraft.length !== 4 || pinDraft !== confirmPinDraft}
                         className="rounded-xl miltv-active-btn px-3.5 py-1.5 text-xs font-semibold text-white"
                       >
                         {pinUpdated ? 'PIN guardado' : 'Guardar PIN'}
