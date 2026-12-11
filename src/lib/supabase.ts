@@ -12,6 +12,7 @@ import {
   WatchHistoryEntry,
 } from '../types/tv';
 import { isValidEmail, isValidFourDigitPin } from '../utils/validation';
+import { resolveAuthRedirectUrl } from '../utils/authRedirect';
 import { DEFAULT_PLAYBACK_PREFERENCES, normalizePlaybackPreferences, type PlaybackPreferences } from '../utils/playbackPreferences';
 export { DEFAULT_PLAYBACK_PREFERENCES } from '../utils/playbackPreferences';
 export type { PlaybackPreferences } from '../utils/playbackPreferences';
@@ -208,8 +209,9 @@ export async function sendPasswordRecoverySupabase(email: string): Promise<{ err
   if (!isValidEmail(normalizedEmail)) {
     return { error: 'Ingresá un correo electrónico válido para recuperar la contraseña.' };
   }
+  const configuredRedirect = import.meta.env.VITE_AUTH_REDIRECT_URL as string | undefined;
   const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
-    redirectTo: window.location.origin,
+    redirectTo: resolveAuthRedirectUrl(configuredRedirect, window.location.origin),
   });
   return error ? { error: error.message } : {};
 }
