@@ -16,7 +16,7 @@ const SettingsView = lazy(() => import('./components/SettingsView').then((module
 const ZonaPrivadaView = lazy(() => import('./components/ZonaPrivadaView').then((module) => ({ default: module.ZonaPrivadaView })));
 import { CINE_CATALOG, FEATURED_PUBLIC_CHANNELS, COUNTRY_PLAYLISTS, GLOBAL_PLAYLISTS } from './data/playlists';
 import { resolveCountryCode } from './data/countries';
-import { dedupeChannelsByStreamUrl, filterChannelsStrictlyByCountry } from './utils/channelFilters';
+import { dedupeChannelsByStreamUrl, filterChannelsForCountryScope } from './utils/channelFilters';
 import { fetchPlaylistChannelsCached } from './services/playlistCache';
 import {
   checkSessionAssuranceSupabase,
@@ -387,12 +387,7 @@ export function App() {
 
   const appChannels = useMemo(() => {
     const combined = [...countryPlaylistChannels, ...allBaseChannels];
-    if (selectedCountryCode === 'ALL') {
-      return dedupeChannelsByStreamUrl(combined.filter((channel) =>
-        !channel.isAdult && (resolveCountryCode(channel.countryCode) || resolveCountryCode(channel.country))
-      ));
-    }
-    return filterChannelsStrictlyByCountry(combined, selectedCountryCode, selectedCountryName);
+    return filterChannelsForCountryScope(combined, selectedCountryCode, selectedCountryName);
   }, [allBaseChannels, countryPlaylistChannels, selectedCountryCode, selectedCountryName]);
 
   const handleSelectCountry = useCallback((country: string) => {
