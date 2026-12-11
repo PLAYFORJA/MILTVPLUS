@@ -321,7 +321,7 @@ export const CineView: React.FC<CineViewProps> = ({
       setIsLoadingTmdb(true);
       setTmdbError(null);
       try {
-        const data = await fetchTmdbCatalog(activeFilter, searchQuery, page, controller.signal);
+        const data = await fetchTmdbCatalog(activeFilter, searchQuery, page, controller.signal, countryCode);
         if (!controller.signal.aborted) {
           setTmdbConfigured(data.configured);
           setTmdbItems((previous) => (page === 1
@@ -351,7 +351,7 @@ export const CineView: React.FC<CineViewProps> = ({
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [activeFilter, searchQuery, page, reloadNonce]);
+  }, [activeFilter, searchQuery, page, reloadNonce, countryCode]);
 
   const countryItems = useMemo(() => countryCode
     ? tmdbItems.filter((item) => item.availableCountryCode === countryCode || item.originCountryCode === countryCode)
