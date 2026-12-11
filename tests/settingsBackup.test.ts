@@ -88,3 +88,23 @@ test('parseSettingsBackup rejects malformed timestamps and excessive profile cou
   }));
   assert.throws(() => parseSettingsBackup(tooManyProfiles), /entre 1 y 20/);
 });
+
+test('parseSettingsBackup accepts every timezone assigned by the country selector', () => {
+  const supportedTimezones = [
+    'America/Argentina/Buenos_Aires',
+    'America/Sao_Paulo',
+    'America/Santiago',
+    'America/Montevideo',
+    'America/Mexico_City',
+    'Europe/Madrid',
+    'America/Bogota',
+    'America/Lima',
+    'America/New_York',
+  ];
+
+  for (const timezone of supportedTimezones) {
+    const backup = validBackup();
+    backup.settings.controls.timezone = timezone;
+    assert.equal(parseSettingsBackup(backup).controls.timezone, timezone);
+  }
+});
