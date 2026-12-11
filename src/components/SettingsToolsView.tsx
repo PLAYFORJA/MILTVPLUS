@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, CheckCircle2, ClipboardCopy, Download, HardDrive, RefreshCw, ShieldCheck, Upload, Wifi, Wrench } from 'lucide-react';
 import type { AccountState, AppearanceState, ControlsRegionState, PrivacyState } from '../types/tv';
+import { parseSettingsBackup } from '../utils/settingsBackup';
 
 interface SettingsToolsViewProps {
   account: AccountState; privacy: PrivacyState; appearance: AppearanceState; controls: ControlsRegionState;
@@ -8,23 +9,6 @@ interface SettingsToolsViewProps {
   onUpdateAppearance: (next: AppearanceState) => void; onUpdateControls: (next: ControlsRegionState) => void;
   onBack: () => void;
 }
-type BackupPayload = {
-  product: 'MILTVPLUS'; schemaVersion: 1; exportedAt: string;
-  settings: {
-    account: Pick<AccountState, 'username' | 'email' | 'profiles' | 'activeProfileId'>;
-    privacy: PrivacyState; appearance: AppearanceState; controls: ControlsRegionState;
-  };
-};
-const safeProfiles = (value: unknown): AccountState['profiles'] => {
-  if (!Array.isArray(value) || value.length === 0) throw new Error('La copia no contiene perfiles válidos.');
-  return value.map((profile) => {
-    if (!profile || typeof profile !== 'object') throw new Error('Hay un perfil inválido en la copia.');
-    const item = profile as Record<string, unknown>;
-    if (typeof item.id !== 'string' || typeof item.name !== 'string' || typeof item.email !== 'string') throw new Error('Los perfiles deben incluir identificador, nombre y correo válidos.');
-    return { id: item.id.slice(0, 80), name: item.name.slice(0, 60), email: item.email.slice(0, 254), isKids: item.isKids === true };
-  });
-};
-
 export const SettingsToolsView: React.FC<SettingsToolsViewProps> = ({
   account, privacy, appearance, controls, onUpdateAccount, onUpdatePrivacy, onUpdateAppearance, onUpdateControls, onBack,
 }) => {
@@ -36,7 +20,7 @@ export const SettingsToolsView: React.FC<SettingsToolsViewProps> = ({
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [diagnostics, setDiagnostics] = useState<Record<string, string>>({});
-  const backup = useMemo<BackupPayload>(() => ({
+  const backup = useMemo(() => ({
     product: 'MILTVPLUS', schemaVersion: 1, exportedAt: new Date().toISOString(),
     settings: {
       account: { username: account.username, email: account.email, profiles: account.profiles, activeProfileId: account.activeProfileId },
@@ -103,30 +87,26 @@ export const SettingsToolsView: React.FC<SettingsToolsViewProps> = ({
     setError(null); setStatus(null);
     try {
       if (file.size > 1024 * 1024) throw new Error('El archivo supera el límite de 1 MB.');
-      const parsed = JSON.parse(await file.text()) as Partial<BackupPayload>;
-      if (parsed.product !== 'MILTVPLUS' || parsed.schemaVersion !== 1 || !parsed.settings) throw new Error('El archivo no es una copia compatible de MILTVPLUS.');
-      const data = parsed.settings as BackupPayload['settings'];
-      if (!data.account || !data.privacy || !data.appearance || !data.controls) throw new Error('La copia está incompleta.');
-      const profiles = safeProfiles(data.account.profiles);
-      if (!profiles.some((profile) => profile.id === data.account.activeProfileId)) throw new Error('El perfil activo no existe dentro de la copia.');
-      if (!['azul-neon', 'morado', 'oscuro'].includes(data.appearance.theme) || !['auto', 'light', 'dark'].includes(data.appearance.screenMode) || !['normal', 'large', 'xlarge'].includes(data.appearance.fontSize)) throw new Error('La configuración visual contiene valores no permitidos.');
-      if (!['Español', 'English', 'Português'].includes(data.controls.language) || typeof data.controls.country !== 'string' || typeof data.controls.timezone !== 'string') throw new Error('La región o el idioma de la copia no son válidos.');
+      const parsed: unknown = JSON.parse(await file.text());
+      const data = parseSettingsBackup(parsed);
       onUpdateAccount({
         ...account,
-        username: String(data.account.username || profiles.find((p) => p.id === data.account.activeProfileId)?.name || 'Usuario').slice(0, 60),
-        email: String(data.account.email || '').slice(0, 254), profiles, activeProfileId: data.account.activeProfileId,
+        username: data.account.username,
+        email: data.account.email,
+        profiles: data.account.profiles,
+        activeProfileId: data.account.activeProfileId,
       });
       onUpdatePrivacy({
         twoFactorEnabled: privacy.twoFactorEnabled, parentalLockEnabled: privacy.parentalLockEnabled,
-        cookiesAccepted: data.privacy.cookiesAccepted === true, dataAnalyticsEnabled: data.privacy.dataAnalyticsEnabled === true,
+        cookiesAccepted: data.privacy.cookiesAccepted, dataAnalyticsEnabled: data.privacy.dataAnalyticsEnabled,
       });
       onUpdateAppearance({
         theme: data.appearance.theme, screenMode: data.appearance.screenMode, fontSize: data.appearance.fontSize,
-        visualEffects: data.appearance.visualEffects === true,
+        visualEffects: data.appearance.visualEffects,
       });
       onUpdateControls({
-        ...controls, remoteNavigationHints: data.controls.remoteNavigationHints === true,
-        autoPlayOnSelect: data.controls.autoPlayOnSelect === true, language: data.controls.language,
+        ...controls, remoteNavigationHints: data.controls.remoteNavigationHints,
+        autoPlayOnSelect: data.controls.autoPlayOnSelect, language: data.controls.language,
         country: data.controls.country.slice(0, 80), timezone: data.controls.timezone.slice(0, 80),
       });
       setStatus('Ajustes importados. Se conservaron la sesión, el PIN parental y la verificación MFA actuales por seguridad.');
