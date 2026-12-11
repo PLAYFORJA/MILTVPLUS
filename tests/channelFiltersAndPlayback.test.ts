@@ -285,3 +285,26 @@ test('M3U parser marks common adult labels as private before they reach public c
   }
   assert.equal(parsed.at(-1)?.isAdult, false);
 });
+
+
+test('radio station normalization accepts secure audio streams and rejects unsafe or malformed sources', async () => {
+  const { normalizeRadioStation } = await import('../src/services/radioService.ts');
+  const valid = normalizeRadioStation({
+    stationuuid: 'radio-1',
+    name: 'Radio Argentina',
+    url_resolved: 'https://stream.example.org/live.mp3',
+    favicon: 'https://stream.example.org/logo.png',
+    country: 'Argentina',
+    countrycode: 'ar',
+    language: 'spanish',
+    tags: 'news,pop,local',
+    codec: 'MP3',
+    bitrate: 128,
+  });
+  assert.equal(valid?.url, 'https://stream.example.org/live.mp3');
+  assert.equal(valid?.countrycode, 'AR');
+  assert.deepEqual(valid?.tags, ['news', 'pop', 'local']);
+  assert.equal(normalizeRadioStation({ stationuuid: 'x', name: 'HTTP only', url_resolved: 'http://example.org/live.mp3' }), null);
+  assert.equal(normalizeRadioStation({ stationuuid: 'x', name: 'Video stream', url_resolved: 'https://example.org/live.m3u8', codec: 'HLS' }), null);
+  assert.equal(normalizeRadioStation({ stationuuid: 'x', name: 'No URL' }), null);
+});
