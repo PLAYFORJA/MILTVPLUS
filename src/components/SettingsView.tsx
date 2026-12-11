@@ -30,6 +30,7 @@ import {
   Tv,
   User,
   Users,
+  Wrench,
 } from 'lucide-react';
 import {
   isSupabaseConfigured,
@@ -56,6 +57,7 @@ import {
   WatchHistoryEntry,
 } from '../types/tv';
 import { SettingsExtendedViews } from './SettingsExtendedViews';
+import { SettingsToolsView } from './SettingsToolsView';
 import { SettingsUpdatesView } from './SettingsUpdatesView';
 import { MfaSettingsPanel } from './MfaSettingsPanel';
 import { isValidSixDigitCode, sanitizeDigits } from '../utils/validation';
@@ -559,6 +561,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         icon: <RefreshCw className="h-9 w-9" />,
       },
       {
+        id: 'herramientas',
+        title: 'Herramientas del sistema',
+        desc: 'Diagnóstico, copias de ajustes y mantenimiento',
+        icon: <Wrench className="h-9 w-9" />,
+      },
+      {
         id: 'acerca',
         title: 'Acerca de',
         desc: 'Información de la app',
@@ -598,6 +606,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         </div>
       </div>
+    );
+  }
+
+  if (subView === 'herramientas') {
+    return (
+      <SettingsToolsView
+        account={account}
+        privacy={privacy}
+        appearance={appearance}
+        controls={controls}
+        onUpdateAccount={onUpdateAccount}
+        onUpdatePrivacy={onUpdatePrivacy}
+        onUpdateAppearance={onUpdateAppearance}
+        onUpdateControls={onUpdateControls}
+        onBack={() => onChangeSubView('menu')}
+      />
     );
   }
 
