@@ -11,6 +11,7 @@ import {
   dedupeChannelsByStreamUrl,
   filterChannelsForCountryScope,
   filterChannelsStrictlyByCountry,
+  getCanonicalChannelCountryName,
   LIVE_TV_PILL_FILTERS,
   LiveTvPillId,
   matchesLiveTvCategory,
@@ -343,9 +344,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   const groupedDisplayedChannels = useMemo(() => {
     const groups = new Map<string, Channel[]>();
     for (const channel of displayedChannels) {
-      const country = channel.country && channel.country !== 'Sin país'
-        ? channel.country
-        : 'País sin identificar';
+      const country = getCanonicalChannelCountryName(channel);
       const current = groups.get(country) || [];
       current.push(channel);
       groups.set(country, current);
