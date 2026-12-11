@@ -102,7 +102,9 @@ export function parseSettingsBackup(value: unknown): SettingsBackupData {
   const country = requiredString(controls.country, 'país', 80);
   const timezone = requiredString(controls.timezone, 'zona horaria', 80);
   if (!ALLOWED_LANGUAGES.has(language)) throw new Error('El idioma de la copia no está admitido.');
-  if (!resolveCountryCode(country)) throw new Error('El país de la copia no es válido.');
+  if (country !== 'Todos los países' && !resolveCountryCode(country)) {
+    throw new Error('El país de la copia no es válido.');
+  }
   if (!ALLOWED_TIMEZONES.has(timezone)) throw new Error('La zona horaria de la copia no está admitida.');
 
   return {
