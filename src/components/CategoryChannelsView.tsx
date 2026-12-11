@@ -7,6 +7,7 @@ import {
   CategorySectionKey,
   dedupeChannelsByStreamUrl,
   filterChannelsStrictlyByCountry,
+  matchesSelectedCountry,
 } from '../utils/channelFilters';
 import { checkHlsStreamInBrowser, fetchPlaylistChannelsCached } from '../services/playlistCache';
 import type { DeviceProfile } from '../utils/deviceProfile';
@@ -231,11 +232,12 @@ export const CategoryChannelsView: React.FC<CategoryChannelsViewProps> = ({
   );
 
   const playerChannel = useMemo(() => {
-    if (activeChannel && !activeChannel.isAdult && config.groupMatcher(activeChannel.group)) {
+    if (activeChannel && !activeChannel.isAdult && config.groupMatcher(activeChannel.group) &&
+      (selectedCountryCode === 'ALL' || matchesSelectedCountry(activeChannel, selectedCountryCode, selectedCountryName))) {
       return activeChannel;
     }
     return sectionChannels[0] || null;
-  }, [activeChannel, config, sectionChannels]);
+  }, [activeChannel, config, sectionChannels, selectedCountryCode, selectedCountryName]);
 
   const handleStep = useCallback((dir: -1 | 1) => {
     if (displayedChannels.length === 0) return;
