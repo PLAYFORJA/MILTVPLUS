@@ -1,5 +1,4 @@
 import express from 'express';
-import { createClient } from '@supabase/supabase-js';
 import type { Request, Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -86,6 +85,7 @@ interface TmdbRawResult {
   genre_ids?: number[];
   vote_average?: number;
   adult?: boolean;
+  origin_country?: string[];
 }
 
 function getTmdbAuth(): { token?: string; apiKey?: string } {
@@ -176,6 +176,10 @@ function mapTmdbItem(row: TmdbRawResult, index: number, forcedKind?: 'Película'
     trailerUrl: '',
     gradient: 'linear-gradient(155deg, #071a42 0%, #0b132b 60%, #040b1a 100%)',
     artTheme: isSeries ? 'cyber' : index % 2 === 0 ? 'future' : 'action',
+    originCountryCode: row.origin_country?.[0],
+    originCountry: row.origin_country?.[0]
+      ? new Intl.DisplayNames(['es'], { type: 'region' }).of(row.origin_country[0]) || row.origin_country[0]
+      : undefined,
     isFeatured: index < 5,
     isAdult: Boolean(row.adult),
   };
@@ -262,110 +266,6 @@ export async function createApp(options: CreateAppOptions = {}) {
   const tmdbLimiter = options.disableRateLimit
     ? (_req: Request, _res: Response, next: express.NextFunction) => next()
     : createRateLimiter({ windowMs: 60_000, maxRequests: 90, keyPrefix: 'tmdb' });
-
-  const pushTestLimiter = options.disableRateLimit
-    ? (_req: Request, _res: Response, next: express.NextFunction) => next()
-    : createRateLimiter({ windowMs: 60_000, maxRequests: 3, keyPrefix: 'push-test' });
-
-  // This endpoint can only send a fixed test message to the authenticated caller.
-  // The service-role key remains server-side and is never exposed to the browser.
-  app.post('/api/notifications/push-test', pushTestLimiter, async (req: Request, res: Response) => {
-    const authorization = req.headers.authorization || '';
-    const bearer = authorization.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
-    if (!bearer) {
-      res.status(401).json({ error: 'Iniciá sesión para enviar una notificación de prueba.' });
-      return;
-    }
-
-    const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '');
-    const anonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
-    if (!supabaseUrl || !anonKey) {
-      res.status(503).json({ error: 'El backend no tiene configurada la conexión de autenticación de Supabase.' });
-      return;
-    }
-
-    let authClient: ReturnType<typeof createClient>;
-    try {
-      authClient = createClient(supabaseUrl, anonKey, {
-        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-      });
-    } catch {
-      res.status(503).json({ error: 'La configuración de Supabase del backend no es válida.' });
-      return;
-    }
-
-    try {
-      const { data: userData, error: userError } = await authClient.auth.getUser(bearer);
-      if (userError || !userData.user) {
-        res.status(401).json({ error: 'La sesión no es válida o venció. Volvé a iniciar sesión.' });
-        return;
-      }
-
-      const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-      if (!serviceRoleKey) {
-        res.status(503).json({ error: 'El backend todavía no tiene configurada la credencial privada para enviar notificaciones.' });
-        return;
-      }
-
-      const parsedSupabaseUrl = new URL(supabaseUrl);
-      if (parsedSupabaseUrl.protocol !== 'https:' && parsedSupabaseUrl.hostname !== 'localhost' && parsedSupabaseUrl.hostname !== '127.0.0.1') {
-        res.status(503).json({ error: 'La URL del proyecto Supabase debe usar HTTPS.' });
-        return;
-      }
-
-      const pushResponse = await fetch(`${supabaseUrl}/functions/v1/send-push`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${serviceRoleKey}`,
-          apikey: serviceRoleKey,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          userId: userData.user.id,
-          category: 'accountActivity',
-          title: 'MILTVPLUS · Notificación de prueba',
-          body: 'La recepción de notificaciones push está funcionando en este dispositivo.',
-          url: '/',
-          tag: 'miltvplus-push-test',
-          test: true,
-        }),
-        signal: AbortSignal.timeout(12_000),
-      });
-
-      const pushResult = await pushResponse.json().catch(() => ({})) as {
-        sent?: number;
-        expired?: number;
-        failed?: number;
-        error?: string;
-      };
-      if (!pushResponse.ok) {
-        res.status(pushResponse.status === 503 ? 503 : 502).json({
-          error: pushResult.error || 'El servicio de notificaciones no pudo procesar el envío.',
-        });
-        return;
-      }
-      if (!Number.isFinite(pushResult.sent) || (pushResult.sent || 0) < 1) {
-        res.status(409).json({
-          error: pushResult.expired
-            ? 'La suscripción del navegador venció. Desactivá y volvé a activar las notificaciones.'
-            : 'No hay una suscripción push activa para esta cuenta.',
-          sent: pushResult.sent || 0,
-          expired: pushResult.expired || 0,
-          failed: pushResult.failed || 0,
-        });
-        return;
-      }
-
-      res.setHeader('Cache-Control', 'no-store, max-age=0');
-      res.status(200).json({
-        sent: pushResult.sent,
-        expired: pushResult.expired || 0,
-        failed: pushResult.failed || 0,
-      });
-    } catch {
-      res.status(502).json({ error: 'No se pudo contactar al servicio de notificaciones. Intentá nuevamente.' });
-    }
-  });
 
   app.get('/api/app/version', (_req: Request, res: Response) => {
     const { token, apiKey } = getTmdbAuth();
@@ -617,22 +517,64 @@ export async function createApp(options: CreateAppOptions = {}) {
 
     const rawCategory = typeof req.query.category === 'string' ? req.query.category : 'Todo';
     const rawSearch = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 80) : '';
+    const requestedCountry = typeof req.query.country === 'string' ? req.query.country.toUpperCase() : '';
+    const countryCode = /^[A-Z]{2}$/.test(requestedCountry) ? requestedCountry : undefined;
 
     try {
       const requestedPage = typeof req.query.page === 'string' ? Number.parseInt(req.query.page, 10) : 1;
       const page = Number.isFinite(requestedPage) ? Math.min(500, Math.max(1, requestedPage)) : 1;
+      const isSeries = rawCategory.startsWith('Series');
+      const language = countryCode === 'AR' ? 'es-AR' : countryCode === 'ES' ? 'es-ES' : 'es-MX';
       let endpoint = CATEGORY_TO_TMDB_PATH[rawCategory] || CATEGORY_TO_TMDB_PATH.Todo;
-      if (rawSearch.length > 0) {
-        endpoint = `/search/multi?language=es-MX&include_adult=false&query=${encodeURIComponent(rawSearch)}`;
+      if (countryCode && !rawSearch) {
+        const genreMatch = endpoint.match(/[?&]with_genres=(\d+)/);
+        const sortBy = rawCategory.includes('valoradas') ? 'vote_average.desc' : 'popularity.desc';
+        const params = new URLSearchParams({
+          language,
+          sort_by: sortBy,
+          with_origin_country: countryCode,
+          include_adult: 'false',
+          page: String(page),
+        });
+        if (genreMatch) params.set('with_genres', genreMatch[1]);
+        if (rawCategory === 'Próximamente') params.set('primary_release_date.gte', new Date().toISOString().slice(0, 10));
+        endpoint = `/discover/${isSeries ? 'tv' : 'movie'}?${params.toString()}`;
+      } else if (rawSearch.length > 0) {
+        endpoint = `/search/multi?language=${language}&include_adult=false&query=${encodeURIComponent(rawSearch)}`;
+        endpoint += endpoint.includes('?') ? `&page=${page}` : `?page=${page}`;
+      } else {
+        endpoint += endpoint.includes('?') ? `&page=${page}` : `?page=${page}`;
       }
-      endpoint += endpoint.includes('?') ? `&page=${page}` : `?page=${page}`;
 
-      const data = await fetchTmdbJson<{ results?: TmdbRawResult[]; total_pages?: number }>(endpoint);
-      const forcedKind = rawCategory === 'Series' ? 'Serie' : undefined;
+      let data: { results?: TmdbRawResult[]; total_pages?: number };
+      if (countryCode && !rawSearch && rawCategory === 'Todo') {
+        const discoverParams = new URLSearchParams({
+          language,
+          sort_by: 'popularity.desc',
+          with_origin_country: countryCode,
+          include_adult: 'false',
+          page: String(page),
+        });
+        const [movies, series] = await Promise.all([
+          fetchTmdbJson<{ results?: TmdbRawResult[]; total_pages?: number }>(`/discover/movie?${discoverParams.toString()}`),
+          fetchTmdbJson<{ results?: TmdbRawResult[]; total_pages?: number }>(`/discover/tv?${discoverParams.toString()}`),
+        ]);
+        data = {
+          results: [
+            ...(movies.results || []),
+            ...(series.results || []).map((row) => ({ ...row, media_type: 'tv' })),
+          ],
+          total_pages: Math.max(movies.total_pages || 1, series.total_pages || 1),
+        };
+      } else {
+        data = await fetchTmdbJson<{ results?: TmdbRawResult[]; total_pages?: number }>(endpoint);
+      }
+      const forcedKind = isSeries ? 'Serie' : undefined;
       const items = (data.results || [])
         .filter((row) => row.media_type !== 'person' && !row.adult && (row.poster_path || row.backdrop_path))
-        .slice(0, 20)
-        .map((row, idx) => mapTmdbItem(row, idx, forcedKind));
+        .map((row, idx) => mapTmdbItem(row, idx, forcedKind))
+        .filter((item) => !countryCode || item.originCountryCode === countryCode)
+        .slice(0, 20);
 
       res.json({ configured: true, items, hasMore: page < (data.total_pages || 1), page });
     } catch {
