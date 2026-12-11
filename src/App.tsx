@@ -21,6 +21,7 @@ import { fetchPlaylistChannelsCached } from './services/playlistCache';
 import {
   checkSessionAssuranceSupabase,
   clearHistorySupabase,
+  deleteWatchHistoryForChannelSupabase,
   resetLocalPersistedState,
   deleteCustomChannelSupabase,
   loadAndRegisterCurrentDeviceSupabase,
@@ -503,9 +504,11 @@ export function App() {
 
   const handleDeleteCustomChannel = useCallback((channelId: string) => {
     deleteCustomChannelSupabase(channelId);
+    deleteWatchHistoryForChannelSupabase(channelId);
     setState((prev) => ({
       ...prev,
       customChannels: prev.customChannels.filter((c) => c.id !== channelId),
+      history: prev.history.filter((entry) => entry.channelId !== channelId),
     }));
   }, []);
 
