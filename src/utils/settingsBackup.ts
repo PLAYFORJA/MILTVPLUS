@@ -17,8 +17,13 @@ interface SettingsBackupEnvelope {
 
 const ALLOWED_TIMEZONES = new Set([
   'America/Argentina/Buenos_Aires',
-  'Europe/Madrid',
+  'America/Sao_Paulo',
+  'America/Santiago',
+  'America/Montevideo',
   'America/Mexico_City',
+  'Europe/Madrid',
+  'America/Bogota',
+  'America/Lima',
   'America/New_York',
 ]);
 const ALLOWED_LANGUAGES = new Set(['Español', 'English', 'Português']);
