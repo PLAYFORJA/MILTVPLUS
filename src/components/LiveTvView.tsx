@@ -166,7 +166,6 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   const [playlistNotice, setPlaylistNotice] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchBar, setShowSearchBar] = useState(false);
-  const [visibleLimit, setVisibleLimit] = useState(25);
   const [failedLogos, setFailedLogos] = useState<Record<string, boolean>>({});
   const [channelHealth, setChannelHealth] = useState<Record<string, 'checking' | 'ready' | 'unavailable'>>({});
   const [checkingChannelIds, setCheckingChannelIds] = useState<string[]>([]);
@@ -206,7 +205,6 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     setLoadedChannels([]);
     setIsLoadingPlaylist(true);
     setPlaylistNotice(null);
-    setVisibleLimit(25);
 
     try {
       const result = await fetchPlaylistChannelsCached(source, controller.signal);
@@ -250,7 +248,6 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     setLoadedChannels([]);
     setPlaylistNotice(null);
     setSearchQuery('');
-    setVisibleLimit(25);
   }, []);
 
   useEffect(() => {
@@ -280,7 +277,6 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       return;
     }
     setActivePill(pill);
-    setVisibleLimit(25);
     if (playlistId) {
       const source = CATEGORY_PLAYLISTS.find((p) => p.id === playlistId)
         || GLOBAL_PLAYLISTS.find((p) => p.id === playlistId);
@@ -336,10 +332,8 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     );
   }, [activePool, searchQuery]);
 
-  const displayedChannels = useMemo(
-    () => filteredChannels.slice(0, visibleLimit),
-    [filteredChannels, visibleLimit]
-  );
+  // Render the complete filtered catalogue; users should not need a separate “load more” action.
+  const displayedChannels = filteredChannels;
 
   const groupedDisplayedChannels = useMemo(() => {
     const groups = new Map<string, Channel[]>();
@@ -392,6 +386,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
           channel={safeActiveChannel}
           isFavorite={favoriteSet.has(safeActiveChannel.id)}
           autoPlay={autoPlayOnSelect}
+          autoFullscreen
           isLive
           compactStage
           deviceProfile={deviceProfile}
@@ -462,7 +457,6 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             value={searchQuery}
             onChange={(e) => {
               setSearchQuery(e.target.value);
-              setVisibleLimit(25);
             }}
             placeholder={
               selectedPlaylist?.scope === 'country'
@@ -635,17 +629,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             ))}
           </div>
 
-          {filteredChannels.length > visibleLimit && (
-            <div className="flex justify-center pt-2">
-              <button
-                type="button"
-                onClick={() => setVisibleLimit((n) => n + 25)}
-                className="tv-focus rounded-full border border-[var(--border-neon)] bg-[#071534]/85 px-6 py-2 text-xs font-semibold text-white hover:bg-[var(--accent)]"
-              >
-                Cargar más canales ({displayedChannels.length} de {filteredChannels.length})
-              </button>
-            </div>
-          )}
+
         </>
       )}
     </div>
