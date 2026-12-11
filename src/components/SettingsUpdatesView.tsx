@@ -222,6 +222,24 @@ export const SettingsUpdatesView: React.FC = () => {
         )}
       </div>
 
+      {typeof navigator !== 'undefined' && navigator.userAgent.includes('Electron') && (
+        <div className="miltv-card rounded-2xl border border-[var(--border-neon)]/70 p-5 space-y-2">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#071a42] text-[var(--accent-cyan)]"><Download className="h-5 w-5" /></div>
+            <div>
+              <h2 className="font-display text-base font-bold text-white">Actualización automática de Windows</h2>
+              <p className="text-xs text-[var(--text-secondary)]">MILTVPLUS Desktop · versión instalada {INSTALLED_APP_VERSION}</p>
+            </div>
+          </div>
+          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+            Windows comprueba nuevas versiones al iniciar y cada 6 horas. Cuando una versión estable esté publicada en GitHub, se descarga en segundo plano y MILTVPLUS te avisa cuando esté lista para reiniciar e instalarla. También se aplica al cerrar la aplicación si elegís «Más tarde».
+          </p>
+          <p className="text-[11px] text-amber-200">
+            Las versiones en borrador no se distribuyen automáticamente: la actualización llega cuando la publicación oficial esté disponible.
+          </p>
+        </div>
+      )}
+
       <div className="miltv-card rounded-2xl p-5 space-y-3">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#071a42] text-[var(--accent-cyan)]"><Smartphone className="h-5 w-5" /></div>
