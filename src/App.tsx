@@ -176,6 +176,14 @@ export function App() {
       setStartupProgress(100);
       setStartupStatus(navigator.onLine ? 'MILTVPLUS está lista' : 'Lista en modo local; sincronizará al reconectar');
       setStartupComplete(true);
+      if (supabase) {
+        const startupAssurance = await checkSessionAssuranceSupabase();
+        if (cancelled) return;
+        if (startupAssurance.requiresMfaChallenge) {
+          setActiveTab('config');
+          setSettingsSubView('cuentas');
+        }
+      }
       if (supabase && !cloudSyncInFlightRef.current) {
         const startupAuthEpoch = authEpochRef.current;
         cloudSyncInFlightRef.current = true;
