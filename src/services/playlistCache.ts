@@ -132,11 +132,27 @@ export async function fetchPlaylistChannelsCached(
   return { ...result, fromCache: false };
 }
 
-export async function checkHlsStreamInBrowser(rawUrl: string): Promise<boolean> {
+export async function checkStreamInBrowser(rawUrl: string): Promise<boolean> {
+  const classification = classifyStreamUrl(rawUrl, { requireHttps: true });
+  if (!classification.playable) return false;
+
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 9000);
+  const timeout = setTimeout(() => controller.abort(), 9000);
 
   try {
+    if (classification.kind === 'progressive') {
+      const response = await fetch(rawUrl, {
+        cache: 'no-store',
+        signal: controller.signal,
+        headers: { Range: 'bytes=0-1023' },
+      });
+      if (!response.ok) return false;
+      const contentType = (response.headers.get('content-type') || '').toLowerCase();
+      if (contentType.includes('text/html')) return false;
+      const firstChunk = await response.arrayBuffer();
+      return firstChunk.byteLength > 0;
+    }
+
     const fetchPlaylist = async (url: string) => {
       const response = await fetch(url, {
         cache: 'no-store',
@@ -150,17 +166,17 @@ export async function checkHlsStreamInBrowser(rawUrl: string): Promise<boolean> 
     };
 
     let playlist = await fetchPlaylist(rawUrl);
-    const lines = playlist.content.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    const lines = playlist.content.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
     if (lines.some((line) => line.startsWith('#EXT-X-STREAM-INF'))) {
       const variantUrl = lines.find((line) => !line.startsWith('#'));
       if (!variantUrl) return false;
       playlist = await fetchPlaylist(new URL(variantUrl, playlist.url).toString());
     }
 
-    const segmentUrl = playlist.content
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .find((line) => line && !line.startsWith('#'));
+    const mediaLines = playlist.content.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+    const mapLine = mediaLines.find((line) => line.startsWith('#EXT-X-MAP:'));
+    const mapUri = mapLine?.match(/URI="([^"]+)"/)?.[1];
+    const segmentUrl = mapUri || mediaLines.find((line) => line && !line.startsWith('#'));
     if (!segmentUrl) return false;
 
     const segmentResponse = await fetch(new URL(segmentUrl, playlist.url).toString(), {
@@ -169,11 +185,11 @@ export async function checkHlsStreamInBrowser(rawUrl: string): Promise<boolean> 
       headers: { Range: 'bytes=0-1023' },
     });
     if (!segmentResponse.ok) return false;
-    await segmentResponse.body?.cancel();
-    return true;
+    const firstChunk = await segmentResponse.arrayBuffer();
+    return firstChunk.byteLength > 0;
   } catch {
     return false;
   } finally {
-    window.clearTimeout(timeout);
+    clearTimeout(timeout);
   }
 }
