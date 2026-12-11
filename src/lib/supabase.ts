@@ -801,6 +801,27 @@ export async function registerWebPushSubscriptionSupabase(vapidPublicKey: string
   if (error) throw error;
 }
 
+export async function isCurrentWebPushSubscriptionRegisteredSupabase(): Promise<boolean> {
+  if (!supabase || !('serviceWorker' in navigator)) return false;
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  const userId = sessionData.session?.user?.id;
+  if (!userId) return false;
+
+  const registration = await navigator.serviceWorker.getRegistration();
+  const subscription = await registration?.pushManager.getSubscription();
+  if (!subscription) return false;
+
+  const { data, error } = await supabase
+    .from('push_subscriptions')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('endpoint', subscription.endpoint)
+    .maybeSingle();
+  if (error) throw error;
+  return Boolean(data?.id);
+}
+
 export async function removeWebPushSubscriptionSupabase(): Promise<void> {
   if (!supabase) throw new Error('Supabase no está configurado.');
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
