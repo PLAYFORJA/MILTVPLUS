@@ -14,7 +14,7 @@ Comandos de verificación:
 
 - `npx tsc --noEmit`: verificación de tipos TypeScript.
 - `npm run lint`: ESLint en frontend, backend y scripts.
-- `npm test`: suite automatizada de utilidades, seguridad y API Express. La prueba de empaquetado Smart TV permanece pausada mientras Tizen/webOS estén fuera de CI.
+- `npm test`: suite automatizada de utilidades, seguridad, API Express y pruebas unitarias de los helpers de empaquetado Smart TV. Estas pruebas verifican la transformación HTML y los archivos ZIP; no sustituyen la validación ni certificación en televisores Samsung Tizen o LG webOS físicos.
 - `npm run validate:iptv`: muestreo y validación de listas públicas y clasificación de flujos.
 - `npm run build` / `npm run build:vercel`: compilación web PWA y salida pública.
 - `npm run package:smart-tv && npm run validate:smart-tv`: generación y validación de paquetes staging para Tizen y webOS.
