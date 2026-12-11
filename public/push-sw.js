@@ -9,7 +9,9 @@ self.addEventListener('push', (event) => {
     ? payload.title.slice(0, 100)
     : 'MILTVPLUS';
   const body = typeof payload.body === 'string' ? payload.body.slice(0, 240) : 'Tenés una novedad disponible.';
-  const target = typeof payload.url === 'string' && payload.url.startsWith('/')
+  const target = typeof payload.url === 'string'
+    && payload.url.startsWith('/')
+    && !payload.url.startsWith('//')
     ? payload.url
     : '/';
   event.waitUntil(self.registration.showNotification(title, {
