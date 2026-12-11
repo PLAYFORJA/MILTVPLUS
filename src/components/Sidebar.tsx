@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { CircleHelp, Film, Home, Settings, Star, Tv } from 'lucide-react';
+import { AudioLines, CircleHelp, Film, Home, Settings, Star, Tv } from 'lucide-react';
 import { NavTab } from '../types/tv';
 import { BrandLogo } from './BrandLogo';
 
@@ -13,6 +13,7 @@ const MENU_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ class
   { id: 'inicio', label: 'Inicio', icon: Home },
   { id: 'tv', label: 'TV en Vivo', icon: Tv },
   { id: 'cine', label: 'Modo Cine', icon: Film },
+  { id: 'radios', label: 'Radios', icon: AudioLines },
   { id: 'favoritos', label: 'Favoritos', icon: Star },
   { id: 'config', label: 'Configuración', icon: Settings },
 ];
