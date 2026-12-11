@@ -1,6 +1,7 @@
 import React from 'react';
 import { Film, Play, Star, Trash2, Tv } from 'lucide-react';
 import { Channel } from '../types/tv';
+import { getCanonicalChannelCountryName } from '../utils/channelFilters';
 
 interface FavoritesViewProps {
   channels: Channel[];
@@ -20,9 +21,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
   const publicFavorites = channels.filter((ch) => !ch.isAdult);
   const favoriteGroups = groupByCountry
     ? Array.from(publicFavorites.reduce((groups, channel) => {
-        const country = channel.country && channel.country !== 'Sin país'
-          ? channel.country
-          : 'País sin identificar';
+        const country = getCanonicalChannelCountryName(channel);
         const current = groups.get(country) || [];
         current.push(channel);
         groups.set(country, current);
