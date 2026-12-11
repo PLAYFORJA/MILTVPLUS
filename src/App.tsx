@@ -634,6 +634,8 @@ export function App() {
           <CategoryChannelsView
             section={activeTab}
             baseChannels={appChannels}
+            selectedCountryCode={selectedCountryCode}
+            selectedCountryName={selectedCountryName}
             activeChannel={activeChannel}
             favoriteIds={favoriteIds}
             autoPlayOnSelect={state.controls.autoPlayOnSelect}
