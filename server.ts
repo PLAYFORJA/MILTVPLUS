@@ -271,13 +271,13 @@ export async function createApp(options: CreateAppOptions = {}) {
   // The service-role key remains server-side and is never exposed to the browser.
   app.post('/api/notifications/push-test', pushTestLimiter, async (req: Request, res: Response) => {
     const authorization = req.headers.authorization || '';
-    const bearer = authorization.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim();
+    const bearer = authorization.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
     if (!bearer) {
       res.status(401).json({ error: 'Iniciá sesión para enviar una notificación de prueba.' });
       return;
     }
 
-    const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim().replace(/\\/+$/, '');
+    const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '');
     const anonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
     if (!supabaseUrl || !anonKey) {
       res.status(503).json({ error: 'El backend no tiene configurada la conexión de autenticación de Supabase.' });
