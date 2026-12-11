@@ -404,6 +404,16 @@ export async function loadPersistedState(
     };
   }
 
+  const privateChannelIds = new Set(
+    merged.customChannels.filter((channel) => channel.isAdult).map((channel) => channel.id)
+  );
+  if (privateChannelIds.size > 0) {
+    merged = {
+      ...merged,
+      history: merged.history.filter((entry) => !privateChannelIds.has(entry.channelId)),
+    };
+  }
+
   return merged;
 }
 
@@ -510,6 +520,23 @@ export async function recordWatchHistorySupabase(entry: WatchHistoryEntry): Prom
     reportSupabaseSyncError('Guardar historial', error);
   } catch (error) {
     reportSupabaseSyncError('Guardar historial', error as { message?: string });
+  }
+}
+
+export async function deleteWatchHistoryForChannelSupabase(channelId: string): Promise<void> {
+  if (!supabase || !channelId.trim()) return;
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const userId = sessionData.session?.user?.id;
+    if (!userId) return;
+    const { error } = await supabase
+      .from('watch_history')
+      .delete()
+      .eq('user_id', userId)
+      .eq('channel_id', channelId);
+    reportSupabaseSyncError('Eliminar historial del canal', error);
+  } catch (error) {
+    reportSupabaseSyncError('Eliminar historial del canal', error as { message?: string });
   }
 }
 
