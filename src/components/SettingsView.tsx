@@ -582,6 +582,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <SettingsExtendedViews
         view={subView}
         isSignedIn={account.signedIn}
+        account={account}
+        privacy={privacy}
+        appearance={appearance}
+        controls={controls}
+        onUpdateAccount={onUpdateAccount}
+        onUpdatePrivacy={onUpdatePrivacy}
+        onUpdateAppearance={onUpdateAppearance}
+        onUpdateControls={onUpdateControls}
         autoPlayOnSelect={controls.autoPlayOnSelect}
         onAutoPlayChange={(enabled) => onUpdateControls({ ...controls, autoPlayOnSelect: enabled })}
         onBack={() => onChangeSubView('menu')}
