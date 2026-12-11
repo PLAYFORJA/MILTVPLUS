@@ -8,6 +8,7 @@ Este documento separa lo que ya está implementado de los requisitos que depende
 - El trigger `on_auth_user_created_miltv` crea los registros iniciales de usuario, perfil y preferencias en una transacción.
 - `VITE_AUTH_REDIRECT_URL` debe apuntar a un dominio web público y sin SSO; no fijar el instalador a un alias Preview de Vercel.
 - El proyecto Vercel conectado tiene SSO habilitado para todos los dominios `vercel.app` y no tiene un dominio público personalizado asociado. `miltvplus-preview.vercel.app` requiere SSO y no sirve como destino de correos de recuperación para usuarios normales.
+- Los builds Android no fijan `VITE_API_BASE_URL` al preview privado; mantenerla vacía hasta configurar un backend público sin SSO. Sin ese backend, las funciones que dependen del API Express (por ejemplo TMDB y el proveedor Cine) no estarán disponibles en el APK nativo.
 - Hasta asociar un dominio público, los builds Windows dejan `VITE_AUTH_REDIRECT_URL` sin definir y el cliente usa el origen local persistente de la aplicación como fallback. La allow list de Supabase debe admitir el origen loopback real; esto aún requiere prueba con una cuenta temporal.
 - Al conectar el dominio público, configurar ese dominio como Site URL de Supabase, añadirlo a la allow list de Auth y establecerlo en `VITE_AUTH_REDIRECT_URL` para builds Windows.
 - Revisar las plantillas de confirmación y recuperación: si usan un destino explícito, debe respetar `{{ .RedirectTo }}` cuando corresponda.
