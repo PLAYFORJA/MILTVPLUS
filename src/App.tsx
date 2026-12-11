@@ -124,8 +124,11 @@ export function App() {
     const authEpoch = authEpochRef.current;
     const assurance = await checkSessionAssuranceSupabase();
     if (authEpochRef.current !== authEpoch) return;
-    if (assurance.requiresMfaChallenge) {
-      // Wait for AAL2 verification in SettingsView before querying MFA-gated tables.
+    if (assurance.requiresMfaChallenge || assurance.assuranceCheckFailed) {
+      // Fail closed: do not read or sync account data until AAL has been confirmed.
+      setCloudReady(false);
+      setActiveTab('config');
+      setSettingsSubView('cuentas');
       return;
     }
     const loaded = await loadPersistedState(DEFAULT_PERSISTED_STATE);
@@ -176,15 +179,19 @@ export function App() {
       setStartupProgress(100);
       setStartupStatus(navigator.onLine ? 'MILTVPLUS está lista' : 'Lista en modo local; sincronizará al reconectar');
       setStartupComplete(true);
+      let startupAssuranceBlocked = false;
       if (supabase) {
         const startupAssurance = await checkSessionAssuranceSupabase();
         if (cancelled) return;
-        if (startupAssurance.requiresMfaChallenge) {
+        startupAssuranceBlocked = startupAssurance.requiresMfaChallenge || startupAssurance.assuranceCheckFailed;
+        if (startupAssuranceBlocked) {
+          // Do not start background cloud reads while MFA is required or its state is unknown.
+          setCloudReady(false);
           setActiveTab('config');
           setSettingsSubView('cuentas');
         }
       }
-      if (supabase && !cloudSyncInFlightRef.current) {
+      if (supabase && !startupAssuranceBlocked && !cloudSyncInFlightRef.current) {
         const startupAuthEpoch = authEpochRef.current;
         cloudSyncInFlightRef.current = true;
         void loadPersistedState(DEFAULT_PERSISTED_STATE, { strictCloud: true }).then((cloudState) => {

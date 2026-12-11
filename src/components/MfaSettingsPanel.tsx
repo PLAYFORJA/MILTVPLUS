@@ -20,8 +20,10 @@ interface MfaChallenge {
   challengeId: string;
 }
 
-export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: () => void }> = ({ isSignedIn, onMfaVerified }) => {
+export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: () => Promise<void> | void }> = ({ isSignedIn, onMfaVerified }) => {
   const [factors, setFactors] = useState<TotpFactor[]>([]);
+  const [factorsLoaded, setFactorsLoaded] = useState(false);
+  const [assuranceUnavailable, setAssuranceUnavailable] = useState(false);
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
@@ -33,17 +35,22 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
   const refresh = useCallback(async () => {
     if (!supabase || !isSignedIn) return;
     setError(null);
-    const [{ data: factorData, error: factorError }, { data: levelData, error: levelError }] = await Promise.all([
-      supabase.auth.mfa.listFactors(),
-      supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
-    ]);
+    setAssuranceUnavailable(false);
+    setFactorsLoaded(false);
+    const { data: factorData, error: factorError } = await supabase.auth.mfa.listFactors();
     if (factorError) throw factorError;
-    if (levelError) throw levelError;
     setFactors((factorData.totp || []).map((factor) => ({
       id: factor.id,
       friendly_name: factor.friendly_name || undefined,
       status: factor.status as 'verified' | 'unverified',
     })));
+    setFactorsLoaded(true);
+    const { data: levelData, error: levelError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (levelError || !levelData) {
+      setAssuranceUnavailable(true);
+      setAssurance('unknown');
+      throw levelError || new Error('Supabase no devolvió el nivel de seguridad de la sesión.');
+    }
     setAssurance(levelData.currentLevel === 'aal2' ? 'aal2' : 'aal1');
   }, [isSignedIn]);
 
@@ -51,6 +58,8 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
     let cancelled = false;
     if (!isSignedIn) {
       setFactors([]);
+      setFactorsLoaded(false);
+      setAssuranceUnavailable(false);
       setAssurance('unknown');
       setChallenge(null);
       setCode('');
@@ -164,7 +173,7 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
       setChallenge(null);
       setCode('');
       setMessage('Sesión verificada con MFA. Se está reanudando la sincronización protegida.');
-      onMfaVerified();
+      await onMfaVerified();
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo verificar el desafío TOTP.');
@@ -215,7 +224,7 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
           </div>
         </div>
         <span className={`rounded-full border px-3 py-1 text-[10px] font-bold ${factors.some((factor) => factor.status === 'verified') ? 'border-emerald-400/40 text-emerald-200' : 'border-amber-400/40 text-amber-200'}`}>
-          {loading ? 'Comprobando…' : factors.some((factor) => factor.status === 'verified') ? `Activo · ${assurance.toUpperCase()}` : 'No activado'}
+          {loading ? 'Comprobando…' : !factorsLoaded || assurance === 'unknown' ? 'Estado sin verificar' : factors.some((factor) => factor.status === 'verified') ? `Activo · ${assurance.toUpperCase()}` : 'No activado'}
         </span>
       </div>
 
@@ -244,10 +253,19 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
             <button type="button" onClick={() => { setEnrollment(null); setCode(''); }} className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs text-[var(--text-secondary)]">Cancelar alta</button>
           </div>
         </form>
+      ) : !factorsLoaded ? (
+        <p className="text-xs text-[var(--text-secondary)]">No se pudo confirmar todavía si esta cuenta tiene factores registrados. No se ofrecerá un alta nueva hasta completar la consulta.</p>
       ) : factors.every((factor) => factor.status !== 'verified') ? (
         <button type="button" disabled={loading} onClick={() => void handleEnroll()} className="tv-focus rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
           {loading ? <><Loader2 className="mr-2 inline h-3.5 w-3.5 animate-spin" /> Preparando…</> : 'Configurar app autenticadora'}
         </button>
+      ) : assurance === 'unknown' ? (
+        <div className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-4">
+          <p className="mb-3 text-xs text-amber-100">El factor está registrado, pero no se pudo confirmar el nivel de seguridad. El acceso a datos protegidos permanece pausado hasta verificarlo.</p>
+          <button type="button" disabled={loading} onClick={() => { setLoading(true); void refresh().catch((err) => setError(err instanceof Error ? err.message : 'No se pudo consultar el estado MFA.')).finally(() => setLoading(false)); }} className="rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+            {loading ? 'Comprobando…' : 'Reintentar comprobación MFA'}
+          </button>
+        </div>
       ) : (
         <p className="text-xs text-[var(--text-secondary)]">El segundo factor está registrado. En este momento la sesión informa {assurance.toUpperCase()}.</p>
       )}
