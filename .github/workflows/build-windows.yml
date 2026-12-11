@@ -83,6 +83,7 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($legacyMain)) { throw "No se pudo recuperar el proceso Electron anterior desde main." }
           [System.IO.File]::WriteAllText((Join-Path $PWD "desktop/main.cjs"), $legacyMain, [System.Text.UTF8Encoding]::new($false))
           npm pkg set version=2.5.9 --prefix desktop
+          npm pkg set build.nsis.runAfterFinish=false --prefix desktop
           Push-Location desktop
           try {
             npx electron-builder --win nsis --x64 --publish never
