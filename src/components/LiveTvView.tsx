@@ -33,6 +33,9 @@ interface LiveTvViewProps {
   onSelectChannel: (channel: Channel) => void;
   onToggleFavorite: (channel: Channel) => void;
   onOpenImportModal: () => void;
+  selectedCountryCode: string;
+  selectedCountryName: string;
+  onCountryChange: (country: string) => void;
 }
 
 interface LiveChannelCardProps {
@@ -145,6 +148,9 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   onSelectChannel,
   onToggleFavorite,
   onOpenImportModal,
+  selectedCountryCode,
+  selectedCountryName,
+  onCountryChange,
 }) => {
   const [activePill, setActivePill] = useState<LiveTvPillId>('Todos');
   const [selectedPlaylist, setSelectedPlaylist] = useState<PlaylistSource | null>(null);
@@ -229,7 +235,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
         setIsLoadingPlaylist(false);
       }
     }
-  }, []);
+  }, [onCountryChange]);
 
   const handleResetFilters = useCallback(() => {
     playlistAbortRef.current?.abort();
@@ -425,7 +431,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             }`}
           >
             <Globe className="h-3.5 w-3.5" />
-            <span>{selectedPlaylist?.scope === 'country' ? selectedPlaylist.label : 'Seleccionar país'}</span>
+            <span>{selectedCountryName || 'Elegí país'}</span>
           </button>
         </div>
       </div>
@@ -471,6 +477,20 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
               className="w-full bg-transparent text-sm text-white placeholder:text-slate-500 focus:outline-none"
             />
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              onCountryChange('Todos los países');
+              setCountrySelectorOpen(false);
+              setCountryQuery('');
+              setSearchQuery('');
+              handleResetFilters();
+            }}
+            className={`tv-focus mb-2 flex w-full items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition ${selectedCountryCode === 'ALL' ? 'miltv-active-btn border-[var(--accent-cyan)] text-white' : 'border-[var(--border-subtle)] bg-[#040B1A]/75 text-slate-200 hover:border-[var(--accent-cyan)]'}`}
+          >
+            <Globe className="h-4 w-4" />
+            Todos los países · catálogo internacional
+          </button>
           <div className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3 lg:grid-cols-4">
             {filteredCountryList.map((country) => (
               <button
