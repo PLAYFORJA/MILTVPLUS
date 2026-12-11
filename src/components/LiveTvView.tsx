@@ -19,7 +19,7 @@ import {
   matchesSelectedCountry,
 } from '../utils/channelFilters';
 import {
-  checkHlsStreamInBrowser,
+  checkStreamInBrowser,
   fetchPlaylistChannelsCached,
 } from '../services/playlistCache';
 import type { DeviceProfile } from '../utils/deviceProfile';
@@ -192,7 +192,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   const checkChannelHealth = useCallback(async (channel: Channel) => {
     setCheckingChannelIds((current) => (current.includes(channel.id) ? current : [...current, channel.id]));
     setChannelHealth((current) => ({ ...current, [channel.id]: 'checking' }));
-    const playable = await checkHlsStreamInBrowser(channel.streamUrl);
+    const playable = await checkStreamInBrowser(channel.streamUrl);
     setChannelHealth((current) => ({ ...current, [channel.id]: playable ? 'ready' : 'unavailable' }));
     setCheckingChannelIds((current) => current.filter((id) => id !== channel.id));
   }, []);
