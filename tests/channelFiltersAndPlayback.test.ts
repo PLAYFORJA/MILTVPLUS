@@ -258,7 +258,7 @@ test('M3U parser marks common adult labels as private before they reach public c
     ]),
     '#EXTINF:-1 group-title="Noticias",Canal público',
     'https://cdn.example.com/public/news.m3u8',
-  ].join('\\n');
+  ].join('\n');
 
   const parsed = parseM3uPlaylist(sample);
   assert.equal(parsed.length, labels.length + 1);
