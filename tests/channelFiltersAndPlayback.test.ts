@@ -10,6 +10,7 @@ import {
   LIVE_TV_PILL_FILTERS,
   matchesLiveTvCategory,
   matchesSelectedCountry,
+  shouldRecordSharedWatchHistory,
 } from '../src/utils/channelFilters.ts';
 import { extractCountryCodeFromTvgId, parseM3uPlaylist } from '../src/utils/m3uParser.ts';
 import { getPlaybackEngineProfile, type DeviceProfile } from '../src/utils/deviceProfile.ts';
@@ -241,3 +242,8 @@ test('removed UI blocks stay absent and playback speed is available in settings'
   assert.equal(player.includes('resolvePreferredAudioTrackIndex('), true);
 });
 
+test('shared watch history excludes all adult/private channel activity', () => {
+  assert.equal(shouldRecordSharedWatchHistory({ isAdult: false }), true);
+  assert.equal(shouldRecordSharedWatchHistory({ isAdult: undefined }), true);
+  assert.equal(shouldRecordSharedWatchHistory({ isAdult: true }), false);
+});
