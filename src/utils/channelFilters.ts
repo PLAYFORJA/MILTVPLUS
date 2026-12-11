@@ -1,4 +1,4 @@
-import { resolveCountryCode } from '../data/countries';
+import { getCountryName, resolveCountryCode } from '../data/countries';
 import { Channel } from '../types/tv';
 
 export type LiveTvPillId =
@@ -94,6 +94,11 @@ export const CATEGORY_SECTION_CONFIGS: Record<CategorySectionKey, CategorySectio
 
 export function getCanonicalChannelCountryCode(channel: Channel): string | undefined {
   return resolveCountryCode(channel.countryCode) || resolveCountryCode(channel.country);
+}
+
+export function getCanonicalChannelCountryName(channel: Channel): string {
+  const code = getCanonicalChannelCountryCode(channel);
+  return code ? getCountryName(code, 'País sin identificar') : 'País sin identificar';
 }
 
 export function matchesSelectedCountry(
