@@ -1,0 +1,60 @@
+# MILTVPLUS — autenticación, MFA y notificaciones
+
+Este documento separa lo que ya está implementado de los requisitos que dependen de la configuración del proyecto y de credenciales externas.
+
+## Autenticación y recuperación
+
+- El cliente usa Supabase Auth para registro, inicio de sesión, confirmación de correo y recuperación de contraseña.
+- El trigger `on_auth_user_created_miltv` crea los registros iniciales de usuario, perfil y preferencias en una transacción.
+- Los correos de recuperación enviados desde Windows se redirigen a `https://miltvplus.vercel.app` mediante `VITE_AUTH_REDIRECT_URL`; el usuario completa el cambio en la app web y luego puede iniciar sesión en el escritorio.
+- Configurar el Site URL de Supabase en `https://miltvplus.vercel.app` y confirmar que esa URL esté en la allow list de Auth.
+- Revisar las plantillas de confirmación y recuperación: si usan un destino explícito, debe respetar `{{ .RedirectTo }}` cuando corresponda.
+- Probar registro con confirmación habilitada y deshabilitada, inicio de sesión, enlace vencido, enlace reutilizado y cambio de contraseña con una cuenta temporal.
+
+## MFA
+
+- La aplicación implementa enrolamiento TOTP, QR/secreto, challenge, verify, consulta de factores, comprobación de AAL2 y baja de factores.
+- Las sesiones que tienen un factor TOTP verificado no sincronizan datos de cuenta hasta alcanzar AAL2; el fallo al consultar el nivel de seguridad bloquea la sincronización.
+- Las políticas RLS de `app_settings`, `notification_preferences`, `user_devices` y `push_subscriptions` requieren que el usuario acceda solo a sus filas y que alcance AAL2 cuando tiene un factor verificado.
+- En Supabase Auth, mantener habilitados el enrolamiento y la verificación TOTP. Probar alta, código incorrecto, código correcto, nuevo inicio de sesión que exige MFA, baja de factor y recuperación de sesión.
+
+## Notificaciones push
+
+### Cliente y base de datos
+
+- El service worker `/push-sw.js` recibe eventos push y abre únicamente rutas del mismo origen.
+- El cliente solicita permiso, crea la suscripción con la clave pública VAPID y guarda endpoint/keys en `push_subscriptions`.
+- La tabla tiene RLS y una restricción única por `(user_id, endpoint)`.
+- La baja intenta cancelar primero la suscripción local, incluso si la sesión no tiene AAL2, y después elimina el registro remoto.
+
+### Variables necesarias
+
+En builds web/Windows, configurar:
+
+- `VITE_WEB_PUSH_PUBLIC_KEY`: clave pública VAPID.
+
+En los secretos de la Edge Function `send-push`, configurar:
+
+- `SUPABASE_SERVICE_ROLE_KEY`: solo del lado servidor; nunca usar una variable `VITE_*`.
+- `VAPID_PUBLIC_KEY`.
+- `VAPID_PRIVATE_KEY`.
+- `VAPID_SUBJECT`: identificador de contacto válido, normalmente `mailto:...`.
+- `ALLOWED_ORIGINS`: orígenes web autorizados separados por comas; para producción incluir `https://miltvplus.vercel.app`.
+
+La función `send-push` debe permanecer con verificación JWT activada y solo aceptar llamadas con token de rol `service_role`. La función está desplegada actualmente con `verify_jwt=true`; la entrega real depende de que existan los secretos VAPID y un emisor de confianza del lado servidor.
+
+### Prueba de entrega antes de anunciar la función como operativa
+
+1. Confirmar que la clave pública del build coincide con la clave pública configurada en la Edge Function.
+2. Registrar una suscripción con una cuenta temporal que haya completado MFA si tiene un factor inscrito.
+3. Enviar una notificación de prueba desde un proceso servidor autorizado usando `send-push`.
+4. Confirmar recepción con la app cerrada, abrir el destino al tocar la notificación y comprobar que una suscripción vencida se elimina.
+5. Repetir en Chrome/Windows y al menos un navegador móvil compatible.
+
+## Distribución Windows firmada
+
+El workflow de release exige `WINDOWS_CERTIFICATE_BASE64` y `WINDOWS_CERTIFICATE_PASSWORD`, fuerza firma Authenticode y verifica el instalador y el ejecutable. Si falta el certificado o la verificación no es válida, el workflow debe detenerse; no publicar un instalador sin firma como si fuera una release comercial.
+
+## Estado de verificación del entorno conectado
+
+Al revisar el proyecto conectado, las migraciones de MFA, dispositivos y push estaban aplicadas; las tablas de preferencias/dispositivos/suscripciones tenían RLS habilitado; y `send-push` estaba activa con `verify_jwt=true`. Eso verifica la infraestructura base, no una entrega push real ni un login real de extremo a extremo.
