@@ -108,3 +108,9 @@ test('parseSettingsBackup accepts every timezone assigned by the country selecto
     assert.equal(parseSettingsBackup(backup).controls.timezone, timezone);
   }
 });
+
+test('parseSettingsBackup accepts the all-countries catalogue scope', () => {
+  const backup = validBackup();
+  backup.settings.controls.country = 'Todos los países';
+  assert.equal(parseSettingsBackup(backup).controls.country, 'Todos los países');
+});
