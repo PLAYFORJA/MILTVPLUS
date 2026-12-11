@@ -6,8 +6,8 @@ Este documento separa lo que ya está implementado de los requisitos que depende
 
 - El cliente usa Supabase Auth para registro, inicio de sesión, confirmación de correo y recuperación de contraseña.
 - El trigger `on_auth_user_created_miltv` crea los registros iniciales de usuario, perfil y preferencias en una transacción.
-- Los correos de recuperación enviados desde Windows se redirigen a `https://miltvplus.vercel.app` mediante `VITE_AUTH_REDIRECT_URL`; el usuario completa el cambio en la app web y luego puede iniciar sesión en el escritorio.
-- Configurar el Site URL de Supabase en `https://miltvplus.vercel.app` y confirmar que esa URL esté en la allow list de Auth.
+- Los correos de recuperación enviados desde Windows se redirigen a `https://miltvplus-preview.vercel.app` mediante `VITE_AUTH_REDIRECT_URL`; el usuario completa el cambio en la app web y luego puede iniciar sesión en el escritorio.
+- Configurar el Site URL de Supabase en `https://miltvplus-preview.vercel.app` y confirmar que esa URL esté en la allow list de Auth.
 - Revisar las plantillas de confirmación y recuperación: si usan un destino explícito, debe respetar `{{ .RedirectTo }}` cuando corresponda.
 - Probar registro con confirmación habilitada y deshabilitada, inicio de sesión, enlace vencido, enlace reutilizado y cambio de contraseña con una cuenta temporal.
 
@@ -44,7 +44,7 @@ En los secretos de la Edge Function `send-push`, configurar:
 - `VAPID_PUBLIC_KEY`.
 - `VAPID_PRIVATE_KEY`.
 - `VAPID_SUBJECT`: identificador de contacto válido, normalmente `mailto:...`.
-- `ALLOWED_ORIGINS`: orígenes web autorizados separados por comas; para producción incluir `https://miltvplus.vercel.app`.
+- `ALLOWED_ORIGINS`: orígenes web autorizados separados por comas; para producción incluir `https://miltvplus-preview.vercel.app`.
 
 La función `send-push` debe permanecer con verificación JWT activada y solo aceptar llamadas con token de rol `service_role`. La función está desplegada actualmente con `verify_jwt=true`; la entrega real depende de que existan los secretos VAPID y un emisor de confianza del lado servidor.
 
