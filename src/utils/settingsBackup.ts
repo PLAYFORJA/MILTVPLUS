@@ -57,6 +57,7 @@ function parseProfiles(value: unknown): AccountState['profiles'] {
     if (typeof item.email !== 'string' || item.email.length > 254) {
       throw new Error('El correo de un perfil no es válido.');
     }
+    if (item.isKids !== undefined && typeof item.isKids !== 'boolean') throw new Error('El control infantil de un perfil no es válido.');
     if (ids.has(id)) throw new Error('La copia contiene identificadores de perfil duplicados.');
     ids.add(id);
     return { id, name, email: item.email.trim(), isKids: item.isKids === true };
