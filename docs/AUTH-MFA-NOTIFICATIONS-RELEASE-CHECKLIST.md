@@ -32,6 +32,7 @@ Este documento separa lo que ya está implementado de los requisitos que depende
 En el entorno del servidor Express/Vercel, configurar:
 
 - `SUPABASE_SERVICE_ROLE_KEY`: JWT privado del rol `service_role` (debe contener el claim `role=service_role`, que valida la Edge Function) para el backend. No usar la clave publicable ni una clave opaca que no sea JWT. Nunca usar una variable `VITE_*`, incluirla en el frontend ni copiarla al repositorio.
+  - En Vercel, limitar esta variable al entorno Production. No asociar la clave de producción a Preview/Development ni a builds de ramas no confiables; para probar en Preview usar un proyecto Supabase de staging y su propia clave de servicio.
 
 En builds web/Windows, configurar:
 
