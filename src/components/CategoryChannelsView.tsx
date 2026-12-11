@@ -8,7 +8,6 @@ import {
   dedupeChannelsByStreamUrl,
   filterChannelsForCountryScope,
   matchesCountryScope,
-  matchesSelectedCountry,
 } from '../utils/channelFilters';
 import { checkHlsStreamInBrowser, fetchPlaylistChannelsCached } from '../services/playlistCache';
 import type { DeviceProfile } from '../utils/deviceProfile';
