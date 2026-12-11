@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/secure-parental-pin
+      - 'fix/**'
       - feat/windows-desktop-installer-updates
       - 'feat/**'
     tags:
@@ -173,6 +174,47 @@ jobs:
           if (-not (Test-Path $installedExe)) { throw "El instalador no dejo MILTVPLUS.exe en el directorio elegido." }
           $uninstaller = Get-ChildItem -Path $installDir -Filter "Uninstall*.exe" -File | Select-Object -First 1
           if (-not $uninstaller) { throw "La instalacion no genero el desinstalador NSIS esperado." }
+
+          # Verify that the persisted loopback origin and browser user-data directory
+          # survive a full application restart. This protects localStorage and Supabase Auth.
+          $firstLaunch = Start-Process -FilePath $installedExe -PassThru
+          try {
+            $portFile = $null
+            for ($attempt = 0; $attempt -lt 30; $attempt++) {
+              $portFile = Get-ChildItem -Path $env:APPDATA -Filter "local-server-port.json" -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+              if ($portFile) { break }
+              if ($firstLaunch.HasExited) { throw "MILTVPLUS se cerro antes de guardar el puerto local persistente." }
+              Start-Sleep -Seconds 1
+            }
+            if (-not $portFile) { throw "No se genero local-server-port.json en el directorio de datos del usuario." }
+            $firstPort = (Get-Content $portFile.FullName -Raw | ConvertFrom-Json).port
+            if (-not $firstPort) { throw "El puerto local persistente no es valido." }
+            $markerFile = Join-Path $portFile.DirectoryName "upgrade-persistence-smoke.txt"
+            "user-data-preserved" | Set-Content -Path $markerFile -Encoding utf8
+          } finally {
+            if ($firstLaunch -and -not $firstLaunch.HasExited) {
+              Stop-Process -Id $firstLaunch.Id -Force
+            }
+          }
+
+          $secondLaunch = Start-Process -FilePath $installedExe -PassThru
+          try {
+            Start-Sleep -Seconds 5
+            if ($secondLaunch.HasExited) { throw "MILTVPLUS no pudo reiniciar con los datos locales existentes." }
+            $secondPort = (Get-Content $portFile.FullName -Raw | ConvertFrom-Json).port
+            if ($secondPort -ne $firstPort) {
+              throw "El origen local cambió entre inicios: puerto anterior $firstPort, puerto nuevo $secondPort."
+            }
+            if (-not (Test-Path $markerFile) -or (Get-Content $markerFile -Raw).Trim() -ne "user-data-preserved") {
+              throw "El directorio de datos de usuario no conservó el marcador entre inicios."
+            }
+            Write-Host "Persistencia local correcta: mismo puerto $firstPort y datos de usuario conservados entre reinicios."
+          } finally {
+            if ($secondLaunch -and -not $secondLaunch.HasExited) {
+              Stop-Process -Id $secondLaunch.Id -Force
+            }
+          }
+
           $uninstallResult = Start-Process -FilePath $uninstaller.FullName -ArgumentList @("/S") -Wait -PassThru
           if ($uninstallResult.ExitCode -ne 0) { throw "El desinstalador NSIS termino con codigo $($uninstallResult.ExitCode)." }
           if (Test-Path $installedExe) { throw "El desinstalador NSIS no elimino el ejecutable instalado." }
