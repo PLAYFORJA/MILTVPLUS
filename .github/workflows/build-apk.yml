@@ -6,6 +6,7 @@ on:
       - main
       - master
       - fix/secure-parental-pin
+      - 'fix/**'
       - feat/real-update-center
       - 'feat/**'
     tags:
@@ -15,6 +16,7 @@ on:
       - main
       - master
       - fix/secure-parental-pin
+      - 'fix/**'
   workflow_dispatch:
 
 jobs:
