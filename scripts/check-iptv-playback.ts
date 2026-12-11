@@ -1,0 +1,96 @@
+import { writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { FEATURED_PUBLIC_CHANNELS } from '../src/data/playlists.ts';
+
+const execFileAsync = promisify(execFile);
+const DECODE_SECONDS = 5;
+const TIMEOUT_MS = 35_000;
+
+type PlaybackResult = {
+  name: string;
+  country: string;
+  streamUrl: string;
+  ok: boolean;
+  detail: string;
+};
+
+async function probeChannel(channel: (typeof FEATURED_PUBLIC_CHANNELS)[number]): Promise<PlaybackResult> {
+  try {
+    await execFileAsync('ffmpeg', [
+      '-nostdin',
+      '-hide_banner',
+      '-loglevel', 'error',
+      '-xerror',
+      '-rw_timeout', '15000000',
+      '-user_agent', 'MILTVPLUS-IPTV-Playback/1.0',
+      '-reconnect', '1',
+      '-reconnect_streamed', '1',
+      '-reconnect_delay_max', '3',
+      '-i', channel.streamUrl,
+      '-t', String(DECODE_SECONDS),
+      '-map', '0:v:0',
+      '-map', '0:a:0?',
+      '-f', 'null',
+      '-',
+    ], {
+      timeout: TIMEOUT_MS,
+      maxBuffer: 1024 * 1024,
+      windowsHide: true,
+    });
+    return {
+      name: channel.name,
+      country: channel.country,
+      streamUrl: channel.streamUrl,
+      ok: true,
+      detail: DECODE_SECONDS + ' seconds of video decoded successfully',
+    };
+  } catch (error) {
+    const details = error as { message?: string; stderr?: string; killed?: boolean; signal?: string };
+    const stderr = typeof details.stderr === 'string' ? details.stderr.trim() : '';
+    return {
+      name: channel.name,
+      country: channel.country,
+      streamUrl: channel.streamUrl,
+      ok: false,
+      detail: details.killed
+        ? 'Decoder timed out after ' + TIMEOUT_MS + ' ms'
+        : (stderr || details.message || 'FFmpeg could not decode this stream').slice(-1200),
+    };
+  }
+}
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let cursor = 0;
+  async function runWorker() {
+    while (cursor < items.length) {
+      const index = cursor++;
+      results[index] = await worker(items[index]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length || 1) }, runWorker));
+  return results;
+}
+
+const results = await mapWithConcurrency(FEATURED_PUBLIC_CHANNELS, 2, probeChannel);
+const report = {
+  checkedAt: new Date().toISOString(),
+  decodeSecondsPerChannel: DECODE_SECONDS,
+  channelsChecked: results.length,
+  passed: results.filter((item) => item.ok).length,
+  failed: results.filter((item) => !item.ok).length,
+  results,
+};
+
+await writeFile('iptv-playback-report.json', JSON.stringify(report, null, 2));
+console.log(JSON.stringify(report, null, 2));
+
+if (report.passed === 0) {
+  console.error('No featured IPTV channel could be decoded by FFmpeg.');
+  process.exitCode = 1;
+}
