@@ -84,6 +84,7 @@ Deno.serve(async (request: Request) => {
     body?: string;
     url?: string;
     tag?: string;
+    test?: boolean;
   };
   try {
     payload = await request.json();
@@ -107,24 +108,28 @@ Deno.serve(async (request: Request) => {
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data: preferences, error: preferencesError } = await admin
-    .from("notification_preferences")
-    .select("new_releases,new_movies,new_series,reminders,app_updates,account_activity")
-    .eq("user_id", payload.userId)
-    .maybeSingle();
-  if (preferencesError) return jsonResponse(request, 500, { error: "Could not read notification preferences." });
+  // Explicit self-test notifications may bypass category preferences, but only
+  // after the service-role authorization check above. Normal notifications never bypass them.
+  if (payload.test !== true) {
+    const { data: preferences, error: preferencesError } = await admin
+      .from("notification_preferences")
+      .select("new_releases,new_movies,new_series,reminders,app_updates,account_activity")
+      .eq("user_id", payload.userId)
+      .maybeSingle();
+    if (preferencesError) return jsonResponse(request, 500, { error: "Could not read notification preferences." });
 
-  const column = preferenceColumn[payload.category];
-  const defaults: Record<string, boolean> = {
-    new_releases: true,
-    new_movies: true,
-    new_series: true,
-    reminders: true,
-    app_updates: false,
-    account_activity: true,
-  };
-  const enabled = preferences ? Boolean(preferences[column]) : defaults[column];
-  if (!enabled) return jsonResponse(request, 200, { sent: 0, skipped: "Notification category disabled by user." });
+    const column = preferenceColumn[payload.category];
+    const defaults: Record<string, boolean> = {
+      new_releases: true,
+      new_movies: true,
+      new_series: true,
+      reminders: true,
+      app_updates: false,
+      account_activity: true,
+    };
+    const enabled = preferences ? Boolean(preferences[column]) : defaults[column];
+    if (!enabled) return jsonResponse(request, 200, { sent: 0, skipped: "Notification category disabled by user." });
+  }
 
   const { data: subscriptions, error: subscriptionsError } = await admin
     .from("push_subscriptions")
