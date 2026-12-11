@@ -9,6 +9,7 @@ import { Channel, PlaylistSource } from '../types/tv';
 import { getCountryFlagUrl } from '../data/countries';
 import {
   dedupeChannelsByStreamUrl,
+  filterChannelsForCountryScope,
   filterChannelsStrictlyByCountry,
   LIVE_TV_PILL_FILTERS,
   LiveTvPillId,
@@ -289,12 +290,12 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
 
   const activePool = useMemo(() => {
     if (selectedPlaylist?.scope === 'country') {
-      const localCountryMatches = filterChannelsStrictlyByCountry(
+      const localCountryMatches = filterChannelsForCountryScope(
         publicBaseChannels,
         selectedPlaylist.id,
         selectedPlaylist.label
       );
-      return filterChannelsStrictlyByCountry(
+      return filterChannelsForCountryScope(
         [...localCountryMatches, ...loadedChannels],
         selectedPlaylist.id,
         selectedPlaylist.label
@@ -302,13 +303,19 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     }
 
     if (activePill === 'Todos' && !selectedPlaylist) {
-      return publicBaseChannels;
+      return filterChannelsForCountryScope(publicBaseChannels, selectedCountryCode, selectedCountryName);
     }
 
-    const matchingLocal = publicBaseChannels.filter((ch) => matchesLiveTvCategory(ch, activePill));
+    const matchingLocal = filterChannelsForCountryScope(
+      publicBaseChannels.filter((ch) => matchesLiveTvCategory(ch, activePill)),
+      selectedCountryCode,
+      selectedCountryName
+    );
     if (loadedChannels.length > 0) {
-      const taggedLoaded = loadedChannels.filter((channel) =>
-        !channel.isAdult && (selectedCountryCode === 'ALL' || matchesSelectedCountry(channel, selectedCountryCode, selectedCountryName))
+      const taggedLoaded = filterChannelsForCountryScope(
+        loadedChannels,
+        selectedCountryCode,
+        selectedCountryName
       );
       return dedupeChannelsByStreamUrl([...matchingLocal, ...taggedLoaded]);
     }
