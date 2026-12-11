@@ -30,6 +30,7 @@ import {
   saveNotificationPreferencesSupabase,
   savePlaybackPreferencesSupabase,
   registerWebPushSubscriptionSupabase,
+  isCurrentWebPushSubscriptionRegisteredSupabase,
   removeWebPushSubscriptionSupabase,
 } from '../lib/supabase';
 
@@ -161,11 +162,17 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
 
   useEffect(() => {
     let cancelled = false;
-    if (view === 'notificaciones' && isSignedIn && 'serviceWorker' in navigator) {
-      void navigator.serviceWorker.ready
-        .then((registration) => registration.pushManager.getSubscription())
-        .then((subscription) => { if (!cancelled) setPushEnabled(Boolean(subscription)); })
-        .catch(() => { if (!cancelled) setPushEnabled(false); });
+    if (view === 'notificaciones' && isSignedIn) {
+      void isCurrentWebPushSubscriptionRegisteredSupabase()
+        .then((registered) => { if (!cancelled) setPushEnabled(registered); })
+        .catch((error) => {
+          if (!cancelled) {
+            setPushEnabled(false);
+            setErrorMessage(error instanceof Error
+              ? error.message
+              : 'No se pudo comprobar la suscripción push de esta cuenta.');
+          }
+        });
     }
     if (view === 'notificaciones' && !isSignedIn) setPushEnabled(false);
     return () => { cancelled = true; };
