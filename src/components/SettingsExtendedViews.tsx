@@ -359,7 +359,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
 
   const exportSettingsBackup = () => {
     try {
-      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ ...backup, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;

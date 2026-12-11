@@ -161,7 +161,7 @@ export const WelcomeGuide: React.FC<WelcomeGuideProps> = ({ deviceProfile, onClo
                 <div className="flex items-center gap-2 text-xs font-bold text-white"><Wifi className="h-4 w-4 text-[var(--accent-cyan)]" />Recordatorio</div>
                 <p className="mt-3 text-xs leading-6 text-slate-400">Las funciones en línea requieren conectividad. Los permisos, el rendimiento y la compatibilidad pueden variar entre Windows, navegador, Android y Smart TV.</p>
               </div>
-              {current.tab && <button type="button" onClick={() => onNavigate(current.tab!, current.settingsView)} className="tv-focus flex w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border-neon)] px-4 py-3 text-xs font-bold text-white transition hover:bg-white/10"><PageIcon className="h-4 w-4 text-[var(--accent-cyan)]" />Abrir esta sección</button>}
+              {current.tab && <button type="button" onClick={() => { onNavigate(current.tab!, current.settingsView); onClose(); }} className="tv-focus flex w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border-neon)] px-4 py-3 text-xs font-bold text-white transition hover:bg-white/10"><PageIcon className="h-4 w-4 text-[var(--accent-cyan)]" />Abrir esta sección</button>}
             </aside>
           </div>
         </div>
