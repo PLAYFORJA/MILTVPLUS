@@ -239,23 +239,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setPasswordStatus('La contraseña debe tener al menos 6 caracteres.');
       return;
     }
-    try {
-      const res = await updatePasswordSupabase(newPassword);
-      if (res.error) {
-        setPasswordStatus(res.error);
-        return;
-      }
-      setPasswordStatus('Contraseña actualizada correctamente.');
-      setNewPassword('');
-      window.setTimeout(() => {
-        setPasswordStatus(null);
-        setShowPasswordBox(false);
-      }, 1800);
-    } catch (error) {
-      setPasswordStatus(error instanceof Error
-        ? error.message
-        : 'No se pudo actualizar la contraseña. Comprobá la conexión e intentá nuevamente.');
+    const res = await updatePasswordSupabase(newPassword);
+    if (res.error) {
+      setPasswordStatus(res.error);
+      return;
     }
+    setPasswordStatus('Contraseña actualizada correctamente.');
+    setNewPassword('');
+    window.setTimeout(() => {
+      setPasswordStatus(null);
+      setShowPasswordBox(false);
+    }, 1800);
   };
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
@@ -267,67 +261,61 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setAuthLoading(true);
     setAuthMessage(null);
 
-    try {
-      if (authMode === 'login') {
-        const res = await signInWithSupabase(authEmail.trim(), authPassword);
-        if (res.error) {
-          setAuthMessage(res.error);
-          return;
-        }
-        if (supabase) {
-          const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-          if (assuranceError) {
-            setAuthMessage('No se pudo comprobar el nivel de seguridad de la sesión.');
-            return;
-          }
-          if (assurance.currentLevel === 'aal1' && assurance.nextLevel === 'aal2') {
-            const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
-            const verifiedFactor = (factors?.totp || []).find((factor) => factor.status === 'verified');
-            if (factorsError || !verifiedFactor) {
-              setAuthMessage('La cuenta requiere MFA, pero no se pudo localizar un factor autenticador verificado.');
-              return;
-            }
-            const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: verifiedFactor.id });
-            if (challengeError) {
-              setAuthMessage(challengeError.message);
-              return;
-            }
-            setLoginMfaChallenge({ factorId: verifiedFactor.id, challengeId: challenge.id });
-            setLoginMfaCode('');
-            setAuthMessage('La cuenta tiene verificación en dos pasos. Ingresá el código de tu app autenticadora.');
-            return;
-          }
-        }
-        setAuthMessage('Sesión iniciada y sincronizada con Supabase.');
-        setShowAuthForm(false);
-        setAuthPassword('');
-        setLoginMfaChallenge(null);
-        onAuthSessionChanged();
-      } else {
-        const res = await signUpWithSupabase(
-          authEmail.trim(),
-          authPassword,
-          authUsername.trim() || authEmail.split('@')[0]
-        );
-        if (res.error) {
-          setAuthMessage(res.error);
-          return;
-        }
-        if (res.needsConfirmation) {
-          setAuthMessage('Cuenta creada. Revisa tu correo para confirmar y luego inicia sesión.');
-        } else {
-          setAuthMessage('Registro completado y conectado con Supabase.');
-          setShowAuthForm(false);
-          onAuthSessionChanged();
-        }
-        setAuthPassword('');
-      }
-    } catch (error) {
-      setAuthMessage(error instanceof Error
-        ? error.message
-        : 'No se pudo completar la autenticación. Comprobá tu conexión e intentá nuevamente.');
-    } finally {
+    if (authMode === 'login') {
+      const res = await signInWithSupabase(authEmail.trim(), authPassword);
       setAuthLoading(false);
+      if (res.error) {
+        setAuthMessage(res.error);
+        return;
+      }
+      if (supabase) {
+        const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (assuranceError) {
+          setAuthMessage('No se pudo comprobar el nivel de seguridad de la sesión.');
+          return;
+        }
+        if (assurance.currentLevel === 'aal1' && assurance.nextLevel === 'aal2') {
+          const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
+          const verifiedFactor = (factors?.totp || []).find((factor) => factor.status === 'verified');
+          if (factorsError || !verifiedFactor) {
+            setAuthMessage('La cuenta requiere MFA, pero no se pudo localizar un factor autenticador verificado.');
+            return;
+          }
+          const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: verifiedFactor.id });
+          if (challengeError) {
+            setAuthMessage(challengeError.message);
+            return;
+          }
+          setLoginMfaChallenge({ factorId: verifiedFactor.id, challengeId: challenge.id });
+          setLoginMfaCode('');
+          setAuthMessage('La cuenta tiene verificación en dos pasos. Ingresá el código de tu app autenticadora.');
+          return;
+        }
+      }
+      setAuthMessage('Sesión iniciada y sincronizada con Supabase.');
+      setShowAuthForm(false);
+      setAuthPassword('');
+      setLoginMfaChallenge(null);
+      onAuthSessionChanged();
+    } else {
+      const res = await signUpWithSupabase(
+        authEmail.trim(),
+        authPassword,
+        authUsername.trim() || authEmail.split('@')[0]
+      );
+      setAuthLoading(false);
+      if (res.error) {
+        setAuthMessage(res.error);
+        return;
+      }
+      if (res.needsConfirmation) {
+        setAuthMessage('Cuenta creada. Revisa tu correo para confirmar y luego inicia sesión.');
+      } else {
+        setAuthMessage('Registro completado y conectado con Supabase.');
+        setShowAuthForm(false);
+        onAuthSessionChanged();
+      }
+      setAuthPassword('');
     }
   };
 
@@ -339,49 +327,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
     setLoginMfaLoading(true);
     setAuthMessage(null);
-    try {
-      const { error } = await supabase.auth.mfa.verify({
-        factorId: loginMfaChallenge.factorId,
-        challengeId: loginMfaChallenge.challengeId,
-        code: loginMfaCode,
-      });
-      if (error) {
-        setAuthMessage(error.message);
-        return;
-      }
-      const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (assuranceError || assurance.currentLevel !== 'aal2') {
-        setAuthMessage('El código fue aceptado, pero la sesión no alcanzó AAL2. Volvé a iniciar sesión.');
-        return;
-      }
-      setLoginMfaChallenge(null);
-      setLoginMfaCode('');
-      setAuthMessage('Verificación MFA correcta. Sesión protegida con AAL2.');
-      setShowAuthForm(false);
-      setAuthPassword('');
-      onAuthSessionChanged();
-    } catch (error) {
-      setAuthMessage(error instanceof Error
-        ? error.message
-        : 'No se pudo completar la verificación MFA. Intentá nuevamente.');
-    } finally {
-      setLoginMfaLoading(false);
+    const { error } = await supabase.auth.mfa.verify({
+      factorId: loginMfaChallenge.factorId,
+      challengeId: loginMfaChallenge.challengeId,
+      code: loginMfaCode,
+    });
+    setLoginMfaLoading(false);
+    if (error) {
+      setAuthMessage(error.message);
+      return;
     }
+    const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (assuranceError || assurance.currentLevel !== 'aal2') {
+      setAuthMessage('El código fue aceptado, pero la sesión no alcanzó AAL2. Volvé a iniciar sesión.');
+      return;
+    }
+    setLoginMfaChallenge(null);
+    setLoginMfaCode('');
+    setAuthMessage('Verificación MFA correcta. Sesión protegida con AAL2.');
+    setShowAuthForm(false);
+    setAuthPassword('');
+    onAuthSessionChanged();
   };
 
   const handlePasswordRecovery = async () => {
     setAuthLoading(true);
     setAuthMessage(null);
-    try {
-      const result = await sendPasswordRecoverySupabase(authEmail);
-      setAuthMessage(result.error || 'Si el correo está registrado, Supabase enviará un enlace para recuperar la contraseña. Revisá también la carpeta de spam.');
-    } catch (error) {
-      setAuthMessage(error instanceof Error
-        ? error.message
-        : 'No se pudo solicitar la recuperación. Comprobá la conexión e intentá nuevamente.');
-    } finally {
-      setAuthLoading(false);
-    }
+    const result = await sendPasswordRecoverySupabase(authEmail);
+    setAuthLoading(false);
+    setAuthMessage(result.error || 'Si el correo está registrado, Supabase enviará un enlace para recuperar la contraseña. Revisá también la carpeta de spam.');
   };
 
   const handleAddProfile = (e: React.FormEvent) => {
@@ -994,7 +968,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           />
 
           <div className="space-y-3">
-            <MfaSettingsPanel isSignedIn={account.signedIn} onMfaVerified={onAuthSessionChanged} />
+            <MfaSettingsPanel isSignedIn={account.signedIn} />
 
             {/* Privacidad de datos */}
             <div className="miltv-card rounded-2xl">
@@ -1518,10 +1492,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <BackHeader
             icon={<Globe className="h-6 w-6" />}
             title="Idioma y Región"
-            subtitle="Configura el idioma de la interfaz, país y zona horaria"
+            subtitle="Configura el idioma de la interfaz y la zona horaria"
           />
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="miltv-card rounded-2xl p-4">
               <label className="block text-xs font-semibold text-[var(--text-secondary)]">
                 Idioma
@@ -1540,25 +1514,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <p className="mt-2 text-[11px] leading-relaxed text-amber-200">
                 La interfaz completa de esta versión está disponible en español. English y Português aparecen como próximos idiomas, pero todavía no se aplican a todas las pantallas.
               </p>
-            </div>
-
-            <div className="miltv-card rounded-2xl p-4">
-              <label className="block text-xs font-semibold text-[var(--text-secondary)]">
-                País principal
-              </label>
-              <select
-                value={controls.country}
-                onChange={(e) =>
-                  onUpdateControls({ ...controls, country: e.target.value })
-                }
-                className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-sm text-white"
-              >
-                <option value="Argentina">Argentina</option>
-                <option value="España">España</option>
-                <option value="México">México</option>
-                <option value="Estados Unidos">Estados Unidos</option>
-                <option value="Colombia">Colombia</option>
-              </select>
             </div>
 
             <div className="miltv-card rounded-2xl p-4">
@@ -1690,7 +1645,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {
         title: "Idioma, país y zona horaria",
         icon: <Globe className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "La sección regional guarda el idioma preferido, el país principal y la zona horaria elegida. La zona horaria seleccionada se utiliza al mostrar las horas del historial. El país principal queda guardado como preferencia; todavía no cambia automáticamente la lista de canales ni la región de todas las pantallas.\n\nEn esta versión, la interfaz completa todavía se presenta en español; cambiar el campo de idioma no significa que todas las pantallas, mensajes y catálogos estén traducidos. Esa preferencia no debe anunciarse como una traducción integral hasta que exista una localización verificada.",
+        body: "La sección regional guarda el idioma preferido, el país principal y la zona horaria elegida. La zona horaria seleccionada se utiliza al mostrar las horas del historial. El país activo se elige desde «Elegí país» en TV en Vivo y se aplica a las secciones de contenido compatibles.\n\nEn esta versión, la interfaz completa todavía se presenta en español; cambiar el campo de idioma no significa que todas las pantallas, mensajes y catálogos estén traducidos. Esa preferencia no debe anunciarse como una traducción integral hasta que exista una localización verificada.",
       },
       {
         title: "Notificaciones",
