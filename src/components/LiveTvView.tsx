@@ -172,6 +172,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
 
   const playlistAbortRef = useRef<AbortController | null>(null);
   const playlistRequestSeqRef = useRef(0);
+  const playerContainerRef = useRef<HTMLDivElement>(null);
 
   const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
 
@@ -358,13 +359,23 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     return activePool[0] || publicBaseChannels[0] || null;
   }, [activeChannel, activePool, publicBaseChannels, selectedCountryCode, selectedCountryName]);
 
+  const handleSelectChannel = useCallback((channel: Channel) => {
+    const playerContainer = playerContainerRef.current;
+    if (playerContainer && document.fullscreenEnabled && !document.fullscreenElement) {
+      void playerContainer.requestFullscreen().catch(() => {
+        // The browser or host device may require fullscreen to be started manually.
+      });
+    }
+    onSelectChannel(channel);
+  }, [onSelectChannel]);
+
   const handleStep = useCallback((dir: -1 | 1) => {
     const stepList = displayedChannels.length > 0 ? displayedChannels : activePool;
     if (stepList.length === 0) return;
     const idx = stepList.findIndex((c) => c.id === safeActiveChannel?.id);
     const nextIdx = idx === -1 ? 0 : (idx + dir + stepList.length) % stepList.length;
-    onSelectChannel(stepList[nextIdx]);
-  }, [activePool, displayedChannels, onSelectChannel, safeActiveChannel?.id]);
+    handleSelectChannel(stepList[nextIdx]);
+  }, [activePool, displayedChannels, handleSelectChannel, safeActiveChannel?.id]);
 
   const handleLogoError = useCallback((channelId: string) => {
     setFailedLogos((prev) => (prev[channelId] ? prev : { ...prev, [channelId]: true }));
@@ -381,20 +392,21 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   return (
     <div className="space-y-5 pb-20 md:pb-6">
       {/* Main Panoramic Live Video Player */}
-      {safeActiveChannel && (
-        <HlsPlayer
-          channel={safeActiveChannel}
-          isFavorite={favoriteSet.has(safeActiveChannel.id)}
-          autoPlay={autoPlayOnSelect}
-          autoFullscreen
-          isLive
-          compactStage
-          deviceProfile={deviceProfile}
-          onToggleFavorite={() => onToggleFavorite(safeActiveChannel)}
-          onPrev={() => handleStep(-1)}
-          onNext={() => handleStep(1)}
-        />
-      )}
+      <div ref={playerContainerRef} className="min-w-0">
+        {safeActiveChannel && (
+          <HlsPlayer
+            channel={safeActiveChannel}
+            isFavorite={favoriteSet.has(safeActiveChannel.id)}
+            autoPlay={autoPlayOnSelect}
+            isLive
+            compactStage
+            deviceProfile={deviceProfile}
+            onToggleFavorite={() => onToggleFavorite(safeActiveChannel)}
+            onPrev={() => handleStep(-1)}
+            onNext={() => handleStep(1)}
+          />
+        )}
+      </div>
 
       {/* Live TV Category Filters & Country Selector */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -618,7 +630,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                       healthStatus={channelHealth[ch.id]}
                       isCheckingHealth={checkingChannelIds.includes(ch.id)}
                       failedLogo={failedLogos[ch.id]}
-                      onSelect={onSelectChannel}
+                      onSelect={handleSelectChannel}
                       onToggleFavorite={onToggleFavorite}
                       onCheckHealth={checkChannelHealth}
                       onImageError={handleLogoError}
