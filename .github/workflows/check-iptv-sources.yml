@@ -6,6 +6,7 @@ on:
       - main
       - master
       - fix/secure-parental-pin
+      - 'fix/**'
       - feat/windows-desktop-installer-updates
       - 'feat/**'
     paths:
