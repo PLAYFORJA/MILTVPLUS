@@ -1577,10 +1577,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 }
                 className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-sm text-white"
               >
-                <option value="America/Argentina/Buenos_Aires">Buenos Aires (GMT-3)</option>
-                <option value="Europe/Madrid">Madrid (GMT+1)</option>
-                <option value="America/Mexico_City">Ciudad de México (GMT-6)</option>
-                <option value="America/New_York">Nueva York (GMT-5)</option>
+                <option value="America/Argentina/Buenos_Aires">Buenos Aires</option>
+                <option value="America/Sao_Paulo">São Paulo</option>
+                <option value="America/Santiago">Santiago</option>
+                <option value="America/Montevideo">Montevideo</option>
+                <option value="America/Mexico_City">Ciudad de México</option>
+                <option value="Europe/Madrid">Madrid</option>
+                <option value="America/Bogota">Bogotá</option>
+                <option value="America/Lima">Lima</option>
+                <option value="America/New_York">Nueva York</option>
               </select>
             </div>
           </div>
