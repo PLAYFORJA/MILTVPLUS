@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, AudioLines, Heart, Loader2, Pause, Play, Radio, RefreshCw, Search, Signal, Volume2 } from 'lucide-react';
+import { AlertCircle, AudioLines, Guitar, Heart, Loader2, Mic2, Music2, Newspaper, Pause, Piano, Play, Radio, RefreshCw, Search, Signal, Volume2 } from 'lucide-react';
 import type { Channel } from '../types/tv';
 import { fetchRadioStations, type RadioStation } from '../services/radioService';
 
@@ -21,6 +21,22 @@ const RADIO_GENRES = [
   { label: 'Electrónica', tag: 'electronic' },
   { label: 'Talk', tag: 'talk' },
 ] as const;
+
+const RADIO_GENRE_VISUALS: Record<string, {
+  icon: React.ComponentType<{ className?: string }>;
+  tone: string;
+  accent: string;
+}> = {
+  Todas: { icon: Radio, tone: 'from-cyan-950 via-blue-950 to-slate-950', accent: 'text-cyan-200' },
+  pop: { icon: Music2, tone: 'from-fuchsia-950 via-pink-950 to-slate-950', accent: 'text-fuchsia-200' },
+  rock: { icon: Guitar, tone: 'from-orange-950 via-red-950 to-slate-950', accent: 'text-orange-200' },
+  news: { icon: Newspaper, tone: 'from-rose-950 via-red-950 to-slate-950', accent: 'text-rose-200' },
+  latin: { icon: Mic2, tone: 'from-amber-950 via-orange-950 to-slate-950', accent: 'text-amber-200' },
+  jazz: { icon: Piano, tone: 'from-violet-950 via-purple-950 to-slate-950', accent: 'text-violet-200' },
+  classical: { icon: Music2, tone: 'from-sky-950 via-blue-950 to-slate-950', accent: 'text-sky-200' },
+  electronic: { icon: AudioLines, tone: 'from-indigo-950 via-blue-950 to-slate-950', accent: 'text-indigo-200' },
+  talk: { icon: Signal, tone: 'from-emerald-950 via-green-950 to-slate-950', accent: 'text-emerald-200' },
+};
 
 function stationToChannel(station: RadioStation): Channel {
   return {
@@ -156,16 +172,36 @@ export const RadioView: React.FC<RadioViewProps> = ({
         </div>
       </section>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap gap-2">
-          {RADIO_GENRES.map((genre) => (
-            <button key={genre.tag} type="button" onClick={() => setActiveGenre(genre.tag)} aria-pressed={activeGenre === genre.tag}
-              className={`tv-focus rounded-full border px-4 py-2 text-xs font-bold transition ${activeGenre === genre.tag ? 'miltv-active-btn border-transparent text-white' : 'border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--border-neon)] hover:text-white'}`}>
-              {genre.label}
-            </button>
-          ))}
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+          {RADIO_GENRES.map((genre) => {
+            const active = activeGenre === genre.tag;
+            const visual = RADIO_GENRE_VISUALS[genre.tag] ?? RADIO_GENRE_VISUALS.Todas;
+            const Icon = visual.icon;
+            return (
+              <button
+                key={genre.tag}
+                type="button"
+                onClick={() => setActiveGenre(genre.tag)}
+                aria-pressed={active}
+                className={`tv-focus group relative isolate flex min-h-[68px] items-center gap-2.5 overflow-hidden rounded-xl border bg-gradient-to-br ${visual.tone} p-2.5 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-white/45 hover:shadow-lg ${active ? 'border-white/65 ring-1 ring-white/25' : 'border-white/15'}`}
+              >
+                <span aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-br from-black/10 via-black/25 to-black/65" />
+                <span aria-hidden="true" className="pointer-events-none absolute -right-4 -top-5 -z-10 h-16 w-16 rounded-full border border-white/10 bg-white/5" />
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-black/30 ${visual.accent}`}>
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-xs font-extrabold leading-snug text-white">{genre.label}</span>
+                  <span className={`mt-1 block text-[9px] font-semibold ${active ? visual.accent : 'text-slate-300'}`}>
+                    {active ? 'Género activo' : 'Explorar emisoras'}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
         </div>
-        <label className="flex min-w-0 items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-2.5 sm:w-72">
+        <label className="flex min-w-0 items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-2.5">
           <Search className="h-4 w-4 shrink-0 text-[var(--accent-cyan)]" />
           <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar emisora..." aria-label="Buscar emisora"
             className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-[var(--text-secondary)]" />
