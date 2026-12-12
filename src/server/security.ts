@@ -18,25 +18,29 @@ export function isPrivateIpAddress(ip: string): boolean {
   if (net.isIPv4(cleanIp)) {
     const parts = cleanIp.split('.').map(Number);
     if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
-    const [a, b] = parts;
+    const [a, b, c] = parts;
     if (a === 0 || a === 10 || a === 127) return true;
     if (a === 100 && b >= 64 && b <= 127) return true; // RFC 6598 CGNAT
     if (a === 169 && b === 254) return true; // Link-local
     if (a === 172 && b >= 16 && b <= 31) return true; // RFC 1918
     if (a === 192 && b === 168) return true; // RFC 1918
+    if (a === 192 && b === 0 && (c === 0 || c === 2)) return true; // IETF special & TEST-NET-1
+    if (a === 192 && b === 88 && c === 99) return true; // Deprecated 6to4 relay anycast
     if (a === 198 && (b === 18 || b === 19)) return true; // Benchmarking
+    if (a === 198 && b === 51 && c === 100) return true; // TEST-NET-2
+    if (a === 203 && b === 0 && c === 113) return true; // TEST-NET-3
     if (a >= 224) return true; // Multicast & reserved
     return false;
   }
 
   if (net.isIPv6(cleanIp)) {
+    const firstHextet = Number.parseInt(cleanIp.split(':')[0] || '0', 16);
+    const isGlobalUnicast = firstHextet >= 0x2000 && firstHextet <= 0x3fff;
     return (
-      cleanIp === '::' ||
-      cleanIp === '::1' ||
-      cleanIp.startsWith('fc') ||
-      cleanIp.startsWith('fd') ||
-      cleanIp.startsWith('fe80') ||
-      cleanIp.startsWith('ff')
+      !isGlobalUnicast ||
+      cleanIp.startsWith('2001:db8:') ||
+      cleanIp.startsWith('2001:10:') ||
+      cleanIp.startsWith('2001:20:')
     );
   }
 
