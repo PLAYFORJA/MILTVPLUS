@@ -187,26 +187,53 @@ export function App() {
       if (supabase && !cloudSyncInFlightRef.current) {
         const startupAuthEpoch = authEpochRef.current;
         cloudSyncInFlightRef.current = true;
-        void loadPersistedState(DEFAULT_PERSISTED_STATE, { strictCloud: true }).then((cloudState) => {
-          if (cancelled || authEpochRef.current !== startupAuthEpoch) return;
-          const mergedCloudState = mergeCloudStatePreservingLocalChanges(
-            localStartupStateRef.current,
-            stateRef.current,
-            cloudState
-          );
-          stateRef.current = mergedCloudState;
-          setState(mergedCloudState);
-          setCloudReady(true);
-          if (mergedCloudState.account.signedIn) {
-            void loadAndRegisterCurrentDeviceSupabase().catch((error) => {
-              console.error('[MILTVPLUS] No se pudo registrar este dispositivo:', error);
-            });
-          }
-        }).catch((error) => {
-          console.warn('[MILTVPLUS] La sincronización en segundo plano no está disponible; se conservan los datos locales:', error);
-        }).finally(() => {
-          cloudSyncInFlightRef.current = false;
-        });
+        void checkSessionAssuranceSupabase()
+          .then((assurance) => {
+            if (cancelled || authEpochRef.current !== startupAuthEpoch) return null;
+            if (shouldDeferCloudSync(assurance)) {
+              setCloudReady(false);
+              if (assurance.signedIn && assurance.userId) {
+                const gatedState = {
+                  ...stateRef.current,
+                  account: {
+                    ...stateRef.current.account,
+                    authUserId: assurance.userId,
+                    email: assurance.email || stateRef.current.account.email,
+                    signedIn: true,
+                  },
+                };
+                stateRef.current = gatedState;
+                setState(gatedState);
+                setIsAdultUnlocked(false);
+                setActiveTab('config');
+                setSettingsSubView('cuentas');
+              }
+              return null;
+            }
+            return loadPersistedState(DEFAULT_PERSISTED_STATE, { strictCloud: true });
+          })
+          .then((cloudState) => {
+            if (!cloudState || cancelled || authEpochRef.current !== startupAuthEpoch) return;
+            const mergedCloudState = mergeCloudStatePreservingLocalChanges(
+              localStartupStateRef.current,
+              stateRef.current,
+              cloudState
+            );
+            stateRef.current = mergedCloudState;
+            setState(mergedCloudState);
+            setCloudReady(true);
+            if (mergedCloudState.account.signedIn) {
+              void loadAndRegisterCurrentDeviceSupabase().catch((error) => {
+                console.error('[MILTVPLUS] No se pudo registrar este dispositivo:', error);
+              });
+            }
+          })
+          .catch((error) => {
+            console.warn('[MILTVPLUS] La sincronización en segundo plano no está disponible; se conservan los datos locales:', error);
+          })
+          .finally(() => {
+            cloudSyncInFlightRef.current = false;
+          });
       }
       try {
         if (window.localStorage.getItem('miltvplus_guide_seen_v1') !== '1') setShowGuide(true);
