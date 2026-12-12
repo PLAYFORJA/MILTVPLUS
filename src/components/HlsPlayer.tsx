@@ -997,6 +997,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                   if (hlsRef.current) {
                     const selectedIndex = resolvePreferredSubtitleTrackIndex(hlsRef.current.subtitleTracks.map((track) => ({ language: track.lang, label: track.name, isDefault: track.default })), playbackPreferencesRef.current.subtitleLanguage);
                     hlsRef.current.subtitleTrack = enabled ? selectedIndex : -1;
+                  }
                   const nextPreferences: PlaybackPreferences = {
                     ...playbackPreferencesRef.current,
                     subtitlesEnabled: enabled,
