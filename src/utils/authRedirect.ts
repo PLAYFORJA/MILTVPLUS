@@ -4,7 +4,13 @@ export function resolveAuthRedirectUrl(
   currentOrigin: string,
 ): string {
   const candidate = configuredUrl?.trim();
-  if (!candidate) return currentOrigin;
+  if (!candidate) {
+    const fallback = new URL(currentOrigin);
+    if (fallback.hostname.toLowerCase().endsWith('.vercel.app')) {
+      throw new Error('AUTH_REDIRECT_DOMAIN_REQUIRED: conectá un dominio público propio en Vercel y configurá VITE_AUTH_REDIRECT_URL antes de enviar enlaces de confirmación o recuperación.');
+    }
+    return currentOrigin;
+  }
 
   try {
     const parsed = new URL(candidate);

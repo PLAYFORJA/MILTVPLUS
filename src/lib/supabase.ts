@@ -272,9 +272,15 @@ export async function updateAccountEmailSupabase(email: string): Promise<{ error
     return { error: error instanceof Error ? error.message : 'No se pudo verificar el nivel MFA.' };
   }
   if (!user) return { error: 'Iniciá sesión para cambiar el correo de tu cuenta.' };
+  let emailRedirectTo: string;
+  try {
+    emailRedirectTo = getAuthRedirectUrl();
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'Conectá un dominio público para confirmar el cambio de correo.' };
+  }
   const { data, error } = await supabase.auth.updateUser(
     { email: normalizedEmail },
-    { emailRedirectTo: getAuthRedirectUrl() },
+    { emailRedirectTo },
   );
   if (error) return { error: error.message };
   return { confirmationSent: data.user?.email !== normalizedEmail };

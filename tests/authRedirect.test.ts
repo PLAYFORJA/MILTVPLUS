@@ -9,8 +9,15 @@ test('uses the configured HTTPS app origin for password recovery', () => {
   );
 });
 
-test('falls back to the current origin when no redirect is configured', () => {
+test('falls back to a loopback development origin when no redirect is configured', () => {
   assert.equal(resolveAuthRedirectUrl(undefined, 'http://127.0.0.1:4173'), 'http://127.0.0.1:4173');
+});
+
+test('blocks auth email flows from a Vercel preview when no public redirect is configured', () => {
+  assert.throws(
+    () => resolveAuthRedirectUrl(undefined, 'https://miltvplus-preview.vercel.app'),
+    /AUTH_REDIRECT_DOMAIN_REQUIRED/,
+  );
 });
 
 test('rejects insecure remote, malformed and credential-bearing redirect targets', () => {
