@@ -23,7 +23,7 @@ const CONCURRENCY = FULL_AUDIT ? 8 : 4;
 
 type ProbeResult = {
   ok: boolean;
-  stage: 'complete' | 'manifest' | 'variant' | 'segment' | 'media' | 'unsupported' | 'timeout' | 'request';
+  stage: 'complete' | 'manifest' | 'variant' | 'segment' | 'media' | 'unsupported' | 'timeout' | 'request' | 'playlist' | 'parse' | 'deduplicated';
   detail: string;
 };
 type AuditedProbeResult = ProbeResult & { status: IptvHealthStatus };
