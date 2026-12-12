@@ -134,11 +134,13 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
     settings: {
       account: {
         username: account.username,
-        email: account.email,
         profiles: account.profiles,
         activeProfileId: account.activeProfileId,
       },
-      privacy,
+      privacy: {
+        dataAnalyticsEnabled: privacy.dataAnalyticsEnabled,
+        cookiesAccepted: privacy.cookiesAccepted,
+      },
       appearance,
       controls,
     },
@@ -718,7 +720,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
                   <input type="file" accept="application/json,.json" className="sr-only" onChange={(event) => { void importSettingsBackup(event.target.files?.[0]); event.currentTarget.value = ''; }} />
                 </label>
               </div>
-              <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">Incluye perfiles, apariencia, región y preferencias no sensibles. No incluye contraseñas, PIN parental, sesiones, tokens ni factores MFA.</p>
+              <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">Incluye perfiles, apariencia, región y privacidad no sensible. Excluye el correo de acceso, contraseñas, PIN parental, sesiones, tokens y configuración MFA.</p>
             </div>
             <div className="miltv-card rounded-2xl p-5">
               <div className="mb-3 flex items-center gap-3">
