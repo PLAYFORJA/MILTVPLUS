@@ -313,7 +313,7 @@ export async function loadPersistedState(
       const parsed = JSON.parse(raw) as Partial<PersistedAppState>;
       const safePrivacy = { ...(parsed.privacy || {}) } as Partial<PrivacyState> & { parentalPin?: string };
       delete safePrivacy.parentalPin;
-      const canReuse = canReuseCachedUserData(parsed.account?.authUserId, currentSessionUser?.id ?? null);
+      const canReuse = canReuseCachedUserData(parsed.account?.authUserId, currentSessionUser?.id ?? null, parsed.account?.signedIn === true);
       merged = canReuse
         ? {
             account: { ...defaults.account, ...parsed.account },
