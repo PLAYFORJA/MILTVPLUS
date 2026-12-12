@@ -265,9 +265,13 @@ export async function updateAccountEmailSupabase(email: string): Promise<{ error
   if (!isValidEmail(normalizedEmail)) {
     return { error: 'Ingresá un correo electrónico válido.' };
   }
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) return { error: 'No se pudo comprobar la sesión actual.' };
-  if (!sessionData.session) return { error: 'Iniciá sesión para cambiar el correo de tu cuenta.' };
+  let user: User | null;
+  try {
+    user = await getPrivateSessionUserOrThrow();
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'No se pudo verificar el nivel MFA.' };
+  }
+  if (!user) return { error: 'Iniciá sesión para cambiar el correo de tu cuenta.' };
   const { data, error } = await supabase.auth.updateUser(
     { email: normalizedEmail },
     { emailRedirectTo: getAuthRedirectUrl() },
