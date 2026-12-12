@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Baby, Loader2, Music2, RefreshCw, Search, Star, Trophy, Tv } from 'lucide-react';
+import { ArrowLeft, Baby, CarFront, Clapperboard, Loader2, Music2, RefreshCw, Search, Star, Trophy, Tv } from 'lucide-react';
 import { CATEGORY_PLAYLISTS } from '../data/playlists';
 import { Channel } from '../types/tv';
 import {
@@ -33,6 +33,18 @@ const SECTION_ICON: Record<CategorySectionKey, React.ComponentType<{ className?:
   deportes: Trophy,
   infantil: Baby,
   musica: Music2,
+};
+ 
+const SUBCATEGORY_VISUALS: Record<string, {
+  icon: React.ComponentType<{ className?: string }>;
+  tone: string;
+  accent: string;
+}> = {
+  sports: { icon: Trophy, tone: 'from-emerald-950 via-green-950 to-slate-950', accent: 'text-emerald-200' },
+  auto: { icon: CarFront, tone: 'from-orange-950 via-amber-950 to-slate-950', accent: 'text-amber-200' },
+  kids: { icon: Baby, tone: 'from-sky-950 via-blue-950 to-indigo-950', accent: 'text-sky-200' },
+  animation: { icon: Clapperboard, tone: 'from-fuchsia-950 via-purple-950 to-slate-950', accent: 'text-fuchsia-200' },
+  music: { icon: Music2, tone: 'from-violet-950 via-purple-950 to-indigo-950', accent: 'text-violet-200' },
 };
 
 const CategoryChannelCard = React.memo<{
@@ -300,24 +312,33 @@ export const CategoryChannelsView: React.FC<CategoryChannelsViewProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:min-w-[280px]">
           {config.subcategories.map((sub) => {
             const active = selectedSubId === sub.id;
+            const visual = SUBCATEGORY_VISUALS[sub.id] ?? SUBCATEGORY_VISUALS[config.key === 'deportes' ? 'sports' : config.key === 'infantil' ? 'kids' : 'music'];
+            const Icon = visual.icon;
             return (
               <button
                 key={sub.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => {
                   setSelectedSubId(sub.id);
                   setVisibleLimit(25);
                 }}
-                className={`tv-focus rounded-full px-4 py-2 text-xs font-semibold whitespace-nowrap transition ${
-                  active
-                    ? 'miltv-active-btn text-white'
-                    : 'border border-[var(--border-neon)]/65 bg-[#071534]/75 text-slate-200 hover:border-[var(--accent-cyan)] hover:text-white'
-                }`}
+                className={`tv-focus group relative isolate flex min-h-[76px] items-center gap-3 overflow-hidden rounded-xl border bg-gradient-to-br ${visual.tone} p-3 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-white/45 hover:shadow-lg ${active ? 'border-white/65 ring-1 ring-white/25' : 'border-white/15'}`}
               >
-                {sub.label}
+                <span aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-br from-black/10 via-black/25 to-black/65" />
+                <span aria-hidden="true" className="pointer-events-none absolute -right-4 -top-5 -z-10 h-20 w-20 rounded-full border border-white/10 bg-white/5" />
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-black/30 ${visual.accent}`}>
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-xs font-extrabold leading-snug text-white">{sub.label}</span>
+                  <span className={`mt-1 block text-[10px] font-semibold ${active ? visual.accent : 'text-slate-300'}`}>
+                    {active ? 'Sección seleccionada' : 'Explorar señales'}
+                  </span>
+                </span>
               </button>
             );
           })}
