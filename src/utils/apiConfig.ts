@@ -25,7 +25,10 @@ export function normalizeApiBaseUrl(rawBaseUrl?: string): string {
   if (!trimmed) return '';
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    const isHttps = parsed.protocol === 'https:';
+    const isLoopbackHttp = parsed.protocol === 'http:' &&
+      ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname);
+    if ((!isHttps && !isLoopbackHttp) || parsed.username || parsed.password) {
       return '';
     }
     return parsed.origin + parsed.pathname.replace(/\/+$/, '');
