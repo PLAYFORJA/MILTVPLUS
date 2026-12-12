@@ -247,6 +247,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       }
       setPasswordStatus('Contraseña actualizada correctamente.');
       setNewPassword('');
+      onAuthSessionChanged();
       window.setTimeout(() => {
         setPasswordStatus(null);
         setShowPasswordBox(false);
