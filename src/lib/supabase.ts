@@ -283,6 +283,8 @@ export async function loadPersistedState(
         }
       }
     } catch (error) {
+      // A session or assurance read failure means the account identity is not safe to trust.
+      currentSessionUser = null;
       sessionReadError = error;
       reportSupabaseSyncError('Comprobar la identidad antes de restaurar datos locales', error as { message?: string });
       if (options.includeCloud !== false && options.strictCloud) throw error;
