@@ -21,3 +21,13 @@ test('uses verified Supabase TOTP factors as the source of truth for MFA status'
   assert.equal(hasVerifiedTotpFactor([{ status: 'verified' }]), true);
   assert.equal(hasVerifiedTotpFactor([{ status: 'unverified' }, { status: 'verified' }]), true);
 });
+
+
+test('allows a backup authenticator only after AAL2 is confirmed', async () => {
+  const { canEnrollBackupTotp } = await import('../src/utils/mfaSessionGuard.ts');
+  assert.equal(canEnrollBackupTotp({ factorsLoaded: false, assurance: 'aal2', verifiedFactorCount: 1 }), false);
+  assert.equal(canEnrollBackupTotp({ factorsLoaded: true, assurance: 'aal1', verifiedFactorCount: 1 }), false);
+  assert.equal(canEnrollBackupTotp({ factorsLoaded: true, assurance: 'unknown', verifiedFactorCount: 1 }), false);
+  assert.equal(canEnrollBackupTotp({ factorsLoaded: true, assurance: 'aal2', verifiedFactorCount: 0 }), false);
+  assert.equal(canEnrollBackupTotp({ factorsLoaded: true, assurance: 'aal2', verifiedFactorCount: 1 }), true);
+});
