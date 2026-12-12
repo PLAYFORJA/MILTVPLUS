@@ -49,13 +49,15 @@ export function classifyIptvHealthStatus(result: {
 }
 
 /**
- * Channels explicitly marked as non-24/7 may legitimately return 404 or invalid
- * manifests outside their broadcast window; keep them for a later recheck.
+ * Directory audit outcomes keep skipped/empty sources separate from real probes.
+ * Channels marked non-24/7 are inconclusive when checked outside their schedule.
  */
-export function classifyDirectoryChannelHealth(
+export function classifyIptvAuditStatus(
   result: { ok: boolean; stage: string; detail: string },
-  channelName: string,
-): IptvHealthStatus {
+  channelName = '',
+): IptvAuditStatus {
+  if (result.stage === 'deduplicated') return 'deduplicated';
+  if (result.stage === 'parse' && /no compatible channels/i.test(result.detail)) return 'empty';
   const status = classifyIptvHealthStatus(result);
   if (status === 'failed' && /not\s*24\/7/i.test(channelName)) return 'inconclusive';
   return status;

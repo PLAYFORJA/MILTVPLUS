@@ -7,7 +7,7 @@ import {
 } from '../src/data/playlists.ts';
 import { parseM3uPlaylist } from '../src/utils/m3uParser.ts';
 import { classifyStreamUrl } from '../src/utils/streamClassification.ts';
-import { classifyDirectoryChannelHealth, classifyIptvHealthStatus, type IptvHealthStatus } from '../src/utils/iptvHealthStatus.ts';
+import { classifyIptvAuditStatus, classifyIptvHealthStatus, type IptvAuditStatus } from '../src/utils/iptvHealthStatus.ts';
 import {
   MAX_PLAYLIST_BYTES,
   PayloadTooLargeError,
@@ -26,10 +26,10 @@ type ProbeResult = {
   stage: 'complete' | 'manifest' | 'variant' | 'segment' | 'media' | 'unsupported' | 'timeout' | 'request' | 'playlist' | 'parse' | 'deduplicated';
   detail: string;
 };
-type AuditedProbeResult = ProbeResult & { status: IptvHealthStatus };
+type AuditedProbeResult = ProbeResult & { status: IptvAuditStatus };
 
 function withHealthStatus(result: ProbeResult): AuditedProbeResult {
-  return { ...result, status: classifyIptvHealthStatus(result) };
+  return { ...result, status: classifyIptvAuditStatus(result) };
 }
 
 async function mapWithConcurrency<T, R>(
@@ -274,7 +274,7 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
         country: channel.country || null,
         streamUrl: channel.streamUrl,
         ...health,
-        status: classifyDirectoryChannelHealth(health, channel.name),
+        status: classifyIptvAuditStatus(health, channel.name),
       };
     });
     results.push(...channelResults);
@@ -318,6 +318,7 @@ const report = {
   failed: results.filter((item) => item.status === 'failed').length,
   inconclusive: results.filter((item) => item.status === 'inconclusive').length,
   emptyDirectories: results.filter((item) => item.status === 'empty').length,
+  deduplicatedDirectories: results.filter((item) => item.status === 'deduplicated').length,
   failureBreakdown,
   inconclusiveBreakdown,
   results,
