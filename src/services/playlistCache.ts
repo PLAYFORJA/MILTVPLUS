@@ -167,14 +167,14 @@ export async function checkStreamInBrowser(rawUrl: string): Promise<boolean> {
     };
 
     let playlist = await fetchPlaylist(rawUrl);
-    const lines = playlist.content.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+    const lines = playlist.content.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     if (lines.some((line) => line.startsWith('#EXT-X-STREAM-INF'))) {
       const variantUrl = lines.find((line) => !line.startsWith('#'));
       if (!variantUrl) return false;
       playlist = await fetchPlaylist(new URL(variantUrl, playlist.url).toString());
     }
 
-    const mediaLines = playlist.content.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+    const mediaLines = playlist.content.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     const mapLine = mediaLines.find((line) => line.startsWith('#EXT-X-MAP:'));
     const mapUri = mapLine?.match(/URI="([^"]+)"/)?.[1];
     const segmentUrl = mapUri || mediaLines.find((line) => line && !line.startsWith('#'));
