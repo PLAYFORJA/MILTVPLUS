@@ -68,6 +68,14 @@ El backend incluye `POST /api/notifications/push-test`: valida el token Supabase
 4. Confirmar recepción con la app cerrada, abrir el destino al tocar la notificación y comprobar que una suscripción vencida se elimina.
 5. Repetir en Chrome/Windows y al menos un navegador móvil compatible.
 
+### Estado real pendiente de configuración
+
+- En el proyecto Vercel conectado, `VITE_WEB_PUSH_PUBLIC_KEY` está vacío para Production, Preview y Development. Existe una variable `WEB_PUSH_PUBLIC_KEY` de tipo secreto solo en Production, pero no está expuesta al cliente; no se ha verificado que coincida con `VAPID_PUBLIC_KEY` de la Edge Function.
+- En Supabase no hay suscripciones push ni dispositivos registrados en este momento y no aparecen invocaciones de `send-push` en los logs consultados. La función activa y las tablas preparadas no equivalen a entrega recibida.
+- El APK Android usa el service worker Web Push compartido, pero no incluye `@capacitor/push-notifications` ni configuración Firebase/FCM ni permiso nativo `POST_NOTIFICATIONS`. No anunciar push nativo en Android hasta implementar y probar ese flujo con credenciales Firebase del proyecto.
+- La protección contra contraseñas filtradas de Supabase Auth aparece deshabilitada. Activarla en Authentication > Settings > Security antes de habilitar registros públicos.
+- El proyecto tiene un usuario confirmado registrado, pero no hay factores TOTP verificados. No se ha completado una prueba integral de enrolamiento, login MFA y recuperación con una cuenta temporal controlada.
+
 ## Distribución firmada
 
 ### Windows
