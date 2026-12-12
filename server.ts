@@ -207,7 +207,8 @@ const ALLOWED_FEATURED_HOSTS = [
 ];
 
 export function isAllowedHealthHost(host: string): boolean {
-  const value = host.trim().toLowerCase().replace(/\\.$/, '');
+  const rawValue = host.trim().toLowerCase();
+  const value = rawValue.endsWith('.') ? rawValue.slice(0, -1) : rawValue;
   return ALLOWED_FEATURED_HOSTS.includes(value) || [
     '.akamaized.net',
     '.cloudfront.net',
@@ -240,8 +241,7 @@ export async function createApp(options: CreateAppOptions = {}) {
         origin === 'https://localhost' ||
         origin === 'http://localhost' ||
         origin.startsWith('http://localhost:') ||
-        origin.startsWith('http://127.0.0.1:') ||
-        false;
+        origin.startsWith('http://127.0.0.1:');
       const isAllowedConfigured =
         configuredCorsOrigins.includes('*') || configuredCorsOrigins.includes(origin);
 
