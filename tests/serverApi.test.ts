@@ -37,6 +37,14 @@ test('isPrivateIpAddress and assertSafePublicHttpUrl block internal, loopback, m
   assert.equal(isPrivateIpAddress('100.64.10.1'), true);
   assert.equal(isPrivateIpAddress('::1'), true);
   assert.equal(isPrivateIpAddress('fe80::1'), true);
+  assert.equal(isPrivateIpAddress('fe90::1'), true);
+  assert.equal(isPrivateIpAddress('febf::1'), true);
+  assert.equal(isPrivateIpAddress('fec0::1'), true);
+  assert.equal(isPrivateIpAddress('2001:db8::1'), true);
+  assert.equal(isPrivateIpAddress('2001:4860:4860::8888'), false);
+  assert.equal(isPrivateIpAddress('192.0.2.1'), true);
+  assert.equal(isPrivateIpAddress('198.51.100.1'), true);
+  assert.equal(isPrivateIpAddress('203.0.113.1'), true);
   assert.equal(isPrivateIpAddress('8.8.8.8'), false);
 
   await assert.rejects(() => assertSafePublicHttpUrl('http://127.0.0.1:8080/list.m3u'), /PRIVATE_IP_NOT_ALLOWED/);
