@@ -41,6 +41,7 @@ test('Android TV remote navigation script is loaded by the application shell', (
   assert.match(remote, /var target = dialog \|\| document\.activeElement \|\| document\.body \|\| document/);
   assert.match(remote, /target\.dispatchEvent\(new KeyboardEvent\('keydown'/);
   assert.match(remote, /event\.target\.closest\('\[data-sidebar\]'\)\) return/);
+  assert.match(remote, /event\.target\.closest\('\[data-main-viewport\]'\)\) return/);
 });
 
 test('TV spatial navigation stays inside the active dialog and includes fixed-position controls', () => {
