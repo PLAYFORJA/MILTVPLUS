@@ -44,13 +44,12 @@ test('Android TV remote navigation script is loaded by the application shell', (
 
 test('TV spatial navigation stays inside the active dialog and includes fixed-position controls', () => {
   const remote = readFileSync('public/tv-remote.js', 'utf8');
-  assert.match(remote, /var activeDialog = document\\.querySelector/);
-  assert.match(remote, /var focusScope = activeDialog \\|\\| document/);
-  assert.match(remote, /focusScope\\.querySelectorAll\\(selector\\)/);
-  assert.match(remote, /getClientRects\\(\\)\\.length > 0/);
-  assert.doesNotMatch(remote, /el\\.offsetParent === null/);
+  assert.ok(remote.includes('var activeDialog = document.querySelector'));
+  assert.ok(remote.includes('var focusScope = activeDialog || document'));
+  assert.ok(remote.includes('focusScope.querySelectorAll(selector)'));
+  assert.ok(remote.includes('getClientRects().length > 0'));
+  assert.ok(!remote.includes('el.offsetParent === null'));
 });
-
 test('Android Back can close PIN and playlist-import dialogs without exiting the app', () => {
   const pinGate = readFileSync('src/components/PinGateModal.tsx', 'utf8');
   const importModal = readFileSync('src/components/ImportM3uModal.tsx', 'utf8');
