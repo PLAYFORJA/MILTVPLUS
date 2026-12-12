@@ -3,9 +3,14 @@ export interface MfaSessionAssurance {
   assuranceCheckFailed: boolean;
 }
 
-/** Never sync account-scoped data when assurance is unknown or AAL2 is still required. */
-export function shouldDeferCloudSync(assurance: MfaSessionAssurance): boolean {
+/** Never restore or sync account-scoped data when assurance is unknown or AAL2 is still required. */
+export function shouldDeferPrivateAccountData(assurance: MfaSessionAssurance): boolean {
   return assurance.assuranceCheckFailed || assurance.requiresMfaChallenge;
+}
+
+/** Backward-compatible name for the cloud-sync gate used by the app shell. */
+export function shouldDeferCloudSync(assurance: MfaSessionAssurance): boolean {
+  return shouldDeferPrivateAccountData(assurance);
 }
 
 export function hasVerifiedTotpFactor(factors: readonly { status?: string }[]): boolean {
