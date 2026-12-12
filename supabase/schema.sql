@@ -436,11 +436,16 @@ ALTER TABLE public.app_settings
   ADD COLUMN IF NOT EXISTS audio_language text NOT NULL DEFAULT 'Español'
     CHECK (audio_language IN ('Español', 'English', 'Português', 'Original')),
   ADD COLUMN IF NOT EXISTS playback_speed numeric(3,2) NOT NULL DEFAULT 1.00
-    CHECK (playback_speed IN (0.50, 0.75, 1.00, 1.25, 1.50, 2.00));
+    CHECK (playback_speed IN (0.50, 0.75, 1.00, 1.25, 1.50, 2.00)),
+  ADD COLUMN IF NOT EXISTS subtitle_language text NOT NULL DEFAULT 'original'
+    CHECK (subtitle_language IN ('original', 'es', 'en', 'pt', 'fr', 'de', 'it', 'ja'));
 
 GRANT SELECT (playback_quality, subtitles_enabled, audio_language, playback_speed),
       INSERT (playback_quality, subtitles_enabled, audio_language, playback_speed),
       UPDATE (playback_quality, subtitles_enabled, audio_language, playback_speed)
+ON TABLE public.app_settings TO authenticated;
+
+GRANT SELECT (subtitle_language), INSERT (subtitle_language), UPDATE (subtitle_language)
 ON TABLE public.app_settings TO authenticated;
 
 CREATE TABLE IF NOT EXISTS public.notification_preferences (
@@ -578,3 +583,22 @@ create policy "Users manage own push subscriptions"
 revoke truncate, trigger, references
 on all tables in schema public
 from anon, authenticated;
+
+
+-- Restrictive MFA guards cannot be bypassed by adding another permissive ownership policy.
+DO $mfa_guard$
+DECLARE
+  target_table text;
+BEGIN
+  FOREACH target_table IN ARRAY ARRAY[
+    'users', 'profiles', 'app_settings', 'favorites', 'watch_history',
+    'custom_channels', 'notification_preferences', 'user_devices', 'push_subscriptions'
+  ] LOOP
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', 'Require MFA assurance for account data', target_table);
+    EXECUTE format(
+      'CREATE POLICY %I ON public.%I AS RESTRICTIVE FOR ALL TO authenticated USING ((SELECT private.mfa_assurance_ok())) WITH CHECK ((SELECT private.mfa_assurance_ok()))',
+      'Require MFA assurance for account data', target_table
+    );
+  END LOOP;
+END
+$mfa_guard$;

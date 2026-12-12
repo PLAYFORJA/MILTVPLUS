@@ -1,11 +1,13 @@
 export type PlaybackQuality = 'auto' | '1080p' | '720p' | '480p';
 export type PlaybackAudioLanguage = 'Español' | 'English' | 'Português' | 'Original';
+export type PlaybackSubtitleLanguage = 'original' | 'es' | 'en' | 'pt' | 'fr' | 'de' | 'it' | 'ja';
 export type PlaybackSpeed = 0.5 | 0.75 | 1 | 1.25 | 1.5 | 2;
 
 export interface PlaybackPreferences {
   playbackQuality: PlaybackQuality;
   subtitlesEnabled: boolean;
   audioLanguage: PlaybackAudioLanguage;
+  subtitleLanguage: PlaybackSubtitleLanguage;
   playbackSpeed: PlaybackSpeed;
 }
 
@@ -13,11 +15,13 @@ export const DEFAULT_PLAYBACK_PREFERENCES: PlaybackPreferences = {
   playbackQuality: 'auto',
   subtitlesEnabled: true,
   audioLanguage: 'Español',
+  subtitleLanguage: 'original',
   playbackSpeed: 1,
 };
 
 const PLAYBACK_QUALITIES = new Set<PlaybackQuality>(['auto', '1080p', '720p', '480p']);
 const AUDIO_LANGUAGES = new Set<PlaybackAudioLanguage>(['Español', 'English', 'Português', 'Original']);
+const SUBTITLE_LANGUAGES = new Set<PlaybackSubtitleLanguage>(['original', 'es', 'en', 'pt', 'fr', 'de', 'it', 'ja']);
 const PLAYBACK_SPEEDS = new Set<number>([0.5, 0.75, 1, 1.25, 1.5, 2]);
 
 /** Validate values coming from localStorage or the database before they reach the player. */
@@ -27,6 +31,7 @@ export function normalizePlaybackPreferences(
 ): PlaybackPreferences {
   const quality = value?.playbackQuality;
   const language = value?.audioLanguage;
+  const subtitleLanguage = value?.subtitleLanguage;
   const speed = typeof value?.playbackSpeed === 'number'
     ? value.playbackSpeed
     : Number(value?.playbackSpeed);
@@ -41,6 +46,9 @@ export function normalizePlaybackPreferences(
     audioLanguage: typeof language === 'string' && AUDIO_LANGUAGES.has(language as PlaybackAudioLanguage)
       ? language as PlaybackAudioLanguage
       : fallback.audioLanguage,
+    subtitleLanguage: typeof subtitleLanguage === 'string' && SUBTITLE_LANGUAGES.has(subtitleLanguage as PlaybackSubtitleLanguage)
+      ? subtitleLanguage as PlaybackSubtitleLanguage
+      : fallback.subtitleLanguage,
     playbackSpeed: Number.isFinite(speed) && PLAYBACK_SPEEDS.has(speed)
       ? speed as PlaybackSpeed
       : fallback.playbackSpeed,

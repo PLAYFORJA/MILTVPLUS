@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { Channel } from '../types/tv';
 import { DEFAULT_PLAYBACK_PREFERENCES, loadPlaybackPreferencesSupabase, PlaybackPreferences, savePlaybackPreferencesSupabase } from '../lib/supabase';
-import { audioLanguagePreferenceFromTrack, resolvePreferredAudioTrackIndex } from '../utils/playbackTrackPreferences';
+import { audioLanguagePreferenceFromTrack, resolvePreferredAudioTrackIndex, resolvePreferredSubtitleTrackIndex } from '../utils/playbackTrackPreferences';
 import { playbackQualityFromHeight } from '../utils/playbackPreferences';
 import { classifyStreamUrl } from '../utils/streamClassification';
 import { detectDeviceProfile, DeviceProfile, getPlaybackEngineProfile } from '../utils/deviceProfile';
@@ -161,40 +161,39 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   useEffect(() => {
     playbackPreferencesRef.current = playbackPreferences;
     setIsSubtitlesEnabled(playbackPreferences.subtitlesEnabled);
-    if (videoRef.current) {
-      videoRef.current.playbackRate = playbackPreferences.playbackSpeed;
-      Array.from(videoRef.current.textTracks).forEach((track) => {
-        track.mode = playbackPreferences.subtitlesEnabled ? 'showing' : 'hidden';
-      });
+    const videoEl = videoRef.current;
+    const syncNativeSubtitleTracks = () => {
+      if (!videoEl) return;
+      const nativeTracks = Array.from(videoEl.textTracks);
+      const selectedIndex = resolvePreferredSubtitleTrackIndex(nativeTracks.map((track) => ({ language: track.language, label: track.label, isDefault: track.mode === 'showing' })), playbackPreferences.subtitleLanguage);
+      nativeTracks.forEach((track, index) => { track.mode = playbackPreferences.subtitlesEnabled && index === selectedIndex ? 'showing' : 'hidden'; });
+    };
+    if (videoEl) {
+      videoEl.playbackRate = playbackPreferences.playbackSpeed;
+      syncNativeSubtitleTracks();
+      videoEl.addEventListener('loadedmetadata', syncNativeSubtitleTracks);
+      videoEl.textTracks.addEventListener('addtrack', syncNativeSubtitleTracks);
     }
-
     const hls = hlsRef.current;
-    if (!hls) return;
-
-    const targetHeight = playbackPreferences.playbackQuality === 'auto'
-      ? 0
-      : Math.min(Number.parseInt(playbackPreferences.playbackQuality, 10), engineProfile.maxHeight);
-    const matchingLevels = hls.levels
-      .map((level, index) => ({ index, height: level.height || 0 }))
-      .filter((level) => targetHeight > 0 && level.height > 0 && level.height <= targetHeight)
-      .sort((a, b) => b.height - a.height);
-    const selectedLevel = targetHeight === 0 ? -1 : matchingLevels[0]?.index ?? 0;
-    hls.currentLevel = selectedLevel;
-    setCurrentLevel(selectedLevel);
-
-    if (hls.audioTracks.length > 0) {
-      const selectedIndex = resolvePreferredAudioTrackIndex(
-        hls.audioTracks.map((track) => ({ language: track.lang, isDefault: track.default })),
-        playbackPreferences.audioLanguage,
-      );
-      if (selectedIndex >= 0) {
-        hls.audioTrack = selectedIndex;
-        setCurrentAudioTrack(selectedIndex);
+    if (hls) {
+      const targetHeight = playbackPreferences.playbackQuality === 'auto' ? 0 : Math.min(Number.parseInt(playbackPreferences.playbackQuality, 10), engineProfile.maxHeight);
+      const matchingLevels = hls.levels.map((level, index) => ({ index, height: level.height || 0 })).filter((level) => targetHeight > 0 && level.height > 0 && level.height <= targetHeight).sort((a, b) => b.height - a.height);
+      const selectedLevel = targetHeight === 0 ? -1 : matchingLevels[0]?.index ?? 0;
+      hls.currentLevel = selectedLevel;
+      setCurrentLevel(selectedLevel);
+      if (hls.audioTracks.length > 0) {
+        const selectedIndex = resolvePreferredAudioTrackIndex(hls.audioTracks.map((track) => ({ language: track.lang, isDefault: track.default })), playbackPreferences.audioLanguage);
+        if (selectedIndex >= 0) { hls.audioTrack = selectedIndex; setCurrentAudioTrack(selectedIndex); }
       }
+      const selectedSubtitleIndex = resolvePreferredSubtitleTrackIndex(hls.subtitleTracks.map((track) => ({ language: track.lang, label: track.name, isDefault: track.default })), playbackPreferences.subtitleLanguage);
+      hls.subtitleTrack = playbackPreferences.subtitlesEnabled ? selectedSubtitleIndex : -1;
     }
-    if (hls.subtitleTracks.length > 0) {
-      hls.subtitleTrack = playbackPreferences.subtitlesEnabled ? 0 : -1;
-    }
+    return () => {
+      if (videoEl) {
+        videoEl.removeEventListener('loadedmetadata', syncNativeSubtitleTracks);
+        videoEl.textTracks.removeEventListener('addtrack', syncNativeSubtitleTracks);
+      }
+    };
   }, [engineProfile.maxHeight, playbackPreferences]);
 
   useEffect(() => {
@@ -395,6 +394,13 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
         if (!effectCancelled) setCurrentAudioTrack(data.id);
       };
 
+      const syncSubtitleTracks = () => {
+        if (effectCancelled) return;
+        const preference = playbackPreferencesRef.current;
+        const selectedIndex = resolvePreferredSubtitleTrackIndex(hls.subtitleTracks.map((track) => ({ language: track.lang, label: track.name, isDefault: track.default })), preference.subtitleLanguage);
+        hls.subtitleTrack = preference.subtitlesEnabled ? selectedIndex : -1;
+      };
+
       hls.on(Hls.Events.MANIFEST_PARSED, (_evt, data) => {
         if (effectCancelled) return;
         clearStallTimer();
@@ -426,9 +432,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
         }
 
         syncAudioTracks();
-        if (hls.subtitleTracks.length > 0) {
-          hls.subtitleTrack = playbackPreferencesRef.current.subtitlesEnabled ? 0 : -1;
-        }
+        syncSubtitleTracks();
         if (autoPlay) {
           safePlay(videoEl);
         } else {
@@ -438,6 +442,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
 
       hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, syncAudioTracks);
       hls.on(Hls.Events.AUDIO_TRACK_SWITCHED, onAudioSwitched);
+      hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, syncSubtitleTracks);
 
       hls.on(Hls.Events.ERROR, (_evt, data) => {
         if (effectCancelled || !data.fatal) return;
@@ -985,11 +990,13 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                 <button
                 type="button"
                 aria-label={isSubtitlesEnabled ? 'Desactivar subtítulos' : 'Activar subtítulos'}
-                disabled={!hlsRef.current?.subtitleTracks.length}
+                disabled={!Boolean(hlsRef.current?.subtitleTracks.length || videoRef.current?.textTracks.length)}
                 onClick={() => {
                   const enabled = !isSubtitlesEnabled;
                   setIsSubtitlesEnabled(enabled);
-                  if (hlsRef.current) hlsRef.current.subtitleTrack = enabled ? 0 : -1;
+                  if (hlsRef.current) {
+                    const selectedIndex = resolvePreferredSubtitleTrackIndex(hlsRef.current.subtitleTracks.map((track) => ({ language: track.lang, label: track.name, isDefault: track.default })), playbackPreferencesRef.current.subtitleLanguage);
+                    hlsRef.current.subtitleTrack = enabled ? selectedIndex : -1;
                   const nextPreferences: PlaybackPreferences = {
                     ...playbackPreferencesRef.current,
                     subtitlesEnabled: enabled,

@@ -11,11 +11,13 @@ test('normalizes all supported playback preferences without changing valid value
     playbackQuality: '720p',
     subtitlesEnabled: false,
     audioLanguage: 'English',
+    subtitleLanguage: 'fr',
     playbackSpeed: 1.5,
   }), {
     playbackQuality: '720p',
     subtitlesEnabled: false,
     audioLanguage: 'English',
+    subtitleLanguage: 'fr',
     playbackSpeed: 1.5,
   });
 });
@@ -25,6 +27,7 @@ test('falls back for null, missing, unsupported and non-finite preference values
     playbackQuality: '2160p',
     subtitlesEnabled: null,
     audioLanguage: 'French',
+    subtitleLanguage: 'xx',
     playbackSpeed: Number.NaN,
   }), DEFAULT_PLAYBACK_PREFERENCES);
   assert.deepEqual(normalizePlaybackPreferences({
@@ -36,11 +39,13 @@ test('falls back for null, missing, unsupported and non-finite preference values
     playbackQuality: '480p',
     subtitlesEnabled: false,
     audioLanguage: 'Original',
+    subtitleLanguage: 'en',
     playbackSpeed: 0.75,
   }), {
     playbackQuality: '480p',
     subtitlesEnabled: false,
     audioLanguage: 'Original',
+    subtitleLanguage: 'en',
     playbackSpeed: 0.75,
   });
 });

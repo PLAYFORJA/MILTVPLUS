@@ -77,6 +77,13 @@ const DEVICE_ICON = {
   unknown: MonitorSmartphone,
 } as const;
 
+function settingsLoadErrorMessage(error: unknown, fallback: string): string {
+  const message = error instanceof Error ? error.message : '';
+  if (message.includes('MFA_REQUIRED')) return 'Completá la verificación en dos pasos para acceder a la configuración privada de tu cuenta.';
+  if (message.includes('SESSION_REQUIRED')) return 'Iniciá sesión para acceder a esta configuración.';
+  return fallback;
+}
+
 export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
   view,
   isSignedIn,
@@ -143,13 +150,13 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
       setLoading(true);
       void loadPlaybackPreferencesSupabase()
         .then((value) => { if (!cancelled) setPlayback(value); })
-        .catch(() => { if (!cancelled) setErrorMessage('No se pudieron cargar las preferencias de reproducción. Se mantienen los valores guardados localmente.'); })
+        .catch((error) => { if (!cancelled) setErrorMessage(settingsLoadErrorMessage(error, 'No se pudieron cargar las preferencias de reproducción.')); })
         .finally(() => { if (!cancelled) setLoading(false); });
     } else if (view === 'notificaciones') {
       setLoading(true);
       void loadNotificationPreferencesSupabase()
         .then((value) => { if (!cancelled) setNotifications(value); })
-        .catch(() => { if (!cancelled) setErrorMessage('No se pudieron cargar las preferencias de notificaciones.'); })
+        .catch((error) => { if (!cancelled) setErrorMessage(settingsLoadErrorMessage(error, 'No se pudieron cargar las preferencias de notificaciones.')); })
         .finally(() => { if (!cancelled) setLoading(false); });
     } else if (view === 'dispositivos') {
       void refreshStorageUsage();
@@ -157,7 +164,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
         setLoading(true);
         void loadAndRegisterCurrentDeviceSupabase()
           .then((value) => { if (!cancelled) setDevices(value); })
-          .catch(() => { if (!cancelled) setErrorMessage('No se pudieron consultar los dispositivos registrados de esta cuenta.'); })
+          .catch((error) => { if (!cancelled) setErrorMessage(settingsLoadErrorMessage(error, 'No se pudieron consultar los dispositivos registrados de esta cuenta.')); })
           .finally(() => { if (!cancelled) setLoading(false); });
       } else {
         setDevices([]);
@@ -487,6 +494,19 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
                 <div className="text-xs text-[var(--text-secondary)]">Mostrar subtítulos cuando la transmisión incluya pistas compatibles.</div>
               </div>
               <Switch checked={playback.subtitlesEnabled} disabled={saving || loading} label="Subtítulos" onChange={() => void savePlayback({ ...playback, subtitlesEnabled: !playback.subtitlesEnabled })} />
+            </div>
+
+            <div className="miltv-card flex items-center justify-between gap-4 rounded-2xl px-5 py-4">
+              <div>
+                <div className="text-sm font-bold text-[var(--text-primary)]">Idioma de subtítulos</div>
+                <div className="text-xs text-[var(--text-secondary)]">Prioriza esta pista si la transmisión la ofrece; si no, usa la predeterminada.</div>
+              </div>
+              <select aria-label="Idioma de subtítulos" value={playback.subtitleLanguage} disabled={saving || loading}
+                onChange={(event) => void savePlayback({ ...playback, subtitleLanguage: event.target.value as PlaybackPreferences['subtitleLanguage'] })}
+                className="rounded-xl border border-[var(--border-neon)] bg-[#040B1A] px-3 py-2 text-xs text-white">
+                <option value="original">Original</option><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option>
+                <option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="ja">日本語</option>
+              </select>
             </div>
 
             <div className="miltv-card flex items-center justify-between gap-4 rounded-2xl px-5 py-4">

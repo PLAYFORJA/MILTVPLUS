@@ -1,7 +1,8 @@
-import type { PlaybackAudioLanguage } from './playbackPreferences';
+import type { PlaybackAudioLanguage, PlaybackSubtitleLanguage } from './playbackPreferences';
 
 export interface AudioTrackPreferenceCandidate {
   language?: string | null;
+  label?: string | null;
   isDefault?: boolean;
 }
 
@@ -35,4 +36,25 @@ export function audioLanguagePreferenceFromTrack(language: string | null | undef
   if (normalized.startsWith('en')) return 'English';
   if (normalized.startsWith('pt')) return 'Português';
   return 'Original';
+}
+
+/** Resolve the preferred subtitle language, falling back to the stream default and then its first track. */
+export function resolvePreferredSubtitleTrackIndex(tracks: AudioTrackPreferenceCandidate[], preference: PlaybackSubtitleLanguage): number {
+  if (tracks.length === 0) return -1;
+  const aliases: Record<Exclude<PlaybackSubtitleLanguage, 'original'>, string[]> = {
+    es: ['es', 'spa', 'spanish', 'español'], en: ['en', 'eng', 'english'], pt: ['pt', 'por', 'portuguese', 'português'],
+    fr: ['fr', 'fra', 'fre', 'french', 'français'], de: ['de', 'deu', 'ger', 'german', 'deutsch'],
+    it: ['it', 'ita', 'italian', 'italiano'], ja: ['ja', 'jpn', 'japanese', '日本語'],
+  };
+  if (preference !== 'original') {
+    const preferredAliases = aliases[preference];
+    const preferredIndex = tracks.findIndex((track) => {
+      const language = (track.language || '').trim().toLowerCase().replace(/_/g, '-');
+      const label = (track.label || '').trim().toLowerCase();
+      return preferredAliases.some((alias) => language === alias || language.startsWith(`${alias}-`) || label.includes(alias));
+    });
+    if (preferredIndex >= 0) return preferredIndex;
+  }
+  const defaultIndex = tracks.findIndex((track) => track.isDefault === true);
+  return defaultIndex >= 0 ? defaultIndex : 0;
 }
