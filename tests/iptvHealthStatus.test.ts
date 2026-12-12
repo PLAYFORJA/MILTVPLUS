@@ -49,3 +49,14 @@ test('classifies malformed manifests and unsupported streams as failed', () => {
   assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: 'Invalid HLS manifest' }), 'failed');
   assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'unsupported', detail: 'Unsupported media format' }), 'failed');
 });
+
+test('browser HTTP checks do not label authorization or server errors as offline', async () => {
+  const { classifyBrowserHttpStatus } = await import('../src/utils/iptvHealthStatus.ts');
+  assert.equal(classifyBrowserHttpStatus(200), 'ready');
+  assert.equal(classifyBrowserHttpStatus(206), 'ready');
+  assert.equal(classifyBrowserHttpStatus(404), 'unavailable');
+  assert.equal(classifyBrowserHttpStatus(410), 'unavailable');
+  for (const status of [401, 403, 408, 429, 500, 502, 503, 504]) {
+    assert.equal(classifyBrowserHttpStatus(status), 'inconclusive', `HTTP ${status} is not proof of an offline stream`);
+  }
+});
