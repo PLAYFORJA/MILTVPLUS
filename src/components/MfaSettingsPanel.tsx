@@ -227,13 +227,36 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
     try {
       const { error: removeError } = await supabase.auth.mfa.unenroll({ factorId });
       if (removeError) throw removeError;
-      const { error: sessionRefreshError } = await supabase.auth.refreshSession();
-      setMessage('El segundo factor se quitó de esta cuenta.');
-      await onMfaVerified();
-      await refresh();
-      if (sessionRefreshError) {
-        setError('El factor se quitó, pero no se pudo renovar inmediatamente el token de sesión. Cerrá y volvé a iniciar sesión para actualizar el nivel de seguridad.');
+
+      // From here on, unenrollment has succeeded on the server. Keep later
+      // session/sync failures separate so they cannot falsely report removal failure.
+      setFactors((current) => current.filter((factor) => factor.id !== factorId));
+      if (challenge?.factorId === factorId) {
+        setChallenge(null);
+        setCode('');
       }
+      setMessage('El segundo factor se quitó de esta cuenta.');
+
+      const postRemovalWarnings: string[] = [];
+      const { error: sessionRefreshError } = await supabase.auth.refreshSession();
+      if (sessionRefreshError) {
+        postRemovalWarnings.push('No se pudo renovar inmediatamente el token de sesión. Cerrá y volvé a iniciar sesión para actualizar el nivel de seguridad.');
+      }
+
+      try {
+        await onMfaVerified();
+      } catch {
+        postRemovalWarnings.push('La eliminación se completó, pero no se pudo sincronizar el estado de la cuenta. Reintentá cuando haya conexión.');
+      }
+
+      try {
+        await refresh();
+      } catch {
+        setAssurance('unknown');
+        postRemovalWarnings.push('La eliminación se completó, pero no se pudo actualizar el estado MFA. Volvé a comprobarlo antes de continuar.');
+      }
+
+      if (postRemovalWarnings.length > 0) setError(postRemovalWarnings.join(' '));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo quitar el segundo factor. Es posible que debas verificar MFA primero.');
     } finally {
