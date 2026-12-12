@@ -1,5 +1,5 @@
 function resolveSameOriginNotificationTarget(value) {
-  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.includes('\\\\')) {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) {
     return self.location.origin + '/';
   }
   try {
