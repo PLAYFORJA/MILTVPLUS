@@ -175,6 +175,61 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [loginMfaCode, setLoginMfaCode] = useState('');
   const [loginMfaLoading, setLoginMfaLoading] = useState(false);
 
+  // Resume an existing AAL1 session without forcing the user to enter their password again.
+  useEffect(() => {
+    if (account.signedIn || !supabase) return;
+    let cancelled = false;
+    const resumePendingMfaChallenge = async () => {
+      try {
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+        if (!sessionData.session?.user) return;
+
+        const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (assuranceError || !assurance) {
+          throw assuranceError || new Error('No se pudo comprobar el nivel MFA de la sesión guardada.');
+        }
+        if (assurance.currentLevel !== 'aal1' || assurance.nextLevel !== 'aal2') return;
+
+        const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
+        if (factorsError) throw factorsError;
+        const verifiedFactors = getVerifiedTotpFactors(factors?.totp || []);
+        if (verifiedFactors.length === 0) {
+          if (!cancelled) {
+            setShowAuthForm(true);
+            setAuthMessage('La sesión guardada requiere MFA, pero no se encontró un autenticador verificado. Contactá al soporte para recuperar el acceso.');
+          }
+          return;
+        }
+
+        const factorOptions = verifiedFactors.map((factor, index) => ({
+          id: factor.id,
+          label: factor.friendly_name?.trim() || `Autenticador ${index + 1}`,
+        }));
+        const selectedFactor = verifiedFactors[0];
+        const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: selectedFactor.id });
+        if (challengeError || !challenge?.id) {
+          throw challengeError || new Error('No se pudo iniciar el desafío MFA de la sesión guardada.');
+        }
+        if (cancelled) return;
+
+        setAuthMode('login');
+        setShowAuthForm(true);
+        setLoginMfaFactors(factorOptions);
+        setLoginMfaChallenge({ factorId: selectedFactor.id, challengeId: challenge.id });
+        setLoginMfaCode('');
+        setAuthMessage('Encontramos tu sesión guardada. Confirmá el código TOTP para recuperar el acceso a tu cuenta.');
+      } catch (error) {
+        if (!cancelled) {
+          setShowAuthForm(true);
+          setAuthMessage(error instanceof Error ? error.message : 'No se pudo reanudar la verificación MFA de la sesión guardada.');
+        }
+      }
+    };
+    void resumePendingMfaChallenge();
+    return () => { cancelled = true; };
+  }, [account.signedIn]);
+
   // Privacidad interactive states
   const [activePrivacyPanel, setActivePrivacyPanel] = useState<
     null | 'data' | 'history' | 'block' | 'localData'
