@@ -14,3 +14,10 @@ test('allows guest cache reuse but rejects another account cached state', () => 
   assert.equal(canReuseCachedUserData('user-a', 'user-b'), false);
   assert.equal(canReuseCachedUserData('user-a', null), false);
 });
+
+
+test('does not treat a legacy signed-in cache without a user ID as guest data', () => {
+  assert.equal(canReuseCachedUserData(null, 'user-a', true), false);
+  assert.equal(canReuseCachedUserData(undefined, null, true), false);
+  assert.equal(canReuseCachedUserData(null, 'user-a', false), true);
+});
