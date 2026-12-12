@@ -1,4 +1,8 @@
 name: Build MILTVPLUS Android APK
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
 
 on:
   push:
@@ -115,6 +119,7 @@ jobs:
           VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
           VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
           VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+          VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL }}
         run: npm run build
 
       - name: Sync Capacitor Android
