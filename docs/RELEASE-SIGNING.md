@@ -34,15 +34,14 @@ El certificado debe identificar al editor real de la aplicación y estar vigente
 
 La interfaz ya puede solicitar permiso y registrar/cancelar una suscripción cuando se configure la clave pública. Sin un emisor y sus claves privadas, todavía no hay entrega automática de notificaciones.
 
-## Samsung Tizen y LG webOS
+## Samsung Tizen y LG webOS — pausado
 
-Los paquetes de staging se generan con `npm run package:smart-tv`. Para instalarlos y distribuirlos se requieren Tizen Studio, certificado Samsung de distribución, webOS TV CLI y el proceso de firma/publicación de LG. Los ZIP de staging no son WGT/IPK firmados.
+Estas plataformas están fuera del alcance activo por decisión del proyecto. No generar, firmar ni distribuir paquetes Tizen/webOS hasta que se reactive expresamente ese trabajo. Los archivos y requisitos históricos se conservan como referencia.
 
 ## Pruebas físicas requeridas antes de producción
 
 - Android TV / TV Box: navegación D-pad, botón Back, audio, HLS, suspensión/reanudación, Wi-Fi inestable y memoria.
-- Samsung Tizen: modelos/versiones objetivo, mando, HLS y codecs realmente soportados.
-- LG webOS: modelos/versiones objetivo, Magic Remote, HLS y codecs realmente soportados.
+- Samsung Tizen y LG webOS: pruebas pausadas; no son criterios de aceptación de esta etapa.
 - Windows: instalación, actualización desde una versión anterior, firma del actualizador y desinstalación.
 - Cuentas/MFA: alta, confirmación de email, recuperación de contraseña, TOTP, challenge AAL2, cierre de sesión y RLS.
 - Push: permiso, alta, entrega real desde el servidor, clic en notificación, revocación y limpieza de endpoints caducados.
