@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { classifyIptvHealthStatus } from '../src/utils/iptvHealthStatus.ts';
+
+test('classifies accessible streams as passed', () => {
+  assert.equal(classifyIptvHealthStatus({ ok: true, stage: 'complete', detail: 'Manifest and first segment accessible' }), 'passed');
+});
+
+test('treats empty directories as empty, not failed channels', () => {
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'parse', detail: 'No compatible channels in directory' }), 'empty');
+});
+
+test('keeps geo, authorization, throttling and server responses inconclusive', () => {
+  for (const code of [400, 401, 403, 408, 425, 429, 451, 500, 502, 503, 504]) {
+    assert.equal(
+      classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: `HTTP ${code}` }),
+      'inconclusive',
+      `HTTP ${code} must not be treated as a confirmed dead stream`,
+    );
+  }
+});
+
+test('keeps timeouts and transport/TLS/DNS errors inconclusive', () => {
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'timeout', detail: 'REQUEST_TIMED_OUT_10000_MS' }), 'inconclusive');
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'request', detail: 'certificate has expired' }), 'inconclusive');
+});
+
+test('keeps oversized responses inconclusive when servers ignore Range', () => {
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'segment', detail: 'RESPONSE_EXCEEDS_262144_BYTES' }), 'inconclusive');
+});
+
+test('classifies missing and permanently removed URLs as failed', () => {
+  for (const code of [404, 410]) {
+    assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: `HTTP ${code}` }), 'failed');
+  }
+});
+
+test('classifies malformed manifests and unsupported streams as failed', () => {
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: 'Invalid HLS manifest' }), 'failed');
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'unsupported', detail: 'Unsupported media format' }), 'failed');
+});
