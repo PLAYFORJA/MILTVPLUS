@@ -2,8 +2,8 @@ import type { AccountState, AppearanceState, ControlsRegionState, PrivacyState }
 import { resolveCountryCode } from '../data/countries';
 
 export interface SettingsBackupData {
-  account: Pick<AccountState, 'username' | 'email' | 'profiles' | 'activeProfileId'>;
-  privacy: PrivacyState;
+  account: Pick<AccountState, 'username' | 'profiles' | 'activeProfileId'>;
+  privacy: Pick<PrivacyState, 'dataAnalyticsEnabled' | 'cookiesAccepted'>;
   appearance: AppearanceState;
   controls: ControlsRegionState;
 }
@@ -93,10 +93,6 @@ export function parseSettingsBackup(value: unknown): SettingsBackupData {
     throw new Error('El perfil activo no existe dentro de la copia.');
   }
   const username = requiredString(account.username, 'nombre de usuario', 60);
-  if (typeof account.email !== 'string' || account.email.length > 254) {
-    throw new Error('El correo de la cuenta no es válido.');
-  }
-
   const theme = requiredString(appearance.theme, 'tema', 32);
   const screenMode = requiredString(appearance.screenMode, 'modo de pantalla', 16);
   const fontSize = requiredString(appearance.fontSize, 'tamaño de letra', 16);
@@ -114,11 +110,9 @@ export function parseSettingsBackup(value: unknown): SettingsBackupData {
   if (!isValidTimeZone(timezone)) throw new Error('La zona horaria de la copia no está admitida.');
 
   return {
-    account: { username, email: account.email.trim(), profiles, activeProfileId },
+    account: { username, profiles, activeProfileId },
     privacy: {
-      twoFactorEnabled: requiredBoolean(privacy.twoFactorEnabled, 'MFA'),
       dataAnalyticsEnabled: requiredBoolean(privacy.dataAnalyticsEnabled, 'analítica'),
-      parentalLockEnabled: requiredBoolean(privacy.parentalLockEnabled, 'control parental'),
       cookiesAccepted: requiredBoolean(privacy.cookiesAccepted, 'cookies'),
     },
     appearance: {
