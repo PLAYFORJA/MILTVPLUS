@@ -284,6 +284,7 @@ jobs:
               if ($upgradeLogMatches.Count -gt $previousUpgradeLogCount) { $latestUpgradeLog = $upgradeLogMatches[-1]; break }
               if ($firstLaunch.HasExited) { throw "MILTVPLUS 2.6.0 se cerró antes de verificar localStorage." }
               Start-Sleep -Seconds 1
+            }
             if (-not $latestUpgradeLog -or $latestUpgradeLog.Line -notmatch 'Upgrade smoke localStorage: created-by-2.5.9$') {
               throw "La versión 2.6.0 no recuperó la marca real de localStorage creada por 2.5.9. Último registro: $($latestUpgradeLog.Line)"
             }
