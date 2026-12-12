@@ -82,7 +82,8 @@
   }
 
   function dispatchSyntheticKey(keyName) {
-    window.dispatchEvent(new KeyboardEvent('keydown', {
+    var target = document.activeElement || document.body || document;
+    target.dispatchEvent(new KeyboardEvent('keydown', {
       key: keyName,
       code: keyName,
       bubbles: true,
@@ -105,6 +106,7 @@
     if (isBack && event.key !== 'Escape') {
       if (isEditableElement(event.target)) return;
       event.preventDefault();
+      event.stopPropagation();
       dispatchSyntheticKey('Escape');
       return;
     }
@@ -118,15 +120,20 @@
     ) {
       if (isEditableElement(event.target)) return;
       event.preventDefault();
+      event.stopPropagation();
       dispatchSyntheticKey('MediaPlayPause');
       return;
     }
 
     if (code === 427 && event.key !== 'ChannelUp') {
+      event.preventDefault();
+      event.stopPropagation();
       dispatchSyntheticKey('ChannelUp');
       return;
     }
     if (code === 428 && event.key !== 'ChannelDown') {
+      event.preventDefault();
+      event.stopPropagation();
       dispatchSyntheticKey('ChannelDown');
       return;
     }
@@ -137,6 +144,7 @@
       !isEditableElement(event.target)
     ) {
       if (document.fullscreenElement) return;
+      if (event.target && event.target.closest && event.target.closest('[data-sidebar]')) return;
       if (event.target && event.target.closest && event.target.closest('[data-player-container]')) {
         return;
       }
