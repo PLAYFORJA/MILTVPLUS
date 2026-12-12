@@ -22,6 +22,10 @@ export function classifyIptvHealthStatus(result: {
   }
 
   const httpStatus = result.detail.match(/\bHTTP\s+(\d{3})\b/i);
+  if (result.stage === 'playlist' && httpStatus && Number(httpStatus[1]) === 404) {
+    // A country/category directory can legitimately have no published playlist; this is not a dead channel.
+    return 'empty';
+  }
   if (httpStatus) {
     const code = Number(httpStatus[1]);
     // Authentication, geo/legal restrictions, throttling and server errors
