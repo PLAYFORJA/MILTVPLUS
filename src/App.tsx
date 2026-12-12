@@ -285,7 +285,14 @@ export function App() {
       const editableTarget = Boolean(target?.closest('input, textarea, select, [contenteditable="true"]'));
       if (event.key === 'Backspace' && editableTarget) return;
 
-      const dialogOpen = Boolean(document.querySelector('[role="dialog"], [aria-modal="true"]'));
+      const dialogOpen = Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"]')).some((dialog) => {
+        const rect = dialog.getBoundingClientRect();
+        return dialog.getAttribute('aria-hidden') !== 'true' &&
+          !dialog.closest('[aria-hidden="true"], [inert]') &&
+          dialog.getClientRects().length > 0 &&
+          rect.width > 0 &&
+          rect.height > 0;
+      });
       const action = resolveRemoteBackAction({
         activeTab,
         settingsSubView,
