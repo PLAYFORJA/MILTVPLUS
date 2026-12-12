@@ -35,6 +35,16 @@ test('classifies missing and permanently removed URLs as failed', () => {
   }
 });
 
+test('classifies playlist HTTP 404 and invalid M3U as failed', () => {
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'playlist', detail: 'Playlist HTTP 404' }), 'failed');
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'playlist', detail: 'Invalid M3U header' }), 'failed');
+});
+
+test('keeps playlist authorization and transport failures inconclusive', () => {
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'playlist', detail: 'Playlist HTTP 403' }), 'inconclusive');
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'playlist', detail: 'getaddrinfo ENOTFOUND playlist.example' }), 'inconclusive');
+});
+
 test('classifies malformed manifests and unsupported streams as failed', () => {
   assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: 'Invalid HLS manifest' }), 'failed');
   assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'unsupported', detail: 'Unsupported media format' }), 'failed');
