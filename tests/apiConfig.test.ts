@@ -28,6 +28,16 @@ test('public API availability excludes loopback and SSO-protected Vercel preview
     hostname: 'miltvplus-preview.vercel.app',
     configuredBaseUrl: 'https://api.miltvplus.com',
   }), true);
+  assert.equal(hasPublicApiBackend({
+    protocol: 'https:',
+    hostname: 'miltvplus.com',
+    configuredBaseUrl: 'http://127.0.0.1:3100',
+  }), false);
+  assert.equal(hasPublicApiBackend({
+    protocol: 'https:',
+    hostname: 'miltvplus.com',
+    configuredBaseUrl: 'https://miltvplus-preview.vercel.app',
+  }), false);
 });
 
 test('resolveApiUrl and hasApiBackend behave accurately across web, Capacitor, and Smart TV runtimes', () => {

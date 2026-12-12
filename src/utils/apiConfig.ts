@@ -59,8 +59,9 @@ export function hasApiBackend(env: ApiConfigEnvironment = readBrowserEnvironment
  * Vercel preview SSO, unless an explicit public API base URL is configured.
  */
 export function hasPublicApiBackend(env: ApiConfigEnvironment = readBrowserEnvironment()): boolean {
-  if (getApiBaseUrl(env)) return true;
-  const hostname = (env.hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+  const configuredBaseUrl = getApiBaseUrl(env);
+  const configuredHost = configuredBaseUrl ? new URL(configuredBaseUrl).hostname.toLowerCase() : '';
+  const hostname = (configuredHost || env.hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
   if (!hostname) return false;
   if (
     hostname === 'localhost' ||
