@@ -1,0 +1,38 @@
+export type IptvHealthStatus = 'passed' | 'failed' | 'inconclusive' | 'empty';
+
+export function classifyIptvHealthStatus(result: {
+  ok: boolean;
+  stage: string;
+  detail: string;
+}): IptvHealthStatus {
+  if (result.ok) return 'passed';
+
+  if (result.stage === 'parse' && /no compatible channels/i.test(result.detail)) {
+    return 'empty';
+  }
+
+  // A timeout, transport/TLS/DNS problem, or a response that ignored Range is
+  // not proof that a broadcaster's stream is offline.
+  if (
+    result.stage === 'timeout' ||
+    result.stage === 'request' ||
+    /RESPONSE_EXCEEDS_\\d+_BYTES/i.test(result.detail)
+  ) {
+    return 'inconclusive';
+  }
+
+  const httpStatus = result.detail.match(/\\bHTTP\\s+(\\d{3})\\b/i);
+  if (httpStatus) {
+    const code = Number(httpStatus[1]);
+    // Authentication, geo/legal restrictions, throttling and server errors
+    // can vary by region, client, or time; do not mark them permanently dead.
+    if ([400, 401, 403, 408, 425, 429, 451].includes(code) || code >= 500) {
+      return 'inconclusive';
+    }
+    // A not-found/gone response is a stronger signal that the configured URL
+    // needs maintenance, while still allowing the next scheduled audit to recheck it.
+    if (code === 404 || code === 410) return 'failed';
+  }
+
+  return 'failed';
+}
