@@ -177,21 +177,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   // Resume an existing AAL1 session without forcing the user to enter their password again.
   useEffect(() => {
-    if (account.signedIn || !supabase) return;
+    const authClient = supabase;
+    if (account.signedIn || !authClient) return;
     let cancelled = false;
     const resumePendingMfaChallenge = async () => {
       try {
-        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        const { data: sessionData, error: sessionError } = await authClient.auth.getSession();
         if (sessionError) throw sessionError;
         if (!sessionData.session?.user) return;
 
-        const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        const { data: assurance, error: assuranceError } = await authClient.auth.mfa.getAuthenticatorAssuranceLevel();
         if (assuranceError || !assurance) {
           throw assuranceError || new Error('No se pudo comprobar el nivel MFA de la sesión guardada.');
         }
         if (assurance.currentLevel !== 'aal1' || assurance.nextLevel !== 'aal2') return;
 
-        const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
+        const { data: factors, error: factorsError } = await authClient.auth.mfa.listFactors();
         if (factorsError) throw factorsError;
         const verifiedFactors = getVerifiedTotpFactors(factors?.totp || []);
         if (verifiedFactors.length === 0) {
@@ -207,7 +208,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           label: factor.friendly_name?.trim() || `Autenticador ${index + 1}`,
         }));
         const selectedFactor = verifiedFactors[0];
-        const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: selectedFactor.id });
+        const { data: challenge, error: challengeError } = await authClient.auth.mfa.challenge({ factorId: selectedFactor.id });
         if (challengeError || !challenge?.id) {
           throw challengeError || new Error('No se pudo iniciar el desafío MFA de la sesión guardada.');
         }
