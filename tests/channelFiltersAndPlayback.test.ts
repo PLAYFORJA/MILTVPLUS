@@ -13,6 +13,8 @@ import {
   shouldRecordSharedWatchHistory,
 } from '../src/utils/channelFilters.ts';
 import { extractCountryCodeFromTvgId, parseM3uPlaylist } from '../src/utils/m3uParser.ts';
+import { checkStreamInBrowser } from '../src/services/playlistCache.ts';
+import { classifyStreamUrl } from '../src/utils/streamClassification.ts';
 import { getPlaybackEngineProfile, type DeviceProfile } from '../src/utils/deviceProfile.ts';
 import { Channel } from '../src/types/tv.ts';
 
@@ -115,6 +117,23 @@ test('filterChannelsForCountryScope keeps only verified countries in Todos los p
     filterChannelsForCountryScope(pool, 'AR', 'Argentina').map((channel) => channel.id),
     ['ar-1']
   );
+});
+
+test('Live TV subcategories point to existing playlists and classify their channel groups', () => {
+  const expected = [
+    ['Comedia', 'comedy', 'Comedy'], ['Cocina', 'cooking', 'Cooking'],
+    ['Viajes', 'travel', 'Travel'], ['Ciencia', 'science', 'Science'],
+    ['Educación', 'education', 'Education'], ['Negocios', 'business', 'Business'],
+    ['Clima', 'weather', 'Weather'], ['TV clásica', 'classic', 'Classic'],
+    ['Autos', 'auto', 'Auto'],
+  ] as const;
+  for (const [pillId, playlistId, group] of expected) {
+    const pill = LIVE_TV_PILL_FILTERS.find((option) => option.id === pillId);
+    assert.equal(pill?.playlistId, playlistId, `${pillId} debe usar su lista correspondiente`);
+    assert.ok(CATEGORY_PLAYLISTS.some((source) => source.id === playlistId), `${playlistId} debe existir`);
+    const channel: Channel = { id: playlistId, name: pillId, group, streamUrl: `https://a.test/${playlistId}.m3u8` };
+    assert.equal(matchesLiveTvCategory(channel, pillId), true, `${group} debe coincidir con ${pillId}`);
+  }
 });
 
 test('matchesLiveTvCategory matches Cultura and Noticias cleanly', () => {
@@ -232,14 +251,58 @@ test('removed UI blocks stay absent and playback speed is available in settings'
   const homeView = readFileSync(resolve('src/components/HomeView.tsx'), 'utf8');
   const player = readFileSync(resolve('src/components/HlsPlayer.tsx'), 'utf8');
   const settingsExt = readFileSync(resolve('src/components/SettingsExtendedViews.tsx'), 'utf8');
+  const cineView = readFileSync(resolve('src/components/CineView.tsx'), 'utf8');
+  const app = readFileSync(resolve('src/App.tsx'), 'utf8');
 
   assert.equal(liveTv.includes('Canales públicos destacados'), false);
   assert.equal(homeView.includes('Volvé a tus canales'), false);
   assert.equal(homeView.includes('Más señales disponibles'), false);
   assert.equal(player.includes('Velocidad de reproducción'), false);
   assert.equal(settingsExt.includes('Velocidad de reproducción'), true);
+  assert.ok(cineView.includes('isLockedAdult={Boolean(detailItem.isAdult && !isAdultUnlocked)}'), 'Modo Cine debe aplicar el bloqueo +18 a las fichas adultas.');
+  assert.ok(cineView.includes('if (item.isAdult && !isAdultUnlocked)'), 'La reproducción directa de títulos +18 debe solicitar el desbloqueo.');
+  assert.ok(app.includes("previousTab === 'cine' || previousTab === 'zona-privada'"), 'Salir de Modo Cine o Zona Privada debe volver a bloquear el acceso +18.');
+  assert.ok(app.includes("activeTab !== previousTab"), 'El PIN debe volver a exigirse al abandonar una sección protegida.');
   assert.equal(player.includes('videoRef.current.playbackRate = playbackPreferences.playbackSpeed;'), true);
   assert.equal(player.includes('resolvePreferredAudioTrackIndex('), true);
+});
+
+test('stream availability probe supports progressive media and HLS, and rejects unsupported formats', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.endsWith('.mp4')) {
+        return new Response(new Uint8Array([0, 0, 0, 1]), {
+          status: 206,
+          headers: { 'content-type': 'video/mp4' },
+        });
+      }
+      if (url.endsWith('.m3u8')) {
+        return new Response('#EXTM3U\n#EXTINF:5,\nsegment.ts', {
+          status: 200,
+          headers: { 'content-type': 'application/vnd.apple.mpegurl' },
+        });
+      }
+      if (url.endsWith('segment.ts')) {
+        return new Response(new Uint8Array([1, 2, 3]), {
+          status: 206,
+          headers: { 'content-type': 'video/mp2t' },
+        });
+      }
+      return new Response('<html>not media</html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      });
+    };
+
+    assert.equal(classifyStreamUrl('https://cdn.example.com/movie.mp4').kind, 'progressive');
+    assert.equal(await checkStreamInBrowser('https://cdn.example.com/movie.mp4'), true);
+    assert.equal(await checkStreamInBrowser('https://cdn.example.com/live.m3u8'), true);
+    assert.equal(await checkStreamInBrowser('https://cdn.example.com/unsupported.mpd'), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test('shared watch history excludes all adult/private channel activity', () => {
@@ -267,4 +330,27 @@ test('M3U parser marks common adult labels as private before they reach public c
     assert.equal(matchesCountryScope(channel, 'ALL'), false);
   }
   assert.equal(parsed.at(-1)?.isAdult, false);
+});
+
+
+test('radio station normalization accepts secure audio streams and rejects unsafe or malformed sources', async () => {
+  const { normalizeRadioStation } = await import('../src/services/radioService.ts');
+  const valid = normalizeRadioStation({
+    stationuuid: 'radio-1',
+    name: 'Radio Argentina',
+    url_resolved: 'https://stream.example.org/live.mp3',
+    favicon: 'https://stream.example.org/logo.png',
+    country: 'Argentina',
+    countrycode: 'ar',
+    language: 'spanish',
+    tags: 'news,pop,local',
+    codec: 'MP3',
+    bitrate: 128,
+  });
+  assert.equal(valid?.url, 'https://stream.example.org/live.mp3');
+  assert.equal(valid?.countrycode, 'AR');
+  assert.deepEqual(valid?.tags, ['news', 'pop', 'local']);
+  assert.equal(normalizeRadioStation({ stationuuid: 'x', name: 'HTTP only', url_resolved: 'http://example.org/live.mp3' }), null);
+  assert.equal(normalizeRadioStation({ stationuuid: 'x', name: 'Video stream', url_resolved: 'https://example.org/live.m3u8', codec: 'HLS' }), null);
+  assert.equal(normalizeRadioStation({ stationuuid: 'x', name: 'No URL' }), null);
 });

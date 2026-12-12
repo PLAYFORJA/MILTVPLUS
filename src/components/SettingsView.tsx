@@ -178,6 +178,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     null | 'data' | 'history' | 'block' | 'localData'
   >('block');
   const [pinDraft, setPinDraft] = useState('');
+  const [confirmPinDraft, setConfirmPinDraft] = useState('');
   const [currentPinDraft, setCurrentPinDraft] = useState('');
   const [pinUpdated, setPinUpdated] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
@@ -405,6 +406,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setPinError('El PIN debe tener exactamente 4 dígitos numéricos.');
       return;
     }
+    if (pinDraft !== confirmPinDraft) {
+      setPinError('Los dos campos del nuevo PIN deben coincidir.');
+      return;
+    }
     setPinError(null);
     const result = await setParentalPinSupabase(pinDraft, currentPinDraft);
     if (result.error) {
@@ -412,6 +417,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       return;
     }
     setPinDraft('');
+    setConfirmPinDraft('');
     setCurrentPinDraft('');
     onToggleAdultLockSession();
     setPinUpdated(true);
@@ -1149,9 +1155,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         placeholder="Nuevo PIN (4 dígitos)"
                         className="w-40 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]"
                       />
+                      <input
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={4}
+                        value={confirmPinDraft}
+                        onChange={(e) => {
+                          setConfirmPinDraft(e.target.value.replace(/\D/g, '').slice(0, 4));
+                          setPinError(null);
+                        }}
+                        placeholder="Repetir nuevo PIN"
+                        aria-label="Confirmar nuevo PIN parental"
+                        className="w-40 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]"
+                      />
                       <button
                         type="submit"
-                        disabled={!account.signedIn || pinDraft.length !== 4}
+                        disabled={!account.signedIn || pinDraft.length !== 4 || confirmPinDraft.length !== 4 || pinDraft !== confirmPinDraft}
                         className="rounded-xl miltv-active-btn px-3.5 py-1.5 text-xs font-semibold text-white"
                       >
                         {pinUpdated ? 'PIN guardado' : 'Guardar PIN'}
@@ -1438,44 +1457,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <BackHeader
             icon={<Sliders className="h-6 w-6" />}
             title="Controles y Preferencias"
-            subtitle="Preferencias de mando a distancia y control parental"
+            subtitle="Preferencias de navegación y accesibilidad"
           />
-
-                            {showDisablePinForm && privacy.parentalLockEnabled && (
-                    <form onSubmit={handleConfirmDisableParentalLock} className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-2">
-                      <p className="text-xs text-amber-200">Confirmá tu PIN actual para desactivar la protección +18.</p>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <input type="password" inputMode="numeric" maxLength={4} value={disablePinDraft} onChange={(e) => { setDisablePinDraft(e.target.value.replace(/\D/g, '').slice(0, 4)); setDisablePinError(null); }} placeholder="PIN actual" className="w-36 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]" />
-                        <button type="submit" disabled={!account.signedIn || disablePinDraft.length !== 4 || isCheckingDisablePin} className="rounded-xl miltv-active-btn px-3.5 py-1.5 text-xs font-semibold text-white">{isCheckingDisablePin ? 'Verificando…' : 'Confirmar y desactivar'}</button>
-                        <button type="button" onClick={() => { setShowDisablePinForm(false); setDisablePinDraft(''); setDisablePinError(null); }} className="rounded-xl border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">Cancelar</button>
-                      </div>
-                      {disablePinError && <p className="text-xs font-medium text-rose-400">{disablePinError}</p>}
-                    </form>
-                  )}
-                  {parentalLockError && <p className="text-xs font-medium text-rose-400">{parentalLockError}</p>}
-<div className="miltv-card flex items-center justify-between rounded-2xl px-5 py-4">
-            <div>
-              <div className="text-sm font-bold text-[var(--text-primary)]">
-                Control parental (+18) con PIN
-              </div>
-              <div className="text-xs text-[var(--text-secondary)]">
-                El PIN se verifica en el servidor y nunca se muestra en pantalla.
-              </div>
-            </div>
-            <ToggleSwitch
-              checked={privacy.parentalLockEnabled}
-              onChange={handleRequestParentalLockToggle}
-              label="Control parental"
-            />
-          </div>
 
           <div className="miltv-card flex items-center justify-between rounded-2xl px-5 py-4">
             <div>
               <div className="text-sm font-bold text-[var(--text-primary)]">
-                Guía de teclado / Control remoto Smart TV
+                Guía de teclado / Control remoto
               </div>
               <div className="text-xs text-[var(--text-secondary)]">
-                Navega entre menú y tarjetas con Flechas, Enter y Escape
+                Mostrar indicaciones para navegar con Flechas, Enter y Escape.
               </div>
             </div>
             <ToggleSwitch

@@ -162,8 +162,8 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     setIsSubtitlesEnabled(playbackPreferences.subtitlesEnabled);
     if (videoRef.current) {
       videoRef.current.playbackRate = playbackPreferences.playbackSpeed;
-      Array.from(videoRef.current.textTracks).forEach((track) => {
-        track.mode = playbackPreferences.subtitlesEnabled ? 'showing' : 'hidden';
+      Array.from(videoRef.current.textTracks).forEach((track, index) => {
+        track.mode = playbackPreferences.subtitlesEnabled && index === 0 ? 'showing' : 'hidden';
       });
     }
 
@@ -640,7 +640,20 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
           preload="metadata"
           onClick={handleTogglePlay}
           onLoadedMetadata={() => {
-            const d = videoRef.current?.duration;
+            const video = videoRef.current;
+            const preferences = playbackPreferencesRef.current;
+            if (video) {
+              if (Number.isFinite(preferences.playbackSpeed)) {
+                video.playbackRate = preferences.playbackSpeed;
+              }
+              Array.from(video.textTracks).forEach((track, index) => {
+                track.mode = preferences.subtitlesEnabled && index === 0 ? 'showing' : 'hidden';
+              });
+            }
+            if (hlsRef.current?.subtitleTracks.length) {
+              hlsRef.current.subtitleTrack = preferences.subtitlesEnabled ? 0 : -1;
+            }
+            const d = video?.duration;
             if (d && Number.isFinite(d)) setDuration(d);
             setIsBuffering(false);
           }}
@@ -915,11 +928,16 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                 <button
                 type="button"
                 aria-label={isSubtitlesEnabled ? 'Desactivar subtítulos' : 'Activar subtítulos'}
-                disabled={!hlsRef.current?.subtitleTracks.length}
+                disabled={!((hlsRef.current?.subtitleTracks.length ?? 0) > 0 || (videoRef.current?.textTracks.length ?? 0) > 0)}
                 onClick={() => {
                   const enabled = !isSubtitlesEnabled;
                   setIsSubtitlesEnabled(enabled);
                   if (hlsRef.current) hlsRef.current.subtitleTrack = enabled ? 0 : -1;
+                  if (videoRef.current) {
+                    Array.from(videoRef.current.textTracks).forEach((track, index) => {
+                      track.mode = enabled && index === 0 ? 'showing' : 'hidden';
+                    });
+                  }
                   const nextPreferences: PlaybackPreferences = {
                     ...playbackPreferencesRef.current,
                     subtitlesEnabled: enabled,

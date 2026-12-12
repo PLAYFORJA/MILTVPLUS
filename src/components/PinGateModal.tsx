@@ -13,7 +13,13 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
   onCancel,
 }) => {
   const [pin, setPin] = useState('');
-  const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const [ageConfirmed, setAgeConfirmed] = useState(() => {
+    try {
+      return window.localStorage.getItem('miltvplus_adult_consent_v1') === 'accepted';
+    } catch {
+      return false;
+    }
+  });
   const [error, setError] = useState<string | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
 
@@ -33,6 +39,11 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
         return;
       }
       setError(null);
+      try {
+        window.localStorage.setItem('miltvplus_adult_consent_v1', 'accepted');
+      } catch {
+        // The consent remains valid for this session if browser storage is unavailable.
+      }
       onUnlock();
     } catch {
       setError('No se pudo verificar el PIN. Intentá nuevamente.');
@@ -113,12 +124,21 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
               checked={ageConfirmed}
               onChange={(e) => {
                 setAgeConfirmed(e.target.checked);
+                if (!e.target.checked) {
+                  try {
+                    window.localStorage.removeItem('miltvplus_adult_consent_v1');
+                  } catch {
+                    // Browser storage can be disabled.
+                  }
+                }
                 setError(null);
               }}
               className="mt-0.5 h-4 w-4 accent-[var(--accent-bright)]"
             />
-            <span>Confirmo que soy mayor de 18 años y autorizo la reproducción.</span>
+            <span>Declaro que soy mayor de 18 años, entiendo que este espacio puede incluir contenido para adultos y acepto acceder bajo mi responsabilidad. La confirmación se conserva en este dispositivo.</span>
           </label>
+
+          <p className="text-[10px] leading-relaxed text-[var(--text-secondary)]">Esta declaración y el PIN son controles internos de la aplicación; no constituyen una verificación legal de edad.</p>
 
           {error && <p className="text-xs font-semibold text-red-400">{error}</p>}
 

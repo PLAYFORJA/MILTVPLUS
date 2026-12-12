@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Globe, Loader2, RefreshCw, Search, Star, Tv } from 'lucide-react';
+import { BookOpen, Briefcase, Car, ChefHat, Cloud, FlaskConical, Globe, Laugh, Loader2, Plane, RefreshCw, Search, Star, Tv } from 'lucide-react';
 import {
   CATEGORY_PLAYLISTS,
   COUNTRY_PLAYLISTS,
@@ -19,7 +19,7 @@ import {
   matchesSelectedCountry,
 } from '../utils/channelFilters';
 import {
-  checkHlsStreamInBrowser,
+  checkStreamInBrowser,
   fetchPlaylistChannelsCached,
 } from '../services/playlistCache';
 import type { DeviceProfile } from '../utils/deviceProfile';
@@ -54,6 +54,14 @@ interface LiveChannelCardProps {
   onCheckHealth: (channel: Channel) => void;
   onImageError: (channelId: string) => void;
 }
+
+const LIVE_TV_PILL_ICONS = {
+  Todos: Tv, Mundo: Globe, Noticias: BookOpen, Cultura: BookOpen,
+  Entretenimiento: Laugh, Documentales: BookOpen, Comedia: Laugh,
+  Cocina: ChefHat, Viajes: Plane, Ciencia: FlaskConical,
+  Educación: BookOpen, Negocios: Briefcase, Clima: Cloud,
+  'TV clásica': Tv, Autos: Car, 'Cargar listas M3U': Tv,
+} as const;
 
 const LiveChannelCard = React.memo<LiveChannelCardProps>(({
   channel,
@@ -184,7 +192,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   const checkChannelHealth = useCallback(async (channel: Channel) => {
     setCheckingChannelIds((current) => (current.includes(channel.id) ? current : [...current, channel.id]));
     setChannelHealth((current) => ({ ...current, [channel.id]: 'checking' }));
-    const playable = await checkHlsStreamInBrowser(channel.streamUrl);
+    const playable = await checkStreamInBrowser(channel.streamUrl);
     setChannelHealth((current) => ({ ...current, [channel.id]: playable ? 'ready' : 'unavailable' }));
     setCheckingChannelIds((current) => current.filter((id) => id !== channel.id));
   }, []);
@@ -424,6 +432,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                     : 'border border-[var(--border-neon)]/65 bg-[#071534]/75 text-slate-200 hover:border-[var(--accent-cyan)] hover:text-white'
                 }`}
               >
+                {React.createElement(LIVE_TV_PILL_ICONS[pill.id], { className: 'mr-1.5 inline-block h-3.5 w-3.5 align-[-2px]' })}
                 {pill.label}
               </button>
             );

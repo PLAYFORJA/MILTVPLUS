@@ -11,7 +11,7 @@ import {
 
 process.env.MILTVPLUS_NO_AUTO_LISTEN = '1';
 
-const { createApp } = await import('../server.ts');
+const { createApp, isAllowedHealthHost } = await import('../server.ts');
 
 async function withTestServer(run: (baseUrl: string) => Promise<void>) {
   const app = await createApp({ enableVite: false, disableRateLimit: true });
@@ -54,6 +54,14 @@ test('isPrivateIpAddress and assertSafePublicHttpUrl block internal, loopback, m
   await assert.rejects(() => assertSafePublicHttpUrl('http://169.254.169.254/latest/meta-data/'), /PRIVATE_IP_NOT_ALLOWED/);
   await assert.rejects(() => assertSafePublicHttpUrl('http://localhost/internal.m3u'), /HOST_NOT_ALLOWED/);
   await assert.rejects(() => assertSafePublicHttpUrl('file:///etc/passwd'), /PROTOCOL_NOT_ALLOWED/);
+});
+
+test('featured stream health checks only accept configured hosts and provider suffixes', () => {
+  assert.equal(isAllowedHealthHost('stream-gtlc.telecentro.net.ar'), true);
+  assert.equal(isAllowedHealthHost('cdn.example.akamaized.net'), true);
+  assert.equal(isAllowedHealthHost('attacker.net.ar'), false);
+  assert.equal(isAllowedHealthHost('example.morteros.coop'), false);
+  assert.equal(isAllowedHealthHost('example.com'), false);
 });
 
 test('safe HTTP redirects never forward credentials to a different origin', () => {

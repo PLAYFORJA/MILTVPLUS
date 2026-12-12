@@ -11,6 +11,7 @@ const HomeView = lazy(() => import('./components/HomeView').then((module) => ({ 
 const HlsPlayer = lazy(() => import('./components/HlsPlayer').then((module) => ({ default: module.HlsPlayer })));
 const ImportM3uModal = lazy(() => import('./components/ImportM3uModal').then((module) => ({ default: module.ImportM3uModal })));
 const LiveTvView = lazy(() => import('./components/LiveTvView').then((module) => ({ default: module.LiveTvView })));
+const RadioView = lazy(() => import('./components/RadioView').then((module) => ({ default: module.RadioView })));
 const PinGateModal = lazy(() => import('./components/PinGateModal').then((module) => ({ default: module.PinGateModal })));
 const SettingsView = lazy(() => import('./components/SettingsView').then((module) => ({ default: module.SettingsView })));
 const ZonaPrivadaView = lazy(() => import('./components/ZonaPrivadaView').then((module) => ({ default: module.ZonaPrivadaView })));
@@ -90,6 +91,7 @@ export function App() {
   const [settingsSubView, setSettingsSubView] = useState<SettingsSubView>('menu');
   const [tvInitialGroup, setTvInitialGroup] = useState<string | null>(null);
   const [cineInitialCategory, setCineInitialCategory] = useState<string | null>(null);
+  const [radioInitialStation, setRadioInitialStation] = useState<Channel | null>(null);
 
   const [state, setState] = useState<PersistedAppState>(DEFAULT_PERSISTED_STATE);
   const [countryPlaylistChannels, setCountryPlaylistChannels] = useState<Channel[]>([]);
@@ -114,9 +116,11 @@ export function App() {
   const cloudSyncInFlightRef = useRef(false);
   const prevActiveTabRef = useRef<NavTab>(activeTab);
 
-  // Automatically re-lock Zona Privada (+18) whenever the user exits it via any route.
+  // Re-lock adult access whenever the user leaves either protected section.
+  // This prevents a PIN unlock in Modo Cine from remaining active after navigation.
   useEffect(() => {
-    if (prevActiveTabRef.current === 'zona-privada' && activeTab !== 'zona-privada') {
+    const previousTab = prevActiveTabRef.current;
+    if ((previousTab === 'cine' || previousTab === 'zona-privada') && activeTab !== previousTab) {
       setIsAdultUnlocked(false);
     }
     prevActiveTabRef.current = activeTab;
@@ -521,6 +525,11 @@ export function App() {
 
   const canEnterZonaPrivada = !state.privacy.parentalLockEnabled || isAdultUnlocked;
 
+  const requestAdultUnlock = useCallback(() => {
+    if (isAdultUnlocked) return;
+    setPendingAdultAction(() => () => undefined);
+  }, [isAdultUnlocked]);
+
   const openZonaPrivadaWithGate = useCallback(() => {
     if (!state.privacy.parentalLockEnabled || isAdultUnlocked) {
       setActiveTab('zona-privada');
@@ -542,7 +551,9 @@ export function App() {
             ? 'Infantil'
             : activeTab === 'musica'
               ? 'Música'
-              : activeTab === 'zona-privada'
+              : activeTab === 'radios'
+                ? 'Radios'
+                : activeTab === 'zona-privada'
                 ? 'Zona Privada (+18)'
                 : undefined;
 
@@ -662,12 +673,23 @@ export function App() {
           />
         )}
 
+        {activeTab === 'radios' && (
+          <RadioView
+            favoriteIds={favoriteIds}
+            initialStation={radioInitialStation}
+            onInitialStationConsumed={() => setRadioInitialStation(null)}
+            onToggleFavorite={handleToggleFavorite}
+          />
+        )}
+
         {activeTab === 'cine' && (
           <CineView
             favoriteIds={favoriteIds}
             countryCode={selectedCountryCode === 'ALL' ? undefined : selectedCountryCode}
             initialCategory={cineInitialCategory}
             deviceProfile={deviceProfile}
+            isAdultUnlocked={isAdultUnlocked}
+            onRequestUnlockAdult={requestAdultUnlock}
             onToggleFavorite={handleToggleFavorite}
             onWatchLog={handlePlayChannel}
           />
@@ -684,9 +706,13 @@ export function App() {
                 setActiveTab('cine');
                 return;
               }
-              handlePlayChannel(ch);
               const groupLower = ch.group.toLowerCase();
-              if (isCine) {
+              if (groupLower.includes('radio')) {
+                setRadioInitialStation(ch);
+                setActiveTab('radios');
+              } else {
+                handlePlayChannel(ch);
+                if (isCine) {
                 setTheaterFavoriteChannel(ch);
               } else if (groupLower.includes('deport') || groupLower.includes('sport') || groupLower.includes('auto')) {
                 setActiveTab('deportes');
@@ -694,8 +720,9 @@ export function App() {
                 setActiveTab('infantil');
               } else if (groupLower.includes('músic') || groupLower.includes('music')) {
                 setActiveTab('musica');
-              } else {
-                setActiveTab('tv');
+                } else {
+                  setActiveTab('tv');
+                }
               }
             }}
             onRemoveFavorite={handleToggleFavorite}

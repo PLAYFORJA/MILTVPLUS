@@ -1,6 +1,7 @@
 import { Channel, PlaylistSource } from '../types/tv';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 import { parseM3uPlaylist } from '../utils/m3uParser';
+import { classifyStreamUrl } from '../utils/streamClassification';
 
 const PLAYLIST_CACHE_TTL_MS = 5 * 60 * 1000;
 
@@ -132,11 +133,42 @@ export async function fetchPlaylistChannelsCached(
   return { ...result, fromCache: false };
 }
 
-export async function checkHlsStreamInBrowser(rawUrl: string): Promise<boolean> {
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 9000);
+async function hasReadableMediaBytes(response: Response): Promise<boolean> {
+  const reader = response.body?.getReader();
+  if (!reader) {
+    return (await response.arrayBuffer()).byteLength > 0;
+  }
 
   try {
+    const { done, value } = await reader.read();
+    return !done && Boolean(value?.byteLength);
+  } finally {
+    // Availability checks must not download an entire movie or long HLS segment
+    // when an origin ignores the Range header.
+    void reader.cancel().catch(() => {});
+  }
+}
+
+export async function checkStreamInBrowser(rawUrl: string): Promise<boolean> {
+  const classification = classifyStreamUrl(rawUrl, { requireHttps: true });
+  if (!classification.playable) return false;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 9000);
+
+  try {
+    if (classification.kind === 'progressive') {
+      const response = await fetch(rawUrl, {
+        cache: 'no-store',
+        signal: controller.signal,
+        headers: { Range: 'bytes=0-1023' },
+      });
+      if (!response.ok) return false;
+      const contentType = (response.headers.get('content-type') || '').toLowerCase();
+      if (contentType.includes('text/html')) return false;
+      return await hasReadableMediaBytes(response);
+    }
+
     const fetchPlaylist = async (url: string) => {
       const response = await fetch(url, {
         cache: 'no-store',
@@ -157,10 +189,10 @@ export async function checkHlsStreamInBrowser(rawUrl: string): Promise<boolean> 
       playlist = await fetchPlaylist(new URL(variantUrl, playlist.url).toString());
     }
 
-    const segmentUrl = playlist.content
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .find((line) => line && !line.startsWith('#'));
+    const mediaLines = playlist.content.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    const mapLine = mediaLines.find((line) => line.startsWith('#EXT-X-MAP:'));
+    const mapUri = mapLine?.match(/URI="([^"]+)"/)?.[1];
+    const segmentUrl = mapUri || mediaLines.find((line) => line && !line.startsWith('#'));
     if (!segmentUrl) return false;
 
     const segmentResponse = await fetch(new URL(segmentUrl, playlist.url).toString(), {
@@ -169,11 +201,10 @@ export async function checkHlsStreamInBrowser(rawUrl: string): Promise<boolean> 
       headers: { Range: 'bytes=0-1023' },
     });
     if (!segmentResponse.ok) return false;
-    await segmentResponse.body?.cancel();
-    return true;
+    return await hasReadableMediaBytes(segmentResponse);
   } catch {
     return false;
   } finally {
-    window.clearTimeout(timeout);
+    clearTimeout(timeout);
   }
 }

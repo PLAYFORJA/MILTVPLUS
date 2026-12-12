@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Film, Info, Loader2, Play, RefreshCw, Search, Star } from 'lucide-react';
+import { AlertTriangle, BookOpen, CalendarDays, Clapperboard, Clock3, Film, Info, Laugh, Loader2, Play, RefreshCw, Search, Skull, Sparkles, Star, Telescope, TrendingUp, Tv, Zap } from 'lucide-react';
 import { fetchTmdbCatalog } from '../services/tmdbService';
 import { Channel, CineItem } from '../types/tv';
 import type { DeviceProfile } from '../utils/deviceProfile';
@@ -12,6 +12,8 @@ interface CineViewProps {
   countryCode?: string;
   initialCategory?: string | null;
   deviceProfile?: DeviceProfile | null;
+  isAdultUnlocked: boolean;
+  onRequestUnlockAdult: () => void;
   onToggleFavorite: (channel: Channel) => void;
   onWatchLog: (item: Channel) => void;
 }
@@ -33,6 +35,24 @@ const CINE_FILTERS = [
   'Terror',
   'Documentales',
 ] as const;
+
+const CINE_FILTER_ICONS = {
+  Todo: Film,
+  'Más populares': TrendingUp,
+  'Mejor valoradas': Star,
+  'En cartelera': Clapperboard,
+  'Próximamente': CalendarDays,
+  Estrenos: Sparkles,
+  Series: Tv,
+  'Series mejor valoradas': Star,
+  'Series en emisión': Tv,
+  'Series estrenadas hoy': Clock3,
+  Acción: Zap,
+  'Ciencia Ficción': Telescope,
+  Comedia: Laugh,
+  Terror: Skull,
+  Documentales: BookOpen,
+} satisfies Record<(typeof CINE_FILTERS)[number], React.ComponentType<{ className?: string }>>;
 
 function itemToChannel(item: CineItem): Channel {
   return {
@@ -275,9 +295,15 @@ const CinePosterCard = React.memo<{
           <h3 className="truncate font-display text-xs sm:text-sm font-extrabold uppercase tracking-wide text-white">
             {item.title}
           </h3>
-          <p className="mt-0.5 text-[11px] font-medium text-[var(--text-secondary)] tabular-nums">
-            {item.year}
-          </p>
+          <div className="mt-1 flex items-center justify-center gap-2 text-[10px] font-medium text-[var(--text-secondary)] tabular-nums">
+            <span>{item.year}</span>
+            {typeof item.rating === 'number' && item.rating > 0 && (
+              <span className="inline-flex items-center gap-1 font-bold text-amber-300">
+                <Star className="h-3 w-3 fill-current" /> {item.rating.toFixed(1)}
+              </span>
+            )}
+          </div>
+          <p className="mt-1 truncate px-1 text-[10px] text-[var(--text-secondary)]/90">{item.genre}</p>
         </div>
       </button>
     </div>
@@ -289,6 +315,8 @@ export const CineView: React.FC<CineViewProps> = ({
   countryCode,
   initialCategory,
   deviceProfile,
+  isAdultUnlocked,
+  onRequestUnlockAdult,
   onToggleFavorite,
   onWatchLog,
 }) => {
@@ -329,7 +357,7 @@ export const CineView: React.FC<CineViewProps> = ({
             : [...previous, ...data.items.filter((item) => !previous.some((existing) => existing.id === item.id))]));
           setHasMore(Boolean(data.hasMore));
           if (!data.configured) {
-            setTmdbError('TMDB_API_READ_TOKEN no está configurado en el servidor.');
+            setTmdbError(data.error || 'TMDB_API_READ_TOKEN no está configurado en el servidor.');
           } else if (data.error) {
             setTmdbError(data.error);
           }
@@ -383,11 +411,15 @@ export const CineView: React.FC<CineViewProps> = ({
 
   const handlePlayFullscreen = useCallback((item: CineItem) => {
     if (!item.streamUrl) return;
+    if (item.isAdult && !isAdultUnlocked) {
+      onRequestUnlockAdult();
+      return;
+    }
     const ch = itemToChannel(item);
     setDetailItem(null);
     setFullscreenItem(ch);
     onWatchLog(ch);
-  }, [onWatchLog]);
+  }, [isAdultUnlocked, onRequestUnlockAdult, onWatchLog]);
 
   const handleImageError = useCallback((key: string) => {
     setFailedImages((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
@@ -438,6 +470,7 @@ export const CineView: React.FC<CineViewProps> = ({
         <div className="flex flex-wrap items-center gap-2.5">
           {CINE_FILTERS.map((filter) => {
             const active = activeFilter === filter;
+            const FilterIcon = CINE_FILTER_ICONS[filter];
             return (
               <button
                 key={filter}
@@ -453,6 +486,7 @@ export const CineView: React.FC<CineViewProps> = ({
                     : 'border border-[var(--border-neon)]/65 bg-[#071534]/75 text-slate-200 hover:border-[var(--accent-cyan)] hover:text-white'
                 }`}
               >
+                <FilterIcon className="mr-1.5 inline-block h-3.5 w-3.5 align-[-2px]" />
                 {filter}
               </button>
             );
@@ -579,11 +613,11 @@ export const CineView: React.FC<CineViewProps> = ({
         <CineDetailModal
           item={detailItem}
           isFavorite={favoriteSet.has(detailItem.id)}
-          isLockedAdult={false}
+          isLockedAdult={Boolean(detailItem.isAdult && !isAdultUnlocked)}
           onClose={() => setDetailItem(null)}
           onPlayFull={handlePlayFullscreen}
           onToggleFavorite={onToggleFavorite}
-          onRequestUnlockAdult={() => {}}
+          onRequestUnlockAdult={onRequestUnlockAdult}
         />
       )}
     </div>
