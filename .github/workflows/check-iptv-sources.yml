@@ -50,10 +50,15 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
+      - name: Enable full audit for manual dispatch
+        if: github.event_name == 'workflow_dispatch' && inputs.full_audit
+        run: echo "IPTV_AUDIT_ALL=1" >> "$GITHUB_ENV"
+
+      - name: Enable full audit for explicit push
+        if: github.event_name == 'push' && github.event.head_commit.message == 'audit: full IPTV audit'
+        run: echo "IPTV_AUDIT_ALL=1" >> "$GITHUB_ENV"
+
       - name: Probe featured channels and public directory channels
-        env:
-          # A push with this exact subject launches one exhaustive audit when manual dispatch is unavailable.
-          IPTV_AUDIT_ALL: ${{ (github.event_name == 'workflow_dispatch' && inputs.full_audit) && '1' || (github.event_name == 'push' && github.event.head_commit.message == 'audit: full IPTV audit') && '1' || '0' }}
         run: npm run validate:iptv:live
 
       - name: Install FFmpeg decoder
