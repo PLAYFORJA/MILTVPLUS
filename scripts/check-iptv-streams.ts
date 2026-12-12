@@ -7,7 +7,7 @@ import {
 } from '../src/data/playlists.ts';
 import { parseM3uPlaylist } from '../src/utils/m3uParser.ts';
 import { classifyStreamUrl } from '../src/utils/streamClassification.ts';
-import { classifyIptvAuditStatus, classifyIptvHealthStatus, type IptvAuditStatus } from '../src/utils/iptvHealthStatus.ts';
+import { classifyIptvAuditStatus, type IptvAuditStatus } from '../src/utils/iptvHealthStatus.ts';
 import {
   MAX_PLAYLIST_BYTES,
   PayloadTooLargeError,

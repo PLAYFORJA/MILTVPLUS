@@ -1,4 +1,5 @@
 export type IptvHealthStatus = 'passed' | 'failed' | 'inconclusive' | 'empty';
+export type IptvAuditStatus = IptvHealthStatus | 'deduplicated';
 
 export function classifyIptvHealthStatus(result: {
   ok: boolean;
