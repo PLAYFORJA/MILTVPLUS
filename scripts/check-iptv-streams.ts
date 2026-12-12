@@ -249,14 +249,19 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
     for (const channel of sample) checkedStreamUrls.add(channel.streamUrl);
     uniqueDirectoryStreamsProbed += sample.length;
     if (sample.length === 0) {
+      const containsPreviouslyCheckedChannels = channels.length > 0;
+      const directoryResult = withHealthStatus({
+        ok: false,
+        stage: containsPreviouslyCheckedChannels ? 'deduplicated' : 'parse',
+        detail: containsPreviouslyCheckedChannels
+          ? `All ${channels.length} compatible stream URLs were already checked through another directory.`
+          : FULL_AUDIT ? 'No compatible channels in directory' : 'No compatible channels in sample',
+      });
       results.push({
         type: 'directory',
         source: source.label,
         playlistUrl: source.url,
-        ok: false,
-        status: 'empty',
-        stage: 'parse',
-        detail: FULL_AUDIT ? 'No compatible channels in directory' : 'No compatible channels in sample',
+        ...directoryResult,
       });
       return;
     }

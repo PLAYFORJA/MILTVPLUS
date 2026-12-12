@@ -10,6 +10,13 @@ test('treats empty directories as empty, not failed channels', () => {
   assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'parse', detail: 'No compatible channels in directory' }), 'empty');
 });
 
+test('does not mislabel a directory as empty when all its stream URLs were deduplicated', () => {
+  assert.equal(
+    classifyIptvHealthStatus({ ok: false, stage: 'deduplicated', detail: 'All compatible stream URLs were already checked through another directory' }),
+    'inconclusive',
+  );
+});
+
 test('keeps geo, authorization, throttling and server responses inconclusive', () => {
   for (const code of [400, 401, 403, 408, 425, 429, 451, 500, 502, 503, 504]) {
     assert.equal(

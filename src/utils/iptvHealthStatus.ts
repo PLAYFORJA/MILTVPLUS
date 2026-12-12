@@ -6,6 +6,7 @@ export function classifyIptvHealthStatus(result: {
   detail: string;
 }): IptvHealthStatus {
   if (result.ok) return 'passed';
+  if (result.stage === 'deduplicated') return 'inconclusive';
 
   if (result.stage === 'parse' && /no compatible channels/i.test(result.detail)) {
     return 'empty';
