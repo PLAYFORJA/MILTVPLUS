@@ -287,11 +287,14 @@ export function App() {
 
       const dialogOpen = Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"]')).some((dialog) => {
         const rect = dialog.getBoundingClientRect();
+        const style = window.getComputedStyle(dialog);
         return dialog.getAttribute('aria-hidden') !== 'true' &&
           !dialog.closest('[aria-hidden="true"], [inert]') &&
           dialog.getClientRects().length > 0 &&
           rect.width > 0 &&
-          rect.height > 0;
+          rect.height > 0 &&
+          style.display !== 'none' &&
+          style.visibility !== 'hidden';
       });
       const action = resolveRemoteBackAction({
         activeTab,

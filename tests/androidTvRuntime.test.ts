@@ -64,13 +64,21 @@ test('TV spatial navigation stays inside the active dialog and includes fixed-po
   assert.ok(remote.includes('getClientRects().length > 0'));
   assert.ok(!remote.includes('el.offsetParent === null'));
 });
-test('Android Back can close PIN and playlist-import dialogs without exiting the app', () => {
+test('app and every modal ignore hidden dialogs and handle remote Back', () => {
+  const app = readFileSync('src/App.tsx', 'utf8');
   const pinGate = readFileSync('src/components/PinGateModal.tsx', 'utf8');
   const importModal = readFileSync('src/components/ImportM3uModal.tsx', 'utf8');
+  const cineModal = readFileSync('src/components/CineDetailModal.tsx', 'utf8');
+  const guide = readFileSync('src/components/WelcomeGuide.tsx', 'utf8');
+  assert.match(app, /window\.getComputedStyle\(dialog\)/);
+  assert.match(app, /style\.display !== 'none'/);
+  assert.match(app, /style\.visibility !== 'hidden'/);
   assert.match(pinGate, /event\.key === 'Escape'/);
   assert.match(pinGate, /onCancel\(\)/);
   assert.match(importModal, /event\.key === 'Escape'/);
   assert.match(importModal, /if \(!isBusy\) onClose\(\)/);
+  assert.match(cineModal, /if \(e\.key === 'Escape'\)[\s\S]*onClose\(\)/);
+  assert.match(guide, /event\.key !== 'Escape'[\s\S]*onClose\(\)/);
 });
 
 test('Android disables cleartext and mixed-content traffic and app-data backup', () => {
