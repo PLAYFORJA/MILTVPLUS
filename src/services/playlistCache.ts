@@ -133,6 +133,22 @@ export async function fetchPlaylistChannelsCached(
   return { ...result, fromCache: false };
 }
 
+async function hasReadableMediaBytes(response: Response): Promise<boolean> {
+  const reader = response.body?.getReader();
+  if (!reader) {
+    return (await response.arrayBuffer()).byteLength > 0;
+  }
+
+  try {
+    const { done, value } = await reader.read();
+    return !done && Boolean(value?.byteLength);
+  } finally {
+    // Availability checks must not download an entire movie or long HLS segment
+    // when an origin ignores the Range header.
+    void reader.cancel().catch(() => {});
+  }
+}
+
 export async function checkStreamInBrowser(rawUrl: string): Promise<boolean> {
   const classification = classifyStreamUrl(rawUrl, { requireHttps: true });
   if (!classification.playable) return false;
@@ -150,8 +166,7 @@ export async function checkStreamInBrowser(rawUrl: string): Promise<boolean> {
       if (!response.ok) return false;
       const contentType = (response.headers.get('content-type') || '').toLowerCase();
       if (contentType.includes('text/html')) return false;
-      const firstChunk = await response.arrayBuffer();
-      return firstChunk.byteLength > 0;
+      return await hasReadableMediaBytes(response);
     }
 
     const fetchPlaylist = async (url: string) => {
@@ -186,8 +201,7 @@ export async function checkStreamInBrowser(rawUrl: string): Promise<boolean> {
       headers: { Range: 'bytes=0-1023' },
     });
     if (!segmentResponse.ok) return false;
-    const firstChunk = await segmentResponse.arrayBuffer();
-    return firstChunk.byteLength > 0;
+    return await hasReadableMediaBytes(segmentResponse);
   } catch {
     return false;
   } finally {
