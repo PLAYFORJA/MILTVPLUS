@@ -7,7 +7,7 @@ import {
 } from '../src/data/playlists.ts';
 import { parseM3uPlaylist } from '../src/utils/m3uParser.ts';
 import { classifyStreamUrl } from '../src/utils/streamClassification.ts';
-import { classifyIptvHealthStatus, type IptvHealthStatus } from '../src/utils/iptvHealthStatus.ts';
+import { classifyDirectoryChannelHealth, classifyIptvHealthStatus, type IptvHealthStatus } from '../src/utils/iptvHealthStatus.ts';
 import {
   MAX_PLAYLIST_BYTES,
   PayloadTooLargeError,
@@ -274,6 +274,7 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
         country: channel.country || null,
         streamUrl: channel.streamUrl,
         ...health,
+        status: classifyDirectoryChannelHealth(health, channel.name),
       };
     });
     results.push(...channelResults);

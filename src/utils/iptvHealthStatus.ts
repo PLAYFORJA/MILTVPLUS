@@ -48,6 +48,19 @@ export function classifyIptvHealthStatus(result: {
   return 'failed';
 }
 
+/**
+ * Channels explicitly marked as non-24/7 may legitimately return 404 or invalid
+ * manifests outside their broadcast window; keep them for a later recheck.
+ */
+export function classifyDirectoryChannelHealth(
+  result: { ok: boolean; stage: string; detail: string },
+  channelName: string,
+): IptvHealthStatus {
+  const status = classifyIptvHealthStatus(result);
+  if (status === 'failed' && /not\\s*24\\/7/i.test(channelName)) return 'inconclusive';
+  return status;
+}
+
 /** Browser-side HTTP checks cannot distinguish CORS/network failures from an offline origin. */
 export type BrowserStreamHealth = 'ready' | 'unavailable' | 'inconclusive';
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyIptvHealthStatus } from '../src/utils/iptvHealthStatus.ts';
+import { classifyDirectoryChannelHealth, classifyIptvHealthStatus } from '../src/utils/iptvHealthStatus.ts';
 
 test('classifies accessible streams as passed', () => {
   assert.equal(classifyIptvHealthStatus({ ok: true, stage: 'complete', detail: 'Manifest and first segment accessible' }), 'passed');
@@ -14,6 +14,17 @@ test('does not mislabel a directory as empty when all its stream URLs were dedup
   assert.equal(
     classifyIptvHealthStatus({ ok: false, stage: 'deduplicated', detail: 'All compatible stream URLs were already checked through another directory' }),
     'inconclusive',
+  );
+});
+
+test('treats explicitly non-24/7 channels as inconclusive when they are offline outside broadcast hours', () => {
+  assert.equal(
+    classifyDirectoryChannelHealth({ ok: false, stage: 'manifest', detail: 'HTTP 404' }, 'NBC 1 [Not 24/7]'),
+    'inconclusive',
+  );
+  assert.equal(
+    classifyDirectoryChannelHealth({ ok: false, stage: 'manifest', detail: 'HTTP 404' }, 'Kanali 7'),
+    'failed',
   );
 });
 
