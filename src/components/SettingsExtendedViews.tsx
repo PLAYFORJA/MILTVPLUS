@@ -413,7 +413,8 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
       onUpdateAccount({
         ...account,
         username: data.account.username,
-        email: data.account.email,
+        // The authenticated email belongs to Supabase Auth; never replace it from a local backup.
+        email: account.email,
         profiles: data.account.profiles,
         activeProfileId: data.account.activeProfileId,
       });
