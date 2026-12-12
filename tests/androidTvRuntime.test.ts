@@ -21,6 +21,10 @@ test('Android back uses the modern dispatcher and lets the app consume Escape fi
   const activity = readFileSync('android/app/src/main/java/com/playforja/miltvplus/MainActivity.java', 'utf8');
   assert.match(activity, /getOnBackPressedDispatcher\(\)\.addCallback\(this, new OnBackPressedCallback\(true\)/);
   assert.match(activity, /new KeyboardEvent\('keydown'.*key:'Escape'/);
+  assert.match(activity, /querySelectorAll/);
+  assert.match(activity, /getAttribute\('aria-hidden'\)==='true'/);
+  assert.match(activity, /getClientRects\(\)\.length===0/);
+  assert.match(activity, /visible\[visible\.length-1\]/);
   assert.match(activity, /setEnabled\(false\);[\s\S]*getOnBackPressedDispatcher\(\)\.onBackPressed\(\)/);
   assert.doesNotMatch(activity, /public void onBackPressed\(\)|super\.onBackPressed\(\)/);
 });

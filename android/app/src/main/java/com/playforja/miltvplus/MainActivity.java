@@ -20,7 +20,7 @@ public class MainActivity extends BridgeActivity {
 
                 // Let React navigate first. If Escape is not consumed, keep Android's default back behavior.
                 getBridge().getWebView().evaluateJavascript(
-                    "(function(){var dialog=document.querySelector('[role=\\\"dialog\\\"],[aria-modal=\\\"true\\\"]');var target=dialog||document.activeElement||document.body||document;var event=new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true});return target.dispatchEvent(event);})()",
+                    "(function(){var dialogs=Array.prototype.slice.call(document.querySelectorAll('[role=\"dialog\"],[aria-modal=\"true\"]'));var visible=dialogs.filter(function(d){if(!d||d.getAttribute('aria-hidden')==='true'||d.closest('[aria-hidden=\"true\"],[inert]')||d.getClientRects().length===0)return false;var r=d.getBoundingClientRect();if(r.width<=0||r.height<=0)return false;var s=window.getComputedStyle?window.getComputedStyle(d):null;return !s||(s.display!=='none'&&s.visibility!=='hidden');});var dialog=visible.length?visible[visible.length-1]:null;var target=dialog||document.activeElement||document.body||document;var event=new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true});return target.dispatchEvent(event);})()",
                     handled -> {
                         if ("true".equals(handled)) {
                             dispatchBackToAndroid();

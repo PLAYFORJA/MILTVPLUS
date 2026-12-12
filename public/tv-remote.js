@@ -94,8 +94,25 @@
     return best;
   }
 
+  function findTopVisibleDialog() {
+    var dialogs = Array.prototype.slice.call(
+      document.querySelectorAll('[role="dialog"], [aria-modal="true"]')
+    );
+    var visibleDialogs = dialogs.filter(function (dialog) {
+      if (!dialog || dialog.getAttribute('aria-hidden') === 'true' ||
+          dialog.closest('[aria-hidden="true"], [inert]')) return false;
+      if (dialog.getClientRects().length === 0) return false;
+      var rect = dialog.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return false;
+      var style = window.getComputedStyle ? window.getComputedStyle(dialog) : null;
+      return !style || (style.display !== 'none' && style.visibility !== 'hidden');
+    });
+    // Dialogs rendered later in the DOM are normally the topmost stacked overlay.
+    return visibleDialogs.length ? visibleDialogs[visibleDialogs.length - 1] : null;
+  }
+
   function dispatchSyntheticKey(keyName) {
-    var dialog = keyName === 'Escape' ? document.querySelector('[role=\"dialog\"],[aria-modal=\"true\"]') : null;
+    var dialog = keyName === 'Escape' ? findTopVisibleDialog() : null;
     var target = dialog || document.activeElement || document.body || document;
     target.dispatchEvent(new KeyboardEvent('keydown', {
       key: keyName,
