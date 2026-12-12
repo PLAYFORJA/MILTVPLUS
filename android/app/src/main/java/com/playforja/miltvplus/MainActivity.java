@@ -28,7 +28,7 @@ public class MainActivity extends BridgeActivity {
         // Let the React app navigate back first. If nothing consumes Escape,
         // preserve Android's normal behavior and close the activity.
         getBridge().getWebView().evaluateJavascript(
-            "(function(){var target=document.activeElement||document.body||document;var event=new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true});return target.dispatchEvent(event);})()",
+            "(function(){var dialog=document.querySelector('[role=\"dialog\"],[aria-modal=\"true\"]');var target=dialog||document.activeElement||document.body||document;var event=new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true});return target.dispatchEvent(event);})()",
             handled -> {
                 if ("true".equals(handled)) {
                     super.onBackPressed();
