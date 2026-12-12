@@ -10,7 +10,7 @@ import {
   getCanonicalChannelCountryName,
   matchesCountryScope,
 } from '../utils/channelFilters';
-import { checkHlsStreamInBrowser, fetchPlaylistChannelsCached } from '../services/playlistCache';
+import { checkStreamInBrowser, fetchPlaylistChannelsCached } from '../services/playlistCache';
 import type { DeviceProfile } from '../utils/deviceProfile';
 import { ChannelBrandMark } from './ChannelBrandMark';
 import { HlsPlayer } from './HlsPlayer';
