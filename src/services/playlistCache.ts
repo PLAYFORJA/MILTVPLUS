@@ -152,7 +152,7 @@ export async function checkHlsStreamInBrowser(rawUrl: string): Promise<BrowserSt
 
     let playlist = await fetchPlaylist(rawUrl);
     if (playlist.health !== 'ready') return playlist.health;
-    const lines = playlist.content.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+    const lines = playlist.content.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     if (lines.some((line) => line.startsWith('#EXT-X-STREAM-INF'))) {
       const variantUrl = lines.find((line) => !line.startsWith('#'));
       if (!variantUrl) return 'unavailable';
@@ -161,7 +161,7 @@ export async function checkHlsStreamInBrowser(rawUrl: string): Promise<BrowserSt
     }
 
     const segmentUrl = playlist.content
-      .split(/\\r?\\n/)
+      .split(/\r?\n/)
       .map((line) => line.trim())
       .find((line) => line && !line.startsWith('#'));
     if (!segmentUrl) return 'unavailable';
