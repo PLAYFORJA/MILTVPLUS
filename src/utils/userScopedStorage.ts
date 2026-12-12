@@ -10,6 +10,7 @@ export function getUserScopedStorageKey(storageKey: string, userId: string | nul
 export function canReuseCachedUserData(
   cachedUserId: string | null | undefined,
   currentUserId: string | null | undefined,
+  cachedWasSignedIn = false,
 ): boolean {
   const cached = typeof cachedUserId === 'string' && cachedUserId.trim()
     ? cachedUserId.trim()
@@ -17,5 +18,7 @@ export function canReuseCachedUserData(
   const current = typeof currentUserId === 'string' && currentUserId.trim()
     ? currentUserId.trim()
     : null;
-  return cached === null || cached === current;
+  // A legacy signed-in cache without its user ID cannot safely be treated as guest data.
+  if (cached === null) return !cachedWasSignedIn;
+  return cached === current;
 }
