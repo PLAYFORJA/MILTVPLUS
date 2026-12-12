@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Baby, Film, Info, Music2, Play, ShieldCheck, Sparkles, Star, Trophy, Tv } from 'lucide-react';
+import { AudioLines, Baby, Film, Info, Music2, Play, ShieldCheck, Sparkles, Star, Trophy, Tv } from 'lucide-react';
 import { Channel } from '../types/tv';
 import { ChannelBrandMark } from './ChannelBrandMark';
 import { TarjetaAccesoRestringido } from './TarjetaAccesoRestringido';
@@ -15,6 +15,7 @@ interface HomeViewProps {
   onOpenSports: () => void;
   onOpenKids: () => void;
   onOpenMusic: () => void;
+  onOpenRadio: () => void;
   parentalLockEnabled: boolean;
   isAdultUnlocked: boolean;
   privateCount: number;
@@ -151,6 +152,7 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
   onOpenSports,
   onOpenKids,
   onOpenMusic,
+  onOpenRadio,
   parentalLockEnabled,
   isAdultUnlocked,
   privateCount,
@@ -174,7 +176,7 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
           </div>
           <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[10px] font-semibold text-slate-300">Elegí una sección para empezar</span>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
           {[
             {
               label: 'TV EN VIVO',
@@ -230,6 +232,17 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
               tone: 'from-fuchsia-950/95 via-purple-950/85 to-indigo-950/95',
               accent: 'text-fuchsia-200',
               glow: 'group-hover:shadow-fuchsia-500/20',
+            },
+            {
+              label: 'RADIOS',
+              detail: 'Emisoras en directo de todo el mundo',
+              actionLabel: 'Escuchar emisoras',
+              icon: AudioLines,
+              action: onOpenRadio,
+              image: null,
+              tone: 'from-indigo-950/95 via-blue-950/85 to-slate-950/95',
+              accent: 'text-indigo-200',
+              glow: 'group-hover:shadow-indigo-500/20',
             },
           ].map((item) => {
             const Icon = item.icon;
