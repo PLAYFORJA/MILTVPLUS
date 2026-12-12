@@ -738,7 +738,7 @@ export async function loadPlaybackPreferencesSupabase(): Promise<PlaybackPrefere
 
     const { data, error } = await supabase
       .from('app_settings')
-      .select('playback_quality,subtitles_enabled,audio_language,playback_speed,subtitle_language,subtitle_language')
+      .select('playback_quality,subtitles_enabled,audio_language,playback_speed,subtitle_language')
       .eq('user_id', userId)
       .maybeSingle();
     if (error) {
@@ -752,7 +752,6 @@ export async function loadPlaybackPreferencesSupabase(): Promise<PlaybackPrefere
           playbackQuality: data.playback_quality,
           subtitlesEnabled: data.subtitles_enabled,
           audioLanguage: data.audio_language,
-          subtitleLanguage: data.subtitle_language,
           subtitleLanguage: data.subtitle_language,
           playbackSpeed: data.playback_speed,
         }, DEFAULT_PLAYBACK_PREFERENCES)
@@ -786,7 +785,6 @@ export async function savePlaybackPreferencesSupabase(
     playback_quality: normalized.playbackQuality,
     subtitles_enabled: normalized.subtitlesEnabled,
     audio_language: normalized.audioLanguage,
-    subtitle_language: normalized.subtitleLanguage,
     subtitle_language: normalized.subtitleLanguage,
     playback_speed: normalized.playbackSpeed,
     updated_at: new Date().toISOString(),
