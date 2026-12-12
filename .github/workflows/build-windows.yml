@@ -220,6 +220,14 @@ jobs:
           # Electron maps --user-data-dir to app.getPath('userData').
           $userDataDir = Join-Path $env:RUNNER_TEMP "MILTVPLUS-UserData-Smoke"
           New-Item -ItemType Directory -Path $userDataDir -Force | Out-Null
+          function Stop-MILTVPLUSProcessGracefully($process) {
+            if ($null -eq $process -or $process.HasExited) { return }
+            [void]$process.CloseMainWindow()
+            if (-not $process.WaitForExit(15000)) {
+              Stop-Process -Id $process.Id -Force
+              throw "MILTVPLUS no cerró de forma ordenada; no se puede garantizar el guardado del almacenamiento local."
+            }
+          }
           $env:MILTVPLUS_UPGRADE_SMOKE = "1"
           $upgradeLog = Join-Path $userDataDir "miltvplus-desktop.log"
           $legacyLaunch = Start-Process -FilePath $installedExe -ArgumentList @("--user-data-dir=$userDataDir") -PassThru
@@ -241,11 +249,20 @@ jobs:
             if (-not (Test-Path $upgradeLog) -or -not (Select-String -Path $upgradeLog -Pattern 'Upgrade smoke localStorage: created-by-2.5.9' -Quiet)) {
               throw "La versión anterior no pudo escribir la marca de prueba en localStorage."
             }
+            $legacyPortFile = Join-Path $userDataDir "local-server-port.json"
+            for ($attempt = 0; $attempt -lt 10; $attempt++) {
+              if (Test-Path $legacyPortFile) { break }
+              Start-Sleep -Seconds 1
+            }
+            if (-not (Test-Path $legacyPortFile)) { throw "La versión 2.5.9 no guardó el puerto del origen local." }
+            $legacyPort = (Get-Content $legacyPortFile -Raw | ConvertFrom-Json).port
+            if (-not $legacyPort) { throw "La versión 2.5.9 guardó un puerto local inválido." }
+            Write-Host "Puerto/origen anterior preservado: $legacyPort"
             $markerFile = Join-Path $userDataDir "version-upgrade-smoke.txt"
             "created-by-2.5.9" | Set-Content -Path $markerFile -Encoding utf8
           } finally {
             if ($legacyLaunch -and -not $legacyLaunch.HasExited) {
-              Stop-Process -Id $legacyLaunch.Id -Force
+              Stop-MILTVPLUSProcessGracefully $legacyLaunch
             }
           }
 
@@ -280,6 +297,7 @@ jobs:
             if (-not (Test-Path $portFile)) { throw "MILTVPLUS 2.6.0 no creó local-server-port.json después de actualizar." }
             $firstPort = (Get-Content $portFile -Raw | ConvertFrom-Json).port
             if (-not $firstPort) { throw "El puerto local persistente de 2.6.0 no es válido." }
+            if ($firstPort -ne $legacyPort) { throw "La actualización cambió el origen local: 2.5.9 usaba $legacyPort y 2.6.0 usa $firstPort." }
             for ($attempt = 0; $attempt -lt 20; $attempt++) {
               $upgradeLogMatches = if (Test-Path $upgradeLog) { @(Select-String -Path $upgradeLog -Pattern 'Upgrade smoke localStorage:') } else { @() }
               if ($upgradeLogMatches.Count -gt $previousUpgradeLogCount) { $latestUpgradeLog = $upgradeLogMatches[-1]; break }
@@ -291,7 +309,7 @@ jobs:
             }
           } finally {
             if ($firstLaunch -and -not $firstLaunch.HasExited) {
-              Stop-Process -Id $firstLaunch.Id -Force
+              Stop-MILTVPLUSProcessGracefully $firstLaunch
             }
           }
 
@@ -318,7 +336,7 @@ jobs:
             Write-Host "Actualización entre versiones correcta: 2.5.9 -> 2.6.0; datos de usuario conservados; origen estable en puerto $firstPort."
           } finally {
             if ($secondLaunch -and -not $secondLaunch.HasExited) {
-              Stop-Process -Id $secondLaunch.Id -Force
+              Stop-MILTVPLUSProcessGracefully $secondLaunch
             }
           }
 
