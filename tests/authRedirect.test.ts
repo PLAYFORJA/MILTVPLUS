@@ -38,10 +38,12 @@ test('blocks auth email flows from Vercel preview origins even when explicitly c
   );
 });
 
-test('rejects insecure, loopback, malformed and credential-bearing redirect targets', () => {
+test('rejects insecure, loopback, private-IP, local-domain and credential-bearing redirect targets', () => {
   assert.throws(() => resolveAuthRedirectUrl('http://example.com', 'http://127.0.0.1:4173'), /AUTH_REDIRECT_DOMAIN_REQUIRED/);
   assert.throws(() => resolveAuthRedirectUrl('http://localhost:4173/recovery', 'https://app.example.com'), /AUTH_REDIRECT_DOMAIN_REQUIRED/);
   assert.throws(() => resolveAuthRedirectUrl('ftp://localhost/recovery', 'https://app.example.com'), /AUTH_REDIRECT_DOMAIN_REQUIRED/);
+  assert.throws(() => resolveAuthRedirectUrl('https://192.168.1.20/recovery', 'https://app.example.com'), /AUTH_REDIRECT_DOMAIN_REQUIRED/);
+  assert.throws(() => resolveAuthRedirectUrl('https://auth.local/recovery', 'https://app.example.com'), /AUTH_REDIRECT_DOMAIN_REQUIRED/);
   assert.throws(() => resolveAuthRedirectUrl('https://user:pass@example.com', 'https://app.example.com'), /AUTH_REDIRECT_DOMAIN_REQUIRED/);
 });
 

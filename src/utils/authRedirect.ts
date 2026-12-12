@@ -2,12 +2,14 @@ const AUTH_REDIRECT_DOMAIN_REQUIRED =
   'AUTH_REDIRECT_DOMAIN_REQUIRED: conectá un dominio público HTTPS propio y configurá VITE_AUTH_REDIRECT_URL antes de enviar enlaces de confirmación o recuperación.';
 
 function isUnsafeAuthRedirectHost(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  const isIpAddress = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(':');
   return (
+    isIpAddress ||
     host === 'localhost' ||
-    host === '127.0.0.1' ||
-    host === '::1' ||
     host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
     host === 'vercel.app' ||
     host.endsWith('.vercel.app')
   );
