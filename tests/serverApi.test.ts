@@ -140,3 +140,30 @@ test('CORS preflight and API origin header allow Capacitor native WebViews clean
     assert.equal(res.allowOrigin, 'capacitor://localhost');
   });
 });
+
+test('featured health host allowlist does not widen to every .net.ar domain', async () => {
+  const { isAllowedHealthHost } = await import('../server.ts');
+  assert.equal(isAllowedHealthHost('stream-gtlc.telecentro.net.ar'), true);
+  assert.equal(isAllowedHealthHost('cdn.example.akamaized.net'), true);
+  assert.equal(isAllowedHealthHost('malicious.net.ar'), false);
+  assert.equal(isAllowedHealthHost('telecentro.net.ar.evil.example'), false);
+});
+
+test('opaque null origins do not receive API CORS permission', async () => {
+  await withTestServer(async (baseUrl) => {
+    const res = await new Promise<{ status: number; allowOrigin?: string }>((resolve, reject) => {
+      const req = http.request(
+        `${baseUrl}/api/app/version`,
+        { method: 'OPTIONS', headers: { Origin: 'null' } },
+        (response) => resolve({
+          status: response.statusCode || 0,
+          allowOrigin: response.headers['access-control-allow-origin'],
+        }),
+      );
+      req.on('error', reject);
+      req.end();
+    });
+    assert.equal(res.status, 204);
+    assert.equal(res.allowOrigin, undefined);
+  });
+});
