@@ -8,11 +8,10 @@ import {
   getRedirectRequestHeaders,
   isPrivateIpAddress,
 } from '../src/server/security.ts';
-import { isAllowedHealthHost } from '../server.ts';
 
 process.env.MILTVPLUS_NO_AUTO_LISTEN = '1';
 
-const { createApp } = await import('../server.ts');
+const { createApp, isAllowedHealthHost } = await import('../server.ts');
 
 async function withTestServer(run: (baseUrl: string) => Promise<void>) {
   const app = await createApp({ enableVite: false, disableRateLimit: true });
