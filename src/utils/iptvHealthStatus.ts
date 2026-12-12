@@ -57,7 +57,7 @@ export function classifyDirectoryChannelHealth(
   channelName: string,
 ): IptvHealthStatus {
   const status = classifyIptvHealthStatus(result);
-  if (status === 'failed' && /not\\s*24\\/7/i.test(channelName)) return 'inconclusive';
+  if (status === 'failed' && /not\s*24\/7/i.test(channelName)) return 'inconclusive';
   return status;
 }
 
