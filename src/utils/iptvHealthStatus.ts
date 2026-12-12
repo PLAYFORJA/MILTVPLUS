@@ -34,5 +34,11 @@ export function classifyIptvHealthStatus(result: {
     if (code === 404 || code === 410) return 'failed';
   }
 
+  if (result.stage === 'playlist') {
+    return /REQUEST_TIMED_OUT|ENOTFOUND|ECONN|EPROTO|certificate|TLS|socket|network|RESOLVED_PRIVATE|PROTOCOL_NOT_ALLOWED|HOST_NOT_ALLOWED/i.test(result.detail)
+      ? 'inconclusive'
+      : 'failed';
+  }
+
   return 'failed';
 }
