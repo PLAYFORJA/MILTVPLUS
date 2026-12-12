@@ -27,10 +27,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: 'npm'
@@ -93,7 +93,7 @@ jobs:
           exit 1
 
       - name: Upload web preview artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: MILTVPLUS-web-PWA
           path: dist/
@@ -101,7 +101,7 @@ jobs:
           retention-days: 30
 
       - name: Upload complete local web preview package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: MILTVPLUS-web-preview
           path: |
