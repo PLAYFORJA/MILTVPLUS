@@ -82,7 +82,8 @@
   }
 
   function dispatchSyntheticKey(keyName) {
-    var target = document.activeElement || document.body || document;
+    var dialog = keyName === 'Escape' ? document.querySelector('[role=\"dialog\"],[aria-modal=\"true\"]') : null;
+    var target = dialog || document.activeElement || document.body || document;
     target.dispatchEvent(new KeyboardEvent('keydown', {
       key: keyName,
       code: keyName,
