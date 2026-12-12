@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_PLAYBACK_PREFERENCES,
   normalizePlaybackPreferences,
+  playbackQualityFromHeight,
 } from '../src/utils/playbackPreferences.ts';
 
 test('normalizes all supported playback preferences without changing valid values', () => {
