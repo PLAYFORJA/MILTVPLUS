@@ -197,6 +197,62 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   }, [engineProfile.maxHeight, playbackPreferences]);
 
   useEffect(() => {
+    if (!isPlaying || typeof navigator === 'undefined') return;
+
+    type ScreenWakeLock = {
+      release: () => Promise<void>;
+      addEventListener: (type: 'release', listener: () => void) => void;
+    };
+    const wakeLockApi = (navigator as Navigator & {
+      wakeLock?: { request: (type: 'screen') => Promise<ScreenWakeLock> };
+    }).wakeLock;
+    if (!wakeLockApi) return;
+
+    let disposed = false;
+    let sentinel: ScreenWakeLock | null = null;
+
+    const requestScreenWakeLock = async () => {
+      if (disposed || sentinel || document.visibilityState !== 'visible') return;
+      try {
+        const lock = await wakeLockApi.request('screen');
+        if (disposed) {
+          void lock.release().catch(() => undefined);
+          return;
+        }
+        sentinel = lock;
+        lock.addEventListener('release', () => {
+          if (sentinel === lock) sentinel = null;
+        });
+      } catch {
+        // Algunos WebViews o políticas del sistema pueden denegar el bloqueo.
+        // Android TV mantiene su pantalla activa desde MainActivity.
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void requestScreenWakeLock();
+      } else if (sentinel) {
+        const current = sentinel;
+        sentinel = null;
+        void current.release().catch(() => undefined);
+      }
+    };
+
+    void requestScreenWakeLock();
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (sentinel) {
+        const current = sentinel;
+        sentinel = null;
+        void current.release().catch(() => undefined);
+      }
+    };
+  }, [isPlaying]);
+
+  useEffect(() => {
     setServerIndex(0);
   }, [effectiveChannel?.id, effectiveChannel?.streamUrl]);
 
