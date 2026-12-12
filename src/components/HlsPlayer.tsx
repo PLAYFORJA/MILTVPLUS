@@ -128,7 +128,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [skipCountdown, setSkipCountdown] = useState<number | null>(null);
-  const [levels, setLevels] = useState<{ index: number; label: string }[]>([]);
+  const [levels, setLevels] = useState<{ index: number; label: string; height: number }[]>([]);
   const [currentLevel, setCurrentLevel] = useState<number>(-1);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [progressPct, setProgressPct] = useState(0);
@@ -410,6 +410,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
           hls.autoLevelCapping = highestEligibleIndex;
           setLevels(eligibleLevels.map((level) => ({
             index: level.index,
+            height: level.height,
             label: level.height ? `${level.height}p` : `Nivel ${level.index + 1}`,
           })));
           const preference = playbackPreferencesRef.current;
