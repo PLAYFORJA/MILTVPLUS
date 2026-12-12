@@ -422,6 +422,7 @@ export async function createApp(options: CreateAppOptions = {}) {
 
     try {
       const response = await safePublicHttpRequest(rawUrl, {
+        requireHttps: true,
         maxBytes: MAX_PLAYLIST_BYTES,
         maxRedirects: 4,
         timeoutMs: 10_000,
