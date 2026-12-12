@@ -17,6 +17,13 @@ test('Android native keep-screen-on is limited to Leanback TVs', () => {
   assert.match(activity, /clearFlags\(WindowManager\.LayoutParams\.FLAG_KEEP_SCREEN_ON\)/);
 });
 
+test('Android back is routed to the app before the activity exits', () => {
+  const activity = readFileSync('android/app/src/main/java/com/playforja/miltvplus/MainActivity.java', 'utf8');
+  assert.match(activity, /public void onBackPressed\(\)/);
+  assert.match(activity, /new KeyboardEvent\('keydown'.*key:'Escape'/);
+  assert.match(activity, /MainActivity\.super\.onBackPressed\(\)/);
+});
+
 test('the player requests and releases a Screen Wake Lock only while playing', () => {
   const player = readFileSync('src/components/HlsPlayer.tsx', 'utf8');
   assert.match(player, /wakeLockApi\.request\('screen'\)/);
