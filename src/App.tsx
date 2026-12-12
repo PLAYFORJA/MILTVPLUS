@@ -260,6 +260,7 @@ export function App() {
         setSettingsSubView('menu');
       } else if (activeTab !== 'inicio') {
         event.preventDefault();
+        if (shouldLockPrivateSessionOnNavigation(activeTab, 'inicio')) setIsAdultUnlocked(false);
         setActiveTab('inicio');
       }
     };
@@ -285,6 +286,7 @@ export function App() {
         authEpochRef.current += 1;
         const authEpoch = authEpochRef.current;
         try { window.localStorage.setItem('miltvplus_password_recovery_pending_v1', '1'); } catch { /* Session event still navigates to account settings. */ }
+        setIsAdultUnlocked(false);
         setActiveTab('config');
         setSettingsSubView('cuentas');
         window.setTimeout(() => {
@@ -537,7 +539,10 @@ export function App() {
                 ? 'Zona Privada (+18)'
                 : undefined;
 
-  const handleOpenHome = useCallback(() => setActiveTab('inicio'), []);
+  const handleOpenHome = useCallback(() => {
+    setIsAdultUnlocked(false);
+    setActiveTab('inicio');
+  }, []);
   const handleOpenSportsSection = useCallback(() => setActiveTab('deportes'), []);
   const handleOpenKidsSection = useCallback(() => setActiveTab('infantil'), []);
   const handleOpenMusicSection = useCallback(() => setActiveTab('musica'), []);
@@ -562,6 +567,7 @@ export function App() {
         deviceProfile={deviceProfile}
         onOpenGuide={() => setShowGuide(true)}
         onSelectTab={(tab) => {
+          if (shouldLockPrivateSessionOnNavigation(activeTab, tab)) setIsAdultUnlocked(false);
           setActiveTab(tab);
           if (tab === 'tv') {
             setTvInitialGroup(null);
@@ -577,6 +583,7 @@ export function App() {
         remoteNavigationHints={state.controls.remoteNavigationHints}
         pageTitle={pageTitle}
         onOpenAccount={() => {
+          setIsAdultUnlocked(false);
           setActiveTab('config');
           setSettingsSubView('cuentas');
         }}
@@ -802,6 +809,7 @@ export function App() {
             if (tab === 'zona-privada') {
               openZonaPrivadaWithGate();
             } else {
+              if (shouldLockPrivateSessionOnNavigation(activeTab, tab)) setIsAdultUnlocked(false);
               setActiveTab(tab);
               if (tab === 'tv') setTvInitialGroup(null);
               if (tab === 'cine') setCineInitialCategory('Todo');
