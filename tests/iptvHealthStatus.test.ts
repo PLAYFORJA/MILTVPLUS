@@ -74,8 +74,8 @@ test('keeps playlist authorization and transport failures inconclusive', () => {
   assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'playlist', detail: 'getaddrinfo ENOTFOUND playlist.example' }), 'inconclusive');
 });
 
-test('classifies malformed manifests and unsupported streams as failed', () => {
-  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: 'Invalid HLS manifest' }), 'failed');
+test('keeps malformed HLS manifests inconclusive but rejects unsupported media formats', () => {
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: 'Invalid HLS manifest' }), 'inconclusive');
   assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'unsupported', detail: 'Unsupported media format' }), 'failed');
 });
 
