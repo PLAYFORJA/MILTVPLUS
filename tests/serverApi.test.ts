@@ -42,6 +42,8 @@ test('isPrivateIpAddress and assertSafePublicHttpUrl block internal, loopback, m
   assert.equal(isPrivateIpAddress('fec0::1'), true);
   assert.equal(isPrivateIpAddress('2001:db8::1'), true);
   assert.equal(isPrivateIpAddress('2001:0000::1'), true); // Teredo
+  assert.equal(isPrivateIpAddress('2001:01ff::1'), true); // Remaining 2001:0000::/23 special-use range
+  assert.equal(isPrivateIpAddress('2001:0200::1'), false); // Public global-unicast range
   assert.equal(isPrivateIpAddress('2001:2::1'), true); // Benchmarking
   assert.equal(isPrivateIpAddress('2002:7f00:1::1'), true); // 6to4 embedding loopback IPv4
   assert.equal(isPrivateIpAddress('2001:4860:4860::8888'), false);
