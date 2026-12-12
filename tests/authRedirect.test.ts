@@ -9,8 +9,15 @@ test('uses the configured HTTPS app origin for password recovery', () => {
   );
 });
 
-test('falls back to a loopback development origin when no redirect is configured', () => {
-  assert.equal(resolveAuthRedirectUrl(undefined, 'http://127.0.0.1:4173'), 'http://127.0.0.1:4173');
+test('blocks auth email flows from loopback origins when no public redirect is configured', () => {
+  assert.throws(
+    () => resolveAuthRedirectUrl(undefined, 'http://127.0.0.1:4173'),
+    /AUTH_REDIRECT_DOMAIN_REQUIRED/,
+  );
+  assert.throws(
+    () => resolveAuthRedirectUrl(undefined, 'http://localhost:3000'),
+    /AUTH_REDIRECT_DOMAIN_REQUIRED/,
+  );
 });
 
 test('blocks auth email flows from a Vercel preview when no public redirect is configured', () => {
