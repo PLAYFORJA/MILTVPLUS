@@ -33,6 +33,30 @@ const RADIO_BROWSER_SERVERS = [
 ];
 
 const AUDIO_CODECS = new Set(['MP3', 'AAC', 'AAC+', 'OGG', 'OPUS', 'FLAC', 'WMA']);
+const DEFAULT_RADIO_REQUEST_TIMEOUT_MS = 8_000;
+
+function createRequestSignal(parentSignal: AbortSignal | undefined, timeoutMs: number) {
+  const controller = new AbortController();
+  const abortFromParent = () => controller.abort(parentSignal?.reason);
+
+  if (parentSignal?.aborted) {
+    controller.abort(parentSignal.reason);
+  } else {
+    parentSignal?.addEventListener('abort', abortFromParent, { once: true });
+  }
+
+  const timeout = setTimeout(() => {
+    controller.abort(new Error(`Radio Browser request timed out after ${timeoutMs}ms.`));
+  }, timeoutMs);
+
+  return {
+    signal: controller.signal,
+    dispose: () => {
+      clearTimeout(timeout);
+      parentSignal?.removeEventListener('abort', abortFromParent);
+    },
+  };
+}
 
 export function normalizeRadioStation(payload: RadioBrowserStationPayload): RadioStation | null {
   const stationuuid = typeof payload.stationuuid === 'string' ? payload.stationuuid.trim() : '';
@@ -78,6 +102,7 @@ export async function fetchRadioStations(options: {
   tag?: string;
   signal?: AbortSignal;
   limit?: number;
+  timeoutMs?: number;
 } = {}): Promise<RadioStation[]> {
   const params = new URLSearchParams({
     limit: String(Math.min(Math.max(options.limit ?? 48, 1), 100)),
@@ -91,12 +116,24 @@ export async function fetchRadioStations(options: {
   const tag = options.tag?.trim();
   if (tag && tag !== 'Todas') params.set('tag', tag.toLowerCase());
 
+  const requestedTimeout = options.timeoutMs;
+  const timeoutMs = typeof requestedTimeout === 'number' && Number.isFinite(requestedTimeout)
+    ? Math.min(Math.max(Math.floor(requestedTimeout), 1), 30_000)
+    : DEFAULT_RADIO_REQUEST_TIMEOUT_MS;
+
   let lastError: unknown;
   for (const server of RADIO_BROWSER_SERVERS) {
+    if (options.signal?.aborted) {
+      throw options.signal.reason instanceof Error
+        ? options.signal.reason
+        : new DOMException('La búsqueda de radios fue cancelada.', 'AbortError');
+    }
+
+    const request = createRequestSignal(options.signal, timeoutMs);
     try {
       const response = await fetch(`${server}/json/stations/search?${params.toString()}`, {
         headers: { Accept: 'application/json' },
-        signal: options.signal,
+        signal: request.signal,
       });
       if (!response.ok) throw new Error(`Radio Browser respondió ${response.status}.`);
       const payload = (await response.json()) as RadioBrowserStationPayload[];
@@ -110,6 +147,8 @@ export async function fetchRadioStations(options: {
     } catch (error) {
       if (options.signal?.aborted) throw error;
       lastError = error;
+    } finally {
+      request.dispose();
     }
   }
   throw lastError instanceof Error ? lastError : new Error('No se pudo conectar con el directorio de radios.');
