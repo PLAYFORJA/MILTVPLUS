@@ -17,4 +17,23 @@ public class MainActivity extends BridgeActivity {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
     }
+
+    @Override
+    public void onBackPressed() {
+        if (getBridge() == null || getBridge().getWebView() == null) {
+            super.onBackPressed();
+            return;
+        }
+
+        // Let the React app navigate back first. If nothing consumes Escape,
+        // preserve Android's normal behavior and close the activity.
+        getBridge().getWebView().evaluateJavascript(
+            "(function(){var target=document.activeElement||document.body||document;var event=new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true});return target.dispatchEvent(event);})()",
+            handled -> {
+                if ("true".equals(handled)) {
+                    MainActivity.super.onBackPressed();
+                }
+            }
+        );
+    }
 }
