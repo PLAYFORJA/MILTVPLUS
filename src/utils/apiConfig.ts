@@ -25,7 +25,10 @@ export function normalizeApiBaseUrl(rawBaseUrl?: string): string {
   if (!trimmed) return '';
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    const isHttps = parsed.protocol === 'https:';
+    const isLoopbackHttp = parsed.protocol === 'http:' &&
+      ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname);
+    if ((!isHttps && !isLoopbackHttp) || parsed.username || parsed.password) {
       return '';
     }
     return parsed.origin + parsed.pathname.replace(/\/+$/, '');
@@ -49,6 +52,30 @@ export function getApiBaseUrl(env: ApiConfigEnvironment = readBrowserEnvironment
 export function hasApiBackend(env: ApiConfigEnvironment = readBrowserEnvironment()): boolean {
   if (getApiBaseUrl(env)) return true;
   return !isIsolatedClientRuntime(env);
+}
+
+/**
+ * Push registration requires an origin that is publicly reachable without
+ * Vercel preview SSO, unless an explicit public API base URL is configured.
+ */
+export function hasPublicApiBackend(env: ApiConfigEnvironment = readBrowserEnvironment()): boolean {
+  const configuredBaseUrl = getApiBaseUrl(env);
+  const configuredHost = configuredBaseUrl ? new URL(configuredBaseUrl).hostname.toLowerCase() : '';
+  const hostname = (configuredHost || env.hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+  if (!hostname) return false;
+  if (
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname === '::1' ||
+    hostname.endsWith('.localhost') ||
+    hostname === 'vercel.app' ||
+    hostname.endsWith('.vercel.app')
+  ) {
+    return false;
+  }
+  // An explicitly configured public HTTPS API is usable from isolated/native
+  // runtimes too; only same-origin fallback requires a browser-hosted app.
+  return Boolean(configuredBaseUrl) || !isIsolatedClientRuntime(env);
 }
 
 export function resolveApiUrl(

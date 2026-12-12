@@ -110,6 +110,63 @@ function openExternalSafely(url) {
   }
 }
 
+let upgradeSmokeShutdownTimer = null;
+
+function installUpgradeSmokeShutdownWatcher() {
+  if (process.env.MILTVPLUS_UPGRADE_SMOKE !== '1') return;
+  const shutdownFlag = path.join(app.getPath('userData'), 'upgrade-smoke-quit.flag');
+  upgradeSmokeShutdownTimer = setInterval(() => {
+    try {
+      if (!fs.existsSync(shutdownFlag)) return;
+      fs.unlinkSync(shutdownFlag);
+      writeRuntimeLog('Upgrade smoke shutdown requested');
+      app.quit();
+    } catch (error) {
+      writeRuntimeLog('Upgrade smoke shutdown watcher error', error);
+    }
+  }, 250);
+  upgradeSmokeShutdownTimer.unref();
+}
+
+function installUpgradeSmokeProbe() {
+  if (process.env.MILTVPLUS_UPGRADE_SMOKE !== '1' || !mainWindow) return;
+  mainWindow.webContents.once('did-finish-load', async () => {
+    try {
+      const marker = await mainWindow.webContents.executeJavaScript(`
+        (() => {
+          const key = 'miltvplus_playback_preferences_v1';
+          const expected = {
+            playbackQuality: '720p',
+            subtitlesEnabled: false,
+            audioLanguage: 'English',
+            playbackSpeed: 1.25
+          };
+          const raw = localStorage.getItem(key);
+          if (!raw && '${app.getVersion()}' === '2.5.9') {
+            localStorage.setItem(key, JSON.stringify(expected));
+            return 'created-by-2.5.9';
+          }
+          if (!raw) return 'missing-after-upgrade';
+          try {
+            const saved = JSON.parse(raw);
+            return saved.playbackQuality === expected.playbackQuality
+              && saved.subtitlesEnabled === expected.subtitlesEnabled
+              && saved.audioLanguage === expected.audioLanguage
+              && saved.playbackSpeed === expected.playbackSpeed
+              ? 'created-by-2.5.9'
+              : 'preference-mismatch';
+          } catch (_) {
+            return 'invalid-preferences';
+          }
+        })()
+      `);
+      writeRuntimeLog('Upgrade smoke localStorage', marker);
+    } catch (error) {
+      writeRuntimeLog('Upgrade smoke localStorage', error);
+    }
+  });
+}
+
 function createMainWindow(origin) {
   mainWindow = new BrowserWindow({
     width: 1366,
@@ -147,6 +204,8 @@ function createMainWindow(origin) {
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
+
+  installUpgradeSmokeProbe();
 
   void mainWindow.loadURL(origin).catch((error) => {
     writeRuntimeLog('Carga de la interfaz', error);
@@ -207,6 +266,7 @@ if (!hasSingleInstanceLock) {
   });
 
   app.whenReady().then(async () => {
+    installUpgradeSmokeShutdownWatcher();
     app.setAppUserModelId('com.playforja.miltvplus.desktop');
     try {
       const origin = await startLocalBackend();
@@ -233,6 +293,7 @@ if (!hasSingleInstanceLock) {
   });
 
   app.on('before-quit', () => {
+    if (upgradeSmokeShutdownTimer) clearInterval(upgradeSmokeShutdownTimer);
     if (backendServer) {
       backendServer.close();
       backendServer = null;

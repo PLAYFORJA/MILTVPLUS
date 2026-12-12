@@ -1,4 +1,4 @@
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import {
   AccountState,
   AppearanceState,
@@ -13,9 +13,16 @@ import {
 } from '../types/tv';
 import { isValidEmail, isValidFourDigitPin } from '../utils/validation';
 import { resolveAuthRedirectUrl } from '../utils/authRedirect';
+import { hasVerifiedTotpFactor, shouldDeferPrivateAccountData } from '../utils/mfaSessionGuard';
+import { canReuseCachedUserData, getUserScopedStorageKey } from '../utils/userScopedStorage';
 import { DEFAULT_PLAYBACK_PREFERENCES, normalizePlaybackPreferences, type PlaybackPreferences } from '../utils/playbackPreferences';
 export { DEFAULT_PLAYBACK_PREFERENCES } from '../utils/playbackPreferences';
 export type { PlaybackPreferences } from '../utils/playbackPreferences';
+
+function getAuthRedirectUrl(): string {
+  const configuredRedirect = import.meta.env.VITE_AUTH_REDIRECT_URL as string | undefined;
+  return resolveAuthRedirectUrl(configuredRedirect, window.location.origin);
+}
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -31,10 +38,13 @@ export async function verifyParentalPinSupabase(
 ): Promise<{ valid: boolean; error?: string }> {
   if (!isValidFourDigitPin(pin)) return { valid: false, error: 'Ingresá los 4 dígitos del PIN.' };
   if (!supabase) return { valid: false, error: 'El control parental requiere una cuenta conectada.' };
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError || !sessionData.session) {
-    return { valid: false, error: 'Iniciá sesión para verificar tu PIN parental.' };
+  let user: User | null;
+  try {
+    user = await getPrivateSessionUserOrThrow();
+  } catch (error) {
+    return { valid: false, error: error instanceof Error ? error.message : 'No se pudo verificar el nivel MFA.' };
   }
+  if (!user) return { valid: false, error: 'Iniciá sesión para verificar tu PIN parental.' };
   const { data: hasPin, error: hasPinError } = await supabase.rpc('has_parental_pin');
   if (hasPinError) {
     return { valid: false, error: 'El control parental requiere aplicar la actualización de seguridad del servidor.' };
@@ -55,10 +65,13 @@ export async function setParentalLockEnabledSupabase(
   if (!enabled && !isValidFourDigitPin(pin)) {
     return { error: 'Ingresá tu PIN actual de 4 dígitos para desactivar la protección.' };
   }
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError || !sessionData.session) {
-    return { error: 'Iniciá sesión para modificar el control parental.' };
+  let user: User | null;
+  try {
+    user = await getPrivateSessionUserOrThrow();
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'No se pudo verificar el nivel MFA.' };
   }
+  if (!user) return { error: 'Iniciá sesión para modificar el control parental.' };
   const { data, error } = await supabase.rpc('set_parental_lock_enabled', {
     p_enabled: enabled,
     p_pin: enabled ? null : pin,
@@ -70,10 +83,13 @@ export async function setParentalLockEnabledSupabase(
 export async function setParentalPinSupabase(pin: string, currentPin = ''): Promise<{ error?: string }> {
   if (!isValidFourDigitPin(pin)) return { error: 'El PIN debe tener exactamente 4 dígitos numéricos.' };
   if (!supabase) return { error: 'Conectá tu cuenta para guardar un PIN parental seguro.' };
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError || !sessionData.session) {
-    return { error: 'Iniciá sesión para configurar tu PIN parental.' };
+  let user: User | null;
+  try {
+    user = await getPrivateSessionUserOrThrow();
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'No se pudo verificar el nivel MFA.' };
   }
+  if (!user) return { error: 'Iniciá sesión para configurar tu PIN parental.' };
   const { data, error } = await supabase.rpc('set_parental_pin', {
     p_pin: pin,
     p_current_pin: currentPin || null,
@@ -93,14 +109,21 @@ export interface PersistedAppState {
 }
 
 const LOCAL_STORAGE_KEY = 'miltvplus_app_state_v3';
-
-/** Removes only MILTVPLUS's cached app snapshot; keeps the Supabase Auth session intact. */
+/** Clears app and per-account playback/notification caches; keeps the Supabase Auth session and device identity intact. */
 export function resetLocalPersistedState(): void {
   try {
-    window.localStorage.removeItem(LOCAL_STORAGE_KEY);
+    const prefixes = [LOCAL_STORAGE_KEY, PLAYBACK_STORAGE_KEY, NOTIFICATION_STORAGE_KEY];
+    for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
+      const key = window.localStorage.key(index);
+      if (key && prefixes.some((prefix) => key === prefix || key.startsWith(`${prefix}:`))) {
+        window.localStorage.removeItem(key);
+      }
+    }
   } catch {
     // Storage may be unavailable; the caller can still reload state from Supabase.
   }
+  playbackPrefsCache = null;
+  playbackPrefsInFlight = null;
 }
 
 function reportSupabaseSyncError(operation: string, error: { message?: string } | null | undefined): void {
@@ -134,7 +157,7 @@ export async function signUpWithSupabase(
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { username } },
+    options: { data: { username }, emailRedirectTo: getAuthRedirectUrl() },
   });
   if (error) return { error: error.message };
 
@@ -185,6 +208,27 @@ export async function checkSessionAssuranceSupabase(): Promise<{
   };
 }
 
+/** Resolve the current account only after Supabase confirms its required assurance level. */
+async function getPrivateSessionUserOrThrow(): Promise<User | null> {
+  if (!supabase) return null;
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  const user = sessionData.session?.user ?? null;
+  if (!user) return null;
+
+  const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (assuranceError || !assurance) {
+    throw assuranceError || new Error('No se pudo confirmar el nivel MFA de la sesión.');
+  }
+  if (shouldDeferPrivateAccountData({
+    requiresMfaChallenge: assurance.currentLevel === 'aal1' && assurance.nextLevel === 'aal2',
+    assuranceCheckFailed: false,
+  })) {
+    throw new Error('MFA_REQUIRED: verificá el segundo factor antes de acceder a los datos privados de la cuenta.');
+  }
+  return user;
+}
+
 export async function signOutSupabase(): Promise<void> {
   if (!supabase) return;
   try {
@@ -209,9 +253,8 @@ export async function sendPasswordRecoverySupabase(email: string): Promise<{ err
   if (!isValidEmail(normalizedEmail)) {
     return { error: 'Ingresá un correo electrónico válido para recuperar la contraseña.' };
   }
-  const configuredRedirect = import.meta.env.VITE_AUTH_REDIRECT_URL as string | undefined;
   const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
-    redirectTo: resolveAuthRedirectUrl(configuredRedirect, window.location.origin),
+    redirectTo: getAuthRedirectUrl(),
   });
   return error ? { error: error.message } : {};
 }
@@ -222,10 +265,23 @@ export async function updateAccountEmailSupabase(email: string): Promise<{ error
   if (!isValidEmail(normalizedEmail)) {
     return { error: 'Ingresá un correo electrónico válido.' };
   }
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) return { error: 'No se pudo comprobar la sesión actual.' };
-  if (!sessionData.session) return { error: 'Iniciá sesión para cambiar el correo de tu cuenta.' };
-  const { data, error } = await supabase.auth.updateUser({ email: normalizedEmail });
+  let user: User | null;
+  try {
+    user = await getPrivateSessionUserOrThrow();
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'No se pudo verificar el nivel MFA.' };
+  }
+  if (!user) return { error: 'Iniciá sesión para cambiar el correo de tu cuenta.' };
+  let emailRedirectTo: string;
+  try {
+    emailRedirectTo = getAuthRedirectUrl();
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'Conectá un dominio público para confirmar el cambio de correo.' };
+  }
+  const { data, error } = await supabase.auth.updateUser(
+    { email: normalizedEmail },
+    { emailRedirectTo },
+  );
   if (error) return { error: error.message };
   return { confirmationSent: data.user?.email !== normalizedEmail };
 }
@@ -234,9 +290,13 @@ export async function updatePasswordSupabase(
   newPassword: string
 ): Promise<{ error?: string }> {
   if (!supabase) return { error: 'Supabase no está configurado en esta instancia.' };
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) return { error: 'No se pudo comprobar la sesión actual.' };
-  if (!sessionData.session) return { error: 'Iniciá sesión para cambiar la contraseña.' };
+  let user: User | null;
+  try {
+    user = await getPrivateSessionUserOrThrow();
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'No se pudo verificar el nivel MFA de la sesión.' };
+  }
+  if (!user) return { error: 'Iniciá sesión para cambiar la contraseña.' };
   const { error } = await supabase.auth.updateUser({ password: newPassword });
   return error ? { error: error.message } : {};
 }
@@ -245,6 +305,20 @@ export async function loadPersistedState(
   defaults: PersistedAppState,
   options: { includeCloud?: boolean; strictCloud?: boolean } = {}
 ): Promise<PersistedAppState> {
+  let currentSessionUser: User | null = null;
+  let sessionReadError: unknown = null;
+  if (supabase) {
+    try {
+      currentSessionUser = await getPrivateSessionUserOrThrow();
+    } catch (error) {
+      // A session or assurance read failure means the account identity is not safe to trust.
+      currentSessionUser = null;
+      sessionReadError = error;
+      reportSupabaseSyncError('Comprobar la identidad antes de restaurar datos locales', error as { message?: string });
+      if (options.includeCloud !== false && options.strictCloud) throw error;
+    }
+  }
+
   let merged = defaults;
 
   try {
@@ -253,17 +327,30 @@ export async function loadPersistedState(
       const parsed = JSON.parse(raw) as Partial<PersistedAppState>;
       const safePrivacy = { ...(parsed.privacy || {}) } as Partial<PrivacyState> & { parentalPin?: string };
       delete safePrivacy.parentalPin;
-      merged = {
-        account: { ...defaults.account, ...parsed.account },
-        privacy: { ...defaults.privacy, ...safePrivacy },
-        appearance: { ...defaults.appearance, ...parsed.appearance },
-        controls: { ...defaults.controls, ...parsed.controls },
-        favorites: Array.isArray(parsed.favorites) ? parsed.favorites : defaults.favorites,
-        history: Array.isArray(parsed.history) ? parsed.history : defaults.history,
-        customChannels: Array.isArray(parsed.customChannels)
-          ? parsed.customChannels
-          : defaults.customChannels,
-      };
+      const canReuse = canReuseCachedUserData(parsed.account?.authUserId, currentSessionUser?.id ?? null, parsed.account?.signedIn === true);
+      merged = canReuse
+        ? {
+            account: { ...defaults.account, ...parsed.account },
+            privacy: { ...defaults.privacy, ...safePrivacy },
+            appearance: { ...defaults.appearance, ...parsed.appearance },
+            controls: { ...defaults.controls, ...parsed.controls },
+            favorites: Array.isArray(parsed.favorites) ? parsed.favorites : defaults.favorites,
+            history: Array.isArray(parsed.history) ? parsed.history : defaults.history,
+            customChannels: Array.isArray(parsed.customChannels)
+              ? parsed.customChannels
+              : defaults.customChannels,
+          }
+        : {
+            // Keep non-sensitive device presentation controls, but never show
+            // another account's profile, favorites, history or private channels.
+            account: defaults.account,
+            privacy: defaults.privacy,
+            appearance: { ...defaults.appearance, ...parsed.appearance },
+            controls: { ...defaults.controls, ...parsed.controls },
+            favorites: defaults.favorites,
+            history: defaults.history,
+            customChannels: defaults.customChannels,
+          };
     }
   } catch {
     // Fallback cleanly to defaults
@@ -272,12 +359,22 @@ export async function loadPersistedState(
   let hasAuthenticatedSession = false;
   let hasVerifiedServerPreferences = false;
 
-  if (supabase && options.includeCloud !== false) {
+  if (supabase && options.includeCloud !== false && !sessionReadError) {
     try {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) throw sessionError;
-      const user = sessionData.session?.user;
+      const user = currentSessionUser;
       if (user) {
+        const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (assuranceError || !assurance) {
+          throw assuranceError || new Error('No se pudo confirmar el nivel de seguridad MFA de la sesión.');
+        }
+        if (assurance.currentLevel === 'aal1' && assurance.nextLevel === 'aal2') {
+          throw new Error('MFA_REQUIRED: verificá el segundo factor antes de sincronizar los datos de la cuenta.');
+        }
+        const { data: factorData, error: factorError } = await supabase.auth.mfa.listFactors();
+        if (factorError || !factorData) {
+          throw factorError || new Error('No se pudo consultar el estado de los factores MFA.');
+        }
+        const hasVerifiedMfaFactor = hasVerifiedTotpFactor(factorData.totp || []);
         hasAuthenticatedSession = true;
         merged = {
           ...merged,
@@ -325,7 +422,7 @@ export async function loadPersistedState(
           },
           privacy: prefs
             ? {
-                twoFactorEnabled: Boolean(prefs.two_factor_enabled),
+                twoFactorEnabled: hasVerifiedMfaFactor,
                 dataAnalyticsEnabled: Boolean(prefs.data_analytics_enabled),
                 parentalLockEnabled: Boolean(prefs.parental_lock_enabled),
                 cookiesAccepted: Boolean(prefs.cookies_accepted),
@@ -408,19 +505,25 @@ export async function loadPersistedState(
 }
 
 export async function savePersistedState(state: PersistedAppState, syncCloud = true): Promise<void> {
+  let user: User | null = null;
+  try {
+    user = await getPrivateSessionUserOrThrow();
+  } catch (error) {
+    // Do not overwrite the last verified account cache while MFA is pending or unknown.
+    reportSupabaseSyncError('Comprobar MFA antes de guardar datos privados', error as { message?: string });
+    return;
+  }
+
   try {
     window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
   } catch {
     // Ignore storage quota errors
   }
 
-  if (!supabase || !syncCloud) return;
+  if (!supabase || !syncCloud || !user) return;
+  const userId = user.id;
 
   try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const userId = sessionData.session?.user?.id;
-    if (!userId) return;
-
     const results = await Promise.all([
       supabase.from('profiles').upsert({
         id: userId,
@@ -623,11 +726,12 @@ let playbackPrefsInFlight: { userId: string | null; promise: Promise<PlaybackPre
 const PREFS_CACHE_TTL_MS = 60 * 1000;
 
 export async function loadPlaybackPreferencesSupabase(): Promise<PlaybackPreferences> {
-  const { data: sessionData, error: sessionError } = supabase
-    ? await supabase.auth.getSession()
-    : { data: { session: null }, error: null };
-  if (sessionError) throw sessionError;
-  const userId = sessionData.session?.user?.id ?? null;
+  const user = await getPrivateSessionUserOrThrow();
+  const userId = user?.id ?? null;
+  const storageKey = getUserScopedStorageKey(PLAYBACK_STORAGE_KEY, userId);
+  const local = normalizePlaybackPreferences(
+    readLocalPreferences(storageKey, DEFAULT_PLAYBACK_PREFERENCES),
+  );
 
   if (playbackPrefsCache && playbackPrefsCache.userId === userId && playbackPrefsCache.expiresAt > Date.now()) {
     return playbackPrefsCache.data;
@@ -637,9 +741,6 @@ export async function loadPlaybackPreferencesSupabase(): Promise<PlaybackPrefere
   }
 
   const promise = (async () => {
-    const local = normalizePlaybackPreferences(
-      readLocalPreferences(PLAYBACK_STORAGE_KEY, DEFAULT_PLAYBACK_PREFERENCES),
-    );
     if (!supabase || !userId) {
       playbackPrefsCache = { userId, expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: local };
       return local;
@@ -647,20 +748,25 @@ export async function loadPlaybackPreferencesSupabase(): Promise<PlaybackPrefere
 
     const { data, error } = await supabase
       .from('app_settings')
-      .select('playback_quality,subtitles_enabled,audio_language,playback_speed')
+      .select('playback_quality,subtitles_enabled,audio_language,playback_speed,subtitle_language')
       .eq('user_id', userId)
       .maybeSingle();
-    if (error) throw error;
+    if (error) {
+      reportSupabaseSyncError('Cargar preferencias de reproducción', error);
+      playbackPrefsCache = { userId, expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: local };
+      return local;
+    }
 
     const preferences = data
       ? normalizePlaybackPreferences({
           playbackQuality: data.playback_quality,
           subtitlesEnabled: data.subtitles_enabled,
           audioLanguage: data.audio_language,
+          subtitleLanguage: data.subtitle_language,
           playbackSpeed: data.playback_speed,
         }, DEFAULT_PLAYBACK_PREFERENCES)
-      : DEFAULT_PLAYBACK_PREFERENCES;
-    writeLocalPreferences(PLAYBACK_STORAGE_KEY, preferences);
+      : local;
+    writeLocalPreferences(storageKey, preferences);
     playbackPrefsCache = { userId, expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: preferences };
     return preferences;
   })();
@@ -677,12 +783,10 @@ export async function savePlaybackPreferencesSupabase(
   preferences: PlaybackPreferences
 ): Promise<{ synced: boolean }> {
   const normalized = normalizePlaybackPreferences(preferences);
-  writeLocalPreferences(PLAYBACK_STORAGE_KEY, normalized);
-  const { data: sessionData, error: sessionError } = supabase
-    ? await supabase.auth.getSession()
-    : { data: { session: null }, error: null };
-  if (sessionError) throw sessionError;
-  const userId = sessionData.session?.user?.id ?? null;
+  const user = await getPrivateSessionUserOrThrow();
+  const userId = user?.id ?? null;
+  const storageKey = getUserScopedStorageKey(PLAYBACK_STORAGE_KEY, userId);
+  writeLocalPreferences(storageKey, normalized);
   playbackPrefsCache = { userId, expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: normalized };
   if (!supabase || !userId) return { synced: false };
 
@@ -691,6 +795,7 @@ export async function savePlaybackPreferencesSupabase(
     playback_quality: normalized.playbackQuality,
     subtitles_enabled: normalized.subtitlesEnabled,
     audio_language: normalized.audioLanguage,
+    subtitle_language: normalized.subtitleLanguage,
     playback_speed: normalized.playbackSpeed,
     updated_at: new Date().toISOString(),
   }, { onConflict: 'user_id' });
@@ -699,22 +804,24 @@ export async function savePlaybackPreferencesSupabase(
 }
 
 export async function loadNotificationPreferencesSupabase(): Promise<NotificationPreferences> {
-  const local = readLocalPreferences(NOTIFICATION_STORAGE_KEY, DEFAULT_NOTIFICATION_PREFERENCES);
-  if (!supabase) return local;
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) throw sessionError;
-  const userId = sessionData.session?.user?.id;
-  if (!userId) return local;
+  const user = await getPrivateSessionUserOrThrow();
+  const userId = user?.id ?? null;
+  const storageKey = getUserScopedStorageKey(NOTIFICATION_STORAGE_KEY, userId);
+  const local = readLocalPreferences(storageKey, DEFAULT_NOTIFICATION_PREFERENCES);
+  if (!supabase || !userId) return local;
 
   const { data, error } = await supabase
     .from('notification_preferences')
     .select('new_releases,new_movies,new_series,reminders,app_updates,account_activity')
     .eq('user_id', userId)
     .maybeSingle();
-  if (error) throw error;
-  // A signed-in account without a server row must start from account defaults,
-  // not another user's device-local notification choices.
-  if (!data) return DEFAULT_NOTIFICATION_PREFERENCES;
+  if (error) {
+    reportSupabaseSyncError('Cargar preferencias de notificación', error);
+    return local;
+  }
+  // Keep this account's local settings when its cloud row has not been created
+  // yet; user-scoped keys prevent another account's settings from leaking in.
+  if (!data) return local;
 
   const preferences: NotificationPreferences = {
     newReleases: Boolean(data.new_releases),
@@ -724,19 +831,18 @@ export async function loadNotificationPreferencesSupabase(): Promise<Notificatio
     appUpdates: Boolean(data.app_updates),
     accountActivity: Boolean(data.account_activity),
   };
-  writeLocalPreferences(NOTIFICATION_STORAGE_KEY, preferences);
+  writeLocalPreferences(storageKey, preferences);
   return preferences;
 }
 
 export async function saveNotificationPreferencesSupabase(
   preferences: NotificationPreferences
 ): Promise<{ synced: boolean }> {
-  writeLocalPreferences(NOTIFICATION_STORAGE_KEY, preferences);
-  if (!supabase) return { synced: false };
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) throw sessionError;
-  const userId = sessionData.session?.user?.id;
-  if (!userId) return { synced: false };
+  const user = await getPrivateSessionUserOrThrow();
+  const userId = user?.id ?? null;
+  const storageKey = getUserScopedStorageKey(NOTIFICATION_STORAGE_KEY, userId);
+  writeLocalPreferences(storageKey, preferences);
+  if (!supabase || !userId) return { synced: false };
 
   const { error } = await supabase.from('notification_preferences').upsert({
     user_id: userId,
@@ -768,9 +874,8 @@ export async function registerWebPushSubscriptionSupabase(vapidPublicKey: string
     throw new Error('Este navegador o dispositivo no admite notificaciones web push seguras.');
   }
   if (!vapidPublicKey.trim()) throw new Error('Falta configurar la clave pública VAPID de MILTVPLUS.');
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) throw sessionError;
-  const userId = sessionData.session?.user?.id;
+  const user = await getPrivateSessionUserOrThrow();
+  const userId = user?.id;
   if (!userId) throw new Error('Iniciá sesión para registrar las notificaciones en tu cuenta.');
 
   const registration = await navigator.serviceWorker.ready;
@@ -803,9 +908,8 @@ export async function registerWebPushSubscriptionSupabase(vapidPublicKey: string
 
 export async function isCurrentWebPushSubscriptionRegisteredSupabase(): Promise<boolean> {
   if (!supabase || !('serviceWorker' in navigator)) return false;
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) throw sessionError;
-  const userId = sessionData.session?.user?.id;
+  const user = await getPrivateSessionUserOrThrow();
+  const userId = user?.id;
   if (!userId) return false;
 
   const registration = await navigator.serviceWorker.getRegistration();
@@ -918,9 +1022,8 @@ function getCurrentDeviceIdentity(): {
 
 export async function loadAndRegisterCurrentDeviceSupabase(): Promise<RegisteredDevice[]> {
   if (!supabase) return [];
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) throw sessionError;
-  const userId = sessionData.session?.user?.id;
+  const user = await getPrivateSessionUserOrThrow();
+  const userId = user?.id;
   if (!userId) return [];
 
   const identity = getCurrentDeviceIdentity();
@@ -955,9 +1058,8 @@ export async function loadAndRegisterCurrentDeviceSupabase(): Promise<Registered
 
 export async function removeRegisteredDeviceSupabase(deviceId: string): Promise<void> {
   if (!supabase) throw new Error('Supabase no está configurado.');
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) throw sessionError;
-  const userId = sessionData.session?.user?.id;
+  const user = await getPrivateSessionUserOrThrow();
+  const userId = user?.id;
   if (!userId) throw new Error('Iniciá sesión para administrar tus dispositivos.');
   const { error } = await supabase
     .from('user_devices')
@@ -969,9 +1071,13 @@ export async function removeRegisteredDeviceSupabase(deviceId: string): Promise<
 
 export async function revokeOtherSessionsSupabase(): Promise<{ error?: string }> {
   if (!supabase) return { error: 'Supabase no está configurado.' };
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) return { error: 'No se pudo comprobar la sesión actual.' };
-  const userId = sessionData.session?.user?.id;
+  let user: User | null;
+  try {
+    user = await getPrivateSessionUserOrThrow();
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'No se pudo verificar el nivel MFA.' };
+  }
+  const userId = user?.id;
   if (!userId) return { error: 'Iniciá sesión para cerrar sesiones activas en otros equipos.' };
 
   const { error: signOutOthersError } = await supabase.auth.signOut({ scope: 'others' });

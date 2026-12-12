@@ -1,3 +1,5 @@
+> **ESTADO: PAUSADO.** Samsung Tizen y LG webOS están fuera del alcance activo. No ejecutar el empaquetado, firmar ni distribuir estos paquetes hasta que el proyecto reactive expresamente estas plataformas. El contenido siguiente se conserva como referencia histórica.
+
 # MILTVPLUS para Samsung Tizen y LG webOS
 
 Este directorio contiene los manifiestos nativos y el proceso de empaquetado de las versiones Smart TV. El código de interfaz se genera desde el mismo build web de MILTVPLUS y se prepara en dos raíces de aplicación independientes.

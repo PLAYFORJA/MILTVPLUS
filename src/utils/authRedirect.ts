@@ -1,19 +1,50 @@
-/** Resolve a safe absolute redirect target for Supabase email flows. */
+const AUTH_REDIRECT_DOMAIN_REQUIRED =
+  'AUTH_REDIRECT_DOMAIN_REQUIRED: conectá un dominio público HTTPS propio y configurá VITE_AUTH_REDIRECT_URL antes de enviar enlaces de confirmación o recuperación.';
+
+function isUnsafeAuthRedirectHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  const isIpAddress = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(':');
+  return (
+    isIpAddress ||
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host === 'vercel.app' ||
+    host.endsWith('.vercel.app')
+  );
+}
+
+function resolveSafeCurrentOrigin(currentOrigin: string): string {
+  const fallback = new URL(currentOrigin);
+  if (fallback.protocol !== 'https:' || isUnsafeAuthRedirectHost(fallback.hostname)) {
+    throw new Error(AUTH_REDIRECT_DOMAIN_REQUIRED);
+  }
+  return fallback.origin;
+}
+
+/** Resolve a public HTTPS redirect target for Supabase email flows. */
 export function resolveAuthRedirectUrl(
   configuredUrl: string | undefined,
   currentOrigin: string,
 ): string {
   const candidate = configuredUrl?.trim();
-  if (!candidate) return currentOrigin;
+  if (!candidate) return resolveSafeCurrentOrigin(currentOrigin);
 
+  let parsed: URL;
   try {
-    const parsed = new URL(candidate);
-    if (parsed.protocol !== 'https:' && parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
-      return currentOrigin;
-    }
-    if (parsed.username || parsed.password) return currentOrigin;
-    return parsed.origin;
+    parsed = new URL(candidate);
   } catch {
-    return currentOrigin;
+    return resolveSafeCurrentOrigin(currentOrigin);
   }
+
+  if (
+    parsed.protocol !== 'https:' ||
+    parsed.username ||
+    parsed.password ||
+    isUnsafeAuthRedirectHost(parsed.hostname)
+  ) {
+    throw new Error(AUTH_REDIRECT_DOMAIN_REQUIRED);
+  }
+  return parsed.origin;
 }

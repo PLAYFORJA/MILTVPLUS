@@ -47,7 +47,7 @@ const HERO_SLIDES: HeroSlide[] = [
     subtitlePrefix: 'Tu centro privado con',
     subtitleHighlight: 'sincronización real',
     description:
-      'Guardá tus canales favoritos, historial de reproducción y bloqueo parental con PIN directamente en tu cuenta.',
+      'Cuando iniciás sesión y la sincronización está disponible, podés guardar favoritos, historial y preferencias en tu cuenta. El PIN parental se valida mediante el servicio configurado.',
     accentGradient:
       'linear-gradient(125deg, rgba(4, 24, 68, 0.94) 0%, rgba(0, 112, 204, 0.76) 55%, rgba(14, 116, 144, 0.78) 100%)',
   },

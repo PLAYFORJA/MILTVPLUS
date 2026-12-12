@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, ShieldCheck, Trash2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { isValidSixDigitCode, sanitizeDigits } from '../utils/validation';
+import { canEnrollBackupTotp, isVerifiedTotpFactor } from '../utils/mfaSessionGuard';
 
 interface TotpFactor {
   id: string;
@@ -87,7 +88,9 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
     try {
       const { data, error: enrollError } = await supabase.auth.mfa.enroll({
         factorType: 'totp',
-        friendlyName: 'MILTVPLUS · Aplicación autenticadora',
+        friendlyName: factors.some((factor) => factor.status === 'verified')
+          ? 'MILTVPLUS · Autenticador de respaldo'
+          : 'MILTVPLUS · Aplicación autenticadora',
       });
       if (enrollError) throw enrollError;
       setEnrollment({
@@ -123,8 +126,24 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
       if (verifyError) throw verifyError;
       setEnrollment(null);
       setCode('');
-      setMessage('MFA activado y verificado. Tu sesión alcanzó el nivel de seguridad AAL2.');
-      await refresh();
+      setMessage(factors.some((factor) => factor.status === 'verified')
+        ? 'Autenticador de respaldo verificado. Conservás más de un método TOTP para recuperar el acceso.'
+        : 'MFA activado y verificado. Tu sesión alcanzó el nivel de seguridad AAL2.');
+
+      // The factor is already verified at this point. A later cloud-sync or
+      // refresh failure must not be reported as a failed TOTP enrollment.
+      let postVerificationWarning: string | null = null;
+      try {
+        await onMfaVerified();
+      } catch {
+        postVerificationWarning = 'MFA se verificó correctamente, pero no se pudo completar la sincronización de la cuenta. Reintentá cuando haya conexión.';
+      }
+      try {
+        await refresh();
+      } catch {
+        postVerificationWarning = 'MFA se verificó correctamente, pero no se pudo actualizar el estado de seguridad. Reintentá la comprobación MFA.';
+      }
+      if (postVerificationWarning) setError(postVerificationWarning);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo verificar el código. Revisá la hora del teléfono e intentá de nuevo.');
     } finally {
@@ -132,9 +151,9 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
     }
   };
 
-  const handleStartSessionChallenge = async () => {
+  const handleStartSessionChallenge = async (factorId: string) => {
     if (!supabase) return;
-    const verifiedFactor = factors.find((factor) => factor.status === 'verified');
+    const verifiedFactor = factors.find((factor) => factor.id === factorId && isVerifiedTotpFactor(factors, factorId));
     if (!verifiedFactor) {
       setError('No se encontró un factor TOTP verificado para esta cuenta.');
       return;
@@ -208,8 +227,40 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
     try {
       const { error: removeError } = await supabase.auth.mfa.unenroll({ factorId });
       if (removeError) throw removeError;
+
+      // From here on, unenrollment has succeeded on the server. Keep later
+      // session/sync failures separate so they cannot falsely report removal failure.
+      setFactors((current) => current.filter((factor) => factor.id !== factorId));
+      if (challenge?.factorId === factorId) {
+        setChallenge(null);
+        setCode('');
+      }
       setMessage('El segundo factor se quitó de esta cuenta.');
-      await refresh();
+
+      const postRemovalWarnings: string[] = [];
+      try {
+        const { error: sessionRefreshError } = await supabase.auth.refreshSession();
+        if (sessionRefreshError) {
+          postRemovalWarnings.push('No se pudo renovar inmediatamente el token de sesión. Cerrá y volvé a iniciar sesión para actualizar el nivel de seguridad.');
+        }
+      } catch {
+        postRemovalWarnings.push('No se pudo renovar inmediatamente el token de sesión. Cerrá y volvé a iniciar sesión para actualizar el nivel de seguridad.');
+      }
+
+      try {
+        await onMfaVerified();
+      } catch {
+        postRemovalWarnings.push('La eliminación se completó, pero no se pudo sincronizar el estado de la cuenta. Reintentá cuando haya conexión.');
+      }
+
+      try {
+        await refresh();
+      } catch {
+        setAssurance('unknown');
+        postRemovalWarnings.push('La eliminación se completó, pero no se pudo actualizar el estado MFA. Volvé a comprobarlo antes de continuar.');
+      }
+
+      if (postRemovalWarnings.length > 0) setError(postRemovalWarnings.join(' '));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo quitar el segundo factor. Es posible que debas verificar MFA primero.');
     } finally {
@@ -252,9 +303,16 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
             <p className="text-xs font-semibold text-[var(--text-primary)]">{factor.friendly_name || 'Aplicación autenticadora'}</p>
             <p className="text-[11px] text-[var(--text-secondary)]">Segundo factor verificado en Supabase Auth.</p>
           </div>
-          <button type="button" disabled={loading || assurance !== 'aal2'} onClick={() => void handleRemove(factor.id)} className="tv-focus inline-flex items-center gap-2 rounded-lg border border-rose-400/40 px-3 py-2 text-xs font-semibold text-rose-200 disabled:opacity-50">
-            <Trash2 className="h-3.5 w-3.5" /> Quitar factor
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {assurance === 'aal1' && !challenge && (
+              <button type="button" disabled={loading} onClick={() => void handleStartSessionChallenge(factor.id)} className="tv-focus rounded-lg border border-[var(--accent-cyan)]/50 px-3 py-2 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-50">
+                Verificar con este autenticador
+              </button>
+            )}
+            <button type="button" disabled={loading || assurance !== 'aal2'} onClick={() => void handleRemove(factor.id)} className="tv-focus inline-flex items-center gap-2 rounded-lg border border-rose-400/40 px-3 py-2 text-xs font-semibold text-rose-200 disabled:opacity-50">
+              <Trash2 className="h-3.5 w-3.5" /> Quitar factor
+            </button>
+          </div>
         </div>
       ))}
 
@@ -290,7 +348,21 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
           </button>
         </div>
       ) : (
-        <p className="text-xs text-[var(--text-secondary)]">El segundo factor está registrado. En este momento la sesión informa {assurance.toUpperCase()}.</p>
+        <div className="space-y-3">
+          <p className="text-xs text-[var(--text-secondary)]">
+            Hay {factors.filter((factor) => factor.status === 'verified').length} autenticador(es) TOTP verificado(s). Para reducir el riesgo de perder el acceso, registrá otro autenticador en un dispositivo independiente.
+          </p>
+          {canEnrollBackupTotp({
+            factorsLoaded,
+            assurance,
+            verifiedFactorCount: factors.filter((factor) => factor.status === 'verified').length,
+          }) && (
+            <button type="button" disabled={loading} onClick={() => void handleEnroll()} className="tv-focus rounded-xl border border-[var(--accent-cyan)]/50 px-4 py-2 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-50">
+              {loading ? 'Preparando…' : 'Agregar autenticador de respaldo'}
+            </button>
+          )}
+          {assurance === 'aal1' && <p className="text-[11px] text-[var(--text-secondary)]">Verificá primero esta sesión con un autenticador existente para poder agregar otro método.</p>}
+        </div>
       )}
 
       {factors.some((factor) => factor.status === 'verified') && assurance === 'aal1' && (
@@ -315,11 +387,8 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
           </form>
         ) : (
           <div className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-4">
-            <p className="mb-3 text-xs text-amber-100">Hay un factor verificado, pero esta sesión todavía está en AAL1. Podés completar el desafío sin cerrar sesión.</p>
-            <button type="button" disabled={loading} onClick={() => void handleStartSessionChallenge()} className="rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
-              {loading ? 'Preparando verificación…' : 'Verificar sesión ahora'}
-            </button>
-            <p className="mt-3 text-[11px] text-[var(--text-secondary)]">Si perdiste acceso a tu app autenticadora, un administrador del proyecto debe restablecer el factor desde Supabase Auth.</p>
+            <p className="mb-3 text-xs text-amber-100">La sesión está en AAL1. Elegí arriba el autenticador al que todavía tengas acceso; podés usar el principal o el de respaldo.</p>
+            <p className="text-[11px] text-[var(--text-secondary)]">Si perdiste acceso a todos los autenticadores, la recuperación todavía requiere asistencia del administrador y verificación de identidad.</p>
           </div>
         )
       )}

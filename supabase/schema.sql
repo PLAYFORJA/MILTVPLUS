@@ -323,6 +323,26 @@ $$;
 revoke all on function private.set_parental_lock_enabled(boolean, text) from public, anon;
 grant execute on function private.set_parental_lock_enabled(boolean, text) to authenticated;
 
+create or replace function private.mfa_assurance_ok()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select
+    not exists (
+      select 1
+      from auth.mfa_factors
+      where user_id = auth.uid()
+        and status::text = 'verified'
+    )
+    or coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2';
+$$;
+
+revoke all on function private.mfa_assurance_ok() from public, anon;
+grant execute on function private.mfa_assurance_ok() to authenticated;
+
 create or replace function public.set_parental_lock_enabled(
   p_enabled boolean,
   p_pin text default null
@@ -330,7 +350,7 @@ create or replace function public.set_parental_lock_enabled(
 returns boolean
 language sql
 set search_path = ''
-as $$ select private.set_parental_lock_enabled(p_enabled, p_pin); $$;
+as $ select private.mfa_assurance_ok() and private.set_parental_lock_enabled(p_enabled, p_pin); $;
 
 revoke all on function public.set_parental_lock_enabled(boolean, text) from public, anon;
 grant execute on function public.set_parental_lock_enabled(boolean, text) to authenticated;
@@ -344,21 +364,26 @@ create or replace function public.set_parental_pin(
   p_current_pin text default null
 )
 returns boolean
-language sql
+language plpgsql
 set search_path = ''
-as $$ select private.set_parental_pin(p_pin, p_current_pin); $$;
+as $
+begin
+  if not private.mfa_assurance_ok() then return false; end if;
+  return private.set_parental_pin(p_pin, p_current_pin);
+end;
+$;
 
 create or replace function public.has_parental_pin()
 returns boolean
 language sql
 set search_path = ''
-as $$ select private.has_parental_pin(); $$;
+as $ select private.mfa_assurance_ok() and private.has_parental_pin(); $;
 
 create or replace function public.verify_parental_pin(p_pin text)
 returns boolean
 language sql
 set search_path = ''
-as $$ select private.verify_parental_pin(p_pin); $$;
+as $ select private.mfa_assurance_ok() and private.verify_parental_pin(p_pin); $;
 
 revoke all on function public.set_parental_pin(text, text) from public, anon;
 revoke all on function public.has_parental_pin() from public, anon;
@@ -411,11 +436,16 @@ ALTER TABLE public.app_settings
   ADD COLUMN IF NOT EXISTS audio_language text NOT NULL DEFAULT 'Español'
     CHECK (audio_language IN ('Español', 'English', 'Português', 'Original')),
   ADD COLUMN IF NOT EXISTS playback_speed numeric(3,2) NOT NULL DEFAULT 1.00
-    CHECK (playback_speed IN (0.50, 0.75, 1.00, 1.25, 1.50, 2.00));
+    CHECK (playback_speed IN (0.50, 0.75, 1.00, 1.25, 1.50, 2.00)),
+  ADD COLUMN IF NOT EXISTS subtitle_language text NOT NULL DEFAULT 'original'
+    CHECK (subtitle_language IN ('original', 'es', 'en', 'pt', 'fr', 'de', 'it', 'ja'));
 
 GRANT SELECT (playback_quality, subtitles_enabled, audio_language, playback_speed),
       INSERT (playback_quality, subtitles_enabled, audio_language, playback_speed),
       UPDATE (playback_quality, subtitles_enabled, audio_language, playback_speed)
+ON TABLE public.app_settings TO authenticated;
+
+GRANT SELECT (subtitle_language), INSERT (subtitle_language), UPDATE (subtitle_language)
 ON TABLE public.app_settings TO authenticated;
 
 CREATE TABLE IF NOT EXISTS public.notification_preferences (
@@ -493,26 +523,6 @@ grant select, insert, update, delete on table public.push_subscriptions to authe
 -- MFA Assurance (AAL2) enforcement across all user-owned public tables.
 -- ---------------------------------------------------------------------------
 
-create or replace function private.mfa_assurance_ok()
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select
-    not exists (
-      select 1
-      from auth.mfa_factors
-      where user_id = auth.uid()
-        and status::text = 'verified'
-    )
-    or coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2';
-$$;
-
-revoke all on function private.mfa_assurance_ok() from public, anon;
-grant execute on function private.mfa_assurance_ok() to authenticated;
-
 drop policy if exists "Users read own record" on public.users;
 create policy "Users read own record"
   on public.users for select to authenticated
@@ -573,3 +583,22 @@ create policy "Users manage own push subscriptions"
 revoke truncate, trigger, references
 on all tables in schema public
 from anon, authenticated;
+
+
+-- Restrictive MFA guards cannot be bypassed by adding another permissive ownership policy.
+DO $mfa_guard$
+DECLARE
+  target_table text;
+BEGIN
+  FOREACH target_table IN ARRAY ARRAY[
+    'users', 'profiles', 'app_settings', 'favorites', 'watch_history',
+    'custom_channels', 'notification_preferences', 'user_devices', 'push_subscriptions'
+  ] LOOP
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', 'Require MFA assurance for account data', target_table);
+    EXECUTE format(
+      'CREATE POLICY %I ON public.%I AS RESTRICTIVE FOR ALL TO authenticated USING ((SELECT private.mfa_assurance_ok())) WITH CHECK ((SELECT private.mfa_assurance_ok()))',
+      'Require MFA assurance for account data', target_table
+    );
+  END LOOP;
+END
+$mfa_guard$;

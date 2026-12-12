@@ -43,4 +43,4 @@ Para detener el servidor, presioná `Ctrl+C`.
 - Catálogo TMDB cuando se configura el token privado.
 - Carga de listas M3U mediante el proxy local.
 
-La disponibilidad de cada canal depende de la fuente pública/autorizada, la región y el estado del servidor de origen. Este paquete es una vista previa de pruebas; no es un despliegue de producción ni reemplaza los paquetes específicos para Android TV, Samsung Tizen o LG webOS.
+La disponibilidad de cada canal depende de la fuente pública/autorizada, la región y el estado del servidor de origen. Este paquete es una vista previa de pruebas; no es un despliegue de producción ni reemplaza los paquetes Android/Android TV. Samsung Tizen y LG webOS están pausados y fuera del alcance activo.

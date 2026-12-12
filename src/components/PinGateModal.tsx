@@ -46,6 +46,13 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="pin-gate-title"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' || event.key === 'BrowserBack' || event.key === 'GoBack') {
+          event.preventDefault();
+          event.stopPropagation();
+          onCancel();
+        }
+      }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
     >
       <div className="miltv-panel w-full max-w-md rounded-2xl p-6">

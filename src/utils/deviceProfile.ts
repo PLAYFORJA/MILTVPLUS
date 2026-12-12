@@ -30,6 +30,22 @@ export interface PlaybackEngineProfile {
   stallTimeoutMs: number;
 }
 
+export function classifyDeviceKind(userAgent: string, platform: string, touch: boolean, maxTouchPoints = 0): DeviceKind {
+  const isAndroid = /android/i.test(userAgent);
+  const isFireTv = /fire ?tv|aft[a-z0-9]+/i.test(userAgent);
+  const isTv = isFireTv || /android tv|google.?tv|googletv|bravia|smart[- ]?tv|tizen|web0s|webos|hbbtv|appletv/i.test(userAgent);
+  const isTablet = /ipad|tablet|playbook|silk/i.test(userAgent)
+    || (platform === 'MacIntel' && maxTouchPoints > 1)
+    || (isAndroid && !/mobile/i.test(userAgent) && touch);
+  const isMobile = !isTablet && (/mobile|iphone|ipod|windows phone/i.test(userAgent) || (isAndroid && /mobile/i.test(userAgent)));
+
+  if (isFireTv || (isAndroid && !isMobile && !isTablet)) return 'android-tv-box';
+  if (isTv) return 'smart-tv';
+  if (isTablet) return 'tablet';
+  if (isMobile) return 'mobile';
+  return userAgent ? 'desktop' : 'unknown';
+}
+
 export function detectDeviceProfile(): DeviceProfile {
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
   const platform = typeof navigator !== 'undefined' ? navigator.platform || 'Desconocida' : 'Desconocida';
@@ -41,33 +57,21 @@ export function detectDeviceProfile(): DeviceProfile {
     : null;
   const touch = typeof navigator !== 'undefined'
     && (navigator.maxTouchPoints > 0 || (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches));
-  const isAndroid = /android/i.test(ua);
   const isFireTv = /fire ?tv|aft[a-z0-9]+/i.test(ua);
   const isTv = isFireTv || /android tv|google.?tv|googletv|bravia|smart[- ]?tv|tizen|web0s|webos|hbbtv|appletv/i.test(ua);
-  const isTablet = /ipad|tablet|playbook|silk/i.test(ua) || (platform === 'MacIntel' && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1) || (isAndroid && !/mobile/i.test(ua) && touch);
-  const isMobile = !isTablet && (/mobile|iphone|ipod|windows phone/i.test(ua) || (isAndroid && /mobile/i.test(ua)));
-  const kind: DeviceKind = isFireTv
-    ? 'android-tv-box'
-    : isTv
-      ? 'smart-tv'
-      : isAndroid && !isMobile && !isTablet
-        ? 'android-tv-box'
-        : isTablet
-          ? 'tablet'
-          : isMobile
-            ? 'mobile'
-            : ua
-              ? 'desktop'
-              : 'unknown';
+  const maxTouchPoints = typeof navigator !== 'undefined' ? navigator.maxTouchPoints : 0;
+  const kind = classifyDeviceKind(ua, platform, touch, maxTouchPoints);
 
   let storageAvailable = false;
-  try {
-    const key = '__miltvplus_startup_check__';
-    window.localStorage.setItem(key, '1');
-    window.localStorage.removeItem(key);
-    storageAvailable = true;
-  } catch {
-    storageAvailable = false;
+  if (typeof window !== 'undefined') {
+    try {
+      const key = '__miltvplus_startup_check__';
+      window.localStorage.setItem(key, '1');
+      window.localStorage.removeItem(key);
+      storageAvailable = true;
+    } catch {
+      storageAvailable = false;
+    }
   }
 
   const connectionInfo = typeof navigator !== 'undefined'

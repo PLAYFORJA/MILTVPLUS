@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   getApiBaseUrl,
   hasApiBackend,
+  hasPublicApiBackend,
   isIsolatedClientRuntime,
   normalizeApiBaseUrl,
   resolveApiUrl,
@@ -12,7 +13,31 @@ test('normalizeApiBaseUrl strips trailing slashes and rejects unsafe protocols',
   assert.equal(normalizeApiBaseUrl('https://miltvplus.vercel.app///'), 'https://miltvplus.vercel.app');
   assert.equal(normalizeApiBaseUrl('http://127.0.0.1:3000/'), 'http://127.0.0.1:3000');
   assert.equal(normalizeApiBaseUrl('ftp://example.com'), '');
+  assert.equal(normalizeApiBaseUrl('http://api.example.com'), '');
+  assert.equal(normalizeApiBaseUrl('http://localhost:3000/api'), 'http://localhost:3000/api');
+  assert.equal(normalizeApiBaseUrl('https://user:pass@api.example.com'), '');
   assert.equal(normalizeApiBaseUrl('not-a-url'), '');
+});
+
+test('public API availability excludes loopback and SSO-protected Vercel previews unless explicitly configured', () => {
+  assert.equal(hasPublicApiBackend({ protocol: 'https:', hostname: 'miltvplus-preview.vercel.app' }), false);
+  assert.equal(hasPublicApiBackend({ protocol: 'http:', hostname: 'localhost' }), false);
+  assert.equal(hasPublicApiBackend({ protocol: 'https:', hostname: 'miltvplus.com' }), true);
+  assert.equal(hasPublicApiBackend({
+    protocol: 'https:',
+    hostname: 'miltvplus-preview.vercel.app',
+    configuredBaseUrl: 'https://api.miltvplus.com',
+  }), true);
+  assert.equal(hasPublicApiBackend({
+    protocol: 'https:',
+    hostname: 'miltvplus.com',
+    configuredBaseUrl: 'http://127.0.0.1:3100',
+  }), false);
+  assert.equal(hasPublicApiBackend({
+    protocol: 'https:',
+    hostname: 'miltvplus.com',
+    configuredBaseUrl: 'https://miltvplus-preview.vercel.app',
+  }), false);
 });
 
 test('resolveApiUrl and hasApiBackend behave accurately across web, Capacitor, and Smart TV runtimes', () => {
@@ -34,8 +59,17 @@ test('resolveApiUrl and hasApiBackend behave accurately across web, Capacitor, a
   };
   assert.equal(isIsolatedClientRuntime(capacitorWithBackend), true);
   assert.equal(hasApiBackend(capacitorWithBackend), true);
+  assert.equal(hasPublicApiBackend(capacitorWithBackend), true);
   assert.equal(
     resolveApiUrl('/api/app/version', capacitorWithBackend),
     'https://api.miltvplus.example/api/app/version'
   );
+
+  const capacitorWithoutBackend = {
+    protocol: 'capacitor:',
+    hostname: 'localhost',
+    isCapacitorNative: true,
+    configuredBaseUrl: '',
+  };
+  assert.equal(hasPublicApiBackend(capacitorWithoutBackend), false);
 });

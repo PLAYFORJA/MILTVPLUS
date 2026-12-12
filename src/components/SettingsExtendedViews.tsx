@@ -34,7 +34,7 @@ import {
   removeWebPushSubscriptionSupabase,
   supabase,
 } from '../lib/supabase';
-import { getApiBaseUrl, hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
+import { hasPublicApiBackend, resolveApiUrl } from '../utils/apiConfig';
 
 type ExtendedSettingsView = Extract<SettingsSubView, 'reproduccion' | 'notificaciones' | 'dispositivos'>;
 
@@ -77,6 +77,13 @@ const DEVICE_ICON = {
   unknown: MonitorSmartphone,
 } as const;
 
+function settingsLoadErrorMessage(error: unknown, fallback: string): string {
+  const message = error instanceof Error ? error.message : '';
+  if (message.includes('MFA_REQUIRED')) return 'Completá la verificación en dos pasos para acceder a la configuración privada de tu cuenta.';
+  if (message.includes('SESSION_REQUIRED')) return 'Iniciá sesión para acceder a esta configuración.';
+  return fallback;
+}
+
 export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
   view,
   isSignedIn,
@@ -102,10 +109,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
   const [pushBusy, setPushBusy] = useState(false);
   const [pushMessage, setPushMessage] = useState<string | null>(null);
   const pushPublicKey = import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY as string | undefined;
-  const hasRemotePushApi = hasApiBackend() && (
-    Boolean(getApiBaseUrl()) ||
-    (typeof window !== 'undefined' && !['localhost', '127.0.0.1'].includes(window.location.hostname))
-  );
+  const hasRemotePushApi = hasPublicApiBackend();
   const canSendPushTest = Boolean(pushPublicKey) && hasRemotePushApi;
 
   const refreshStorageUsage = useCallback(async () => {
@@ -143,13 +147,13 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
       setLoading(true);
       void loadPlaybackPreferencesSupabase()
         .then((value) => { if (!cancelled) setPlayback(value); })
-        .catch(() => { if (!cancelled) setErrorMessage('No se pudieron cargar las preferencias de reproducción. Se mantienen los valores guardados localmente.'); })
+        .catch((error) => { if (!cancelled) setErrorMessage(settingsLoadErrorMessage(error, 'No se pudieron cargar las preferencias de reproducción.')); })
         .finally(() => { if (!cancelled) setLoading(false); });
     } else if (view === 'notificaciones') {
       setLoading(true);
       void loadNotificationPreferencesSupabase()
         .then((value) => { if (!cancelled) setNotifications(value); })
-        .catch(() => { if (!cancelled) setErrorMessage('No se pudieron cargar las preferencias de notificaciones.'); })
+        .catch((error) => { if (!cancelled) setErrorMessage(settingsLoadErrorMessage(error, 'No se pudieron cargar las preferencias de notificaciones.')); })
         .finally(() => { if (!cancelled) setLoading(false); });
     } else if (view === 'dispositivos') {
       void refreshStorageUsage();
@@ -157,7 +161,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
         setLoading(true);
         void loadAndRegisterCurrentDeviceSupabase()
           .then((value) => { if (!cancelled) setDevices(value); })
-          .catch(() => { if (!cancelled) setErrorMessage('No se pudieron consultar los dispositivos registrados de esta cuenta.'); })
+          .catch((error) => { if (!cancelled) setErrorMessage(settingsLoadErrorMessage(error, 'No se pudieron consultar los dispositivos registrados de esta cuenta.')); })
           .finally(() => { if (!cancelled) setLoading(false); });
       } else {
         setDevices([]);
@@ -242,11 +246,29 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
           'Content-Type': 'application/json',
         },
       });
-      const result = await response.json().catch(() => ({})) as { sent?: number; error?: string };
+      const result = await response.json().catch(() => ({})) as {
+        sent?: number;
+        expired?: number;
+        failed?: number;
+        error?: string;
+      };
       if (!response.ok) {
-        throw new Error(result.error || 'El servidor no pudo enviar la notificación de prueba.');
+        throw new Error(result.error || 'El servidor no pudo procesar la notificación de prueba.');
       }
-      setPushMessage(`El servidor envió ${result.sent || 0} notificación(es). Revisá este dispositivo.`);
+      const accepted = Number.isFinite(result.sent) ? Math.max(0, Number(result.sent)) : 0;
+      const failed = Number.isFinite(result.failed) ? Math.max(0, Number(result.failed)) : 0;
+      const expired = Number.isFinite(result.expired) ? Math.max(0, Number(result.expired)) : 0;
+      if (accepted === 0) {
+        throw new Error(expired > 0
+          ? 'La suscripción push venció. Desactivá y volvé a activar las notificaciones.'
+          : 'El servicio push no aceptó ningún envío para esta cuenta.');
+      }
+      const confirmation = `El servicio push aceptó el envío a ${accepted} suscripción(es). Comprobá si llegó el aviso a este dispositivo; la aceptación del proveedor no confirma su recepción.`;
+      if (failed > 0) {
+        setErrorMessage(`${confirmation} ${failed} envío(s) fallaron.`);
+      } else {
+        setPushMessage(confirmation);
+      }
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'No se pudo enviar la notificación de prueba.');
     } finally {
@@ -403,7 +425,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
   const subtitle = view === 'reproduccion'
     ? 'Ajustá la calidad, subtítulos e idioma de audio'
     : view === 'notificaciones'
-      ? 'Elegí qué avisos querés recibir en MILTVPLUS'
+      ? 'Configurá preferencias y probá la entrega push'
       : 'Administrá los equipos registrados y revisá el espacio utilizado';
 
   const HeaderIcon = view === 'reproduccion'
@@ -472,6 +494,19 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
             </div>
 
             <div className="miltv-card flex items-center justify-between gap-4 rounded-2xl px-5 py-4">
+              <div>
+                <div className="text-sm font-bold text-[var(--text-primary)]">Idioma de subtítulos</div>
+                <div className="text-xs text-[var(--text-secondary)]">Prioriza esta pista si la transmisión la ofrece; si no, usa la predeterminada.</div>
+              </div>
+              <select aria-label="Idioma de subtítulos" value={playback.subtitleLanguage} disabled={saving || loading}
+                onChange={(event) => void savePlayback({ ...playback, subtitleLanguage: event.target.value as PlaybackPreferences['subtitleLanguage'] })}
+                className="rounded-xl border border-[var(--border-neon)] bg-[#040B1A] px-3 py-2 text-xs text-white">
+                <option value="original">Original</option><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option>
+                <option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="ja">日本語</option>
+              </select>
+            </div>
+
+            <div className="miltv-card flex items-center justify-between gap-4 rounded-2xl px-5 py-4">
               <div className="flex items-center gap-3">
                 <Volume2 className="h-5 w-5 text-[var(--accent-cyan)]" />
                 <div>
@@ -525,6 +560,9 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
 
         {view === 'notificaciones' && (
           <div className="space-y-3">
+            <p className="rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-xs leading-relaxed text-amber-100">
+              Estas preferencias se guardan en tu cuenta, pero los avisos automáticos por estrenos, películas, series, recordatorios y actividad todavía no están conectados a eventos del catálogo. La notificación de prueba verifica el envío del servidor; la recepción debe comprobarse en el dispositivo.
+            </p>
             {([
               ['newReleases', 'Nuevos estrenos', 'Avisos cuando se agreguen estrenos al catálogo.'],
               ['newMovies', 'Nuevas películas', 'Avisos de películas incorporadas a Modo Cine.'],
@@ -666,7 +704,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
                   })}
                 </div>
               )}
-              {isSignedIn && devices.some((device) => !device.isCurrentDevice) && (
+              {isSignedIn && (
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-400/5 p-3">
                   <p className="text-xs text-amber-100">
                     Para revocar el acceso real de otros navegadores o equipos, cerrá todas las demás sesiones activas de Supabase Auth.

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { classifyStreamUrl } from '../src/utils/streamClassification.ts';
-import { isValidStreamUrl, parseM3uPlaylist } from '../src/utils/m3uParser.ts';
+import { isValidLogoUrl, isValidStreamUrl, parseM3uPlaylist } from '../src/utils/m3uParser.ts';
 
 test('classifyStreamUrl distinguishes HLS, progressive, and unsupported stream formats', () => {
   assert.deepEqual(classifyStreamUrl('https://cdn.example.com/live/master.m3u8'), {
@@ -58,4 +58,28 @@ test('isValidStreamUrl accepts http/https URLs and rejects other schemes', () =>
   assert.equal(isValidStreamUrl('http://example.com/live.m3u8'), true);
   assert.equal(isValidStreamUrl('javascript:alert(1)'), false);
   assert.equal(isValidStreamUrl('file:///etc/passwd'), false);
+});
+
+test('isValidLogoUrl only accepts HTTPS image URLs', () => {
+  assert.equal(isValidLogoUrl('https://cdn.example.com/logo.png'), true);
+  assert.equal(isValidLogoUrl(' https://cdn.example.com/logo.png '), true);
+  assert.equal(isValidLogoUrl('http://cdn.example.com/logo.png'), false);
+  assert.equal(isValidLogoUrl('javascript:alert(1)'), false);
+  assert.equal(isValidLogoUrl('file:///etc/passwd'), false);
+});
+
+test('parseM3uPlaylist omits HTTP and invalid logos while preserving HTTPS logos', () => {
+  const parsed = parseM3uPlaylist(`
+#EXTM3U
+#EXTINF:-1 tvg-logo="http://cdn.example.com/insecure.png",HTTP logo
+https://cdn.example.com/live/http-logo.m3u8
+#EXTINF:-1 tvg-logo="javascript:alert(1)",Invalid logo
+https://cdn.example.com/live/invalid-logo.m3u8
+#EXTINF:-1 tvg-logo="https://cdn.example.com/secure.png",HTTPS logo
+https://cdn.example.com/live/https-logo.m3u8
+`);
+  assert.equal(parsed.length, 3);
+  assert.equal(parsed[0]?.logoUrl, undefined);
+  assert.equal(parsed[1]?.logoUrl, undefined);
+  assert.equal(parsed[2]?.logoUrl, 'https://cdn.example.com/secure.png');
 });
