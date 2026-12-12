@@ -34,7 +34,7 @@ import {
   removeWebPushSubscriptionSupabase,
   supabase,
 } from '../lib/supabase';
-import { getApiBaseUrl, hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
+import { hasPublicApiBackend, resolveApiUrl } from '../utils/apiConfig';
 
 type ExtendedSettingsView = Extract<SettingsSubView, 'reproduccion' | 'notificaciones' | 'dispositivos'>;
 
@@ -109,10 +109,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
   const [pushBusy, setPushBusy] = useState(false);
   const [pushMessage, setPushMessage] = useState<string | null>(null);
   const pushPublicKey = import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY as string | undefined;
-  const hasRemotePushApi = hasApiBackend() && (
-    Boolean(getApiBaseUrl()) ||
-    (typeof window !== 'undefined' && !['localhost', '127.0.0.1'].includes(window.location.hostname))
-  );
+  const hasRemotePushApi = hasPublicApiBackend();
   const canSendPushTest = Boolean(pushPublicKey) && hasRemotePushApi;
 
   const refreshStorageUsage = useCallback(async () => {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   getApiBaseUrl,
   hasApiBackend,
+  hasPublicApiBackend,
   isIsolatedClientRuntime,
   normalizeApiBaseUrl,
   resolveApiUrl,
@@ -16,6 +17,17 @@ test('normalizeApiBaseUrl strips trailing slashes and rejects unsafe protocols',
   assert.equal(normalizeApiBaseUrl('http://localhost:3000/api'), 'http://localhost:3000/api');
   assert.equal(normalizeApiBaseUrl('https://user:pass@api.example.com'), '');
   assert.equal(normalizeApiBaseUrl('not-a-url'), '');
+});
+
+test('public API availability excludes loopback and SSO-protected Vercel previews unless explicitly configured', () => {
+  assert.equal(hasPublicApiBackend({ protocol: 'https:', hostname: 'miltvplus-preview.vercel.app' }), false);
+  assert.equal(hasPublicApiBackend({ protocol: 'http:', hostname: 'localhost' }), false);
+  assert.equal(hasPublicApiBackend({ protocol: 'https:', hostname: 'miltvplus.com' }), true);
+  assert.equal(hasPublicApiBackend({
+    protocol: 'https:',
+    hostname: 'miltvplus-preview.vercel.app',
+    configuredBaseUrl: 'https://api.miltvplus.com',
+  }), true);
 });
 
 test('resolveApiUrl and hasApiBackend behave accurately across web, Capacitor, and Smart TV runtimes', () => {

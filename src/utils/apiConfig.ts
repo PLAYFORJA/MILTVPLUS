@@ -54,6 +54,27 @@ export function hasApiBackend(env: ApiConfigEnvironment = readBrowserEnvironment
   return !isIsolatedClientRuntime(env);
 }
 
+/**
+ * Push registration requires an origin that is publicly reachable without
+ * Vercel preview SSO, unless an explicit public API base URL is configured.
+ */
+export function hasPublicApiBackend(env: ApiConfigEnvironment = readBrowserEnvironment()): boolean {
+  if (getApiBaseUrl(env)) return true;
+  const hostname = (env.hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+  if (!hostname) return false;
+  if (
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname === '::1' ||
+    hostname.endsWith('.localhost') ||
+    hostname === 'vercel.app' ||
+    hostname.endsWith('.vercel.app')
+  ) {
+    return false;
+  }
+  return !isIsolatedClientRuntime(env);
+}
+
 export function resolveApiUrl(
   apiPath: string,
   env: ApiConfigEnvironment = readBrowserEnvironment()
