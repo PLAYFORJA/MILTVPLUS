@@ -199,6 +199,27 @@ export async function checkSessionAssuranceSupabase(): Promise<{
   };
 }
 
+/** Resolve the current account only after Supabase confirms its required assurance level. */
+async function getPrivateSessionUserOrThrow(): Promise<User | null> {
+  if (!supabase) return null;
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  const user = sessionData.session?.user ?? null;
+  if (!user) return null;
+
+  const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (assuranceError || !assurance) {
+    throw assuranceError || new Error('No se pudo confirmar el nivel MFA de la sesión.');
+  }
+  if (shouldDeferPrivateAccountData({
+    requiresMfaChallenge: assurance.currentLevel === 'aal1' && assurance.nextLevel === 'aal2',
+    assuranceCheckFailed: false,
+  })) {
+    throw new Error('MFA_REQUIRED: verificá el segundo factor antes de acceder a los datos privados de la cuenta.');
+  }
+  return user;
+}
+
 export async function signOutSupabase(): Promise<void> {
   if (!supabase) return;
   try {
@@ -265,23 +286,7 @@ export async function loadPersistedState(
   let sessionReadError: unknown = null;
   if (supabase) {
     try {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) throw sessionError;
-      currentSessionUser = sessionData.session?.user ?? null;
-      if (currentSessionUser) {
-        const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-        if (assuranceError || !assurance) {
-          throw assuranceError || new Error('No se pudo confirmar MFA antes de restaurar los datos privados de la cuenta.');
-        }
-        if (shouldDeferPrivateAccountData({
-          requiresMfaChallenge: assurance.currentLevel === 'aal1' && assurance.nextLevel === 'aal2',
-          assuranceCheckFailed: false,
-        })) {
-          // Keep the device usable, but do not hydrate this account's local cache
-          // until the user completes the pending TOTP challenge at AAL2.
-          currentSessionUser = null;
-        }
-      }
+      currentSessionUser = await getPrivateSessionUserOrThrow();
     } catch (error) {
       // A session or assurance read failure means the account identity is not safe to trust.
       currentSessionUser = null;
@@ -477,19 +482,25 @@ export async function loadPersistedState(
 }
 
 export async function savePersistedState(state: PersistedAppState, syncCloud = true): Promise<void> {
+  let user: User | null = null;
+  try {
+    user = await getPrivateSessionUserOrThrow();
+  } catch (error) {
+    // Do not overwrite the last verified account cache while MFA is pending or unknown.
+    reportSupabaseSyncError('Comprobar MFA antes de guardar datos privados', error as { message?: string });
+    return;
+  }
+
   try {
     window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
   } catch {
     // Ignore storage quota errors
   }
 
-  if (!supabase || !syncCloud) return;
+  if (!supabase || !syncCloud || !user) return;
+  const userId = user.id;
 
   try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const userId = sessionData.session?.user?.id;
-    if (!userId) return;
-
     const results = await Promise.all([
       supabase.from('profiles').upsert({
         id: userId,
@@ -692,11 +703,8 @@ let playbackPrefsInFlight: { userId: string | null; promise: Promise<PlaybackPre
 const PREFS_CACHE_TTL_MS = 60 * 1000;
 
 export async function loadPlaybackPreferencesSupabase(): Promise<PlaybackPreferences> {
-  const { data: sessionData, error: sessionError } = supabase
-    ? await supabase.auth.getSession()
-    : { data: { session: null }, error: null };
-  if (sessionError) throw sessionError;
-  const userId = sessionData.session?.user?.id ?? null;
+  const user = await getPrivateSessionUserOrThrow();
+  const userId = user?.id ?? null;
   const storageKey = getUserScopedStorageKey(PLAYBACK_STORAGE_KEY, userId);
   const local = normalizePlaybackPreferences(
     readLocalPreferences(storageKey, DEFAULT_PLAYBACK_PREFERENCES),
@@ -751,15 +759,8 @@ export async function savePlaybackPreferencesSupabase(
   preferences: PlaybackPreferences
 ): Promise<{ synced: boolean }> {
   const normalized = normalizePlaybackPreferences(preferences);
-  const { data: sessionData, error: sessionError } = supabase
-    ? await supabase.auth.getSession()
-    : { data: { session: null }, error: null };
-  if (sessionError) {
-    // The current account is unknown. Never fall back to the shared guest key,
-    // because that could expose one user's settings to another signed-in account.
-    throw sessionError;
-  }
-  const userId = sessionData.session?.user?.id ?? null;
+  const user = await getPrivateSessionUserOrThrow();
+  const userId = user?.id ?? null;
   const storageKey = getUserScopedStorageKey(PLAYBACK_STORAGE_KEY, userId);
   writeLocalPreferences(storageKey, normalized);
   playbackPrefsCache = { userId, expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: normalized };
@@ -778,11 +779,8 @@ export async function savePlaybackPreferencesSupabase(
 }
 
 export async function loadNotificationPreferencesSupabase(): Promise<NotificationPreferences> {
-  const { data: sessionData, error: sessionError } = supabase
-    ? await supabase.auth.getSession()
-    : { data: { session: null }, error: null };
-  if (sessionError) throw sessionError;
-  const userId = sessionData.session?.user?.id ?? null;
+  const user = await getPrivateSessionUserOrThrow();
+  const userId = user?.id ?? null;
   const storageKey = getUserScopedStorageKey(NOTIFICATION_STORAGE_KEY, userId);
   const local = readLocalPreferences(storageKey, DEFAULT_NOTIFICATION_PREFERENCES);
   if (!supabase || !userId) return local;
@@ -815,15 +813,8 @@ export async function loadNotificationPreferencesSupabase(): Promise<Notificatio
 export async function saveNotificationPreferencesSupabase(
   preferences: NotificationPreferences
 ): Promise<{ synced: boolean }> {
-  const { data: sessionData, error: sessionError } = supabase
-    ? await supabase.auth.getSession()
-    : { data: { session: null }, error: null };
-  if (sessionError) {
-    // The current account is unknown. Never fall back to the shared guest key,
-    // because that could expose one user's settings to another signed-in account.
-    throw sessionError;
-  }
-  const userId = sessionData.session?.user?.id ?? null;
+  const user = await getPrivateSessionUserOrThrow();
+  const userId = user?.id ?? null;
   const storageKey = getUserScopedStorageKey(NOTIFICATION_STORAGE_KEY, userId);
   writeLocalPreferences(storageKey, preferences);
   if (!supabase || !userId) return { synced: false };
