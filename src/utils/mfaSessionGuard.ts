@@ -12,6 +12,13 @@ export function hasVerifiedTotpFactor(factors: readonly { status?: string }[]): 
   return factors.some((factor) => factor.status === 'verified');
 }
 
+/** Return every verified TOTP factor so login can offer a backup authenticator. */
+export function getVerifiedTotpFactors<T extends { id: string; status?: string }>(
+  factors: readonly T[],
+): T[] {
+  return factors.filter((factor) => factor.status === 'verified' && factor.id.trim().length > 0);
+}
+
 
 export interface BackupTotpEnrollmentState {
   factorsLoaded: boolean;
