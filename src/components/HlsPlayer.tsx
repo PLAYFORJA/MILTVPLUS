@@ -636,6 +636,18 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     if (hlsRef.current) {
       hlsRef.current.currentLevel = levelIndex;
     }
+    const selectedLevel = levels.find((level) => level.index === levelIndex);
+    const nextPreferences: PlaybackPreferences = {
+      ...playbackPreferencesRef.current,
+      playbackQuality: levelIndex === -1
+        ? 'auto'
+        : playbackQualityFromHeight(selectedLevel?.height ?? 480),
+    };
+    playbackPreferencesRef.current = nextPreferences;
+    setPlaybackPreferences(nextPreferences);
+    void savePlaybackPreferencesSupabase(nextPreferences).catch((error) => {
+      console.warn('[MILTVPLUS] No se pudo guardar la preferencia de calidad:', error);
+    });
   };
 
   const handleSwitchServer = () => {

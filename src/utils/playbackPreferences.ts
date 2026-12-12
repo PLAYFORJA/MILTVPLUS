@@ -46,3 +46,10 @@ export function normalizePlaybackPreferences(
       : fallback.playbackSpeed,
   };
 }
+
+export function playbackQualityFromHeight(height: number): PlaybackPreferences['playbackQuality'] {
+  if (!Number.isFinite(height) || height <= 0) return 'auto';
+  if (height >= 1080) return '1080p';
+  if (height >= 720) return '720p';
+  return '480p';
+}
