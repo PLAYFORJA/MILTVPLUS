@@ -24,6 +24,8 @@ Este documento separa lo que ya está implementado de los requisitos que depende
 ## MFA
 
 - La aplicación implementa enrolamiento TOTP, QR/secreto, challenge, verify, consulta de factores, comprobación de AAL2 y baja de factores.
+- Con una sesión AAL2 verificada, Ajustes permite registrar un segundo autenticador TOTP independiente como respaldo y verificarlo antes de usarlo. Recomendación: mantenerlo en otro dispositivo seguro.
+- Este segundo autenticador reduce el riesgo de bloqueo, pero no equivale a códigos de recuperación. Si se pierden todos los autenticadores, la recuperación todavía requiere un procedimiento de soporte con verificación de identidad; no se debe prometer recuperación autónoma ni desactivar MFA sin ese control.
 - Las sesiones que tienen un factor TOTP verificado no sincronizan datos de cuenta hasta alcanzar AAL2; el fallo al consultar el nivel de seguridad bloquea la sincronización.
 - Las políticas RLS de `app_settings`, `notification_preferences`, `user_devices` y `push_subscriptions` requieren que el usuario acceda solo a sus filas y que alcance AAL2 cuando tiene un factor verificado.
 - En Supabase Auth, mantener habilitados el enrolamiento y la verificación TOTP. Probar alta, código incorrecto, código correcto, nuevo inicio de sesión que exige MFA, baja de factor y recuperación de sesión.
