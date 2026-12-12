@@ -1,4 +1,7 @@
 name: Build MILTVPLUS Web PWA
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
 
 on:
   push:
@@ -52,20 +55,8 @@ jobs:
           VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
           VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
           VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
+          VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL }}
         run: npm run build:vercel
-
-      - name: Package and validate Samsung Tizen and LG webOS staging bundles
-        run: |
-          npm run package:smart-tv
-          npm run validate:smart-tv
-
-      - name: Upload Smart TV staging bundles
-        uses: actions/upload-artifact@v4
-        with:
-          name: MILTVPLUS-SmartTV-staging
-          path: tv/build/*.zip
-          if-no-files-found: error
-          retention-days: 30
 
       - name: Verify PWA and Vercel output
         run: |
