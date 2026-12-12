@@ -35,8 +35,9 @@ test('classifies missing and permanently removed URLs as failed', () => {
   }
 });
 
-test('classifies playlist HTTP 404 and invalid M3U as failed', () => {
-  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'playlist', detail: 'Playlist HTTP 404' }), 'failed');
+test('classifies missing country playlists as empty directories, not dead channels', () => {
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'playlist', detail: 'Playlist HTTP 404' }), 'empty');
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'playlist', detail: 'Playlist HTTP 410' }), 'failed');
   assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'playlist', detail: 'Invalid M3U header' }), 'failed');
 });
 
