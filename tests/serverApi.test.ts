@@ -41,6 +41,9 @@ test('isPrivateIpAddress and assertSafePublicHttpUrl block internal, loopback, m
   assert.equal(isPrivateIpAddress('febf::1'), true);
   assert.equal(isPrivateIpAddress('fec0::1'), true);
   assert.equal(isPrivateIpAddress('2001:db8::1'), true);
+  assert.equal(isPrivateIpAddress('2001:0000::1'), true); // Teredo
+  assert.equal(isPrivateIpAddress('2001:2::1'), true); // Benchmarking
+  assert.equal(isPrivateIpAddress('2002:7f00:1::1'), true); // 6to4 embedding loopback IPv4
   assert.equal(isPrivateIpAddress('2001:4860:4860::8888'), false);
   assert.equal(isPrivateIpAddress('192.0.2.1'), true);
   assert.equal(isPrivateIpAddress('198.51.100.1'), true);
@@ -127,6 +130,36 @@ test('createRateLimiter enforces maxRequests per window and returns 429', async 
     assert.ok(limited.headers.get('retry-after'));
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('createRateLimiter uses Vercel trusted client IP instead of one shared proxy IP', async () => {
+  const previousVercel = process.env.VERCEL;
+  process.env.VERCEL = '1';
+  const app = await createApp({ enableVite: false, disableRateLimit: true });
+  app.get('/api/_test/vercel-limited', createRateLimiter({
+    windowMs: 60_000,
+    maxRequests: 1,
+    keyPrefix: 'vercel-test',
+  }), (_req, res) => res.json({ ok: true }));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve, reject) => {
+    server.once('listening', resolve);
+    server.once('error', reject);
+  });
+  const address = server.address() as AddressInfo;
+  const target = `http://127.0.0.1:${address.port}/api/_test/vercel-limited`;
+  const request = (ip: string) => fetch(target, {
+    headers: { 'x-vercel-forwarded-for': ip },
+  });
+  try {
+    assert.equal((await request('8.8.8.8')).status, 200);
+    assert.equal((await request('1.1.1.1')).status, 200);
+    assert.equal((await request('8.8.8.8')).status, 429);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    if (previousVercel === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = previousVercel;
   }
 });
 
