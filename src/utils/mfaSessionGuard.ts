@@ -23,3 +23,11 @@ export interface BackupTotpEnrollmentState {
 export function canEnrollBackupTotp(state: BackupTotpEnrollmentState): boolean {
   return state.factorsLoaded && state.assurance === 'aal2' && state.verifiedFactorCount > 0;
 }
+
+
+export function isVerifiedTotpFactor(
+  factors: readonly { id: string; status?: string }[],
+  factorId: string,
+): boolean {
+  return factors.some((factor) => factor.id === factorId && factor.status === 'verified');
+}
