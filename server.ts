@@ -206,11 +206,11 @@ const ALLOWED_FEATURED_HOSTS = [
   'online.coopmorteros.coop',
 ];
 
-function isAllowedHealthHost(host: string): boolean {
-  const value = host.toLowerCase();
-  return ALLOWED_FEATURED_HOSTS.some(
-    (domain) => value === domain || value.endsWith(`.${domain.split('.').slice(-2).join('.')}`)
-  ) ||
+export function isAllowedHealthHost(host: string): boolean {
+  const value = host.toLowerCase().replace(/\\.$/, '');
+  // Match a configured hostname exactly or a deliberate provider suffix.
+  // Never reduce a hostname to its final two labels (e.g. "*.net.ar").
+  return ALLOWED_FEATURED_HOSTS.includes(value) ||
     value.endsWith('.akamaized.net') ||
     value.endsWith('.cloudfront.net') ||
     value.endsWith('.qaotic.net') ||
