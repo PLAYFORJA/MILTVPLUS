@@ -20,6 +20,7 @@ import {
 import { Channel } from '../types/tv';
 import { DEFAULT_PLAYBACK_PREFERENCES, loadPlaybackPreferencesSupabase, PlaybackPreferences, savePlaybackPreferencesSupabase } from '../lib/supabase';
 import { audioLanguagePreferenceFromTrack, resolvePreferredAudioTrackIndex } from '../utils/playbackTrackPreferences';
+import { playbackQualityFromHeight } from '../utils/playbackPreferences';
 import { classifyStreamUrl } from '../utils/streamClassification';
 import { detectDeviceProfile, DeviceProfile, getPlaybackEngineProfile } from '../utils/deviceProfile';
 
