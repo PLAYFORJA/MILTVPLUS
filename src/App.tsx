@@ -18,6 +18,7 @@ import { CINE_CATALOG, FEATURED_PUBLIC_CHANNELS, COUNTRY_PLAYLISTS, GLOBAL_PLAYL
 import { resolveCountryCode } from './data/countries';
 import { filterChannelsForCountryScope } from './utils/channelFilters';
 import { shouldDeferCloudSync } from './utils/mfaSessionGuard';
+import { shouldLockPrivateSessionOnNavigation } from './utils/privateSessionGuard';
 import { fetchPlaylistChannelsCached } from './services/playlistCache';
 import {
   checkSessionAssuranceSupabase,
