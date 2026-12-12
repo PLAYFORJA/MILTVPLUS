@@ -167,3 +167,13 @@ test('opaque null origins do not receive API CORS permission', async () => {
     assert.equal(res.allowOrigin, undefined);
   });
 });
+
+test('Supabase service endpoint accepts HTTPS and loopback HTTP only', async () => {
+  const { isSecureSupabaseEndpoint } = await import('../server.ts');
+  assert.equal(isSecureSupabaseEndpoint('https://project.supabase.co'), true);
+  assert.equal(isSecureSupabaseEndpoint('http://127.0.0.1:54321'), true);
+  assert.equal(isSecureSupabaseEndpoint('http://localhost:54321'), true);
+  assert.equal(isSecureSupabaseEndpoint('ftp://localhost/project'), false);
+  assert.equal(isSecureSupabaseEndpoint('http://example.com'), false);
+  assert.equal(isSecureSupabaseEndpoint('not-a-url'), false);
+});
