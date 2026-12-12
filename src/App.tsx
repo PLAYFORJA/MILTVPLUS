@@ -19,6 +19,7 @@ import { resolveCountryCode } from './data/countries';
 import { filterChannelsForCountryScope } from './utils/channelFilters';
 import { shouldDeferCloudSync } from './utils/mfaSessionGuard';
 import { shouldLockPrivateSessionOnNavigation } from './utils/privateSessionGuard';
+import { resolveRemoteBackAction } from './utils/remoteBackNavigation';
 import { fetchPlaylistChannelsCached } from './services/playlistCache';
 import {
   checkSessionAssuranceSupabase,
@@ -281,13 +282,29 @@ export function App() {
     const handleRemoteBack = (event: KeyboardEvent) => {
       if (!['Escape', 'BrowserBack', 'GoBack', 'Backspace'].includes(event.key)) return;
       const target = event.target as HTMLElement | null;
-      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
-      if (document.querySelector('[role="dialog"], [aria-modal="true"]')) return;
-      if (activeTab === 'config' && settingsSubView !== 'menu') {
-        event.preventDefault();
+      const editableTarget = Boolean(target?.closest('input, textarea, select, [contenteditable="true"]'));
+      if (event.key === 'Backspace' && editableTarget) return;
+
+      const dialogOpen = Boolean(document.querySelector('[role="dialog"], [aria-modal="true"]'));
+      const action = resolveRemoteBackAction({
+        activeTab,
+        settingsSubView,
+        dialogOpen,
+        editableTarget,
+      });
+      if (action === 'exit') return;
+
+      event.preventDefault();
+      if (action === 'dismiss-dialog') return;
+      if (action === 'blur-input') {
+        target?.blur();
+        return;
+      }
+      if (action === 'settings-menu') {
         setSettingsSubView('menu');
-      } else if (activeTab !== 'inicio') {
-        event.preventDefault();
+        return;
+      }
+      if (action === 'home') {
         if (shouldLockPrivateSessionOnNavigation(activeTab, 'inicio')) setIsAdultUnlocked(false);
         setActiveTab('inicio');
       }
