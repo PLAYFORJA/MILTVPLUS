@@ -238,8 +238,12 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
       setMessage('El segundo factor se quitó de esta cuenta.');
 
       const postRemovalWarnings: string[] = [];
-      const { error: sessionRefreshError } = await supabase.auth.refreshSession();
-      if (sessionRefreshError) {
+      try {
+        const { error: sessionRefreshError } = await supabase.auth.refreshSession();
+        if (sessionRefreshError) {
+          postRemovalWarnings.push('No se pudo renovar inmediatamente el token de sesión. Cerrá y volvé a iniciar sesión para actualizar el nivel de seguridad.');
+        }
+      } catch {
         postRemovalWarnings.push('No se pudo renovar inmediatamente el token de sesión. Cerrá y volvé a iniciar sesión para actualizar el nivel de seguridad.');
       }
 
