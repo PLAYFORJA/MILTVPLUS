@@ -40,7 +40,7 @@ export function isPrivateIpAddress(ip: string): boolean {
     const isGlobalUnicast = firstHextet >= 0x2000 && firstHextet <= 0x3fff;
     const isSpecialUseGlobalRange =
       firstHextet === 0x2002 || // 6to4 can embed non-public IPv4 destinations.
-      (firstHextet === 0x2001 && [0x0000, 0x0002, 0x000a, 0x0010, 0x0020, 0x0db8].includes(secondHextet));
+      (firstHextet === 0x2001 && (secondHextet <= 0x01ff || secondHextet === 0x0db8));
     return !isGlobalUnicast || isSpecialUseGlobalRange;
   }
 
