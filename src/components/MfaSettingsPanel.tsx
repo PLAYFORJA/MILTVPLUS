@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, ShieldCheck, Trash2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { isValidSixDigitCode, sanitizeDigits } from '../utils/validation';
-import { canEnrollBackupTotp } from '../utils/mfaSessionGuard';
+import { canEnrollBackupTotp, isVerifiedTotpFactor } from '../utils/mfaSessionGuard';
 
 interface TotpFactor {
   id: string;
@@ -88,7 +88,9 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
     try {
       const { data, error: enrollError } = await supabase.auth.mfa.enroll({
         factorType: 'totp',
-        friendlyName: 'MILTVPLUS · Aplicación autenticadora',
+        friendlyName: factors.some((factor) => factor.status === 'verified')
+          ? 'MILTVPLUS · Autenticador de respaldo'
+          : 'MILTVPLUS · Aplicación autenticadora',
       });
       if (enrollError) throw enrollError;
       setEnrollment({
@@ -136,9 +138,9 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
     }
   };
 
-  const handleStartSessionChallenge = async () => {
+  const handleStartSessionChallenge = async (factorId: string) => {
     if (!supabase) return;
-    const verifiedFactor = factors.find((factor) => factor.status === 'verified');
+    const verifiedFactor = factors.find((factor) => factor.id === factorId && isVerifiedTotpFactor(factors, factorId));
     if (!verifiedFactor) {
       setError('No se encontró un factor TOTP verificado para esta cuenta.');
       return;
@@ -261,9 +263,16 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
             <p className="text-xs font-semibold text-[var(--text-primary)]">{factor.friendly_name || 'Aplicación autenticadora'}</p>
             <p className="text-[11px] text-[var(--text-secondary)]">Segundo factor verificado en Supabase Auth.</p>
           </div>
-          <button type="button" disabled={loading || assurance !== 'aal2'} onClick={() => void handleRemove(factor.id)} className="tv-focus inline-flex items-center gap-2 rounded-lg border border-rose-400/40 px-3 py-2 text-xs font-semibold text-rose-200 disabled:opacity-50">
-            <Trash2 className="h-3.5 w-3.5" /> Quitar factor
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {assurance === 'aal1' && !challenge && (
+              <button type="button" disabled={loading} onClick={() => void handleStartSessionChallenge(factor.id)} className="tv-focus rounded-lg border border-[var(--accent-cyan)]/50 px-3 py-2 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-50">
+                Verificar con este autenticador
+              </button>
+            )}
+            <button type="button" disabled={loading || assurance !== 'aal2'} onClick={() => void handleRemove(factor.id)} className="tv-focus inline-flex items-center gap-2 rounded-lg border border-rose-400/40 px-3 py-2 text-xs font-semibold text-rose-200 disabled:opacity-50">
+              <Trash2 className="h-3.5 w-3.5" /> Quitar factor
+            </button>
+          </div>
         </div>
       ))}
 
@@ -338,11 +347,8 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
           </form>
         ) : (
           <div className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-4">
-            <p className="mb-3 text-xs text-amber-100">Hay un factor verificado, pero esta sesión todavía está en AAL1. Podés completar el desafío sin cerrar sesión.</p>
-            <button type="button" disabled={loading} onClick={() => void handleStartSessionChallenge()} className="rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
-              {loading ? 'Preparando verificación…' : 'Verificar sesión ahora'}
-            </button>
-            <p className="mt-3 text-[11px] text-[var(--text-secondary)]">Si perdiste acceso a tu app autenticadora, un administrador del proyecto debe restablecer el factor desde Supabase Auth.</p>
+            <p className="mb-3 text-xs text-amber-100">La sesión está en AAL1. Elegí arriba el autenticador al que todavía tengas acceso; podés usar el principal o el de respaldo.</p>
+            <p className="text-[11px] text-[var(--text-secondary)]">Si perdiste acceso a todos los autenticadores, la recuperación todavía requiere asistencia del administrador y verificación de identidad.</p>
           </div>
         )
       )}
