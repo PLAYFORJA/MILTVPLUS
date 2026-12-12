@@ -59,8 +59,17 @@ test('resolveApiUrl and hasApiBackend behave accurately across web, Capacitor, a
   };
   assert.equal(isIsolatedClientRuntime(capacitorWithBackend), true);
   assert.equal(hasApiBackend(capacitorWithBackend), true);
+  assert.equal(hasPublicApiBackend(capacitorWithBackend), true);
   assert.equal(
     resolveApiUrl('/api/app/version', capacitorWithBackend),
     'https://api.miltvplus.example/api/app/version'
   );
+
+  const capacitorWithoutBackend = {
+    protocol: 'capacitor:',
+    hostname: 'localhost',
+    isCapacitorNative: true,
+    configuredBaseUrl: '',
+  };
+  assert.equal(hasPublicApiBackend(capacitorWithoutBackend), false);
 });
