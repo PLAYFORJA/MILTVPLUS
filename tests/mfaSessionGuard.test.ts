@@ -31,3 +31,17 @@ test('allows a backup authenticator only after AAL2 is confirmed', async () => {
   assert.equal(canEnrollBackupTotp({ factorsLoaded: true, assurance: 'aal2', verifiedFactorCount: 0 }), false);
   assert.equal(canEnrollBackupTotp({ factorsLoaded: true, assurance: 'aal2', verifiedFactorCount: 1 }), true);
 });
+
+
+test('selects only a verified TOTP factor for a session challenge', async () => {
+  const { isVerifiedTotpFactor } = await import('../src/utils/mfaSessionGuard.ts');
+  const factors = [
+    { id: 'primary', status: 'verified' },
+    { id: 'pending', status: 'unverified' },
+    { id: 'backup', status: 'verified' },
+  ];
+  assert.equal(isVerifiedTotpFactor(factors, 'primary'), true);
+  assert.equal(isVerifiedTotpFactor(factors, 'backup'), true);
+  assert.equal(isVerifiedTotpFactor(factors, 'pending'), false);
+  assert.equal(isVerifiedTotpFactor(factors, 'missing'), false);
+});
