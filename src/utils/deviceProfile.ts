@@ -30,12 +30,12 @@ export interface PlaybackEngineProfile {
   stallTimeoutMs: number;
 }
 
-export function classifyDeviceKind(userAgent: string, platform: string, touch: boolean): DeviceKind {
+export function classifyDeviceKind(userAgent: string, platform: string, touch: boolean, maxTouchPoints = 0): DeviceKind {
   const isAndroid = /android/i.test(userAgent);
   const isFireTv = /fire ?tv|aft[a-z0-9]+/i.test(userAgent);
   const isTv = isFireTv || /android tv|google.?tv|googletv|bravia|smart[- ]?tv|tizen|web0s|webos|hbbtv|appletv/i.test(userAgent);
   const isTablet = /ipad|tablet|playbook|silk/i.test(userAgent)
-    || (platform === 'MacIntel' && touch)
+    || (platform === 'MacIntel' && maxTouchPoints > 1)
     || (isAndroid && !/mobile/i.test(userAgent) && touch);
   const isMobile = !isTablet && (/mobile|iphone|ipod|windows phone/i.test(userAgent) || (isAndroid && /mobile/i.test(userAgent)));
 
@@ -57,10 +57,10 @@ export function detectDeviceProfile(): DeviceProfile {
     : null;
   const touch = typeof navigator !== 'undefined'
     && (navigator.maxTouchPoints > 0 || (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches));
-  const isAndroid = /android/i.test(ua);
   const isFireTv = /fire ?tv|aft[a-z0-9]+/i.test(ua);
   const isTv = isFireTv || /android tv|google.?tv|googletv|bravia|smart[- ]?tv|tizen|web0s|webos|hbbtv|appletv/i.test(ua);
-  const kind = classifyDeviceKind(ua, platform, touch);
+  const maxTouchPoints = typeof navigator !== 'undefined' ? navigator.maxTouchPoints : 0;
+  const kind = classifyDeviceKind(ua, platform, touch, maxTouchPoints);
 
   let storageAvailable = false;
   if (typeof window !== 'undefined') {
