@@ -290,9 +290,13 @@ export async function updatePasswordSupabase(
   newPassword: string
 ): Promise<{ error?: string }> {
   if (!supabase) return { error: 'Supabase no está configurado en esta instancia.' };
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) return { error: 'No se pudo comprobar la sesión actual.' };
-  if (!sessionData.session) return { error: 'Iniciá sesión para cambiar la contraseña.' };
+  let user: User | null;
+  try {
+    user = await getPrivateSessionUserOrThrow();
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'No se pudo verificar el nivel MFA de la sesión.' };
+  }
+  if (!user) return { error: 'Iniciá sesión para cambiar la contraseña.' };
   const { error } = await supabase.auth.updateUser({ password: newPassword });
   return error ? { error: error.message } : {};
 }
