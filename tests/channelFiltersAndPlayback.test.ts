@@ -14,6 +14,7 @@ import {
 import { extractCountryCodeFromTvgId, parseM3uPlaylist } from '../src/utils/m3uParser.ts';
 import { getPlaybackEngineProfile, type DeviceProfile } from '../src/utils/deviceProfile.ts';
 import { Channel } from '../src/types/tv.ts';
+import { classifyStreamUrl } from '../src/utils/streamClassification.ts';
 
 test('LIVE_TV_PILL_FILTERS excludes Deportes, Cine, Infantil, and Música and includes verified Cultura', () => {
   const pillIds = LIVE_TV_PILL_FILTERS.map((p) => p.id.toLowerCase());
@@ -241,3 +242,9 @@ test('removed UI blocks stay absent and playback speed is available in settings'
   assert.equal(player.includes('resolvePreferredAudioTrackIndex('), true);
 });
 
+
+
+test('playback stream classification rejects cleartext HTTP consistently with Android network policy', () => {
+  assert.equal(classifyStreamUrl('http://example.com/live/index.m3u8').playable, false);
+  assert.equal(classifyStreamUrl('https://example.com/live/index.m3u8').playable, true);
+});
