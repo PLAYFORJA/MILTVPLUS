@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shouldDeferCloudSync } from '../src/utils/mfaSessionGuard.ts';
+import { shouldDeferCloudSync, shouldDeferPrivateAccountData } from '../src/utils/mfaSessionGuard.ts';
 
 test('defers account sync when an enrolled TOTP factor requires AAL2', () => {
   assert.equal(shouldDeferCloudSync({ requiresMfaChallenge: true, assuranceCheckFailed: false }), true);
@@ -55,4 +55,14 @@ test('returns every verified TOTP factor so login can offer the backup authentic
     { id: '', status: 'verified' },
   ];
   assert.deepEqual(getVerifiedTotpFactors(factors).map((factor) => factor.id), ['primary', 'backup']);
+});
+
+
+test('does not restore local account cache before MFA or when assurance cannot be confirmed', () => {
+  assert.equal(shouldDeferPrivateAccountData({ requiresMfaChallenge: true, assuranceCheckFailed: false }), true);
+  assert.equal(shouldDeferPrivateAccountData({ requiresMfaChallenge: false, assuranceCheckFailed: true }), true);
+});
+
+test('allows local account cache only after the session assurance gate is clear', () => {
+  assert.equal(shouldDeferPrivateAccountData({ requiresMfaChallenge: false, assuranceCheckFailed: false }), false);
 });
