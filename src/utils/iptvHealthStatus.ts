@@ -16,12 +16,12 @@ export function classifyIptvHealthStatus(result: {
   if (
     result.stage === 'timeout' ||
     result.stage === 'request' ||
-    /RESPONSE_EXCEEDS_\\d+_BYTES/i.test(result.detail)
+    /RESPONSE_EXCEEDS_\d+_BYTES/i.test(result.detail)
   ) {
     return 'inconclusive';
   }
 
-  const httpStatus = result.detail.match(/\\bHTTP\\s+(\\d{3})\\b/i);
+  const httpStatus = result.detail.match(/\bHTTP\s+(\d{3})\b/i);
   if (httpStatus) {
     const code = Number(httpStatus[1]);
     // Authentication, geo/legal restrictions, throttling and server errors
