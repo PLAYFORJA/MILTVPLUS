@@ -222,10 +222,12 @@ jobs:
           New-Item -ItemType Directory -Path $userDataDir -Force | Out-Null
           function Stop-MILTVPLUSProcessGracefully($process) {
             if ($null -eq $process -or $process.HasExited) { return }
-            [void]$process.CloseMainWindow()
-            if (-not $process.WaitForExit(15000)) {
+            $quitFlag = Join-Path $userDataDir "upgrade-smoke-quit.flag"
+            if (Test-Path $quitFlag) { Remove-Item $quitFlag -Force }
+            New-Item -ItemType File -Path $quitFlag -Force | Out-Null
+            if (-not $process.WaitForExit(20000)) {
               Stop-Process -Id $process.Id -Force
-              throw "MILTVPLUS no cerró de forma ordenada; no se puede garantizar el guardado del almacenamiento local."
+              throw "MILTVPLUS no respondió a la solicitud de cierre de prueba; no se puede garantizar el guardado del almacenamiento local."
             }
           }
           $env:MILTVPLUS_UPGRADE_SMOKE = "1"

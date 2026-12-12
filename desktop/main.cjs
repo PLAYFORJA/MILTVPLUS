@@ -110,6 +110,24 @@ function openExternalSafely(url) {
   }
 }
 
+let upgradeSmokeShutdownTimer = null;
+
+function installUpgradeSmokeShutdownWatcher() {
+  if (process.env.MILTVPLUS_UPGRADE_SMOKE !== '1') return;
+  const shutdownFlag = path.join(app.getPath('userData'), 'upgrade-smoke-quit.flag');
+  upgradeSmokeShutdownTimer = setInterval(() => {
+    try {
+      if (!fs.existsSync(shutdownFlag)) return;
+      fs.unlinkSync(shutdownFlag);
+      writeRuntimeLog('Upgrade smoke shutdown requested');
+      app.quit();
+    } catch (error) {
+      writeRuntimeLog('Upgrade smoke shutdown watcher error', error);
+    }
+  }, 250);
+  upgradeSmokeShutdownTimer.unref();
+}
+
 function installUpgradeSmokeProbe() {
   if (process.env.MILTVPLUS_UPGRADE_SMOKE !== '1' || !mainWindow) return;
   mainWindow.webContents.once('did-finish-load', async () => {
@@ -248,6 +266,7 @@ if (!hasSingleInstanceLock) {
   });
 
   app.whenReady().then(async () => {
+    installUpgradeSmokeShutdownWatcher();
     app.setAppUserModelId('com.playforja.miltvplus.desktop');
     try {
       const origin = await startLocalBackend();
@@ -274,6 +293,7 @@ if (!hasSingleInstanceLock) {
   });
 
   app.on('before-quit', () => {
+    if (upgradeSmokeShutdownTimer) clearInterval(upgradeSmokeShutdownTimer);
     if (backendServer) {
       backendServer.close();
       backendServer = null;
