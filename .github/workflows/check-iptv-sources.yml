@@ -13,6 +13,8 @@ on:
       - 'src/data/playlists.ts'
       - 'src/data/countries.ts'
       - 'src/utils/m3uParser.ts'
+      - 'src/utils/iptvHealthStatus.ts'
+      - 'tests/iptvHealthStatus.test.ts'
       - 'scripts/check-iptv-streams.ts'
       - 'scripts/check-iptv-playback.ts'
       - 'package.json'
