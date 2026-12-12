@@ -7,6 +7,7 @@ import {
 } from '../src/data/playlists.ts';
 import { parseM3uPlaylist } from '../src/utils/m3uParser.ts';
 import { classifyStreamUrl } from '../src/utils/streamClassification.ts';
+import { classifyIptvHealthStatus, type IptvHealthStatus } from '../src/utils/iptvHealthStatus.ts';
 import {
   MAX_PLAYLIST_BYTES,
   PayloadTooLargeError,
@@ -25,6 +26,11 @@ type ProbeResult = {
   stage: 'complete' | 'manifest' | 'variant' | 'segment' | 'media' | 'unsupported' | 'timeout' | 'request';
   detail: string;
 };
+type AuditedProbeResult = ProbeResult & { status: IptvHealthStatus };
+
+function withHealthStatus(result: ProbeResult): AuditedProbeResult {
+  return { ...result, status: classifyIptvHealthStatus(result) };
+}
 
 async function mapWithConcurrency<T, R>(
   items: T[],
@@ -187,19 +193,19 @@ async function probeDirectMedia(rawUrl: string): Promise<ProbeResult> {
   }
 }
 
-async function probeStream(rawUrl: string): Promise<ProbeResult> {
+async function probeStream(rawUrl: string): Promise<AuditedProbeResult> {
   const classification = classifyStreamUrl(rawUrl, { requireHttps: true });
   if (classification.kind === 'unsupported') {
-    return {
+    return withHealthStatus({
       ok: false,
       stage: 'unsupported',
       detail: classification.reason || 'Unsupported media format for web playback.',
-    };
+    });
   }
-  if (classification.kind === 'progressive') {
-    return probeDirectMedia(rawUrl);
-  }
-  return probeHls(rawUrl);
+  const result = classification.kind === 'progressive'
+    ? await probeDirectMedia(rawUrl)
+    : await probeHls(rawUrl);
+  return withHealthStatus(result);
 }
 
 // Normal scheduled checks stay bounded. A manually requested full audit traverses
@@ -248,6 +254,7 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
         source: source.label,
         playlistUrl: source.url,
         ok: false,
+        status: 'empty',
         stage: 'parse',
         detail: FULL_AUDIT ? 'No compatible channels in directory' : 'No compatible channels in sample',
       });
@@ -266,25 +273,33 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
     });
     results.push(...channelResults);
   } catch (error) {
+    const failure = withHealthStatus({
+      ok: false,
+      stage: 'request',
+      detail: error instanceof Error ? error.message : 'Unknown playlist error',
+    });
     results.push({
       type: 'directory',
       source: source.label,
       playlistUrl: source.url,
-      ok: false,
+      ...failure,
       stage: 'playlist',
-      detail: error instanceof Error ? error.message : 'Unknown playlist error',
     });
   }
 });
 
 const failureBreakdown: Record<string, number> = {};
+const inconclusiveBreakdown: Record<string, number> = {};
 for (const entry of results) {
-  if (entry.ok === false && typeof entry.stage === 'string') {
+  if (entry.status === 'failed' && typeof entry.stage === 'string') {
     failureBreakdown[entry.stage] = (failureBreakdown[entry.stage] || 0) + 1;
+  }
+  if (entry.status === 'inconclusive' && typeof entry.stage === 'string') {
+    inconclusiveBreakdown[entry.stage] = (inconclusiveBreakdown[entry.stage] || 0) + 1;
   }
 }
 
-const featuredPassed = results.filter((item) => item.type === 'featured' && item.ok === true).length;
+const featuredPassed = results.filter((item) => item.type === 'featured' && item.status === 'passed').length;
 const report = {
   checkedAt: new Date().toISOString(),
   auditMode: FULL_AUDIT ? 'exhaustive-all-directories' : 'scheduled-sample',
@@ -294,9 +309,12 @@ const report = {
   totalStreamsChecked: results.filter((item) => item.type !== 'directory').length,
   featuredChecked: FEATURED_PUBLIC_CHANNELS.length,
   featuredPassed,
-  passed: results.filter((item) => item.ok === true).length,
-  failed: results.filter((item) => item.ok === false).length,
+  passed: results.filter((item) => item.status === 'passed').length,
+  failed: results.filter((item) => item.status === 'failed').length,
+  inconclusive: results.filter((item) => item.status === 'inconclusive').length,
+  emptyDirectories: results.filter((item) => item.status === 'empty').length,
   failureBreakdown,
+  inconclusiveBreakdown,
   results,
 };
 
