@@ -278,6 +278,13 @@ export async function loadPersistedState(
       if (sessionError) throw sessionError;
       const user = sessionData.session?.user;
       if (user) {
+        const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (assuranceError || !assurance) {
+          throw assuranceError || new Error('No se pudo confirmar el nivel de seguridad MFA de la sesión.');
+        }
+        if (assurance.currentLevel === 'aal1' && assurance.nextLevel === 'aal2') {
+          throw new Error('MFA_REQUIRED: verificá el segundo factor antes de sincronizar los datos de la cuenta.');
+        }
         hasAuthenticatedSession = true;
         merged = {
           ...merged,
