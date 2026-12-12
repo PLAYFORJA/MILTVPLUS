@@ -206,16 +206,15 @@ const ALLOWED_FEATURED_HOSTS = [
   'online.coopmorteros.coop',
 ];
 
-function isAllowedHealthHost(host: string): boolean {
-  const value = host.toLowerCase();
-  return ALLOWED_FEATURED_HOSTS.some(
-    (domain) => value === domain || value.endsWith(`.${domain.split('.').slice(-2).join('.')}`)
-  ) ||
-    value.endsWith('.akamaized.net') ||
-    value.endsWith('.cloudfront.net') ||
-    value.endsWith('.qaotic.net') ||
-    value.endsWith('.telecentro.net.ar') ||
-    value.endsWith('.coopmorteros.coop');
+export function isAllowedHealthHost(host: string): boolean {
+  const value = host.trim().toLowerCase().replace(/\\.$/, '');
+  return ALLOWED_FEATURED_HOSTS.includes(value) || [
+    '.akamaized.net',
+    '.cloudfront.net',
+    '.qaotic.net',
+    '.telecentro.net.ar',
+    '.coopmorteros.coop',
+  ].some((suffix) => value.endsWith(suffix));
 }
 
 export interface CreateAppOptions {
@@ -242,7 +241,7 @@ export async function createApp(options: CreateAppOptions = {}) {
         origin === 'http://localhost' ||
         origin.startsWith('http://localhost:') ||
         origin.startsWith('http://127.0.0.1:') ||
-        origin === 'null';
+        false;
       const isAllowedConfigured =
         configuredCorsOrigins.includes('*') || configuredCorsOrigins.includes(origin);
 
@@ -313,7 +312,10 @@ export async function createApp(options: CreateAppOptions = {}) {
       }
 
       const parsedSupabaseUrl = new URL(supabaseUrl);
-      if (parsedSupabaseUrl.protocol !== 'https:' && parsedSupabaseUrl.hostname !== 'localhost' && parsedSupabaseUrl.hostname !== '127.0.0.1') {
+      const isSecureSupabaseUrl = parsedSupabaseUrl.protocol === 'https:' || (
+        parsedSupabaseUrl.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(parsedSupabaseUrl.hostname)
+      );
+      if (!isSecureSupabaseUrl) {
         res.status(503).json({ error: 'La URL del proyecto Supabase debe usar HTTPS.' });
         return;
       }
