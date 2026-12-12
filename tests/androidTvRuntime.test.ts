@@ -24,3 +24,12 @@ test('the player requests and releases a Screen Wake Lock only while playing', (
   assert.match(player, /current\.release\(\)/);
   assert.match(player, /\}, \[isPlaying\]\);/);
 });
+
+test('Android TV remote navigation script is loaded by the application shell', () => {
+  const index = readFileSync('index.html', 'utf8');
+  const remote = readFileSync('public/tv-remote.js', 'utf8');
+  assert.match(index, /<script src="\/tv-remote\.js" defer><\/script>/);
+  assert.match(remote, /var target = document\.activeElement \|\| document\.body \|\| document/);
+  assert.match(remote, /target\.dispatchEvent\(new KeyboardEvent\('keydown'/);
+  assert.match(remote, /event\.target\.closest\('\[data-sidebar\]'\)\) return/);
+});
