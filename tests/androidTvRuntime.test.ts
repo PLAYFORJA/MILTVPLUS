@@ -6,8 +6,8 @@ test('Android supports portrait phones while retaining the Leanback TV launcher'
   const manifest = readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
   assert.match(manifest, /android:screenOrientation="unspecified"/);
   assert.match(manifest, /android\.software\.leanback/);
-  assert.match(manifest, /android\.required="false"/);
-  assert.match(manifest, /android\.category\.LEANBACK_LAUNCHER/);
+  assert.match(manifest, /android:required="false"/);
+  assert.match(manifest, /android\.intent\.category\.LEANBACK_LAUNCHER/);
 });
 
 test('Android native keep-screen-on is limited to Leanback TVs', () => {
