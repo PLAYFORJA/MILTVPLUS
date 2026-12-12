@@ -16,5 +16,7 @@ test('classifies phones, tablets, desktop, and unknown user agents', () => {
   assert.equal(classifyDeviceKind('Mozilla/5.0 (Linux; Android 14; Pixel) Mobile', 'Linux arm64', true), 'mobile');
   assert.equal(classifyDeviceKind('Mozilla/5.0 (Linux; Android 14; Tablet)', 'Linux arm64', true), 'tablet');
   assert.equal(classifyDeviceKind('Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Win32', false), 'desktop');
+  assert.equal(classifyDeviceKind('Mozilla/5.0 (Macintosh; Intel Mac OS X)', 'MacIntel', true, 1), 'desktop');
+  assert.equal(classifyDeviceKind('Mozilla/5.0 (Macintosh; Intel Mac OS X)', 'MacIntel', true, 5), 'tablet');
   assert.equal(classifyDeviceKind('', 'Desconocida', false), 'unknown');
 });
