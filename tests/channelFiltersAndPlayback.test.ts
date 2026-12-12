@@ -279,7 +279,7 @@ test('stream availability probe supports progressive media and HLS, and rejects 
         });
       }
       if (url.endsWith('.m3u8')) {
-        return new Response('#EXTM3U\\n#EXTINF:5,\\nsegment.ts', {
+        return new Response('#EXTM3U\n#EXTINF:5,\nsegment.ts', {
           status: 200,
           headers: { 'content-type': 'application/vnd.apple.mpegurl' },
         });
