@@ -32,6 +32,7 @@ on:
 permissions:
   contents: read
 
+# A commit titled `audit: full IPTV audit` runs every unique stream in all playlist directories.
 jobs:
   check-public-streams:
     name: Probe real public IPTV streams
