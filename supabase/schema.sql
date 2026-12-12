@@ -323,6 +323,26 @@ $$;
 revoke all on function private.set_parental_lock_enabled(boolean, text) from public, anon;
 grant execute on function private.set_parental_lock_enabled(boolean, text) to authenticated;
 
+create or replace function private.mfa_assurance_ok()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select
+    not exists (
+      select 1
+      from auth.mfa_factors
+      where user_id = auth.uid()
+        and status::text = 'verified'
+    )
+    or coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2';
+$$;
+
+revoke all on function private.mfa_assurance_ok() from public, anon;
+grant execute on function private.mfa_assurance_ok() to authenticated;
+
 create or replace function public.set_parental_lock_enabled(
   p_enabled boolean,
   p_pin text default null
@@ -497,26 +517,6 @@ grant select, insert, update, delete on table public.push_subscriptions to authe
 -- ---------------------------------------------------------------------------
 -- MFA Assurance (AAL2) enforcement across all user-owned public tables.
 -- ---------------------------------------------------------------------------
-
-create or replace function private.mfa_assurance_ok()
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select
-    not exists (
-      select 1
-      from auth.mfa_factors
-      where user_id = auth.uid()
-        and status::text = 'verified'
-    )
-    or coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2';
-$$;
-
-revoke all on function private.mfa_assurance_ok() from public, anon;
-grant execute on function private.mfa_assurance_ok() to authenticated;
 
 drop policy if exists "Users read own record" on public.users;
 create policy "Users read own record"
