@@ -61,7 +61,9 @@ test('TV spatial navigation stays inside the active dialog and includes fixed-po
   assert.ok(remote.includes("dialog.getAttribute('aria-hidden') === 'true'"));
   assert.ok(remote.includes('visibleDialogs[visibleDialogs.length - 1]'));
   assert.ok(remote.includes('focusScope.querySelectorAll(selector)'));
-  assert.ok(remote.includes('getClientRects().length > 0'));
+  assert.ok(remote.includes('el.getClientRects().length === 0'));
+  assert.ok(remote.includes('window.getComputedStyle(el)'));
+  assert.ok(remote.includes("style.visibility !== 'hidden'"));
   assert.ok(!remote.includes('el.offsetParent === null'));
 });
 test('app and every modal ignore hidden dialogs and handle remote Back', () => {

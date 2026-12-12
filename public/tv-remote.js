@@ -43,7 +43,9 @@
       if (!el || el.matches(':disabled, [aria-disabled="true"]')) return false;
       if (el.getAttribute('tabindex') === '-1' || el.closest('[aria-hidden="true"], [inert]')) return false;
       var rect = el.getBoundingClientRect();
-      return rect.width > 0 && rect.height > 0 && el.getClientRects().length > 0;
+      if (rect.width <= 0 || rect.height <= 0 || el.getClientRects().length === 0) return false;
+      var style = window.getComputedStyle ? window.getComputedStyle(el) : null;
+      return !style || (style.display !== 'none' && style.visibility !== 'hidden');
     });
     if (candidates.length === 0) return null;
 
