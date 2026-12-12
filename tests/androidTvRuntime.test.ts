@@ -40,3 +40,12 @@ test('Android TV remote navigation script is loaded by the application shell', (
   assert.match(remote, /target\.dispatchEvent\(new KeyboardEvent\('keydown'/);
   assert.match(remote, /event\.target\.closest\('\[data-sidebar\]'\)\) return/);
 });
+
+test('Android Back can close PIN and playlist-import dialogs without exiting the app', () => {
+  const pinGate = readFileSync('src/components/PinGateModal.tsx', 'utf8');
+  const importModal = readFileSync('src/components/ImportM3uModal.tsx', 'utf8');
+  assert.match(pinGate, /event\.key === 'Escape'/);
+  assert.match(pinGate, /onCancel\(\)/);
+  assert.match(importModal, /event\.key === 'Escape'/);
+  assert.match(importModal, /if \(!isBusy\) onClose\(\)/);
+});
