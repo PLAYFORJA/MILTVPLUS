@@ -17,6 +17,7 @@ const ZonaPrivadaView = lazy(() => import('./components/ZonaPrivadaView').then((
 import { CINE_CATALOG, FEATURED_PUBLIC_CHANNELS, COUNTRY_PLAYLISTS, GLOBAL_PLAYLISTS } from './data/playlists';
 import { resolveCountryCode } from './data/countries';
 import { filterChannelsForCountryScope } from './utils/channelFilters';
+import { shouldDeferCloudSync } from './utils/mfaSessionGuard';
 import { fetchPlaylistChannelsCached } from './services/playlistCache';
 import {
   checkSessionAssuranceSupabase,
@@ -129,8 +130,9 @@ export function App() {
     const authEpoch = authEpochRef.current;
     const assurance = await checkSessionAssuranceSupabase();
     if (authEpochRef.current !== authEpoch) return;
-    if (assurance.requiresMfaChallenge) {
-      // Wait for AAL2 verification in SettingsView before querying MFA-gated tables.
+    if (shouldDeferCloudSync(assurance)) {
+      // Fail closed: wait for AAL2 or a successful assurance check before querying account tables.
+      setCloudReady(false);
       return;
     }
     const loaded = await loadPersistedState(DEFAULT_PERSISTED_STATE);
