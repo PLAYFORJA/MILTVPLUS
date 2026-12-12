@@ -330,7 +330,7 @@ create or replace function public.set_parental_lock_enabled(
 returns boolean
 language sql
 set search_path = ''
-as $$ select private.set_parental_lock_enabled(p_enabled, p_pin); $$;
+as $ select private.mfa_assurance_ok() and private.set_parental_lock_enabled(p_enabled, p_pin); $;
 
 revoke all on function public.set_parental_lock_enabled(boolean, text) from public, anon;
 grant execute on function public.set_parental_lock_enabled(boolean, text) to authenticated;
@@ -344,21 +344,26 @@ create or replace function public.set_parental_pin(
   p_current_pin text default null
 )
 returns boolean
-language sql
+language plpgsql
 set search_path = ''
-as $$ select private.set_parental_pin(p_pin, p_current_pin); $$;
+as $
+begin
+  if not private.mfa_assurance_ok() then return false; end if;
+  return private.set_parental_pin(p_pin, p_current_pin);
+end;
+$;
 
 create or replace function public.has_parental_pin()
 returns boolean
 language sql
 set search_path = ''
-as $$ select private.has_parental_pin(); $$;
+as $ select private.mfa_assurance_ok() and private.has_parental_pin(); $;
 
 create or replace function public.verify_parental_pin(p_pin text)
 returns boolean
 language sql
 set search_path = ''
-as $$ select private.verify_parental_pin(p_pin); $$;
+as $ select private.mfa_assurance_ok() and private.verify_parental_pin(p_pin); $;
 
 revoke all on function public.set_parental_pin(text, text) from public, anon;
 revoke all on function public.has_parental_pin() from public, anon;
