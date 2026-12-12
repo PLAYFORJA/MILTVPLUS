@@ -309,8 +309,22 @@ export async function safePublicHttpRequest(
 }
 
 export function resolveRequestOrigin(req: Request): string {
-  const forwardedProto = req.get('x-forwarded-proto')?.split(',')[0]?.trim();
-  const host = req.get('x-forwarded-host')?.split(',')[0]?.trim() || req.get('host');
+  const requestOrigin = req.get('origin')?.trim();
+  if (requestOrigin) {
+    try {
+      return new URL(requestOrigin).origin;
+    } catch {
+      return '';
+    }
+  }
+  const trustVercelForwarding = process.env.VERCEL === '1' && process.env.MILTVPLUS_DESKTOP !== '1';
+  const forwardedProto = trustVercelForwarding
+    ? req.get('x-forwarded-proto')?.split(',')[0]?.trim()
+    : undefined;
+  const forwardedHost = trustVercelForwarding
+    ? req.get('x-forwarded-host')?.split(',')[0]?.trim()
+    : undefined;
+  const host = forwardedHost || req.get('host');
   const proto = forwardedProto || req.protocol || 'http';
   if (!host) return '';
   return `${proto}://${host}`;
@@ -328,7 +342,8 @@ export function createRateLimiter(options: {
     // Vercel overwrites its forwarding header at the edge. Express does not
     // trust proxy headers by default, so req.ip alone collapses users to the
     // function proxy address in serverless deployments.
-    const vercelForwardedIp = process.env.VERCEL === '1'
+    const trustVercelForwarding = process.env.VERCEL === '1' && process.env.MILTVPLUS_DESKTOP !== '1';
+    const vercelForwardedIp = trustVercelForwarding
       ? (req.get('x-vercel-forwarded-for') || req.get('x-forwarded-for') || '').split(',')[0].trim()
       : '';
     const clientIp = (vercelForwardedIp || req.ip || req.socket.remoteAddress || 'unknown').replace(/^::ffff:/, '');
