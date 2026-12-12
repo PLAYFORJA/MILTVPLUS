@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, ShieldCheck, Trash2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { isValidSixDigitCode, sanitizeDigits } from '../utils/validation';
+import { canEnrollBackupTotp } from '../utils/mfaSessionGuard';
 
 interface TotpFactor {
   id: string;
@@ -123,7 +124,9 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
       if (verifyError) throw verifyError;
       setEnrollment(null);
       setCode('');
-      setMessage('MFA activado y verificado. Tu sesión alcanzó el nivel de seguridad AAL2.');
+      setMessage(factors.some((factor) => factor.status === 'verified')
+        ? 'Autenticador de respaldo verificado. Conservás más de un método TOTP para recuperar el acceso.'
+        : 'MFA activado y verificado. Tu sesión alcanzó el nivel de seguridad AAL2.');
       await onMfaVerified();
       await refresh();
     } catch (err) {
@@ -296,7 +299,21 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
           </button>
         </div>
       ) : (
-        <p className="text-xs text-[var(--text-secondary)]">El segundo factor está registrado. En este momento la sesión informa {assurance.toUpperCase()}.</p>
+        <div className="space-y-3">
+          <p className="text-xs text-[var(--text-secondary)]">
+            Hay {factors.filter((factor) => factor.status === 'verified').length} autenticador(es) TOTP verificado(s). Para reducir el riesgo de perder el acceso, registrá otro autenticador en un dispositivo independiente.
+          </p>
+          {canEnrollBackupTotp({
+            factorsLoaded,
+            assurance,
+            verifiedFactorCount: factors.filter((factor) => factor.status === 'verified').length,
+          }) && (
+            <button type="button" disabled={loading} onClick={() => void handleEnroll()} className="tv-focus rounded-xl border border-[var(--accent-cyan)]/50 px-4 py-2 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-50">
+              {loading ? 'Preparando…' : 'Agregar autenticador de respaldo'}
+            </button>
+          )}
+          {assurance === 'aal1' && <p className="text-[11px] text-[var(--text-secondary)]">Verificá primero esta sesión con un autenticador existente para poder agregar otro método.</p>}
+        </div>
       )}
 
       {factors.some((factor) => factor.status === 'verified') && assurance === 'aal1' && (
