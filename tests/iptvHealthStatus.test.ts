@@ -36,10 +36,10 @@ test('keeps non-24/7 channels inconclusive and separates empty/deduplicated dire
   );
 });
 
-test('keeps probe-specific HLS and HTTP negotiation failures inconclusive', () => {
-  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: 'Invalid HLS manifest' }), 'inconclusive');
-  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'variant', detail: 'Invalid child HLS manifest' }), 'inconclusive');
-  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'segment', detail: 'No media segment found' }), 'inconclusive');
+test('classifies malformed HLS manifests and missing media segments as failed', () => {
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: 'Invalid HLS manifest' }), 'failed');
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'variant', detail: 'Invalid child HLS manifest' }), 'failed');
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'segment', detail: 'No media segment found' }), 'failed');
   assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'segment', detail: 'Empty segment response' }), 'inconclusive');
   for (const code of [406, 416, 441]) {
     assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: `HTTP ${code}` }), 'inconclusive');
@@ -82,8 +82,8 @@ test('keeps playlist authorization and transport failures inconclusive', () => {
   assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'playlist', detail: 'getaddrinfo ENOTFOUND playlist.example' }), 'inconclusive');
 });
 
-test('keeps malformed HLS manifests inconclusive but rejects unsupported media formats', () => {
-  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: 'Invalid HLS manifest' }), 'inconclusive');
+test('classifies malformed HLS manifests as failed and rejects unsupported media formats', () => {
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: 'Invalid HLS manifest' }), 'failed');
   assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'unsupported', detail: 'Unsupported media format' }), 'failed');
 });
 
