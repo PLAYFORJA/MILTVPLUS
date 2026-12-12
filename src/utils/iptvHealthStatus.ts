@@ -17,7 +17,7 @@ export function classifyIptvHealthStatus(result: {
   if (
     result.stage === 'timeout' ||
     result.stage === 'request' ||
-    /RESPONSE_EXCEEDS_\d+_BYTES/i.test(result.detail)
+    /RESPONSE_EXCEEDS_\d+_BYTES|Invalid (?:child )?HLS manifest|No media segment found|Empty segment response/i.test(result.detail)
   ) {
     return 'inconclusive';
   }
@@ -31,7 +31,7 @@ export function classifyIptvHealthStatus(result: {
     const code = Number(httpStatus[1]);
     // Authentication, geo/legal restrictions, throttling and server errors
     // can vary by region, client, or time; do not mark them permanently dead.
-    if ([400, 401, 403, 408, 425, 429, 451].includes(code) || code >= 500) {
+    if ([400, 401, 403, 406, 408, 416, 425, 429, 441, 451].includes(code) || code >= 500) {
       return 'inconclusive';
     }
     // A not-found/gone response is a stronger signal that the configured URL

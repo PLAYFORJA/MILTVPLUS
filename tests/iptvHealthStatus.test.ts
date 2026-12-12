@@ -28,6 +28,16 @@ test('treats explicitly non-24/7 channels as inconclusive when they are offline 
   );
 });
 
+test('keeps probe-specific HLS and HTTP negotiation failures inconclusive', () => {
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: 'Invalid HLS manifest' }), 'inconclusive');
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'variant', detail: 'Invalid child HLS manifest' }), 'inconclusive');
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'segment', detail: 'No media segment found' }), 'inconclusive');
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'segment', detail: 'Empty segment response' }), 'inconclusive');
+  for (const code of [406, 416, 441]) {
+    assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: `HTTP ${code}` }), 'inconclusive');
+  }
+});
+
 test('keeps geo, authorization, throttling and server responses inconclusive', () => {
   for (const code of [400, 401, 403, 408, 425, 429, 451, 500, 502, 503, 504]) {
     assert.equal(
