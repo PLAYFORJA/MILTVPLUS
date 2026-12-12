@@ -990,7 +990,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                 <button
                 type="button"
                 aria-label={isSubtitlesEnabled ? 'Desactivar subtítulos' : 'Activar subtítulos'}
-                disabled={!Boolean(hlsRef.current?.subtitleTracks.length || videoRef.current?.textTracks.length)}
+                disabled={!(hlsRef.current?.subtitleTracks.length || videoRef.current?.textTracks.length)}
                 onClick={() => {
                   const enabled = !isSubtitlesEnabled;
                   setIsSubtitlesEnabled(enabled);
