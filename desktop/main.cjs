@@ -110,6 +110,29 @@ function openExternalSafely(url) {
   }
 }
 
+function installUpgradeSmokeProbe() {
+  if (process.env.MILTVPLUS_UPGRADE_SMOKE !== '1' || !mainWindow) return;
+  mainWindow.webContents.once('did-finish-load', async () => {
+    try {
+      const marker = await mainWindow.webContents.executeJavaScript(`
+        (() => {
+          const key = 'miltvplus_upgrade_smoke_marker_v1';
+          const existing = localStorage.getItem(key);
+          if (existing) return existing;
+          if ('${app.getVersion()}' === '2.5.9') {
+            localStorage.setItem(key, 'created-by-2.5.9');
+            return 'created-by-2.5.9';
+          }
+          return 'missing-after-upgrade';
+        })()
+      `);
+      writeRuntimeLog('Upgrade smoke localStorage', marker);
+    } catch (error) {
+      writeRuntimeLog('Upgrade smoke localStorage', error);
+    }
+  });
+}
+
 function createMainWindow(origin) {
   mainWindow = new BrowserWindow({
     width: 1366,
@@ -147,6 +170,8 @@ function createMainWindow(origin) {
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
+
+  installUpgradeSmokeProbe();
 
   void mainWindow.loadURL(origin).catch((error) => {
     writeRuntimeLog('Carga de la interfaz', error);
