@@ -135,7 +135,7 @@ export async function signUpWithSupabase(
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { username } },
+    options: { data: { username }, emailRedirectTo: getAuthRedirectUrl() },
   });
   if (error) return { error: error.message };
 
@@ -210,9 +210,8 @@ export async function sendPasswordRecoverySupabase(email: string): Promise<{ err
   if (!isValidEmail(normalizedEmail)) {
     return { error: 'Ingresá un correo electrónico válido para recuperar la contraseña.' };
   }
-  const configuredRedirect = import.meta.env.VITE_AUTH_REDIRECT_URL as string | undefined;
   const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
-    redirectTo: resolveAuthRedirectUrl(configuredRedirect, window.location.origin),
+    redirectTo: getAuthRedirectUrl(),
   });
   return error ? { error: error.message } : {};
 }
@@ -226,7 +225,10 @@ export async function updateAccountEmailSupabase(email: string): Promise<{ error
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError) return { error: 'No se pudo comprobar la sesión actual.' };
   if (!sessionData.session) return { error: 'Iniciá sesión para cambiar el correo de tu cuenta.' };
-  const { data, error } = await supabase.auth.updateUser({ email: normalizedEmail });
+  const { data, error } = await supabase.auth.updateUser(
+    { email: normalizedEmail },
+    { emailRedirectTo: getAuthRedirectUrl() },
+  );
   if (error) return { error: error.message };
   return { confirmationSent: data.user?.email !== normalizedEmail };
 }
