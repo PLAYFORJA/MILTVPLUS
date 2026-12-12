@@ -9,8 +9,8 @@ Este documento separa lo que ya está implementado de los requisitos que depende
 - `VITE_AUTH_REDIRECT_URL` debe apuntar a un dominio web público y sin SSO; no fijar el instalador a un alias Preview de Vercel.
 - El proyecto Vercel conectado tiene SSO habilitado para todos los dominios `vercel.app` y no tiene un dominio público personalizado asociado. `miltvplus-preview.vercel.app` requiere SSO y no sirve como destino de correos de recuperación para usuarios normales.
 - Los builds Android no fijan `VITE_API_BASE_URL` al preview privado; mantenerla vacía hasta configurar un backend público sin SSO. Sin ese backend, las funciones que dependen del API Express (por ejemplo TMDB y el proveedor Cine) no estarán disponibles en el APK nativo.
-- Hasta asociar un dominio público, los builds Windows dejan `VITE_AUTH_REDIRECT_URL` sin definir y el cliente usa el origen local persistente de la aplicación como fallback. La allow list de Supabase debe admitir el origen loopback real; esto aún requiere prueba con una cuenta temporal.
-- Los logs de Auth mostraron que el Site URL remoto todavía cae en `http://localhost:3000`. Al conectar el dominio público, configurar ese dominio como Site URL de Supabase, añadirlo a la allow list de Auth y establecerlo en la variable de repositorio `VITE_AUTH_REDIRECT_URL` y en Vercel. Para Vercel Preview usar un patrón limitado al slug del equipo; no permitir cualquier dominio.
+- Los flujos de correo requieren `VITE_AUTH_REDIRECT_URL` con un origen HTTPS público accesible desde cualquier dispositivo que abra el enlace. El cliente bloquea el envío si solo dispone de un origen loopback (`localhost`/127.0.0.1) o un alias `*.vercel.app` sin configurar; así evita enviar enlaces que terminen en el equipo equivocado o en una vista protegida por SSO.
+- Los logs de Auth de una prueba anterior registraron `redirect_to=http://localhost:3000` y el enlace se abrió desde un cliente de correo móvil. Ese destino no puede volver al navegador local del PC. El dominio público todavía no está conectado: al incorporarlo, configurar el mismo origen como Site URL de Supabase, añadirlo a la allow list de Auth y establecer `VITE_AUTH_REDIRECT_URL` en Vercel y en los builds de escritorio/Android. No usar el preview protegido por SSO ni permitir comodines amplios.
 - Revisar las plantillas de confirmación y recuperación: si usan un destino explícito, debe respetar `{{ .RedirectTo }}` cuando corresponda.
 - Probar registro con confirmación habilitada y deshabilitada, inicio de sesión, enlace vencido, enlace reutilizado y cambio de contraseña con una cuenta temporal.
 
@@ -30,6 +30,7 @@ Este documento separa lo que ya está implementado de los requisitos que depende
 - Las operaciones de PIN parental, cambios de correo, preferencias de cuenta, dispositivos y suscripciones push también verifican la sesión antes de leer o modificar datos privados. Los RPC públicos del PIN aplican `private.mfa_assurance_ok()` además de las políticas RLS.
 - Las políticas RLS de `app_settings`, `notification_preferences`, `user_devices` y `push_subscriptions` requieren que el usuario acceda solo a sus filas y que alcance AAL2 cuando tiene un factor verificado.
 - En Supabase Auth, mantener habilitados el enrolamiento y la verificación TOTP. Probar alta, código incorrecto, código correcto, nuevo inicio de sesión que exige MFA, baja de factor y recuperación de sesión.
+- La migración `20261212172447_add_subtitle_language_and_restrictive_mfa.sql` está aplicada en el proyecto conectado: añade `app_settings.subtitle_language` y políticas RLS restrictivas AAL2 en las nueve tablas privadas.
 
 ## Notificaciones push
 
