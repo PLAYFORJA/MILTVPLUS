@@ -45,3 +45,14 @@ test('selects only a verified TOTP factor for a session challenge', async () => 
   assert.equal(isVerifiedTotpFactor(factors, 'pending'), false);
   assert.equal(isVerifiedTotpFactor(factors, 'missing'), false);
 });
+
+test('returns every verified TOTP factor so login can offer the backup authenticator', async () => {
+  const { getVerifiedTotpFactors } = await import('../src/utils/mfaSessionGuard.ts');
+  const factors = [
+    { id: 'primary', status: 'verified' },
+    { id: 'pending', status: 'unverified' },
+    { id: 'backup', status: 'verified' },
+    { id: '', status: 'verified' },
+  ];
+  assert.deepEqual(getVerifiedTotpFactors(factors).map((factor) => factor.id), ['primary', 'backup']);
+});
