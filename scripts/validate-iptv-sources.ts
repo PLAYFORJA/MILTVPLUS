@@ -33,7 +33,7 @@ for (const channel of FEATURED_PUBLIC_CHANNELS) {
   assert.ok(channel.id.startsWith('featured-'), `ID destacado inválido: ${channel.id}`);
   assert.ok(channel.name.trim(), `Canal sin nombre: ${channel.id}`);
   assert.ok(channel.group.trim(), `Canal sin categoría: ${channel.id}`);
-  assert.ok(channel.country.trim(), `Canal sin país: ${channel.id}`);
+  assert.ok(typeof channel.country === 'string' && channel.country.trim(), `Canal sin país: ${channel.id}`);
   assert.equal(new URL(channel.streamUrl).protocol, 'https:', `Canal inseguro: ${channel.name}`);
   assert.ok(!featuredIds.has(channel.id), `ID destacado duplicado: ${channel.id}`);
   assert.ok(!featuredUrls.has(channel.streamUrl), `URL destacada duplicada: ${channel.name}`);

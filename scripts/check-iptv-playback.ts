@@ -40,7 +40,7 @@ async function probeChannel(channel: (typeof FEATURED_PUBLIC_CHANNELS)[number]):
     });
     return {
       name: channel.name,
-      country: channel.country,
+      country: channel.country || 'Global',
       streamUrl: channel.streamUrl,
       ok: true,
       detail: DECODE_SECONDS + ' seconds of video decoded successfully',
@@ -50,7 +50,7 @@ async function probeChannel(channel: (typeof FEATURED_PUBLIC_CHANNELS)[number]):
     const stderr = typeof details.stderr === 'string' ? details.stderr.trim() : '';
     return {
       name: channel.name,
-      country: channel.country,
+      country: channel.country || 'Global',
       streamUrl: channel.streamUrl,
       ok: false,
       detail: details.killed
