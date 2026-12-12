@@ -38,10 +38,13 @@ export async function verifyParentalPinSupabase(
 ): Promise<{ valid: boolean; error?: string }> {
   if (!isValidFourDigitPin(pin)) return { valid: false, error: 'Ingresá los 4 dígitos del PIN.' };
   if (!supabase) return { valid: false, error: 'El control parental requiere una cuenta conectada.' };
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError || !sessionData.session) {
-    return { valid: false, error: 'Iniciá sesión para verificar tu PIN parental.' };
+  let user: User | null;
+  try {
+    user = await getPrivateSessionUserOrThrow();
+  } catch (error) {
+    return { valid: false, error: error instanceof Error ? error.message : 'No se pudo verificar el nivel MFA.' };
   }
+  if (!user) return { valid: false, error: 'Iniciá sesión para verificar tu PIN parental.' };
   const { data: hasPin, error: hasPinError } = await supabase.rpc('has_parental_pin');
   if (hasPinError) {
     return { valid: false, error: 'El control parental requiere aplicar la actualización de seguridad del servidor.' };
@@ -62,10 +65,13 @@ export async function setParentalLockEnabledSupabase(
   if (!enabled && !isValidFourDigitPin(pin)) {
     return { error: 'Ingresá tu PIN actual de 4 dígitos para desactivar la protección.' };
   }
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError || !sessionData.session) {
-    return { error: 'Iniciá sesión para modificar el control parental.' };
+  let user: User | null;
+  try {
+    user = await getPrivateSessionUserOrThrow();
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'No se pudo verificar el nivel MFA.' };
   }
+  if (!user) return { error: 'Iniciá sesión para modificar el control parental.' };
   const { data, error } = await supabase.rpc('set_parental_lock_enabled', {
     p_enabled: enabled,
     p_pin: enabled ? null : pin,
@@ -77,10 +83,13 @@ export async function setParentalLockEnabledSupabase(
 export async function setParentalPinSupabase(pin: string, currentPin = ''): Promise<{ error?: string }> {
   if (!isValidFourDigitPin(pin)) return { error: 'El PIN debe tener exactamente 4 dígitos numéricos.' };
   if (!supabase) return { error: 'Conectá tu cuenta para guardar un PIN parental seguro.' };
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError || !sessionData.session) {
-    return { error: 'Iniciá sesión para configurar tu PIN parental.' };
+  let user: User | null;
+  try {
+    user = await getPrivateSessionUserOrThrow();
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'No se pudo verificar el nivel MFA.' };
   }
+  if (!user) return { error: 'Iniciá sesión para configurar tu PIN parental.' };
   const { data, error } = await supabase.rpc('set_parental_pin', {
     p_pin: pin,
     p_current_pin: currentPin || null,
@@ -849,9 +858,8 @@ export async function registerWebPushSubscriptionSupabase(vapidPublicKey: string
     throw new Error('Este navegador o dispositivo no admite notificaciones web push seguras.');
   }
   if (!vapidPublicKey.trim()) throw new Error('Falta configurar la clave pública VAPID de MILTVPLUS.');
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) throw sessionError;
-  const userId = sessionData.session?.user?.id;
+  const user = await getPrivateSessionUserOrThrow();
+  const userId = user?.id;
   if (!userId) throw new Error('Iniciá sesión para registrar las notificaciones en tu cuenta.');
 
   const registration = await navigator.serviceWorker.ready;
@@ -884,9 +892,8 @@ export async function registerWebPushSubscriptionSupabase(vapidPublicKey: string
 
 export async function isCurrentWebPushSubscriptionRegisteredSupabase(): Promise<boolean> {
   if (!supabase || !('serviceWorker' in navigator)) return false;
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) throw sessionError;
-  const userId = sessionData.session?.user?.id;
+  const user = await getPrivateSessionUserOrThrow();
+  const userId = user?.id;
   if (!userId) return false;
 
   const registration = await navigator.serviceWorker.getRegistration();
@@ -999,9 +1006,8 @@ function getCurrentDeviceIdentity(): {
 
 export async function loadAndRegisterCurrentDeviceSupabase(): Promise<RegisteredDevice[]> {
   if (!supabase) return [];
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) throw sessionError;
-  const userId = sessionData.session?.user?.id;
+  const user = await getPrivateSessionUserOrThrow();
+  const userId = user?.id;
   if (!userId) return [];
 
   const identity = getCurrentDeviceIdentity();
@@ -1036,9 +1042,8 @@ export async function loadAndRegisterCurrentDeviceSupabase(): Promise<Registered
 
 export async function removeRegisteredDeviceSupabase(deviceId: string): Promise<void> {
   if (!supabase) throw new Error('Supabase no está configurado.');
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) throw sessionError;
-  const userId = sessionData.session?.user?.id;
+  const user = await getPrivateSessionUserOrThrow();
+  const userId = user?.id;
   if (!userId) throw new Error('Iniciá sesión para administrar tus dispositivos.');
   const { error } = await supabase
     .from('user_devices')
@@ -1050,9 +1055,13 @@ export async function removeRegisteredDeviceSupabase(deviceId: string): Promise<
 
 export async function revokeOtherSessionsSupabase(): Promise<{ error?: string }> {
   if (!supabase) return { error: 'Supabase no está configurado.' };
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) return { error: 'No se pudo comprobar la sesión actual.' };
-  const userId = sessionData.session?.user?.id;
+  let user: User | null;
+  try {
+    user = await getPrivateSessionUserOrThrow();
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'No se pudo verificar el nivel MFA.' };
+  }
+  const userId = user?.id;
   if (!userId) return { error: 'Iniciá sesión para cerrar sesiones activas en otros equipos.' };
 
   const { error: signOutOthersError } = await supabase.auth.signOut({ scope: 'others' });
