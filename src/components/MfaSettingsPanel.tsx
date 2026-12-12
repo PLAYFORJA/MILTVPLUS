@@ -209,9 +209,13 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
     try {
       const { error: removeError } = await supabase.auth.mfa.unenroll({ factorId });
       if (removeError) throw removeError;
+      const { error: sessionRefreshError } = await supabase.auth.refreshSession();
       setMessage('El segundo factor se quitó de esta cuenta.');
       await onMfaVerified();
       await refresh();
+      if (sessionRefreshError) {
+        setError('El factor se quitó, pero no se pudo renovar inmediatamente el token de sesión. Cerrá y volvé a iniciar sesión para actualizar el nivel de seguridad.');
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo quitar el segundo factor. Es posible que debas verificar MFA primero.');
     } finally {
