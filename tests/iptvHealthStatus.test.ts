@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { classifyIptvHealthStatus } from '../src/utils/iptvHealthStatus.ts';
+
+test('classifies accessible streams as passed', () => {
+  assert.equal(classifyIptvHealthStatus({ ok: true, stage: 'complete', detail: 'Manifest and first segment accessible' }), 'passed');
+});
+
+test('treats empty directories as empty, not failed channels', () => {
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'parse', detail: 'No compatible channels in directory' }), 'empty');
+});
+
+test('does not mislabel a directory as empty when all its stream URLs were deduplicated', () => {
+  assert.equal(
+    classifyIptvHealthStatus({ ok: false, stage: 'deduplicated', detail: 'All compatible stream URLs were already checked through another directory' }),
+    'inconclusive',
+  );
+});
+
+test('keeps geo, authorization, throttling and server responses inconclusive', () => {
+  for (const code of [400, 401, 403, 408, 425, 429, 451, 500, 502, 503, 504]) {
+    assert.equal(
+      classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: `HTTP ${code}` }),
+      'inconclusive',
+      `HTTP ${code} must not be treated as a confirmed dead stream`,
+    );
+  }
+});
+
+test('keeps timeouts and transport/TLS/DNS errors inconclusive', () => {
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'timeout', detail: 'REQUEST_TIMED_OUT_10000_MS' }), 'inconclusive');
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'request', detail: 'certificate has expired' }), 'inconclusive');
+});
+
+test('keeps oversized responses inconclusive when servers ignore Range', () => {
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'segment', detail: 'RESPONSE_EXCEEDS_262144_BYTES' }), 'inconclusive');
+});
+
+test('classifies missing and permanently removed URLs as failed', () => {
+  for (const code of [404, 410]) {
+    assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: `HTTP ${code}` }), 'failed');
+  }
+});
+
+test('classifies missing country playlists as empty directories, not dead channels', () => {
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'playlist', detail: 'Playlist HTTP 404' }), 'empty');
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'playlist', detail: 'Playlist HTTP 410' }), 'failed');
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'playlist', detail: 'Invalid M3U header' }), 'failed');
+});
+
+test('keeps playlist authorization and transport failures inconclusive', () => {
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'playlist', detail: 'Playlist HTTP 403' }), 'inconclusive');
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'playlist', detail: 'getaddrinfo ENOTFOUND playlist.example' }), 'inconclusive');
+});
+
+test('classifies malformed manifests and unsupported streams as failed', () => {
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: 'Invalid HLS manifest' }), 'failed');
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'unsupported', detail: 'Unsupported media format' }), 'failed');
+});
+
+test('browser HTTP checks do not label authorization or server errors as offline', async () => {
+  const { classifyBrowserHttpStatus } = await import('../src/utils/iptvHealthStatus.ts');
+  assert.equal(classifyBrowserHttpStatus(200), 'ready');
+  assert.equal(classifyBrowserHttpStatus(206), 'ready');
+  assert.equal(classifyBrowserHttpStatus(404), 'unavailable');
+  assert.equal(classifyBrowserHttpStatus(410), 'unavailable');
+  for (const status of [401, 403, 408, 429, 500, 502, 503, 504]) {
+    assert.equal(classifyBrowserHttpStatus(status), 'inconclusive', `HTTP ${status} is not proof of an offline stream`);
+  }
+});

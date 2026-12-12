@@ -59,6 +59,7 @@ import { SettingsExtendedViews } from './SettingsExtendedViews';
 import { SettingsUpdatesView } from './SettingsUpdatesView';
 import { MfaSettingsPanel } from './MfaSettingsPanel';
 import { isValidSixDigitCode, sanitizeDigits } from '../utils/validation';
+import { getVerifiedTotpFactors } from '../utils/mfaSessionGuard';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 
 interface SettingsViewProps {
@@ -170,6 +171,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [authLoading, setAuthLoading] = useState(false);
   const [profileStatus, setProfileStatus] = useState<string | null>(null);
   const [loginMfaChallenge, setLoginMfaChallenge] = useState<{ factorId: string; challengeId: string } | null>(null);
+  const [loginMfaFactors, setLoginMfaFactors] = useState<{ id: string; label: string }[]>([]);
   const [loginMfaCode, setLoginMfaCode] = useState('');
   const [loginMfaLoading, setLoginMfaLoading] = useState(false);
 
@@ -247,6 +249,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       }
       setPasswordStatus('Contraseña actualizada correctamente.');
       setNewPassword('');
+      onAuthSessionChanged();
       window.setTimeout(() => {
         setPasswordStatus(null);
         setShowPasswordBox(false);
@@ -266,6 +269,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
     setAuthLoading(true);
     setAuthMessage(null);
+    if (authMode === 'login') {
+      setLoginMfaChallenge(null);
+      setLoginMfaFactors([]);
+      setLoginMfaCode('');
+    }
 
     try {
       if (authMode === 'login') {
@@ -282,19 +290,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           }
           if (assurance.currentLevel === 'aal1' && assurance.nextLevel === 'aal2') {
             const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
-            const verifiedFactor = (factors?.totp || []).find((factor) => factor.status === 'verified');
-            if (factorsError || !verifiedFactor) {
+            const verifiedFactors = getVerifiedTotpFactors(factors?.totp || []);
+            if (factorsError || verifiedFactors.length === 0) {
               setAuthMessage('La cuenta requiere MFA, pero no se pudo localizar un factor autenticador verificado.');
               return;
             }
-            const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: verifiedFactor.id });
-            if (challengeError) {
-              setAuthMessage(challengeError.message);
+            const factorOptions = verifiedFactors.map((factor, index) => ({
+              id: factor.id,
+              label: factor.friendly_name?.trim() || `Autenticador ${index + 1}`,
+            }));
+            setLoginMfaFactors(factorOptions);
+            const selectedFactor = verifiedFactors[0];
+            const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: selectedFactor.id });
+            if (challengeError || !challenge?.id) {
+              setAuthMessage(challengeError?.message || 'Supabase no devolvió un desafío MFA válido.');
               return;
             }
-            setLoginMfaChallenge({ factorId: verifiedFactor.id, challengeId: challenge.id });
+            setLoginMfaChallenge({ factorId: selectedFactor.id, challengeId: challenge.id });
             setLoginMfaCode('');
-            setAuthMessage('La cuenta tiene verificación en dos pasos. Ingresá el código de tu app autenticadora.');
+            setAuthMessage(factorOptions.length > 1
+              ? 'La cuenta tiene varios autenticadores verificados. Podés elegir el principal o el de respaldo antes de ingresar el código.'
+              : 'La cuenta tiene verificación en dos pasos. Ingresá el código de tu app autenticadora.');
             return;
           }
         }
@@ -355,6 +371,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         return;
       }
       setLoginMfaChallenge(null);
+      setLoginMfaFactors([]);
       setLoginMfaCode('');
       setAuthMessage('Verificación MFA correcta. Sesión protegida con AAL2.');
       setShowAuthForm(false);
@@ -364,6 +381,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setAuthMessage(error instanceof Error
         ? error.message
         : 'No se pudo completar la verificación MFA. Intentá nuevamente.');
+    } finally {
+      setLoginMfaLoading(false);
+    }
+  };
+
+  const handleSelectLoginMfaFactor = async (factorId: string) => {
+    if (!supabase || !loginMfaChallenge || loginMfaLoading) return;
+    const selectedFactor = loginMfaFactors.find((factor) => factor.id === factorId);
+    if (!selectedFactor || selectedFactor.id === loginMfaChallenge.factorId) return;
+
+    setLoginMfaLoading(true);
+    setAuthMessage(null);
+    try {
+      const { data, error } = await supabase.auth.mfa.challenge({ factorId: selectedFactor.id });
+      if (error || !data?.id) throw error || new Error('Supabase no devolvió un desafío MFA válido.');
+      setLoginMfaChallenge({ factorId: selectedFactor.id, challengeId: data.id });
+      setLoginMfaCode('');
+      setAuthMessage(`Autenticador seleccionado: ${selectedFactor.label}. Ingresá su código actual de seis dígitos.`);
+    } catch (error) {
+      setAuthMessage(error instanceof Error ? error.message : 'No se pudo iniciar el desafío del autenticador seleccionado.');
     } finally {
       setLoginMfaLoading(false);
     }
@@ -718,7 +755,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 )}
               </div>
 
-              {showAuthForm && !account.authUserId && (
+              {showAuthForm && !account.authUserId && !loginMfaChallenge && (
                 <form
                   onSubmit={handleAuthSubmit}
                   className="border-t border-[var(--border-subtle)] px-5 py-4 space-y-3"
@@ -809,7 +846,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {loginMfaChallenge && (
                 <form onSubmit={handleVerifyLoginMfa} className="border-t border-[var(--border-subtle)] px-5 py-4 space-y-3">
                   <div className="text-sm font-semibold text-[var(--text-primary)]">Verificación de inicio de sesión</div>
-                  <p className="text-xs text-[var(--text-secondary)]">Ingresá el código temporal generado por tu aplicación autenticadora para completar el acceso.</p>
+                  <p className="text-xs text-[var(--text-secondary)]">Ingresá el código temporal del autenticador elegido para completar el acceso.</p>
+                  {authMessage && (
+                    <p role="status" aria-live="polite" className="rounded-lg border border-[var(--border-neon)]/50 bg-[#071534]/70 px-3 py-2 text-xs text-[var(--text-secondary)]">
+                      {authMessage}
+                    </p>
+                  )}
+                  {loginMfaFactors.length > 1 && (
+                    <label className="block space-y-1.5">
+                      <span className="text-xs font-semibold text-[var(--text-secondary)]">Elegir autenticador</span>
+                      <select
+                        value={loginMfaChallenge.factorId}
+                        onChange={(event) => void handleSelectLoginMfaFactor(event.target.value)}
+                        disabled={loginMfaLoading}
+                        className="w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-xs text-white disabled:opacity-50"
+                      >
+                        {loginMfaFactors.map((factor) => (
+                          <option key={factor.id} value={factor.id}>{factor.label}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {loginMfaFactors.length === 1 && (
+                    <p className="text-xs text-[var(--text-secondary)]">Autenticador: {loginMfaFactors[0].label}</p>
+                  )}
                   <div className="flex flex-wrap gap-2">
                     <input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={loginMfaCode} onChange={(event) => setLoginMfaCode(sanitizeDigits(event.target.value, 6))} placeholder="000000" className="w-40 rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-center font-mono text-lg tracking-[0.3em] text-white" />
                     <button type="submit" disabled={loginMfaLoading || loginMfaCode.length !== 6} className="rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{loginMfaLoading ? 'Verificando…' : 'Confirmar código'}</button>

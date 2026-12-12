@@ -2,6 +2,10 @@
 
 Los builds de ramas y PR son artefactos de validación. No se deben distribuir como producción. Los flujos de release por etiqueta `vX.Y.Z` exigen certificados privados y fallan deliberadamente si faltan.
 
+### Alcance de la prueba de actualización de Windows en CI
+
+El workflow de validación genera un instalador de prueba con versión `2.5.9` a partir del código Electron disponible en la propia rama y después instala `2.6.0` sobre el mismo perfil de usuario. Esto verifica el comportamiento de NSIS, la continuidad de `localStorage` de Chromium y la persistencia del origen local entre dos instalaciones versionadas. **No equivale a actualizar desde un instalador histórico distribuido a usuarios**, porque el instalador anterior es una fixture de CI y no una release publicada. Antes de declarar compatibilidad con una versión pública anterior, hay que repetir la prueba con su instalador oficial y en una PC Windows física. Actualmente no hay releases oficiales publicadas en GitHub.
+
 ## Android / Android TV / TV Box
 
 Configurar estos secretos en GitHub → Settings → Secrets and variables → Actions:
@@ -34,15 +38,14 @@ El certificado debe identificar al editor real de la aplicación y estar vigente
 
 La interfaz ya puede solicitar permiso y registrar/cancelar una suscripción cuando se configure la clave pública. Sin un emisor y sus claves privadas, todavía no hay entrega automática de notificaciones.
 
-## Samsung Tizen y LG webOS
+## Samsung Tizen y LG webOS — pausado
 
-Los paquetes de staging se generan con `npm run package:smart-tv`. Para instalarlos y distribuirlos se requieren Tizen Studio, certificado Samsung de distribución, webOS TV CLI y el proceso de firma/publicación de LG. Los ZIP de staging no son WGT/IPK firmados.
+Estas plataformas están fuera del alcance activo por decisión del proyecto. No generar, firmar ni distribuir paquetes Tizen/webOS hasta que se reactive expresamente ese trabajo. Los archivos y requisitos históricos se conservan como referencia.
 
 ## Pruebas físicas requeridas antes de producción
 
 - Android TV / TV Box: navegación D-pad, botón Back, audio, HLS, suspensión/reanudación, Wi-Fi inestable y memoria.
-- Samsung Tizen: modelos/versiones objetivo, mando, HLS y codecs realmente soportados.
-- LG webOS: modelos/versiones objetivo, Magic Remote, HLS y codecs realmente soportados.
+- Samsung Tizen y LG webOS: pruebas pausadas; no son criterios de aceptación de esta etapa.
 - Windows: instalación, actualización desde una versión anterior, firma del actualizador y desinstalación.
 - Cuentas/MFA: alta, confirmación de email, recuperación de contraseña, TOTP, challenge AAL2, cierre de sesión y RLS.
 - Push: permiso, alta, entrega real desde el servidor, clic en notificación, revocación y limpieza de endpoints caducados.

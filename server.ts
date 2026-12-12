@@ -95,6 +95,17 @@ function getTmdbAuth(): { token?: string; apiKey?: string } {
   return { token, apiKey };
 }
 
+export function isSecureSupabaseEndpoint(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'https:' || (
+      parsed.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
 function getCinePlaybackProviderConfig(): { baseUrl?: string; token?: string } {
   const baseUrl = process.env.CINE_PLAYBACK_PROVIDER_URL?.trim().replace(/\/+$/, '');
   const token = process.env.CINE_PLAYBACK_PROVIDER_TOKEN?.trim();
@@ -206,16 +217,16 @@ const ALLOWED_FEATURED_HOSTS = [
   'online.coopmorteros.coop',
 ];
 
-function isAllowedHealthHost(host: string): boolean {
-  const value = host.toLowerCase();
-  return ALLOWED_FEATURED_HOSTS.some(
-    (domain) => value === domain || value.endsWith(`.${domain.split('.').slice(-2).join('.')}`)
-  ) ||
-    value.endsWith('.akamaized.net') ||
-    value.endsWith('.cloudfront.net') ||
-    value.endsWith('.qaotic.net') ||
-    value.endsWith('.telecentro.net.ar') ||
-    value.endsWith('.coopmorteros.coop');
+export function isAllowedHealthHost(host: string): boolean {
+  const rawValue = host.trim().toLowerCase();
+  const value = rawValue.endsWith('.') ? rawValue.slice(0, -1) : rawValue;
+  return ALLOWED_FEATURED_HOSTS.includes(value) || [
+    '.akamaized.net',
+    '.cloudfront.net',
+    '.qaotic.net',
+    '.telecentro.net.ar',
+    '.coopmorteros.coop',
+  ].some((suffix) => value.endsWith(suffix));
 }
 
 export interface CreateAppOptions {
@@ -241,8 +252,7 @@ export async function createApp(options: CreateAppOptions = {}) {
         origin === 'https://localhost' ||
         origin === 'http://localhost' ||
         origin.startsWith('http://localhost:') ||
-        origin.startsWith('http://127.0.0.1:') ||
-        origin === 'null';
+        origin.startsWith('http://127.0.0.1:');
       const isAllowedConfigured =
         configuredCorsOrigins.includes('*') || configuredCorsOrigins.includes(origin);
 
@@ -312,8 +322,7 @@ export async function createApp(options: CreateAppOptions = {}) {
         return;
       }
 
-      const parsedSupabaseUrl = new URL(supabaseUrl);
-      if (parsedSupabaseUrl.protocol !== 'https:' && parsedSupabaseUrl.hostname !== 'localhost' && parsedSupabaseUrl.hostname !== '127.0.0.1') {
+      if (!isSecureSupabaseEndpoint(supabaseUrl)) {
         res.status(503).json({ error: 'La URL del proyecto Supabase debe usar HTTPS.' });
         return;
       }
@@ -413,6 +422,7 @@ export async function createApp(options: CreateAppOptions = {}) {
 
     try {
       const response = await safePublicHttpRequest(rawUrl, {
+        requireHttps: true,
         maxBytes: MAX_PLAYLIST_BYTES,
         maxRedirects: 4,
         timeoutMs: 10_000,

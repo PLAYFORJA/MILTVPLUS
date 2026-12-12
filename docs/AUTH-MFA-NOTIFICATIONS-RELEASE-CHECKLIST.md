@@ -10,7 +10,7 @@ Este documento separa lo que ya está implementado de los requisitos que depende
 - El proyecto Vercel conectado tiene SSO habilitado para todos los dominios `vercel.app` y no tiene un dominio público personalizado asociado. `miltvplus-preview.vercel.app` requiere SSO y no sirve como destino de correos de recuperación para usuarios normales.
 - Los builds Android no fijan `VITE_API_BASE_URL` al preview privado; mantenerla vacía hasta configurar un backend público sin SSO. Sin ese backend, las funciones que dependen del API Express (por ejemplo TMDB y el proveedor Cine) no estarán disponibles en el APK nativo.
 - Hasta asociar un dominio público, los builds Windows dejan `VITE_AUTH_REDIRECT_URL` sin definir y el cliente usa el origen local persistente de la aplicación como fallback. La allow list de Supabase debe admitir el origen loopback real; esto aún requiere prueba con una cuenta temporal.
-- Al conectar el dominio público, configurar ese dominio como Site URL de Supabase, añadirlo a la allow list de Auth y establecerlo en `VITE_AUTH_REDIRECT_URL` para builds Windows.
+- Los logs de Auth mostraron que el Site URL remoto todavía cae en `http://localhost:3000`. Al conectar el dominio público, configurar ese dominio como Site URL de Supabase, añadirlo a la allow list de Auth y establecerlo en la variable de repositorio `VITE_AUTH_REDIRECT_URL` y en Vercel. Para Vercel Preview usar un patrón limitado al slug del equipo; no permitir cualquier dominio.
 - Revisar las plantillas de confirmación y recuperación: si usan un destino explícito, debe respetar `{{ .RedirectTo }}` cuando corresponda.
 - Probar registro con confirmación habilitada y deshabilitada, inicio de sesión, enlace vencido, enlace reutilizado y cambio de contraseña con una cuenta temporal.
 
@@ -24,6 +24,8 @@ Este documento separa lo que ya está implementado de los requisitos que depende
 ## MFA
 
 - La aplicación implementa enrolamiento TOTP, QR/secreto, challenge, verify, consulta de factores, comprobación de AAL2 y baja de factores.
+- Con una sesión AAL2 verificada, Ajustes permite registrar un segundo autenticador TOTP independiente como respaldo y verificarlo antes de usarlo. Recomendación: mantenerlo en otro dispositivo seguro.
+- Este segundo autenticador reduce el riesgo de bloqueo, pero no equivale a códigos de recuperación. Si se pierden todos los autenticadores, la recuperación todavía requiere un procedimiento de soporte con verificación de identidad; no se debe prometer recuperación autónoma ni desactivar MFA sin ese control.
 - Las sesiones que tienen un factor TOTP verificado no sincronizan datos de cuenta hasta alcanzar AAL2; el fallo al consultar el nivel de seguridad bloquea la sincronización.
 - Las políticas RLS de `app_settings`, `notification_preferences`, `user_devices` y `push_subscriptions` requieren que el usuario acceda solo a sus filas y que alcance AAL2 cuando tiene un factor verificado.
 - En Supabase Auth, mantener habilitados el enrolamiento y la verificación TOTP. Probar alta, código incorrecto, código correcto, nuevo inicio de sesión que exige MFA, baja de factor y recuperación de sesión.
@@ -67,6 +69,14 @@ El backend incluye `POST /api/notifications/push-test`: valida el token Supabase
 3. Enviar una notificación de prueba desde un proceso servidor autorizado usando `send-push`.
 4. Confirmar recepción con la app cerrada, abrir el destino al tocar la notificación y comprobar que una suscripción vencida se elimina.
 5. Repetir en Chrome/Windows y al menos un navegador móvil compatible.
+
+### Estado real pendiente de configuración
+
+- En el proyecto Vercel conectado, `VITE_WEB_PUSH_PUBLIC_KEY` está vacío para Production, Preview y Development. Existe una variable `WEB_PUSH_PUBLIC_KEY` de tipo secreto solo en Production, pero no está expuesta al cliente; no se ha verificado que coincida con `VAPID_PUBLIC_KEY` de la Edge Function.
+- En Supabase no hay suscripciones push ni dispositivos registrados en este momento y no aparecen invocaciones de `send-push` en los logs consultados. La función activa y las tablas preparadas no equivalen a entrega recibida.
+- El APK Android usa el service worker Web Push compartido, pero no incluye `@capacitor/push-notifications` ni configuración Firebase/FCM ni permiso nativo `POST_NOTIFICATIONS`. No anunciar push nativo en Android hasta implementar y probar ese flujo con credenciales Firebase del proyecto.
+- La protección contra contraseñas filtradas de Supabase Auth aparece deshabilitada. Activarla en Authentication > Settings > Security antes de habilitar registros públicos.
+- El proyecto tiene un usuario confirmado registrado, pero no hay factores TOTP verificados. No se ha completado una prueba integral de enrolamiento, login MFA y recuperación con una cuenta temporal controlada.
 
 ## Distribución firmada
 

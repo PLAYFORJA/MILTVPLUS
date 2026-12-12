@@ -37,6 +37,19 @@ test('isPrivateIpAddress and assertSafePublicHttpUrl block internal, loopback, m
   assert.equal(isPrivateIpAddress('100.64.10.1'), true);
   assert.equal(isPrivateIpAddress('::1'), true);
   assert.equal(isPrivateIpAddress('fe80::1'), true);
+  assert.equal(isPrivateIpAddress('fe90::1'), true);
+  assert.equal(isPrivateIpAddress('febf::1'), true);
+  assert.equal(isPrivateIpAddress('fec0::1'), true);
+  assert.equal(isPrivateIpAddress('2001:db8::1'), true);
+  assert.equal(isPrivateIpAddress('2001:0000::1'), true); // Teredo
+  assert.equal(isPrivateIpAddress('2001:01ff::1'), true); // Remaining 2001:0000::/23 special-use range
+  assert.equal(isPrivateIpAddress('2001:0200::1'), false); // Public global-unicast range
+  assert.equal(isPrivateIpAddress('2001:2::1'), true); // Benchmarking
+  assert.equal(isPrivateIpAddress('2002:7f00:1::1'), true); // 6to4 embedding loopback IPv4
+  assert.equal(isPrivateIpAddress('2001:4860:4860::8888'), false);
+  assert.equal(isPrivateIpAddress('192.0.2.1'), true);
+  assert.equal(isPrivateIpAddress('198.51.100.1'), true);
+  assert.equal(isPrivateIpAddress('203.0.113.1'), true);
   assert.equal(isPrivateIpAddress('8.8.8.8'), false);
 
   await assert.rejects(() => assertSafePublicHttpUrl('http://127.0.0.1:8080/list.m3u'), /PRIVATE_IP_NOT_ALLOWED/);
@@ -69,6 +82,11 @@ test('Express API routes return accurate status and block SSRF playlist probes',
       `${baseUrl}/api/iptv/playlist?url=${encodeURIComponent('http://127.0.0.1:3000/secret')}`
     );
     assert.equal(ssrfRes.status, 403);
+
+    const insecurePlaylistRes = await fetch(
+      `${baseUrl}/api/iptv/playlist?url=${encodeURIComponent('http://example.com/public.m3u')}`
+    );
+    assert.equal(insecurePlaylistRes.status, 403);
 
     const badPlaylistRes = await fetch(`${baseUrl}/api/iptv/playlist?url=not-a-url`);
     assert.equal(badPlaylistRes.status, 400);
@@ -117,6 +135,36 @@ test('createRateLimiter enforces maxRequests per window and returns 429', async 
   }
 });
 
+test('createRateLimiter uses Vercel trusted client IP instead of one shared proxy IP', async () => {
+  const previousVercel = process.env.VERCEL;
+  process.env.VERCEL = '1';
+  const app = await createApp({ enableVite: false, disableRateLimit: true });
+  app.get('/api/_test/vercel-limited', createRateLimiter({
+    windowMs: 60_000,
+    maxRequests: 1,
+    keyPrefix: 'vercel-test',
+  }), (_req, res) => res.json({ ok: true }));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve, reject) => {
+    server.once('listening', resolve);
+    server.once('error', reject);
+  });
+  const address = server.address() as AddressInfo;
+  const target = `http://127.0.0.1:${address.port}/api/_test/vercel-limited`;
+  const request = (ip: string) => fetch(target, {
+    headers: { 'x-vercel-forwarded-for': ip },
+  });
+  try {
+    assert.equal((await request('8.8.8.8')).status, 200);
+    assert.equal((await request('1.1.1.1')).status, 200);
+    assert.equal((await request('8.8.8.8')).status, 429);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    if (previousVercel === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = previousVercel;
+  }
+});
+
 test('CORS preflight and API origin header allow Capacitor native WebViews cleanly', async () => {
   await withTestServer(async (baseUrl) => {
     const res = await new Promise<{ status: number; allowOrigin?: string }>((resolve, reject) => {
@@ -139,4 +187,41 @@ test('CORS preflight and API origin header allow Capacitor native WebViews clean
     assert.equal(res.status, 204);
     assert.equal(res.allowOrigin, 'capacitor://localhost');
   });
+});
+
+test('featured health host allowlist does not widen to every .net.ar domain', async () => {
+  const { isAllowedHealthHost } = await import('../server.ts');
+  assert.equal(isAllowedHealthHost('stream-gtlc.telecentro.net.ar'), true);
+  assert.equal(isAllowedHealthHost('cdn.example.akamaized.net'), true);
+  assert.equal(isAllowedHealthHost('malicious.net.ar'), false);
+  assert.equal(isAllowedHealthHost('telecentro.net.ar.evil.example'), false);
+});
+
+test('opaque null origins do not receive API CORS permission', async () => {
+  await withTestServer(async (baseUrl) => {
+    const res = await new Promise<{ status: number; allowOrigin?: string }>((resolve, reject) => {
+      const req = http.request(
+        `${baseUrl}/api/app/version`,
+        { method: 'OPTIONS', headers: { Origin: 'null' } },
+        (response) => resolve({
+          status: response.statusCode || 0,
+          allowOrigin: response.headers['access-control-allow-origin'],
+        }),
+      );
+      req.on('error', reject);
+      req.end();
+    });
+    assert.equal(res.status, 204);
+    assert.equal(res.allowOrigin, undefined);
+  });
+});
+
+test('Supabase service endpoint accepts HTTPS and loopback HTTP only', async () => {
+  const { isSecureSupabaseEndpoint } = await import('../server.ts');
+  assert.equal(isSecureSupabaseEndpoint('https://project.supabase.co'), true);
+  assert.equal(isSecureSupabaseEndpoint('http://127.0.0.1:54321'), true);
+  assert.equal(isSecureSupabaseEndpoint('http://localhost:54321'), true);
+  assert.equal(isSecureSupabaseEndpoint('ftp://localhost/project'), false);
+  assert.equal(isSecureSupabaseEndpoint('http://example.com'), false);
+  assert.equal(isSecureSupabaseEndpoint('not-a-url'), false);
 });

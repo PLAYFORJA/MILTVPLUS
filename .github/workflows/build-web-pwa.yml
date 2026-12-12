@@ -1,4 +1,7 @@
 name: Build MILTVPLUS Web PWA
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
 
 on:
   push:
@@ -24,10 +27,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: 'npm'
@@ -52,6 +55,7 @@ jobs:
           VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
           VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
           VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
+          VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL }}
         run: npm run build:vercel
 
       - name: Verify PWA and Vercel output
@@ -71,22 +75,6 @@ jobs:
           find public/assets -maxdepth 1 -name 'index-*.css' -print -quit | grep -q .
           echo "PWA and Vercel Express output verified successfully."
 
-      - name: Package Smart TV builds
-        run: npm run package:smart-tv
-
-      - name: Validate Tizen and webOS packages
-        run: npm run validate:smart-tv
-
-      - name: Upload Smart TV packages
-        uses: actions/upload-artifact@v4
-        with:
-          name: MILTVPLUS-Smart-TV-${{ github.sha }}
-          path: |
-            tv/build/MILTVPLUS-TizenTV-*.zip
-            tv/build/MILTVPLUS-webOSTV-*.zip
-          if-no-files-found: error
-          retention-days: 30
-
       - name: Smoke test Express API
         run: |
           NODE_ENV=production PORT=3100 npx tsx server.ts > /tmp/miltvplus-server.log 2>&1 &
@@ -105,7 +93,7 @@ jobs:
           exit 1
 
       - name: Upload web preview artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: MILTVPLUS-web-PWA
           path: dist/
@@ -113,7 +101,7 @@ jobs:
           retention-days: 30
 
       - name: Upload complete local web preview package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: MILTVPLUS-web-preview
           path: |

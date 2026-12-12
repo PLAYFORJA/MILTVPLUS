@@ -37,17 +37,30 @@
 
   function findNextSpatialTarget(direction) {
     var selector = 'button:not([disabled]), a[href], summary, input:not([disabled]), select:not([disabled]), [tabindex="0"], .tv-focus';
-    var candidates = Array.prototype.slice.call(document.querySelectorAll(selector)).filter(function (el) {
-      if (!el || el.offsetParent === null) return false;
+    var activeDialog = Array.prototype.slice.call(document.querySelectorAll('[role="dialog"], [aria-modal="true"]')).find(function (dialog) {
+      var dialogRect = dialog.getBoundingClientRect();
+      return dialog.getAttribute('aria-hidden') !== 'true' &&
+        !dialog.closest('[aria-hidden="true"], [inert]') &&
+        dialog.getClientRects().length > 0 &&
+        dialogRect.width > 0 &&
+        dialogRect.height > 0;
+    }) || null;
+    var focusScope = activeDialog || document;
+    var candidates = Array.prototype.slice.call(focusScope.querySelectorAll(selector)).filter(function (el) {
+      if (!el || el.matches(':disabled, [aria-disabled="true"]')) return false;
+      if (el.getAttribute('tabindex') === '-1' || el.closest('[aria-hidden="true"], [inert]')) return false;
       var rect = el.getBoundingClientRect();
-      return rect.width > 0 && rect.height > 0;
+      return rect.width > 0 && rect.height > 0 && el.getClientRects().length > 0;
     });
     if (candidates.length === 0) return null;
 
     var active = document.activeElement;
-    if (!active || candidates.indexOf(active) === -1) {
-      return candidates[0];
+    if (active && candidates.indexOf(active) === -1 && typeof active.closest === 'function') {
+      var activeCandidate = active.closest(selector);
+      if (activeCandidate && candidates.indexOf(activeCandidate) !== -1) active = activeCandidate;
     }
+    if (!active || candidates.indexOf(active) === -1) return candidates[0];
+
     var origin = active.getBoundingClientRect();
     var ox = origin.left + origin.width / 2;
     var oy = origin.top + origin.height / 2;
@@ -82,7 +95,9 @@
   }
 
   function dispatchSyntheticKey(keyName) {
-    window.dispatchEvent(new KeyboardEvent('keydown', {
+    var dialog = keyName === 'Escape' ? document.querySelector('[role=\"dialog\"],[aria-modal=\"true\"]') : null;
+    var target = dialog || document.activeElement || document.body || document;
+    target.dispatchEvent(new KeyboardEvent('keydown', {
       key: keyName,
       code: keyName,
       bubbles: true,
@@ -105,6 +120,7 @@
     if (isBack && event.key !== 'Escape') {
       if (isEditableElement(event.target)) return;
       event.preventDefault();
+      event.stopPropagation();
       dispatchSyntheticKey('Escape');
       return;
     }
@@ -118,15 +134,20 @@
     ) {
       if (isEditableElement(event.target)) return;
       event.preventDefault();
+      event.stopPropagation();
       dispatchSyntheticKey('MediaPlayPause');
       return;
     }
 
     if (code === 427 && event.key !== 'ChannelUp') {
+      event.preventDefault();
+      event.stopPropagation();
       dispatchSyntheticKey('ChannelUp');
       return;
     }
     if (code === 428 && event.key !== 'ChannelDown') {
+      event.preventDefault();
+      event.stopPropagation();
       dispatchSyntheticKey('ChannelDown');
       return;
     }
@@ -137,6 +158,7 @@
       !isEditableElement(event.target)
     ) {
       if (document.fullscreenElement) return;
+      if (event.target && event.target.closest && event.target.closest('[data-sidebar]')) return;
       if (event.target && event.target.closest && event.target.closest('[data-player-container]')) {
         return;
       }

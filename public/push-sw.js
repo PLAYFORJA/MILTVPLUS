@@ -1,3 +1,15 @@
+function resolveSameOriginNotificationTarget(value) {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) {
+    return self.location.origin + '/';
+  }
+  try {
+    const resolved = new URL(value, self.location.origin);
+    return resolved.origin === self.location.origin ? resolved.href : self.location.origin + '/';
+  } catch {
+    return self.location.origin + '/';
+  }
+}
+
 self.addEventListener('push', (event) => {
   let payload = {};
   try {
@@ -9,11 +21,7 @@ self.addEventListener('push', (event) => {
     ? payload.title.slice(0, 100)
     : 'MILTVPLUS';
   const body = typeof payload.body === 'string' ? payload.body.slice(0, 240) : 'Tenés una novedad disponible.';
-  const target = typeof payload.url === 'string'
-    && payload.url.startsWith('/')
-    && !payload.url.startsWith('//')
-    ? payload.url
-    : '/';
+  const target = resolveSameOriginNotificationTarget(payload.url);
   event.waitUntil(self.registration.showNotification(title, {
     body,
     icon: '/pwa-192x192.png',
@@ -26,9 +34,9 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const target = event.notification.data && typeof event.notification.data.target === 'string'
-    ? event.notification.data.target
-    : '/';
+  const target = resolveSameOriginNotificationTarget(
+    event.notification.data && event.notification.data.target
+  );
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of windows) {

@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+test('Android supports portrait phones while retaining the Leanback TV launcher', () => {
+  const manifest = readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
+  assert.match(manifest, /android:screenOrientation="unspecified"/);
+  assert.match(manifest, /android\.software\.leanback/);
+  assert.match(manifest, /android:required="false"/);
+  assert.match(manifest, /android\.intent\.category\.LEANBACK_LAUNCHER/);
+});
+
+test('Android native keep-screen-on is limited to Leanback TVs', () => {
+  const activity = readFileSync('android/app/src/main/java/com/playforja/miltvplus/MainActivity.java', 'utf8');
+  assert.match(activity, /hasSystemFeature\(PackageManager\.FEATURE_LEANBACK\)/);
+  assert.match(activity, /addFlags\(WindowManager\.LayoutParams\.FLAG_KEEP_SCREEN_ON\)/);
+  assert.match(activity, /clearFlags\(WindowManager\.LayoutParams\.FLAG_KEEP_SCREEN_ON\)/);
+});
+
+test('Android back uses the modern dispatcher and lets the app consume Escape first', () => {
+  const activity = readFileSync('android/app/src/main/java/com/playforja/miltvplus/MainActivity.java', 'utf8');
+  assert.match(activity, /getOnBackPressedDispatcher\(\)\.addCallback\(this, new OnBackPressedCallback\(true\)/);
+  assert.match(activity, /new KeyboardEvent\('keydown'.*key:'Escape'/);
+  assert.match(activity, /setEnabled\(false\);[\s\S]*getOnBackPressedDispatcher\(\)\.onBackPressed\(\)/);
+  assert.doesNotMatch(activity, /public void onBackPressed\(\)|super\.onBackPressed\(\)/);
+});
+
+test('the player requests and releases a Screen Wake Lock only while playing', () => {
+  const player = readFileSync('src/components/HlsPlayer.tsx', 'utf8');
+  assert.match(player, /wakeLockApi\.request\('screen'\)/);
+  assert.match(player, /document\.addEventListener\('visibilitychange'/);
+  assert.match(player, /current\.release\(\)/);
+  assert.match(player, /\}, \[isPlaying\]\);/);
+});
+
+test('Android TV remote navigation script is loaded by the application shell', () => {
+  const index = readFileSync('index.html', 'utf8');
+  const remote = readFileSync('public/tv-remote.js', 'utf8');
+  assert.match(index, /<script src="\/tv-remote\.js" defer><\/script>/);
+  assert.match(remote, /var dialog = keyName === 'Escape' \? document\.querySelector/);
+  assert.match(remote, /var target = dialog \|\| document\.activeElement \|\| document\.body \|\| document/);
+  assert.match(remote, /target\.dispatchEvent\(new KeyboardEvent\('keydown'/);
+  assert.match(remote, /event\.target\.closest\('\[data-sidebar\]'\)\) return/);
+});
+
+test('TV spatial navigation stays inside the active dialog and includes fixed-position controls', () => {
+  const remote = readFileSync('public/tv-remote.js', 'utf8');
+  assert.ok(remote.includes('document.querySelectorAll(\'[role="dialog"], [aria-modal="true"]\')'));
+  assert.ok(remote.includes('var focusScope = activeDialog || document'));
+  assert.ok(remote.includes("dialog.getAttribute('aria-hidden') !== 'true'"));
+  assert.ok(remote.includes('focusScope.querySelectorAll(selector)'));
+  assert.ok(remote.includes('getClientRects().length > 0'));
+  assert.ok(!remote.includes('el.offsetParent === null'));
+});
+test('Android Back can close PIN and playlist-import dialogs without exiting the app', () => {
+  const pinGate = readFileSync('src/components/PinGateModal.tsx', 'utf8');
+  const importModal = readFileSync('src/components/ImportM3uModal.tsx', 'utf8');
+  assert.match(pinGate, /event\.key === 'Escape'/);
+  assert.match(pinGate, /onCancel\(\)/);
+  assert.match(importModal, /event\.key === 'Escape'/);
+  assert.match(importModal, /if \(!isBusy\) onClose\(\)/);
+});
+
+test('Android disables cleartext and mixed-content traffic and app-data backup', () => {
+  const manifest = readFileSync(new URL('../android/app/src/main/AndroidManifest.xml', import.meta.url), 'utf8');
+  const capacitor = readFileSync(new URL('../capacitor.config.ts', import.meta.url), 'utf8');
+  assert.match(manifest, /android:allowBackup="false"/);
+  assert.match(manifest, /android:usesCleartextTraffic="false"/);
+  assert.match(capacitor, /cleartext: false/);
+  assert.match(capacitor, /allowMixedContent: false/);
+});

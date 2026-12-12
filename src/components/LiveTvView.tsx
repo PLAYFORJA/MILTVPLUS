@@ -46,7 +46,7 @@ interface LiveChannelCardProps {
   channel: Channel;
   isSelected: boolean;
   isFavorite: boolean;
-  healthStatus?: 'checking' | 'ready' | 'unavailable';
+  healthStatus?: 'checking' | 'ready' | 'unavailable' | 'inconclusive';
   isCheckingHealth: boolean;
   failedLogo?: boolean;
   onSelect: (channel: Channel) => void;
@@ -116,7 +116,7 @@ const LiveChannelCard = React.memo<LiveChannelCardProps>(({
           ? 'text-emerald-300'
           : healthStatus === 'unavailable'
             ? 'text-rose-300'
-            : healthStatus === 'checking'
+            : healthStatus === 'inconclusive' || healthStatus === 'checking'
               ? 'text-amber-200'
               : 'text-slate-400'
       }`}>
@@ -124,9 +124,11 @@ const LiveChannelCard = React.memo<LiveChannelCardProps>(({
           ? 'Accesible en este navegador'
           : healthStatus === 'unavailable'
             ? 'No accesible desde este navegador'
-            : healthStatus === 'checking'
-              ? 'Comprobando señal…'
-              : 'Estado sin verificar'}
+            : healthStatus === 'inconclusive'
+              ? 'No se pudo verificar (CORS/red)'
+              : healthStatus === 'checking'
+                ? 'Comprobando señal…'
+                : 'Estado sin verificar'}
       </span>
       <button
         type="button"
@@ -168,7 +170,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   const [showSearchBar, setShowSearchBar] = useState(false);
   const [visibleLimit, setVisibleLimit] = useState(25);
   const [failedLogos, setFailedLogos] = useState<Record<string, boolean>>({});
-  const [channelHealth, setChannelHealth] = useState<Record<string, 'checking' | 'ready' | 'unavailable'>>({});
+  const [channelHealth, setChannelHealth] = useState<Record<string, 'checking' | 'ready' | 'unavailable' | 'inconclusive'>>({});
   const [checkingChannelIds, setCheckingChannelIds] = useState<string[]>([]);
 
   const playlistAbortRef = useRef<AbortController | null>(null);
@@ -184,8 +186,8 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   const checkChannelHealth = useCallback(async (channel: Channel) => {
     setCheckingChannelIds((current) => (current.includes(channel.id) ? current : [...current, channel.id]));
     setChannelHealth((current) => ({ ...current, [channel.id]: 'checking' }));
-    const playable = await checkHlsStreamInBrowser(channel.streamUrl);
-    setChannelHealth((current) => ({ ...current, [channel.id]: playable ? 'ready' : 'unavailable' }));
+    const health = await checkHlsStreamInBrowser(channel.streamUrl);
+    setChannelHealth((current) => ({ ...current, [channel.id]: health }));
     setCheckingChannelIds((current) => current.filter((id) => id !== channel.id));
   }, []);
 

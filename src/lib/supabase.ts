@@ -1,4 +1,4 @@
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import {
   AccountState,
   AppearanceState,
@@ -13,9 +13,16 @@ import {
 } from '../types/tv';
 import { isValidEmail, isValidFourDigitPin } from '../utils/validation';
 import { resolveAuthRedirectUrl } from '../utils/authRedirect';
+import { hasVerifiedTotpFactor, shouldDeferPrivateAccountData } from '../utils/mfaSessionGuard';
+import { canReuseCachedUserData, getUserScopedStorageKey } from '../utils/userScopedStorage';
 import { DEFAULT_PLAYBACK_PREFERENCES, normalizePlaybackPreferences, type PlaybackPreferences } from '../utils/playbackPreferences';
 export { DEFAULT_PLAYBACK_PREFERENCES } from '../utils/playbackPreferences';
 export type { PlaybackPreferences } from '../utils/playbackPreferences';
+
+function getAuthRedirectUrl(): string {
+  const configuredRedirect = import.meta.env.VITE_AUTH_REDIRECT_URL as string | undefined;
+  return resolveAuthRedirectUrl(configuredRedirect, window.location.origin);
+}
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -93,14 +100,21 @@ export interface PersistedAppState {
 }
 
 const LOCAL_STORAGE_KEY = 'miltvplus_app_state_v3';
-
-/** Removes only MILTVPLUS's cached app snapshot; keeps the Supabase Auth session intact. */
+/** Clears app and per-account playback/notification caches; keeps the Supabase Auth session and device identity intact. */
 export function resetLocalPersistedState(): void {
   try {
-    window.localStorage.removeItem(LOCAL_STORAGE_KEY);
+    const prefixes = [LOCAL_STORAGE_KEY, PLAYBACK_STORAGE_KEY, NOTIFICATION_STORAGE_KEY];
+    for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
+      const key = window.localStorage.key(index);
+      if (key && prefixes.some((prefix) => key === prefix || key.startsWith(`${prefix}:`))) {
+        window.localStorage.removeItem(key);
+      }
+    }
   } catch {
     // Storage may be unavailable; the caller can still reload state from Supabase.
   }
+  playbackPrefsCache = null;
+  playbackPrefsInFlight = null;
 }
 
 function reportSupabaseSyncError(operation: string, error: { message?: string } | null | undefined): void {
@@ -134,7 +148,7 @@ export async function signUpWithSupabase(
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { username } },
+    options: { data: { username }, emailRedirectTo: getAuthRedirectUrl() },
   });
   if (error) return { error: error.message };
 
@@ -209,9 +223,8 @@ export async function sendPasswordRecoverySupabase(email: string): Promise<{ err
   if (!isValidEmail(normalizedEmail)) {
     return { error: 'Ingresá un correo electrónico válido para recuperar la contraseña.' };
   }
-  const configuredRedirect = import.meta.env.VITE_AUTH_REDIRECT_URL as string | undefined;
   const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
-    redirectTo: resolveAuthRedirectUrl(configuredRedirect, window.location.origin),
+    redirectTo: getAuthRedirectUrl(),
   });
   return error ? { error: error.message } : {};
 }
@@ -225,7 +238,10 @@ export async function updateAccountEmailSupabase(email: string): Promise<{ error
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError) return { error: 'No se pudo comprobar la sesión actual.' };
   if (!sessionData.session) return { error: 'Iniciá sesión para cambiar el correo de tu cuenta.' };
-  const { data, error } = await supabase.auth.updateUser({ email: normalizedEmail });
+  const { data, error } = await supabase.auth.updateUser(
+    { email: normalizedEmail },
+    { emailRedirectTo: getAuthRedirectUrl() },
+  );
   if (error) return { error: error.message };
   return { confirmationSent: data.user?.email !== normalizedEmail };
 }
@@ -245,6 +261,36 @@ export async function loadPersistedState(
   defaults: PersistedAppState,
   options: { includeCloud?: boolean; strictCloud?: boolean } = {}
 ): Promise<PersistedAppState> {
+  let currentSessionUser: User | null = null;
+  let sessionReadError: unknown = null;
+  if (supabase) {
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      currentSessionUser = sessionData.session?.user ?? null;
+      if (currentSessionUser) {
+        const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (assuranceError || !assurance) {
+          throw assuranceError || new Error('No se pudo confirmar MFA antes de restaurar los datos privados de la cuenta.');
+        }
+        if (shouldDeferPrivateAccountData({
+          requiresMfaChallenge: assurance.currentLevel === 'aal1' && assurance.nextLevel === 'aal2',
+          assuranceCheckFailed: false,
+        })) {
+          // Keep the device usable, but do not hydrate this account's local cache
+          // until the user completes the pending TOTP challenge at AAL2.
+          currentSessionUser = null;
+        }
+      }
+    } catch (error) {
+      // A session or assurance read failure means the account identity is not safe to trust.
+      currentSessionUser = null;
+      sessionReadError = error;
+      reportSupabaseSyncError('Comprobar la identidad antes de restaurar datos locales', error as { message?: string });
+      if (options.includeCloud !== false && options.strictCloud) throw error;
+    }
+  }
+
   let merged = defaults;
 
   try {
@@ -253,17 +299,30 @@ export async function loadPersistedState(
       const parsed = JSON.parse(raw) as Partial<PersistedAppState>;
       const safePrivacy = { ...(parsed.privacy || {}) } as Partial<PrivacyState> & { parentalPin?: string };
       delete safePrivacy.parentalPin;
-      merged = {
-        account: { ...defaults.account, ...parsed.account },
-        privacy: { ...defaults.privacy, ...safePrivacy },
-        appearance: { ...defaults.appearance, ...parsed.appearance },
-        controls: { ...defaults.controls, ...parsed.controls },
-        favorites: Array.isArray(parsed.favorites) ? parsed.favorites : defaults.favorites,
-        history: Array.isArray(parsed.history) ? parsed.history : defaults.history,
-        customChannels: Array.isArray(parsed.customChannels)
-          ? parsed.customChannels
-          : defaults.customChannels,
-      };
+      const canReuse = canReuseCachedUserData(parsed.account?.authUserId, currentSessionUser?.id ?? null);
+      merged = canReuse
+        ? {
+            account: { ...defaults.account, ...parsed.account },
+            privacy: { ...defaults.privacy, ...safePrivacy },
+            appearance: { ...defaults.appearance, ...parsed.appearance },
+            controls: { ...defaults.controls, ...parsed.controls },
+            favorites: Array.isArray(parsed.favorites) ? parsed.favorites : defaults.favorites,
+            history: Array.isArray(parsed.history) ? parsed.history : defaults.history,
+            customChannels: Array.isArray(parsed.customChannels)
+              ? parsed.customChannels
+              : defaults.customChannels,
+          }
+        : {
+            // Keep non-sensitive device presentation controls, but never show
+            // another account's profile, favorites, history or private channels.
+            account: defaults.account,
+            privacy: defaults.privacy,
+            appearance: { ...defaults.appearance, ...parsed.appearance },
+            controls: { ...defaults.controls, ...parsed.controls },
+            favorites: defaults.favorites,
+            history: defaults.history,
+            customChannels: defaults.customChannels,
+          };
     }
   } catch {
     // Fallback cleanly to defaults
@@ -272,12 +331,22 @@ export async function loadPersistedState(
   let hasAuthenticatedSession = false;
   let hasVerifiedServerPreferences = false;
 
-  if (supabase && options.includeCloud !== false) {
+  if (supabase && options.includeCloud !== false && !sessionReadError) {
     try {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) throw sessionError;
-      const user = sessionData.session?.user;
+      const user = currentSessionUser;
       if (user) {
+        const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (assuranceError || !assurance) {
+          throw assuranceError || new Error('No se pudo confirmar el nivel de seguridad MFA de la sesión.');
+        }
+        if (assurance.currentLevel === 'aal1' && assurance.nextLevel === 'aal2') {
+          throw new Error('MFA_REQUIRED: verificá el segundo factor antes de sincronizar los datos de la cuenta.');
+        }
+        const { data: factorData, error: factorError } = await supabase.auth.mfa.listFactors();
+        if (factorError || !factorData) {
+          throw factorError || new Error('No se pudo consultar el estado de los factores MFA.');
+        }
+        const hasVerifiedMfaFactor = hasVerifiedTotpFactor(factorData.totp || []);
         hasAuthenticatedSession = true;
         merged = {
           ...merged,
@@ -325,7 +394,7 @@ export async function loadPersistedState(
           },
           privacy: prefs
             ? {
-                twoFactorEnabled: Boolean(prefs.two_factor_enabled),
+                twoFactorEnabled: hasVerifiedMfaFactor,
                 dataAnalyticsEnabled: Boolean(prefs.data_analytics_enabled),
                 parentalLockEnabled: Boolean(prefs.parental_lock_enabled),
                 cookiesAccepted: Boolean(prefs.cookies_accepted),
@@ -628,6 +697,10 @@ export async function loadPlaybackPreferencesSupabase(): Promise<PlaybackPrefere
     : { data: { session: null }, error: null };
   if (sessionError) throw sessionError;
   const userId = sessionData.session?.user?.id ?? null;
+  const storageKey = getUserScopedStorageKey(PLAYBACK_STORAGE_KEY, userId);
+  const local = normalizePlaybackPreferences(
+    readLocalPreferences(storageKey, DEFAULT_PLAYBACK_PREFERENCES),
+  );
 
   if (playbackPrefsCache && playbackPrefsCache.userId === userId && playbackPrefsCache.expiresAt > Date.now()) {
     return playbackPrefsCache.data;
@@ -637,9 +710,6 @@ export async function loadPlaybackPreferencesSupabase(): Promise<PlaybackPrefere
   }
 
   const promise = (async () => {
-    const local = normalizePlaybackPreferences(
-      readLocalPreferences(PLAYBACK_STORAGE_KEY, DEFAULT_PLAYBACK_PREFERENCES),
-    );
     if (!supabase || !userId) {
       playbackPrefsCache = { userId, expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: local };
       return local;
@@ -650,7 +720,11 @@ export async function loadPlaybackPreferencesSupabase(): Promise<PlaybackPrefere
       .select('playback_quality,subtitles_enabled,audio_language,playback_speed')
       .eq('user_id', userId)
       .maybeSingle();
-    if (error) throw error;
+    if (error) {
+      reportSupabaseSyncError('Cargar preferencias de reproducción', error);
+      playbackPrefsCache = { userId, expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: local };
+      return local;
+    }
 
     const preferences = data
       ? normalizePlaybackPreferences({
@@ -659,8 +733,8 @@ export async function loadPlaybackPreferencesSupabase(): Promise<PlaybackPrefere
           audioLanguage: data.audio_language,
           playbackSpeed: data.playback_speed,
         }, DEFAULT_PLAYBACK_PREFERENCES)
-      : DEFAULT_PLAYBACK_PREFERENCES;
-    writeLocalPreferences(PLAYBACK_STORAGE_KEY, preferences);
+      : local;
+    writeLocalPreferences(storageKey, preferences);
     playbackPrefsCache = { userId, expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: preferences };
     return preferences;
   })();
@@ -677,12 +751,17 @@ export async function savePlaybackPreferencesSupabase(
   preferences: PlaybackPreferences
 ): Promise<{ synced: boolean }> {
   const normalized = normalizePlaybackPreferences(preferences);
-  writeLocalPreferences(PLAYBACK_STORAGE_KEY, normalized);
   const { data: sessionData, error: sessionError } = supabase
     ? await supabase.auth.getSession()
     : { data: { session: null }, error: null };
-  if (sessionError) throw sessionError;
+  if (sessionError) {
+    // The current account is unknown. Never fall back to the shared guest key,
+    // because that could expose one user's settings to another signed-in account.
+    throw sessionError;
+  }
   const userId = sessionData.session?.user?.id ?? null;
+  const storageKey = getUserScopedStorageKey(PLAYBACK_STORAGE_KEY, userId);
+  writeLocalPreferences(storageKey, normalized);
   playbackPrefsCache = { userId, expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: normalized };
   if (!supabase || !userId) return { synced: false };
 
@@ -699,22 +778,27 @@ export async function savePlaybackPreferencesSupabase(
 }
 
 export async function loadNotificationPreferencesSupabase(): Promise<NotificationPreferences> {
-  const local = readLocalPreferences(NOTIFICATION_STORAGE_KEY, DEFAULT_NOTIFICATION_PREFERENCES);
-  if (!supabase) return local;
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  const { data: sessionData, error: sessionError } = supabase
+    ? await supabase.auth.getSession()
+    : { data: { session: null }, error: null };
   if (sessionError) throw sessionError;
-  const userId = sessionData.session?.user?.id;
-  if (!userId) return local;
+  const userId = sessionData.session?.user?.id ?? null;
+  const storageKey = getUserScopedStorageKey(NOTIFICATION_STORAGE_KEY, userId);
+  const local = readLocalPreferences(storageKey, DEFAULT_NOTIFICATION_PREFERENCES);
+  if (!supabase || !userId) return local;
 
   const { data, error } = await supabase
     .from('notification_preferences')
     .select('new_releases,new_movies,new_series,reminders,app_updates,account_activity')
     .eq('user_id', userId)
     .maybeSingle();
-  if (error) throw error;
-  // A signed-in account without a server row must start from account defaults,
-  // not another user's device-local notification choices.
-  if (!data) return DEFAULT_NOTIFICATION_PREFERENCES;
+  if (error) {
+    reportSupabaseSyncError('Cargar preferencias de notificación', error);
+    return local;
+  }
+  // Keep this account's local settings when its cloud row has not been created
+  // yet; user-scoped keys prevent another account's settings from leaking in.
+  if (!data) return local;
 
   const preferences: NotificationPreferences = {
     newReleases: Boolean(data.new_releases),
@@ -724,19 +808,25 @@ export async function loadNotificationPreferencesSupabase(): Promise<Notificatio
     appUpdates: Boolean(data.app_updates),
     accountActivity: Boolean(data.account_activity),
   };
-  writeLocalPreferences(NOTIFICATION_STORAGE_KEY, preferences);
+  writeLocalPreferences(storageKey, preferences);
   return preferences;
 }
 
 export async function saveNotificationPreferencesSupabase(
   preferences: NotificationPreferences
 ): Promise<{ synced: boolean }> {
-  writeLocalPreferences(NOTIFICATION_STORAGE_KEY, preferences);
-  if (!supabase) return { synced: false };
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) throw sessionError;
-  const userId = sessionData.session?.user?.id;
-  if (!userId) return { synced: false };
+  const { data: sessionData, error: sessionError } = supabase
+    ? await supabase.auth.getSession()
+    : { data: { session: null }, error: null };
+  if (sessionError) {
+    // The current account is unknown. Never fall back to the shared guest key,
+    // because that could expose one user's settings to another signed-in account.
+    throw sessionError;
+  }
+  const userId = sessionData.session?.user?.id ?? null;
+  const storageKey = getUserScopedStorageKey(NOTIFICATION_STORAGE_KEY, userId);
+  writeLocalPreferences(storageKey, preferences);
+  if (!supabase || !userId) return { synced: false };
 
   const { error } = await supabase.from('notification_preferences').upsert({
     user_id: userId,

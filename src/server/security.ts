@@ -18,26 +18,30 @@ export function isPrivateIpAddress(ip: string): boolean {
   if (net.isIPv4(cleanIp)) {
     const parts = cleanIp.split('.').map(Number);
     if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
-    const [a, b] = parts;
+    const [a, b, c] = parts;
     if (a === 0 || a === 10 || a === 127) return true;
     if (a === 100 && b >= 64 && b <= 127) return true; // RFC 6598 CGNAT
     if (a === 169 && b === 254) return true; // Link-local
     if (a === 172 && b >= 16 && b <= 31) return true; // RFC 1918
     if (a === 192 && b === 168) return true; // RFC 1918
+    if (a === 192 && b === 0 && (c === 0 || c === 2)) return true; // IETF special & TEST-NET-1
+    if (a === 192 && b === 88 && c === 99) return true; // Deprecated 6to4 relay anycast
     if (a === 198 && (b === 18 || b === 19)) return true; // Benchmarking
+    if (a === 198 && b === 51 && c === 100) return true; // TEST-NET-2
+    if (a === 203 && b === 0 && c === 113) return true; // TEST-NET-3
     if (a >= 224) return true; // Multicast & reserved
     return false;
   }
 
   if (net.isIPv6(cleanIp)) {
-    return (
-      cleanIp === '::' ||
-      cleanIp === '::1' ||
-      cleanIp.startsWith('fc') ||
-      cleanIp.startsWith('fd') ||
-      cleanIp.startsWith('fe80') ||
-      cleanIp.startsWith('ff')
-    );
+    const hextets = cleanIp.split(':');
+    const firstHextet = Number.parseInt(hextets[0] || '0', 16);
+    const secondHextet = Number.parseInt(hextets[1] || '0', 16);
+    const isGlobalUnicast = firstHextet >= 0x2000 && firstHextet <= 0x3fff;
+    const isSpecialUseGlobalRange =
+      firstHextet === 0x2002 || // 6to4 can embed non-public IPv4 destinations.
+      (firstHextet === 0x2001 && (secondHextet <= 0x01ff || secondHextet === 0x0db8));
+    return !isGlobalUnicast || isSpecialUseGlobalRange;
   }
 
   return true;
@@ -321,7 +325,13 @@ export function createRateLimiter(options: {
 
   return (req: Request, res: Response, next: NextFunction) => {
     const now = Date.now();
-    const clientIp = (req.ip || req.socket.remoteAddress || 'unknown').replace(/^::ffff:/, '');
+    // Vercel overwrites its forwarding header at the edge. Express does not
+    // trust proxy headers by default, so req.ip alone collapses users to the
+    // function proxy address in serverless deployments.
+    const vercelForwardedIp = process.env.VERCEL === '1'
+      ? (req.get('x-vercel-forwarded-for') || req.get('x-forwarded-for') || '').split(',')[0].trim()
+      : '';
+    const clientIp = (vercelForwardedIp || req.ip || req.socket.remoteAddress || 'unknown').replace(/^::ffff:/, '');
     const key = `${options.keyPrefix || 'api'}:${clientIp}`;
 
     const existing = buckets.get(key);
@@ -330,6 +340,11 @@ export function createRateLimiter(options: {
       if (buckets.size > 2000) {
         for (const [entryKey, entry] of buckets.entries()) {
           if (entry.resetAt <= now) buckets.delete(entryKey);
+        }
+        while (buckets.size > 2000) {
+          const oldestKey = buckets.keys().next().value;
+          if (!oldestKey) break;
+          buckets.delete(oldestKey);
         }
       }
       next();

@@ -17,6 +17,9 @@ const ZonaPrivadaView = lazy(() => import('./components/ZonaPrivadaView').then((
 import { CINE_CATALOG, FEATURED_PUBLIC_CHANNELS, COUNTRY_PLAYLISTS, GLOBAL_PLAYLISTS } from './data/playlists';
 import { resolveCountryCode } from './data/countries';
 import { filterChannelsForCountryScope } from './utils/channelFilters';
+import { shouldDeferCloudSync } from './utils/mfaSessionGuard';
+import { shouldLockPrivateSessionOnNavigation } from './utils/privateSessionGuard';
+import { resolveRemoteBackAction } from './utils/remoteBackNavigation';
 import { fetchPlaylistChannelsCached } from './services/playlistCache';
 import {
   checkSessionAssuranceSupabase,
@@ -129,8 +132,9 @@ export function App() {
     const authEpoch = authEpochRef.current;
     const assurance = await checkSessionAssuranceSupabase();
     if (authEpochRef.current !== authEpoch) return;
-    if (assurance.requiresMfaChallenge) {
-      // Wait for AAL2 verification in SettingsView before querying MFA-gated tables.
+    if (shouldDeferCloudSync(assurance)) {
+      // Fail closed: wait for AAL2 or a successful assurance check before querying account tables.
+      setCloudReady(false);
       return;
     }
     const loaded = await loadPersistedState(DEFAULT_PERSISTED_STATE);
@@ -184,26 +188,53 @@ export function App() {
       if (supabase && !cloudSyncInFlightRef.current) {
         const startupAuthEpoch = authEpochRef.current;
         cloudSyncInFlightRef.current = true;
-        void loadPersistedState(DEFAULT_PERSISTED_STATE, { strictCloud: true }).then((cloudState) => {
-          if (cancelled || authEpochRef.current !== startupAuthEpoch) return;
-          const mergedCloudState = mergeCloudStatePreservingLocalChanges(
-            localStartupStateRef.current,
-            stateRef.current,
-            cloudState
-          );
-          stateRef.current = mergedCloudState;
-          setState(mergedCloudState);
-          setCloudReady(true);
-          if (mergedCloudState.account.signedIn) {
-            void loadAndRegisterCurrentDeviceSupabase().catch((error) => {
-              console.error('[MILTVPLUS] No se pudo registrar este dispositivo:', error);
-            });
-          }
-        }).catch((error) => {
-          console.warn('[MILTVPLUS] La sincronización en segundo plano no está disponible; se conservan los datos locales:', error);
-        }).finally(() => {
-          cloudSyncInFlightRef.current = false;
-        });
+        void checkSessionAssuranceSupabase()
+          .then((assurance) => {
+            if (cancelled || authEpochRef.current !== startupAuthEpoch) return null;
+            if (shouldDeferCloudSync(assurance)) {
+              setCloudReady(false);
+              if (assurance.signedIn && assurance.userId) {
+                const gatedState = {
+                  ...stateRef.current,
+                  account: {
+                    ...stateRef.current.account,
+                    authUserId: assurance.userId,
+                    email: assurance.email || stateRef.current.account.email,
+                    signedIn: true,
+                  },
+                };
+                stateRef.current = gatedState;
+                setState(gatedState);
+                setIsAdultUnlocked(false);
+                setActiveTab('config');
+                setSettingsSubView('cuentas');
+              }
+              return null;
+            }
+            return loadPersistedState(DEFAULT_PERSISTED_STATE, { strictCloud: true });
+          })
+          .then((cloudState) => {
+            if (!cloudState || cancelled || authEpochRef.current !== startupAuthEpoch) return;
+            const mergedCloudState = mergeCloudStatePreservingLocalChanges(
+              localStartupStateRef.current,
+              stateRef.current,
+              cloudState
+            );
+            stateRef.current = mergedCloudState;
+            setState(mergedCloudState);
+            setCloudReady(true);
+            if (mergedCloudState.account.signedIn) {
+              void loadAndRegisterCurrentDeviceSupabase().catch((error) => {
+                console.error('[MILTVPLUS] No se pudo registrar este dispositivo:', error);
+              });
+            }
+          })
+          .catch((error) => {
+            console.warn('[MILTVPLUS] La sincronización en segundo plano no está disponible; se conservan los datos locales:', error);
+          })
+          .finally(() => {
+            cloudSyncInFlightRef.current = false;
+          });
       }
       try {
         if (window.localStorage.getItem('miltvplus_guide_seen_v1') !== '1') setShowGuide(true);
@@ -251,13 +282,37 @@ export function App() {
     const handleRemoteBack = (event: KeyboardEvent) => {
       if (!['Escape', 'BrowserBack', 'GoBack', 'Backspace'].includes(event.key)) return;
       const target = event.target as HTMLElement | null;
-      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
-      if (document.querySelector('[role="dialog"], [aria-modal="true"]')) return;
-      if (activeTab === 'config' && settingsSubView !== 'menu') {
-        event.preventDefault();
+      const editableTarget = Boolean(target?.closest('input, textarea, select, [contenteditable="true"]'));
+      if (event.key === 'Backspace' && editableTarget) return;
+
+      const dialogOpen = Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"]')).some((dialog) => {
+        const rect = dialog.getBoundingClientRect();
+        return dialog.getAttribute('aria-hidden') !== 'true' &&
+          !dialog.closest('[aria-hidden="true"], [inert]') &&
+          dialog.getClientRects().length > 0 &&
+          rect.width > 0 &&
+          rect.height > 0;
+      });
+      const action = resolveRemoteBackAction({
+        activeTab,
+        settingsSubView,
+        dialogOpen,
+        editableTarget,
+      });
+      if (action === 'exit') return;
+
+      event.preventDefault();
+      if (action === 'dismiss-dialog') return;
+      if (action === 'blur-input') {
+        target?.blur();
+        return;
+      }
+      if (action === 'settings-menu') {
         setSettingsSubView('menu');
-      } else if (activeTab !== 'inicio') {
-        event.preventDefault();
+        return;
+      }
+      if (action === 'home') {
+        if (shouldLockPrivateSessionOnNavigation(activeTab, 'inicio')) setIsAdultUnlocked(false);
         setActiveTab('inicio');
       }
     };
@@ -283,6 +338,7 @@ export function App() {
         authEpochRef.current += 1;
         const authEpoch = authEpochRef.current;
         try { window.localStorage.setItem('miltvplus_password_recovery_pending_v1', '1'); } catch { /* Session event still navigates to account settings. */ }
+        setIsAdultUnlocked(false);
         setActiveTab('config');
         setSettingsSubView('cuentas');
         window.setTimeout(() => {
@@ -535,7 +591,10 @@ export function App() {
                 ? 'Zona Privada (+18)'
                 : undefined;
 
-  const handleOpenHome = useCallback(() => setActiveTab('inicio'), []);
+  const handleOpenHome = useCallback(() => {
+    setIsAdultUnlocked(false);
+    setActiveTab('inicio');
+  }, []);
   const handleOpenSportsSection = useCallback(() => setActiveTab('deportes'), []);
   const handleOpenKidsSection = useCallback(() => setActiveTab('infantil'), []);
   const handleOpenMusicSection = useCallback(() => setActiveTab('musica'), []);
@@ -560,6 +619,7 @@ export function App() {
         deviceProfile={deviceProfile}
         onOpenGuide={() => setShowGuide(true)}
         onSelectTab={(tab) => {
+          if (shouldLockPrivateSessionOnNavigation(activeTab, tab)) setIsAdultUnlocked(false);
           setActiveTab(tab);
           if (tab === 'tv') {
             setTvInitialGroup(null);
@@ -575,6 +635,7 @@ export function App() {
         remoteNavigationHints={state.controls.remoteNavigationHints}
         pageTitle={pageTitle}
         onOpenAccount={() => {
+          setIsAdultUnlocked(false);
           setActiveTab('config');
           setSettingsSubView('cuentas');
         }}
@@ -800,6 +861,7 @@ export function App() {
             if (tab === 'zona-privada') {
               openZonaPrivadaWithGate();
             } else {
+              if (shouldLockPrivateSessionOnNavigation(activeTab, tab)) setIsAdultUnlocked(false);
               setActiveTab(tab);
               if (tab === 'tv') setTvInitialGroup(null);
               if (tab === 'cine') setCineInitialCategory('Todo');

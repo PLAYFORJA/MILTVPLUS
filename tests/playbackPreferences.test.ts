@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_PLAYBACK_PREFERENCES,
   normalizePlaybackPreferences,
+  playbackQualityFromHeight,
 } from '../src/utils/playbackPreferences.ts';
 
 test('normalizes all supported playback preferences without changing valid values', () => {
@@ -51,4 +52,13 @@ test('accepts only the exact playback speed values supported by the player', () 
   for (const speed of [0, 0.6, 1.1, 1.75, 3, -1]) {
     assert.equal(normalizePlaybackPreferences({ playbackSpeed: speed }).playbackSpeed, 1);
   }
+});
+
+test('maps selected HLS heights to persisted playback quality preferences', () => {
+  assert.equal(playbackQualityFromHeight(2160), '1080p');
+  assert.equal(playbackQualityFromHeight(1080), '1080p');
+  assert.equal(playbackQualityFromHeight(900), '720p');
+  assert.equal(playbackQualityFromHeight(720), '720p');
+  assert.equal(playbackQualityFromHeight(480), '480p');
+  assert.equal(playbackQualityFromHeight(Number.NaN), 'auto');
 });

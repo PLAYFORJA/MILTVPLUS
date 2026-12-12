@@ -7,6 +7,7 @@ import {
 } from '../src/data/playlists.ts';
 import { parseM3uPlaylist } from '../src/utils/m3uParser.ts';
 import { classifyStreamUrl } from '../src/utils/streamClassification.ts';
+import { classifyIptvHealthStatus, type IptvHealthStatus } from '../src/utils/iptvHealthStatus.ts';
 import {
   MAX_PLAYLIST_BYTES,
   PayloadTooLargeError,
@@ -14,16 +15,22 @@ import {
   safePublicHttpRequest,
 } from '../src/server/security.ts';
 
-const TIMEOUT_MS = 15000;
+const FULL_AUDIT = process.env.IPTV_AUDIT_ALL === '1';
+const TIMEOUT_MS = FULL_AUDIT ? 10_000 : 15_000;
 const USER_AGENT = 'MILTVPLUS-IPTV-Health/2.0';
 const SAMPLE_PER_SOURCE = 8;
-const CONCURRENCY = 4;
+const CONCURRENCY = FULL_AUDIT ? 8 : 4;
 
 type ProbeResult = {
   ok: boolean;
   stage: 'complete' | 'manifest' | 'variant' | 'segment' | 'media' | 'unsupported' | 'timeout' | 'request';
   detail: string;
 };
+type AuditedProbeResult = ProbeResult & { status: IptvHealthStatus };
+
+function withHealthStatus(result: ProbeResult): AuditedProbeResult {
+  return { ...result, status: classifyIptvHealthStatus(result) };
+}
 
 async function mapWithConcurrency<T, R>(
   items: T[],
@@ -186,28 +193,35 @@ async function probeDirectMedia(rawUrl: string): Promise<ProbeResult> {
   }
 }
 
-async function probeStream(rawUrl: string): Promise<ProbeResult> {
+async function probeStream(rawUrl: string): Promise<AuditedProbeResult> {
   const classification = classifyStreamUrl(rawUrl, { requireHttps: true });
   if (classification.kind === 'unsupported') {
-    return {
+    return withHealthStatus({
       ok: false,
       stage: 'unsupported',
       detail: classification.reason || 'Unsupported media format for web playback.',
-    };
+    });
   }
-  if (classification.kind === 'progressive') {
-    return probeDirectMedia(rawUrl);
-  }
-  return probeHls(rawUrl);
+  const result = classification.kind === 'progressive'
+    ? await probeDirectMedia(rawUrl)
+    : await probeHls(rawUrl);
+  return withHealthStatus(result);
 }
 
-const selectedSources = [
-  ...GLOBAL_PLAYLISTS,
-  ...CATEGORY_PLAYLISTS.filter((source) => ['news', 'culture', 'sports', 'kids', 'music'].includes(source.id)),
-  ...COUNTRY_PLAYLISTS.filter((source) => ['ar', 'es', 'mx', 'us', 'co'].includes(source.id.toLowerCase())),
-];
+// Normal scheduled checks stay bounded. A manually requested full audit traverses
+// every configured global, country and category directory.
+const selectedSources = FULL_AUDIT
+  ? [...GLOBAL_PLAYLISTS, ...COUNTRY_PLAYLISTS, ...CATEGORY_PLAYLISTS]
+  : [
+      ...GLOBAL_PLAYLISTS,
+      ...CATEGORY_PLAYLISTS.filter((source) => ['news', 'culture', 'sports', 'kids', 'music'].includes(source.id)),
+      ...COUNTRY_PLAYLISTS.filter((source) => ['ar', 'es', 'mx', 'us', 'co'].includes(source.id.toLowerCase())),
+    ];
 const uniqueSources = Array.from(new Map(selectedSources.map((source) => [source.url, source])).values());
 const results: Array<Record<string, unknown>> = [];
+const checkedStreamUrls = new Set(FEATURED_PUBLIC_CHANNELS.map((channel) => channel.streamUrl));
+let directoryChannelsParsed = 0;
+let uniqueDirectoryStreamsProbed = 0;
 
 const featuredChecks = await mapWithConcurrency(FEATURED_PUBLIC_CHANNELS, CONCURRENCY, async (channel) => {
   const health = await probeStream(channel.streamUrl);
@@ -227,15 +241,27 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
     const fallbackGroup = source.scope === 'category' ? source.label : 'Otros';
     const fallbackCountry = source.scope === 'country' ? source.label : 'Global';
     const channels = parseM3uPlaylist(text, fallbackGroup, fallbackCountry).filter((channel) => channel.streamUrl);
-    const sample = channels.slice(0, SAMPLE_PER_SOURCE);
+    directoryChannelsParsed += channels.length;
+    // The full audit checks every unique URL across all directories; the normal
+    // scheduled run retains its small sample to avoid excessive external traffic.
+    const unseenChannels = channels.filter((channel) => !checkedStreamUrls.has(channel.streamUrl));
+    const sample = FULL_AUDIT ? unseenChannels : unseenChannels.slice(0, SAMPLE_PER_SOURCE);
+    for (const channel of sample) checkedStreamUrls.add(channel.streamUrl);
+    uniqueDirectoryStreamsProbed += sample.length;
     if (sample.length === 0) {
+      const containsPreviouslyCheckedChannels = channels.length > 0;
+      const directoryResult = withHealthStatus({
+        ok: false,
+        stage: containsPreviouslyCheckedChannels ? 'deduplicated' : 'parse',
+        detail: containsPreviouslyCheckedChannels
+          ? `All ${channels.length} compatible stream URLs were already checked through another directory.`
+          : FULL_AUDIT ? 'No compatible channels in directory' : 'No compatible channels in sample',
+      });
       results.push({
         type: 'directory',
         source: source.label,
         playlistUrl: source.url,
-        ok: false,
-        stage: 'parse',
-        detail: 'No compatible channels in sample',
+        ...directoryResult,
       });
       return;
     }
@@ -252,34 +278,47 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
     });
     results.push(...channelResults);
   } catch (error) {
+    const failure = withHealthStatus({
+      ok: false,
+      stage: 'playlist',
+      detail: error instanceof Error ? error.message : 'Unknown playlist error',
+    });
     results.push({
       type: 'directory',
       source: source.label,
       playlistUrl: source.url,
-      ok: false,
-      stage: 'playlist',
-      detail: error instanceof Error ? error.message : 'Unknown playlist error',
+      ...failure,
     });
   }
 });
 
 const failureBreakdown: Record<string, number> = {};
+const inconclusiveBreakdown: Record<string, number> = {};
 for (const entry of results) {
-  if (entry.ok === false && typeof entry.stage === 'string') {
+  if (entry.status === 'failed' && typeof entry.stage === 'string') {
     failureBreakdown[entry.stage] = (failureBreakdown[entry.stage] || 0) + 1;
+  }
+  if (entry.status === 'inconclusive' && typeof entry.stage === 'string') {
+    inconclusiveBreakdown[entry.stage] = (inconclusiveBreakdown[entry.stage] || 0) + 1;
   }
 }
 
-const featuredPassed = results.filter((item) => item.type === 'featured' && item.ok === true).length;
+const featuredPassed = results.filter((item) => item.type === 'featured' && item.status === 'passed').length;
 const report = {
   checkedAt: new Date().toISOString(),
+  auditMode: FULL_AUDIT ? 'exhaustive-all-directories' : 'scheduled-sample',
   playlistSourcesChecked: uniqueSources.length,
+  directoryChannelsParsed,
+  uniqueDirectoryStreamsProbed,
   totalStreamsChecked: results.filter((item) => item.type !== 'directory').length,
   featuredChecked: FEATURED_PUBLIC_CHANNELS.length,
   featuredPassed,
-  passed: results.filter((item) => item.ok === true).length,
-  failed: results.filter((item) => item.ok === false).length,
+  passed: results.filter((item) => item.status === 'passed').length,
+  failed: results.filter((item) => item.status === 'failed').length,
+  inconclusive: results.filter((item) => item.status === 'inconclusive').length,
+  emptyDirectories: results.filter((item) => item.status === 'empty').length,
   failureBreakdown,
+  inconclusiveBreakdown,
   results,
 };
 

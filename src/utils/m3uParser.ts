@@ -11,6 +11,16 @@ export function isValidStreamUrl(rawUrl: string): boolean {
   }
 }
 
+/** Logos are loaded by the app UI, so require HTTPS to prevent mixed-content requests. */
+export function isValidLogoUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 export function extractCountryCodeFromTvgId(tvgId?: string): string | undefined {
   if (!tvgId) return undefined;
   const match = tvgId.trim().match(/\.([a-z]{2})(?:@|$)/i);
@@ -64,7 +74,7 @@ export function parseM3uPlaylist(
         lower.includes('erotic');
 
       const rawLogo = logoMatch?.[1]?.trim();
-      const safeLogo = rawLogo && isValidStreamUrl(rawLogo) ? rawLogo : undefined;
+      const safeLogo = rawLogo && isValidLogoUrl(rawLogo) ? rawLogo : undefined;
       const rawCountryAttr = countryMatch?.[1]?.trim();
       const inferredCode = resolveCountryCode(rawCountryAttr) || extractCountryCodeFromTvgId(idMatch?.[1]);
       const country = inferredCode

@@ -18,3 +18,10 @@ test('rejects insecure remote, malformed and credential-bearing redirect targets
   assert.equal(resolveAuthRedirectUrl('not a URL', 'http://127.0.0.1:4173'), 'http://127.0.0.1:4173');
   assert.equal(resolveAuthRedirectUrl('https://user:pass@example.com', 'http://127.0.0.1:4173'), 'http://127.0.0.1:4173');
 });
+
+test('allows HTTP only for loopback development origins and rejects other schemes', () => {
+  assert.equal(resolveAuthRedirectUrl('http://localhost:4173/recovery', 'https://app.example.com'), 'http://localhost:4173');
+  assert.equal(resolveAuthRedirectUrl('http://127.0.0.1:4173/recovery', 'https://app.example.com'), 'http://127.0.0.1:4173');
+  assert.equal(resolveAuthRedirectUrl('ftp://localhost/recovery', 'https://app.example.com'), 'https://app.example.com');
+  assert.equal(resolveAuthRedirectUrl('http://example.com/recovery', 'https://app.example.com'), 'https://app.example.com');
+});

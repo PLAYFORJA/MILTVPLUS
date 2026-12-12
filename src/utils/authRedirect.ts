@@ -8,10 +8,12 @@ export function resolveAuthRedirectUrl(
 
   try {
     const parsed = new URL(candidate);
-    if (parsed.protocol !== 'https:' && parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
+    const isHttps = parsed.protocol === 'https:';
+    const isLoopbackHttp = parsed.protocol === 'http:' &&
+      ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname);
+    if ((!isHttps && !isLoopbackHttp) || parsed.username || parsed.password) {
       return currentOrigin;
     }
-    if (parsed.username || parsed.password) return currentOrigin;
     return parsed.origin;
   } catch {
     return currentOrigin;

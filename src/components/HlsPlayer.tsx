@@ -20,6 +20,7 @@ import {
 import { Channel } from '../types/tv';
 import { DEFAULT_PLAYBACK_PREFERENCES, loadPlaybackPreferencesSupabase, PlaybackPreferences, savePlaybackPreferencesSupabase } from '../lib/supabase';
 import { audioLanguagePreferenceFromTrack, resolvePreferredAudioTrackIndex } from '../utils/playbackTrackPreferences';
+import { playbackQualityFromHeight } from '../utils/playbackPreferences';
 import { classifyStreamUrl } from '../utils/streamClassification';
 import { detectDeviceProfile, DeviceProfile, getPlaybackEngineProfile } from '../utils/deviceProfile';
 
@@ -127,7 +128,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [skipCountdown, setSkipCountdown] = useState<number | null>(null);
-  const [levels, setLevels] = useState<{ index: number; label: string }[]>([]);
+  const [levels, setLevels] = useState<{ index: number; label: string; height: number }[]>([]);
   const [currentLevel, setCurrentLevel] = useState<number>(-1);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [progressPct, setProgressPct] = useState(0);
@@ -195,6 +196,62 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
       hls.subtitleTrack = playbackPreferences.subtitlesEnabled ? 0 : -1;
     }
   }, [engineProfile.maxHeight, playbackPreferences]);
+
+  useEffect(() => {
+    if (!isPlaying || typeof navigator === 'undefined') return;
+
+    type ScreenWakeLock = {
+      release: () => Promise<void>;
+      addEventListener: (type: 'release', listener: () => void) => void;
+    };
+    const wakeLockApi = (navigator as Navigator & {
+      wakeLock?: { request: (type: 'screen') => Promise<ScreenWakeLock> };
+    }).wakeLock;
+    if (!wakeLockApi) return;
+
+    let disposed = false;
+    let sentinel: ScreenWakeLock | null = null;
+
+    const requestScreenWakeLock = async () => {
+      if (disposed || sentinel || document.visibilityState !== 'visible') return;
+      try {
+        const lock = await wakeLockApi.request('screen');
+        if (disposed) {
+          void lock.release().catch(() => undefined);
+          return;
+        }
+        sentinel = lock;
+        lock.addEventListener('release', () => {
+          if (sentinel === lock) sentinel = null;
+        });
+      } catch {
+        // Algunos WebViews o políticas del sistema pueden denegar el bloqueo.
+        // Android TV mantiene su pantalla activa desde MainActivity.
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void requestScreenWakeLock();
+      } else if (sentinel) {
+        const current = sentinel;
+        sentinel = null;
+        void current.release().catch(() => undefined);
+      }
+    };
+
+    void requestScreenWakeLock();
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (sentinel) {
+        const current = sentinel;
+        sentinel = null;
+        void current.release().catch(() => undefined);
+      }
+    };
+  }, [isPlaying]);
 
   useEffect(() => {
     setServerIndex(0);
@@ -273,7 +330,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
 
     let retryCount = 0;
     const maxRetries = 2;
-    const streamClass = classifyStreamUrl(activeStreamUrl, { requireHttps: false });
+    const streamClass = classifyStreamUrl(activeStreamUrl, { requireHttps: true });
     if (streamClass.kind === 'unsupported') {
       setIsBuffering(false);
       setIsPlaying(false);
@@ -353,6 +410,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
           hls.autoLevelCapping = highestEligibleIndex;
           setLevels(eligibleLevels.map((level) => ({
             index: level.index,
+            height: level.height,
             label: level.height ? `${level.height}p` : `Nivel ${level.index + 1}`,
           })));
           const preference = playbackPreferencesRef.current;
@@ -580,6 +638,18 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     if (hlsRef.current) {
       hlsRef.current.currentLevel = levelIndex;
     }
+    const selectedLevel = levels.find((level) => level.index === levelIndex);
+    const nextPreferences: PlaybackPreferences = {
+      ...playbackPreferencesRef.current,
+      playbackQuality: levelIndex === -1
+        ? 'auto'
+        : playbackQualityFromHeight(selectedLevel?.height ?? 480),
+    };
+    playbackPreferencesRef.current = nextPreferences;
+    setPlaybackPreferences(nextPreferences);
+    void savePlaybackPreferencesSupabase(nextPreferences).catch((error) => {
+      console.warn('[MILTVPLUS] No se pudo guardar la preferencia de calidad:', error);
+    });
   };
 
   const handleSwitchServer = () => {
@@ -1009,11 +1079,11 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
 };
 
 function shouldUseHlsNativeFallback(streamUrl: string, preferNativeHls: boolean): boolean {
-  const kind = classifyStreamUrl(streamUrl, { requireHttps: false }).kind;
+  const kind = classifyStreamUrl(streamUrl, { requireHttps: true }).kind;
   return kind === 'hls' && Hls.isSupported() && !preferNativeHls;
 }
 
 function streamClassBadge(streamUrl: string): string {
-  const kind = classifyStreamUrl(streamUrl, { requireHttps: false }).kind;
+  const kind = classifyStreamUrl(streamUrl, { requireHttps: true }).kind;
   return kind === 'progressive' ? 'MP4' : 'HLS';
 }

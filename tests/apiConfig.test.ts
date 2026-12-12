@@ -12,6 +12,9 @@ test('normalizeApiBaseUrl strips trailing slashes and rejects unsafe protocols',
   assert.equal(normalizeApiBaseUrl('https://miltvplus.vercel.app///'), 'https://miltvplus.vercel.app');
   assert.equal(normalizeApiBaseUrl('http://127.0.0.1:3000/'), 'http://127.0.0.1:3000');
   assert.equal(normalizeApiBaseUrl('ftp://example.com'), '');
+  assert.equal(normalizeApiBaseUrl('http://api.example.com'), '');
+  assert.equal(normalizeApiBaseUrl('http://localhost:3000/api'), 'http://localhost:3000/api');
+  assert.equal(normalizeApiBaseUrl('https://user:pass@api.example.com'), '');
   assert.equal(normalizeApiBaseUrl('not-a-url'), '');
 });
 
