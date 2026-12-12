@@ -1,5 +1,5 @@
 import { CineItem } from '../types/tv';
-import { resolveApiUrl } from '../utils/apiConfig';
+import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 
 export interface TmdbCatalogResponse {
   configured: boolean;
@@ -65,6 +65,7 @@ const detailsCache = new Map<string, { expiresAt: number; data: TmdbDetailsRespo
 const seasonCache = new Map<string, { expiresAt: number; data: TmdbSeasonEpisodesResponse }>();
 
 export async function fetchTmdbStatus(signal?: AbortSignal): Promise<boolean> {
+  if (!hasApiBackend()) return false;
   try {
     const res = await fetch(resolveApiUrl('/api/tmdb/status'), { signal });
     if (!res.ok) return false;
@@ -82,6 +83,15 @@ export async function fetchTmdbCatalog(
   signal?: AbortSignal,
   countryCode?: string
 ): Promise<TmdbCatalogResponse> {
+  if (!hasApiBackend()) {
+    return {
+      configured: false,
+      items: [],
+      error: 'Esta instalación no tiene una URL HTTPS pública de servidor configurada. El catálogo TMDB necesita ese servicio.',
+      hasMore: false,
+      page,
+    };
+  }
   const params = new URLSearchParams({ category: category || 'Todo', page: String(page) });
   if (countryCode && /^[A-Z]{2}$/.test(countryCode)) params.set('country', countryCode);
   const trimmedSearch = search?.trim();
@@ -123,6 +133,7 @@ export async function fetchTmdbDetails(
   tmdbId: number,
   signal?: AbortSignal
 ): Promise<TmdbDetailsResponse | null> {
+  if (!hasApiBackend()) return null;
   const cacheKey = `${mediaType}:${tmdbId}`;
   const cached = detailsCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
@@ -150,6 +161,7 @@ export async function fetchTmdbSeasonEpisodes(
   seasonNumber: number,
   signal?: AbortSignal
 ): Promise<TmdbSeasonEpisodesResponse | null> {
+  if (!hasApiBackend()) return null;
   const cacheKey = `${tmdbId}:${seasonNumber}`;
   const cached = seasonCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
@@ -178,6 +190,13 @@ export async function fetchCinePlaybackSource(
   options: { season?: number; episode?: number } = {},
   signal?: AbortSignal
 ): Promise<CinePlaybackResolution> {
+  if (!hasApiBackend()) {
+    return {
+      available: false,
+      configured: false,
+      reason: 'Esta instalación no tiene un servidor HTTPS público configurado para consultar el proveedor de reproducción.',
+    };
+  }
   const params = new URLSearchParams();
   if (typeof options.season === 'number') params.set('season', String(options.season));
   if (typeof options.episode === 'number') params.set('episode', String(options.episode));

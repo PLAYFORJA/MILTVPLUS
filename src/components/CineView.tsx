@@ -357,7 +357,7 @@ export const CineView: React.FC<CineViewProps> = ({
             : [...previous, ...data.items.filter((item) => !previous.some((existing) => existing.id === item.id))]));
           setHasMore(Boolean(data.hasMore));
           if (!data.configured) {
-            setTmdbError('TMDB_API_READ_TOKEN no está configurado en el servidor.');
+            setTmdbError(data.error || 'TMDB_API_READ_TOKEN no está configurado en el servidor.');
           } else if (data.error) {
             setTmdbError(data.error);
           }
