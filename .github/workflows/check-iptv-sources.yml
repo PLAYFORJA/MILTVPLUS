@@ -33,6 +33,7 @@ permissions:
   contents: read
 
 # A commit titled `audit: full IPTV audit` runs every unique stream in all playlist directories.
+# Keep the audit-depth switch in its own shell step so GITHUB_ENV is available to the probe step.
 jobs:
   check-public-streams:
     name: Probe real public IPTV streams
