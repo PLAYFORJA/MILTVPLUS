@@ -50,3 +50,12 @@ test('Android Back can close PIN and playlist-import dialogs without exiting the
   assert.match(importModal, /event\.key === 'Escape'/);
   assert.match(importModal, /if \(!isBusy\) onClose\(\)/);
 });
+
+test('Android disables cleartext and mixed-content traffic and app-data backup', async () => {
+  const manifest = await readFile(new URL('../android/app/src/main/AndroidManifest.xml', import.meta.url), 'utf8');
+  const capacitor = await readFile(new URL('../capacitor.config.ts', import.meta.url), 'utf8');
+  assert.match(manifest, /android:allowBackup="false"/);
+  assert.match(manifest, /android:usesCleartextTraffic="false"/);
+  assert.match(capacitor, /cleartext: false/);
+  assert.match(capacitor, /allowMixedContent: false/);
+});
