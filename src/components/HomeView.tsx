@@ -176,7 +176,7 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
           </div>
           <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[10px] font-semibold text-slate-300">Elegí una sección para empezar</span>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
           {[
             {
               label: 'TV EN VIVO',
