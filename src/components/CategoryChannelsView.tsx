@@ -39,7 +39,7 @@ const CategoryChannelCard = React.memo<{
   channel: Channel;
   isSelected: boolean;
   isFavorite: boolean;
-  healthStatus?: 'checking' | 'ready' | 'unavailable';
+  healthStatus?: 'checking' | 'ready' | 'unavailable' | 'inconclusive';
   isCheckingHealth: boolean;
   failedLogo?: boolean;
   onSelect: (channel: Channel) => void;
@@ -105,7 +105,9 @@ const CategoryChannelCard = React.memo<{
           ? 'text-emerald-300'
           : healthStatus === 'unavailable'
             ? 'text-rose-300'
-            : healthStatus === 'checking'
+            : healthStatus === 'inconclusive'
+              ? 'text-amber-200'
+              : healthStatus === 'checking'
               ? 'text-amber-200'
               : 'text-slate-400'
       }`}>
@@ -113,9 +115,11 @@ const CategoryChannelCard = React.memo<{
           ? 'Accesible en este navegador'
           : healthStatus === 'unavailable'
             ? 'No accesible'
-            : healthStatus === 'checking'
-              ? 'Comprobando…'
-              : 'Sin verificar'}
+            : healthStatus === 'inconclusive'
+              ? 'No se pudo verificar (CORS/red)'
+              : healthStatus === 'checking'
+                ? 'Comprobando…'
+                : 'Sin verificar'}
       </span>
       <button
         type="button"
@@ -154,7 +158,7 @@ export const CategoryChannelsView: React.FC<CategoryChannelsViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [visibleLimit, setVisibleLimit] = useState(25);
   const [failedLogos, setFailedLogos] = useState<Record<string, boolean>>({});
-  const [channelHealth, setChannelHealth] = useState<Record<string, 'checking' | 'ready' | 'unavailable'>>({});
+  const [channelHealth, setChannelHealth] = useState<Record<string, 'checking' | 'ready' | 'unavailable' | 'inconclusive'>>({});
   const [checkingIds, setCheckingIds] = useState<string[]>([]);
   const requestSeqRef = useRef(0);
 
