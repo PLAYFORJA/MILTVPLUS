@@ -269,8 +269,8 @@ export const CategoryChannelsView: React.FC<CategoryChannelsViewProps> = ({
   const handleCheckHealth = useCallback(async (channel: Channel) => {
     setCheckingIds((current) => (current.includes(channel.id) ? current : [...current, channel.id]));
     setChannelHealth((current) => ({ ...current, [channel.id]: 'checking' }));
-    const playable = await checkHlsStreamInBrowser(channel.streamUrl);
-    setChannelHealth((current) => ({ ...current, [channel.id]: playable ? 'ready' : 'unavailable' }));
+    const health = await checkHlsStreamInBrowser(channel.streamUrl);
+    setChannelHealth((current) => ({ ...current, [channel.id]: health }));
     setCheckingIds((current) => current.filter((id) => id !== channel.id));
   }, []);
 
