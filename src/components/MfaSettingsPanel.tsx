@@ -129,8 +129,21 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
       setMessage(factors.some((factor) => factor.status === 'verified')
         ? 'Autenticador de respaldo verificado. Conservás más de un método TOTP para recuperar el acceso.'
         : 'MFA activado y verificado. Tu sesión alcanzó el nivel de seguridad AAL2.');
-      await onMfaVerified();
-      await refresh();
+
+      // The factor is already verified at this point. A later cloud-sync or
+      // refresh failure must not be reported as a failed TOTP enrollment.
+      let postVerificationWarning: string | null = null;
+      try {
+        await onMfaVerified();
+      } catch {
+        postVerificationWarning = 'MFA se verificó correctamente, pero no se pudo completar la sincronización de la cuenta. Reintentá cuando haya conexión.';
+      }
+      try {
+        await refresh();
+      } catch {
+        postVerificationWarning = 'MFA se verificó correctamente, pero no se pudo actualizar el estado de seguridad. Reintentá la comprobación MFA.';
+      }
+      if (postVerificationWarning) setError(postVerificationWarning);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo verificar el código. Revisá la hora del teléfono e intentá de nuevo.');
     } finally {
