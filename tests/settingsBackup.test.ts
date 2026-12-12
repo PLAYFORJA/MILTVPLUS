@@ -9,14 +9,11 @@ const validBackup = () => ({
   settings: {
     account: {
       username: 'Invitado',
-      email: '',
       profiles: [{ id: 'main', name: 'Invitado', email: '', isKids: false }],
       activeProfileId: 'main',
     },
     privacy: {
-      twoFactorEnabled: false,
       dataAnalyticsEnabled: false,
-      parentalLockEnabled: true,
       cookiesAccepted: false,
     },
     appearance: {
@@ -40,6 +37,9 @@ test('parseSettingsBackup accepts valid settings and returns only restorable fie
   assert.equal(parsed.account.username, 'Invitado');
   assert.equal(parsed.controls.timezone, 'America/Argentina/Cordoba');
   assert.equal('signedIn' in parsed.account, false);
+  assert.equal('email' in parsed.account, false);
+  assert.equal('twoFactorEnabled' in parsed.privacy, false);
+  assert.equal('parentalLockEnabled' in parsed.privacy, false);
 });
 
 test('parseSettingsBackup rejects incompatible product and schema', () => {
