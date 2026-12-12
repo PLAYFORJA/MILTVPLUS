@@ -163,27 +163,111 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
     <div className="space-y-6 pb-20 md:pb-6">
       <HomeHeroBanner onStartWatching={onStartWatching} onMoreInfo={onMoreInfo} />
 
-      {/* Primary Section Shortcuts */}
-      <section aria-label="Accesos principales" className="space-y-4">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      {/* Primary entertainment shortcuts: every tile keeps a real destination and a distinct visual identity. */}
+      <section aria-label="Explorá el entretenimiento" className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[var(--accent-cyan)]">Tu entretenimiento</p>
+            <h2 className="font-display text-xl font-extrabold text-white sm:text-2xl">¿Qué querés disfrutar hoy?</h2>
+          </div>
+          <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[10px] font-semibold text-slate-300">Elegí una sección para empezar</span>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
           {[
-            { label: 'TV EN VIVO', detail: 'Canales en directo', icon: Tv, action: onStartWatching, tone: 'border-cyan-400/50 from-cyan-500/20 to-blue-950/80' },
-            { label: 'MODO CINE', detail: 'Películas y series', icon: Film, action: onOpenCine, tone: 'border-violet-400/50 from-violet-500/20 to-indigo-950/80' },
-            { label: 'DEPORTES', detail: 'Todo el deporte', icon: Trophy, action: onOpenSports, tone: 'border-emerald-400/50 from-emerald-500/20 to-emerald-950/80' },
-            { label: 'INFANTIL', detail: 'Diversión para niños', icon: Baby, action: onOpenKids, tone: 'border-amber-400/50 from-amber-500/20 to-orange-950/80' },
-            { label: 'MÚSICA', detail: 'Siempre con vos', icon: Music2, action: onOpenMusic, tone: 'border-fuchsia-400/50 from-fuchsia-500/20 to-purple-950/80' },
+            {
+              label: 'TV EN VIVO',
+              detail: 'Canales y señales de todo el mundo',
+              actionLabel: 'Ver canales',
+              icon: Tv,
+              action: onStartWatching,
+              image: 'news',
+              tone: 'from-cyan-950/95 via-blue-950/85 to-slate-950/95',
+              accent: 'text-cyan-200',
+              glow: 'group-hover:shadow-cyan-500/20',
+            },
+            {
+              label: 'MODO CINE',
+              detail: 'Películas, series y descubrimientos',
+              actionLabel: 'Explorar catálogo',
+              icon: Film,
+              action: onOpenCine,
+              image: 'cinema',
+              tone: 'from-violet-950/95 via-fuchsia-950/80 to-slate-950/95',
+              accent: 'text-violet-200',
+              glow: 'group-hover:shadow-violet-500/25',
+            },
+            {
+              label: 'DEPORTES',
+              detail: 'Competencias y canales deportivos',
+              actionLabel: 'Ver deportes',
+              icon: Trophy,
+              action: onOpenSports,
+              image: 'sports',
+              tone: 'from-emerald-950/95 via-green-950/85 to-slate-950/95',
+              accent: 'text-emerald-200',
+              glow: 'group-hover:shadow-emerald-500/20',
+            },
+            {
+              label: 'INFANTIL',
+              detail: 'Contenido familiar y para chicos',
+              actionLabel: 'Entrar a infantil',
+              icon: Baby,
+              action: onOpenKids,
+              image: 'kids',
+              tone: 'from-amber-950/95 via-orange-950/85 to-rose-950/95',
+              accent: 'text-amber-200',
+              glow: 'group-hover:shadow-amber-500/20',
+            },
+            {
+              label: 'MÚSICA',
+              detail: 'Canales musicales y entretenimiento',
+              actionLabel: 'Escuchar música',
+              icon: Music2,
+              action: onOpenMusic,
+              image: 'music',
+              tone: 'from-fuchsia-950/95 via-purple-950/85 to-indigo-950/95',
+              accent: 'text-fuchsia-200',
+              glow: 'group-hover:shadow-fuchsia-500/20',
+            },
           ].map((item) => {
             const Icon = item.icon;
+            const backgroundImage = item.image === 'news'
+              ? "url('/images/channel_news_studio_1796848327868.jpg')"
+              : item.image === 'cinema'
+                ? "url('/images/channel_cinema_backdrop_1796848328139.jpg')"
+                : item.image === 'sports'
+                  ? "url('/images/hero_sports_stadium_1796848327618.jpg')"
+                  : undefined;
             return (
               <button
                 key={item.label}
                 type="button"
                 onClick={item.action}
-                className={`tv-focus group relative min-h-28 overflow-hidden rounded-2xl border bg-gradient-to-br ${item.tone} p-4 text-left shadow-[0_0_16px_rgba(0,163,255,0.12)] transition hover:-translate-y-0.5 hover:shadow-[0_0_22px_rgba(0,163,255,0.22)]`}
+                aria-label={`${item.label}: ${item.detail}`}
+                className={`tv-focus group relative isolate flex min-h-[178px] flex-col justify-between overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br ${item.tone} p-4 text-left shadow-lg transition duration-200 hover:-translate-y-1 hover:border-white/40 hover:shadow-xl ${item.glow} sm:min-h-[190px]`}
               >
-                <Icon className="mb-3 h-7 w-7 text-white drop-shadow-[0_0_8px_currentColor]" />
-                <span className="block font-display text-sm font-extrabold tracking-wide text-white">{item.label}</span>
-                <span className="mt-0.5 block text-[11px] text-slate-300">{item.detail}</span>
+                {backgroundImage && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 -z-20 bg-cover bg-center opacity-45 transition duration-500 group-hover:scale-105 group-hover:opacity-60"
+                    style={{ backgroundImage }}
+                  />
+                )}
+                <span aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-br from-black/45 via-black/35 to-black/80" />
+                <span aria-hidden="true" className={`pointer-events-none absolute -right-5 -top-6 h-28 w-28 rounded-full border border-white/10 bg-white/5 blur-[1px] ${item.accent}`} />
+                <span className="flex items-start justify-between gap-3">
+                  <span className={`flex h-12 w-12 items-center justify-center rounded-2xl border border-white/20 bg-black/30 shadow-inner backdrop-blur-sm ${item.accent}`}>
+                    <Icon className="h-7 w-7 drop-shadow-[0_0_10px_currentColor]" aria-hidden="true" />
+                  </span>
+                  <span className="rounded-full border border-white/20 bg-black/35 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-white/90">Explorar</span>
+                </span>
+                <span className="mt-5 block">
+                  <strong className="block font-display text-base font-extrabold tracking-wide text-white">{item.label}</strong>
+                  <span className="mt-1 block min-h-8 text-[11px] leading-relaxed text-slate-200">{item.detail}</span>
+                  <span className={`mt-3 inline-flex items-center gap-1.5 text-[11px] font-bold ${item.accent}`}>
+                    {item.actionLabel}<span aria-hidden="true">→</span>
+                  </span>
+                </span>
               </button>
             );
           })}
