@@ -158,6 +158,8 @@
       !isEditableElement(event.target)
     ) {
       if (document.fullscreenElement) return;
+      // Layout owns spatial navigation inside the main viewport; avoid moving focus twice.
+      if (event.target && event.target.closest && event.target.closest('[data-main-viewport]')) return;
       if (event.target && event.target.closest && event.target.closest('[data-sidebar]')) return;
       if (event.target && event.target.closest && event.target.closest('[data-player-container]')) {
         return;
