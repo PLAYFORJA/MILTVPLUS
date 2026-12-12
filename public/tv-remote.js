@@ -37,7 +37,14 @@
 
   function findNextSpatialTarget(direction) {
     var selector = 'button:not([disabled]), a[href], summary, input:not([disabled]), select:not([disabled]), [tabindex="0"], .tv-focus';
-    var activeDialog = document.querySelector('[role="dialog"][aria-modal="true"], [role="dialog"], [aria-modal="true"]');
+    var activeDialog = Array.prototype.slice.call(document.querySelectorAll('[role="dialog"], [aria-modal="true"]')).find(function (dialog) {
+      var dialogRect = dialog.getBoundingClientRect();
+      return dialog.getAttribute('aria-hidden') !== 'true' &&
+        !dialog.closest('[aria-hidden="true"], [inert]') &&
+        dialog.getClientRects().length > 0 &&
+        dialogRect.width > 0 &&
+        dialogRect.height > 0;
+    }) || null;
     var focusScope = activeDialog || document;
     var candidates = Array.prototype.slice.call(focusScope.querySelectorAll(selector)).filter(function (el) {
       if (!el || el.matches(':disabled, [aria-disabled="true"]')) return false;

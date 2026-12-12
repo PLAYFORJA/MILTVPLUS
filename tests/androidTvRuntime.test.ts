@@ -44,8 +44,9 @@ test('Android TV remote navigation script is loaded by the application shell', (
 
 test('TV spatial navigation stays inside the active dialog and includes fixed-position controls', () => {
   const remote = readFileSync('public/tv-remote.js', 'utf8');
-  assert.ok(remote.includes('var activeDialog = document.querySelector'));
+  assert.ok(remote.includes('document.querySelectorAll(\'[role="dialog"], [aria-modal="true"]\')'));
   assert.ok(remote.includes('var focusScope = activeDialog || document'));
+  assert.ok(remote.includes("dialog.getAttribute('aria-hidden') !== 'true'"));
   assert.ok(remote.includes('focusScope.querySelectorAll(selector)'));
   assert.ok(remote.includes('getClientRects().length > 0'));
   assert.ok(!remote.includes('el.offsetParent === null'));
