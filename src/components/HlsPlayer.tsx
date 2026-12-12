@@ -330,7 +330,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
 
     let retryCount = 0;
     const maxRetries = 2;
-    const streamClass = classifyStreamUrl(activeStreamUrl, { requireHttps: false });
+    const streamClass = classifyStreamUrl(activeStreamUrl, { requireHttps: true });
     if (streamClass.kind === 'unsupported') {
       setIsBuffering(false);
       setIsPlaying(false);
@@ -1079,11 +1079,11 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
 };
 
 function shouldUseHlsNativeFallback(streamUrl: string, preferNativeHls: boolean): boolean {
-  const kind = classifyStreamUrl(streamUrl, { requireHttps: false }).kind;
+  const kind = classifyStreamUrl(streamUrl, { requireHttps: true }).kind;
   return kind === 'hls' && Hls.isSupported() && !preferNativeHls;
 }
 
 function streamClassBadge(streamUrl: string): string {
-  const kind = classifyStreamUrl(streamUrl, { requireHttps: false }).kind;
+  const kind = classifyStreamUrl(streamUrl, { requireHttps: true }).kind;
   return kind === 'progressive' ? 'MP4' : 'HLS';
 }
