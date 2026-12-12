@@ -23,7 +23,7 @@ Comandos de verificación:
 - **Web / PWA / Vercel**: SPA React + Tailwind + Express (`server.ts`) con proxy anti-SSRF, limitación de tasa, TMDB servidor y estado explícito del proveedor VOD (`CINE_PLAYBACK_PROVIDER_URL`).
 - **Supabase**: autenticación, MFA TOTP (`AAL2` obligatorio en tablas de usuario cuando hay factor verificado), PIN parental con hash `bcrypt` en esquema `private`, preferencias, dispositivos registrados y suscripciones Web Push (`supabase/schema.sql` y `supabase/migrations/`).
 - **Windows Escritorio (`desktop/README.md`)**: Electron + servidor local `127.0.0.1` + instalador NSIS (`electron-builder`). Las releases firmadas por etiqueta `vX.Y.Z` exigen `WINDOWS_CERTIFICATE_BASE64` y `WINDOWS_CERTIFICATE_PASSWORD`.
-- **Android / Android TV (`android/`)**: Capacitor + soporte Leanback y control remoto. Las releases firmadas exigen `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD`.
+- **Android / Android TV (`android/`)**: Capacitor + soporte Leanback y control remoto. Las releases firmadas exigen `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` y `VITE_API_BASE_URL` con un backend HTTPS público sin SSO.
 - **Samsung Tizen / LG webOS**: trabajo pausado por alcance actual. Se conservan archivos históricos, pero no se generan ni validan paquetes en los flujos activos.
 
 Ver detalles completos de certificados, claves VAPID y pruebas físicas requeridas en [`docs/RELEASE-SIGNING.md`](./docs/RELEASE-SIGNING.md).
