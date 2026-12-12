@@ -31,7 +31,7 @@ public class MainActivity extends BridgeActivity {
             "(function(){var target=document.activeElement||document.body||document;var event=new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true});return target.dispatchEvent(event);})()",
             handled -> {
                 if ("true".equals(handled)) {
-                    MainActivity.super.onBackPressed();
+                    super.onBackPressed();
                 }
             }
         );
