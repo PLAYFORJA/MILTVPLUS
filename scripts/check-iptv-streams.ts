@@ -116,9 +116,10 @@ async function probeHls(rawUrl: string): Promise<ProbeResult> {
     }
 
     const mediaLines = manifest.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-    const mapLine = mediaLines.find((line) => line.startsWith('#EXT-X-MAP:'));
-    const mapUri = mapLine?.match(/URI="([^"]+)"/)?.[1];
-    const segment = mapUri || mediaLines.find((line) => line && !line.startsWith('#'));
+    // Probe an actual media segment, not only #EXT-X-MAP (the initialization
+    // file used by fragmented MP4 streams). A reachable init file alone does
+    // not prove that the live stream is delivering media.
+    const segment = mediaLines.find((line) => line && !line.startsWith('#'));
     if (!segment) {
       return { ok: false, stage: 'segment', detail: 'No media segment found' };
     }
