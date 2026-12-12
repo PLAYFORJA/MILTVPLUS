@@ -1,6 +1,7 @@
 import { Channel, PlaylistSource } from '../types/tv';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 import { parseM3uPlaylist } from '../utils/m3uParser';
+import { classifyBrowserHttpStatus, type BrowserStreamHealth } from '../utils/iptvHealthStatus';
 
 const PLAYLIST_CACHE_TTL_MS = 5 * 60 * 1000;
 
@@ -132,7 +133,7 @@ export async function fetchPlaylistChannelsCached(
   return { ...result, fromCache: false };
 }
 
-export async function checkHlsStreamInBrowser(rawUrl: string): Promise<boolean> {
+export async function checkHlsStreamInBrowser(rawUrl: string): Promise<BrowserStreamHealth> {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 9000);
 
@@ -143,36 +144,41 @@ export async function checkHlsStreamInBrowser(rawUrl: string): Promise<boolean> 
         signal: controller.signal,
         headers: { Accept: 'application/vnd.apple.mpegurl, application/x-mpegURL, */*' },
       });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) return { health: classifyBrowserHttpStatus(response.status) as Exclude<BrowserStreamHealth, 'ready'> };
       const content = await response.text();
-      if (!content.trimStart().startsWith('#EXTM3U')) throw new Error('Manifiesto HLS inválido');
-      return { response, content, url };
+      if (!content.trimStart().startsWith('#EXTM3U')) return { health: 'unavailable' as const };
+      return { health: 'ready' as const, content, url };
     };
 
     let playlist = await fetchPlaylist(rawUrl);
-    const lines = playlist.content.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    if (playlist.health !== 'ready') return playlist.health;
+    const lines = playlist.content.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
     if (lines.some((line) => line.startsWith('#EXT-X-STREAM-INF'))) {
       const variantUrl = lines.find((line) => !line.startsWith('#'));
-      if (!variantUrl) return false;
+      if (!variantUrl) return 'unavailable';
       playlist = await fetchPlaylist(new URL(variantUrl, playlist.url).toString());
+      if (playlist.health !== 'ready') return playlist.health;
     }
 
     const segmentUrl = playlist.content
-      .split(/\r?\n/)
+      .split(/\\r?\\n/)
       .map((line) => line.trim())
       .find((line) => line && !line.startsWith('#'));
-    if (!segmentUrl) return false;
+    if (!segmentUrl) return 'unavailable';
 
     const segmentResponse = await fetch(new URL(segmentUrl, playlist.url).toString(), {
       cache: 'no-store',
       signal: controller.signal,
       headers: { Range: 'bytes=0-1023' },
     });
-    if (!segmentResponse.ok) return false;
+    const segmentHealth = classifyBrowserHttpStatus(segmentResponse.status);
+    if (segmentHealth !== 'ready') return segmentHealth;
     await segmentResponse.body?.cancel();
-    return true;
+    return 'ready';
   } catch {
-    return false;
+    // Failed fetch includes CORS, DNS, TLS, connection and timeout errors.
+    // None of these proves that a broadcaster has taken the stream offline.
+    return 'inconclusive';
   } finally {
     window.clearTimeout(timeout);
   }
