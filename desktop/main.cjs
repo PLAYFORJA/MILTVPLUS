@@ -116,14 +116,30 @@ function installUpgradeSmokeProbe() {
     try {
       const marker = await mainWindow.webContents.executeJavaScript(`
         (() => {
-          const key = 'miltvplus_upgrade_smoke_marker_v1';
-          const existing = localStorage.getItem(key);
-          if (existing) return existing;
-          if ('${app.getVersion()}' === '2.5.9') {
-            localStorage.setItem(key, 'created-by-2.5.9');
+          const key = 'miltvplus_playback_preferences_v1';
+          const expected = {
+            playbackQuality: '720p',
+            subtitlesEnabled: false,
+            audioLanguage: 'English',
+            playbackSpeed: 1.25
+          };
+          const raw = localStorage.getItem(key);
+          if (!raw && '${app.getVersion()}' === '2.5.9') {
+            localStorage.setItem(key, JSON.stringify(expected));
             return 'created-by-2.5.9';
           }
-          return 'missing-after-upgrade';
+          if (!raw) return 'missing-after-upgrade';
+          try {
+            const saved = JSON.parse(raw);
+            return saved.playbackQuality === expected.playbackQuality
+              && saved.subtitlesEnabled === expected.subtitlesEnabled
+              && saved.audioLanguage === expected.audioLanguage
+              && saved.playbackSpeed === expected.playbackSpeed
+              ? 'created-by-2.5.9'
+              : 'preference-mismatch';
+          } catch (_) {
+            return 'invalid-preferences';
+          }
         })()
       `);
       writeRuntimeLog('Upgrade smoke localStorage', marker);
