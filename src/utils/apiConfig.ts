@@ -73,7 +73,9 @@ export function hasPublicApiBackend(env: ApiConfigEnvironment = readBrowserEnvir
   ) {
     return false;
   }
-  return !isIsolatedClientRuntime(env);
+  // An explicitly configured public HTTPS API is usable from isolated/native
+  // runtimes too; only same-origin fallback requires a browser-hosted app.
+  return Boolean(configuredBaseUrl) || !isIsolatedClientRuntime(env);
 }
 
 export function resolveApiUrl(
