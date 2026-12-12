@@ -18,6 +18,11 @@ import { DEFAULT_PLAYBACK_PREFERENCES, normalizePlaybackPreferences, type Playba
 export { DEFAULT_PLAYBACK_PREFERENCES } from '../utils/playbackPreferences';
 export type { PlaybackPreferences } from '../utils/playbackPreferences';
 
+function getAuthRedirectUrl(): string {
+  const configuredRedirect = import.meta.env.VITE_AUTH_REDIRECT_URL as string | undefined;
+  return resolveAuthRedirectUrl(configuredRedirect, window.location.origin);
+}
+
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
