@@ -7,3 +7,7 @@ export interface MfaSessionAssurance {
 export function shouldDeferCloudSync(assurance: MfaSessionAssurance): boolean {
   return assurance.assuranceCheckFailed || assurance.requiresMfaChallenge;
 }
+
+export function hasVerifiedTotpFactor(factors: readonly { status?: string }[]): boolean {
+  return factors.some((factor) => factor.status === 'verified');
+}

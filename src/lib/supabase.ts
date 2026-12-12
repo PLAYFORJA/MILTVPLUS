@@ -13,6 +13,7 @@ import {
 } from '../types/tv';
 import { isValidEmail, isValidFourDigitPin } from '../utils/validation';
 import { resolveAuthRedirectUrl } from '../utils/authRedirect';
+import { hasVerifiedTotpFactor } from '../utils/mfaSessionGuard';
 import { DEFAULT_PLAYBACK_PREFERENCES, normalizePlaybackPreferences, type PlaybackPreferences } from '../utils/playbackPreferences';
 export { DEFAULT_PLAYBACK_PREFERENCES } from '../utils/playbackPreferences';
 export type { PlaybackPreferences } from '../utils/playbackPreferences';
@@ -285,6 +286,11 @@ export async function loadPersistedState(
         if (assurance.currentLevel === 'aal1' && assurance.nextLevel === 'aal2') {
           throw new Error('MFA_REQUIRED: verificá el segundo factor antes de sincronizar los datos de la cuenta.');
         }
+        const { data: factorData, error: factorError } = await supabase.auth.mfa.listFactors();
+        if (factorError || !factorData) {
+          throw factorError || new Error('No se pudo consultar el estado de los factores MFA.');
+        }
+        const hasVerifiedMfaFactor = hasVerifiedTotpFactor(factorData.totp || []);
         hasAuthenticatedSession = true;
         merged = {
           ...merged,
@@ -332,7 +338,7 @@ export async function loadPersistedState(
           },
           privacy: prefs
             ? {
-                twoFactorEnabled: Boolean(prefs.two_factor_enabled),
+                twoFactorEnabled: hasVerifiedMfaFactor,
                 dataAnalyticsEnabled: Boolean(prefs.data_analytics_enabled),
                 parentalLockEnabled: Boolean(prefs.parental_lock_enabled),
                 cookiesAccepted: Boolean(prefs.cookies_accepted),
