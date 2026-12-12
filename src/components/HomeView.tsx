@@ -4,6 +4,8 @@ import { Channel } from '../types/tv';
 import { ChannelBrandMark } from './ChannelBrandMark';
 import { TarjetaAccesoRestringido } from './TarjetaAccesoRestringido';
 import cinemaBackdrop from '../assets/images/channel_cinema_backdrop_1796848328139.jpg';
+import newsBackdrop from '../assets/images/channel_news_studio_1796848327868.jpg';
+import sportsBackdrop from '../assets/images/hero_sports_stadium_1796848327618.jpg';
 
 interface HomeViewProps {
   favoritesCount: number;
@@ -180,7 +182,7 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
               actionLabel: 'Ver canales',
               icon: Tv,
               action: onStartWatching,
-              image: 'news',
+              image: newsBackdrop,
               tone: 'from-cyan-950/95 via-blue-950/85 to-slate-950/95',
               accent: 'text-cyan-200',
               glow: 'group-hover:shadow-cyan-500/20',
@@ -191,7 +193,7 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
               actionLabel: 'Explorar catálogo',
               icon: Film,
               action: onOpenCine,
-              image: 'cinema',
+              image: cinemaBackdrop,
               tone: 'from-violet-950/95 via-fuchsia-950/80 to-slate-950/95',
               accent: 'text-violet-200',
               glow: 'group-hover:shadow-violet-500/25',
@@ -202,7 +204,7 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
               actionLabel: 'Ver deportes',
               icon: Trophy,
               action: onOpenSports,
-              image: 'sports',
+              image: sportsBackdrop,
               tone: 'from-emerald-950/95 via-green-950/85 to-slate-950/95',
               accent: 'text-emerald-200',
               glow: 'group-hover:shadow-emerald-500/20',
@@ -213,7 +215,7 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
               actionLabel: 'Entrar a infantil',
               icon: Baby,
               action: onOpenKids,
-              image: 'kids',
+              image: null,
               tone: 'from-amber-950/95 via-orange-950/85 to-rose-950/95',
               accent: 'text-amber-200',
               glow: 'group-hover:shadow-amber-500/20',
@@ -224,20 +226,14 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
               actionLabel: 'Escuchar música',
               icon: Music2,
               action: onOpenMusic,
-              image: 'music',
+              image: null,
               tone: 'from-fuchsia-950/95 via-purple-950/85 to-indigo-950/95',
               accent: 'text-fuchsia-200',
               glow: 'group-hover:shadow-fuchsia-500/20',
             },
           ].map((item) => {
             const Icon = item.icon;
-            const backgroundImage = item.image === 'news'
-              ? "url('/images/channel_news_studio_1796848327868.jpg')"
-              : item.image === 'cinema'
-                ? "url('/images/channel_cinema_backdrop_1796848328139.jpg')"
-                : item.image === 'sports'
-                  ? "url('/images/hero_sports_stadium_1796848327618.jpg')"
-                  : undefined;
+            const backgroundImage = item.image ? `url(${item.image})` : undefined;
             return (
               <button
                 key={item.label}
