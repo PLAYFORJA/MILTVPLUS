@@ -34,14 +34,14 @@ export function isPrivateIpAddress(ip: string): boolean {
   }
 
   if (net.isIPv6(cleanIp)) {
-    const firstHextet = Number.parseInt(cleanIp.split(':')[0] || '0', 16);
+    const hextets = cleanIp.split(':');
+    const firstHextet = Number.parseInt(hextets[0] || '0', 16);
+    const secondHextet = Number.parseInt(hextets[1] || '0', 16);
     const isGlobalUnicast = firstHextet >= 0x2000 && firstHextet <= 0x3fff;
-    return (
-      !isGlobalUnicast ||
-      cleanIp.startsWith('2001:db8:') ||
-      cleanIp.startsWith('2001:10:') ||
-      cleanIp.startsWith('2001:20:')
-    );
+    const isSpecialUseGlobalRange =
+      firstHextet === 0x2002 || // 6to4 can embed non-public IPv4 destinations.
+      (firstHextet === 0x2001 && [0x0000, 0x0002, 0x000a, 0x0010, 0x0020, 0x0db8].includes(secondHextet));
+    return !isGlobalUnicast || isSpecialUseGlobalRange;
   }
 
   return true;
@@ -325,7 +325,13 @@ export function createRateLimiter(options: {
 
   return (req: Request, res: Response, next: NextFunction) => {
     const now = Date.now();
-    const clientIp = (req.ip || req.socket.remoteAddress || 'unknown').replace(/^::ffff:/, '');
+    // Vercel overwrites its forwarding header at the edge. Express does not
+    // trust proxy headers by default, so req.ip alone collapses users to the
+    // function proxy address in serverless deployments.
+    const vercelForwardedIp = process.env.VERCEL === '1'
+      ? (req.get('x-vercel-forwarded-for') || req.get('x-forwarded-for') || '').split(',')[0].trim()
+      : '';
+    const clientIp = (vercelForwardedIp || req.ip || req.socket.remoteAddress || 'unknown').replace(/^::ffff:/, '');
     const key = `${options.keyPrefix || 'api'}:${clientIp}`;
 
     const existing = buckets.get(key);
@@ -334,6 +340,11 @@ export function createRateLimiter(options: {
       if (buckets.size > 2000) {
         for (const [entryKey, entry] of buckets.entries()) {
           if (entry.resetAt <= now) buckets.delete(entryKey);
+        }
+        while (buckets.size > 2000) {
+          const oldestKey = buckets.keys().next().value;
+          if (!oldestKey) break;
+          buckets.delete(oldestKey);
         }
       }
       next();
