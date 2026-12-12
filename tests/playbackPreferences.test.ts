@@ -54,7 +54,6 @@ test('accepts only the exact playback speed values supported by the player', () 
 });
 
 test('maps selected HLS heights to persisted playback quality preferences', () => {
-  const { playbackQualityFromHeight } = require('../src/utils/playbackPreferences.ts');
   assert.equal(playbackQualityFromHeight(2160), '1080p');
   assert.equal(playbackQualityFromHeight(1080), '1080p');
   assert.equal(playbackQualityFromHeight(900), '720p');
