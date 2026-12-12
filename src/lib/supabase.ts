@@ -739,7 +739,8 @@ export async function savePlaybackPreferencesSupabase(
     ? await supabase.auth.getSession()
     : { data: { session: null }, error: null };
   if (sessionError) {
-    writeLocalPreferences(PLAYBACK_STORAGE_KEY, normalized);
+    // The current account is unknown. Never fall back to the shared guest key,
+    // because that could expose one user's settings to another signed-in account.
     throw sessionError;
   }
   const userId = sessionData.session?.user?.id ?? null;
@@ -802,7 +803,8 @@ export async function saveNotificationPreferencesSupabase(
     ? await supabase.auth.getSession()
     : { data: { session: null }, error: null };
   if (sessionError) {
-    writeLocalPreferences(NOTIFICATION_STORAGE_KEY, preferences);
+    // The current account is unknown. Never fall back to the shared guest key,
+    // because that could expose one user's settings to another signed-in account.
     throw sessionError;
   }
   const userId = sessionData.session?.user?.id ?? null;
