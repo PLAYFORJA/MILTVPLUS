@@ -81,12 +81,8 @@ jobs:
       - name: Build previous-version installer for upgrade validation
         shell: pwsh
         run: |
-          # Build a distinct 2.5.9 installer from the previous main-branch Electron entry point.
-          # This is a reproducible legacy fixture, not a claim that 2.5.9 was publicly released.
-          git fetch origin main --depth=1
-          $legacyMain = (git show origin/main:desktop/main.cjs | Out-String)
-          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($legacyMain)) { throw "No se pudo recuperar el proceso Electron anterior desde main." }
-          [System.IO.File]::WriteAllText((Join-Path $PWD "desktop/main.cjs"), $legacyMain, [System.Text.UTF8Encoding]::new($false))
+          # Build a reproducible 2.5.9 installer fixture from the current Electron source.
+          # This validates NSIS in-place upgrade and actual Chromium localStorage continuity; it is not a claim that 2.5.9 was publicly released.
           npm pkg set version=2.5.9 --prefix desktop
           npm pkg set build.nsis.runAfterFinish=false --prefix desktop
           Push-Location desktop
@@ -223,6 +219,8 @@ jobs:
           # Electron maps --user-data-dir to app.getPath('userData').
           $userDataDir = Join-Path $env:RUNNER_TEMP "MILTVPLUS-UserData-Smoke"
           New-Item -ItemType Directory -Path $userDataDir -Force | Out-Null
+          $env:MILTVPLUS_UPGRADE_SMOKE = "1"
+          $upgradeLog = Join-Path $userDataDir "miltvplus-desktop.log"
           $legacyLaunch = Start-Process -FilePath $installedExe -ArgumentList @("--user-data-dir=$userDataDir") -PassThru
           try {
             Start-Sleep -Seconds 5
@@ -234,6 +232,14 @@ jobs:
               Start-Sleep -Seconds 1
             }
             if (-not (Test-Path $localStorageDb)) { throw "La versión anterior no inicializó el almacenamiento local de Chromium." }
+            for ($attempt = 0; $attempt -lt 20; $attempt++) {
+              if ((Test-Path $upgradeLog) -and (Select-String -Path $upgradeLog -Pattern 'Upgrade smoke localStorage: created-by-2.5.9' -Quiet)) { break }
+              if ($legacyLaunch.HasExited) { throw "La versión anterior se cerró antes de escribir la marca real de localStorage." }
+              Start-Sleep -Seconds 1
+            }
+            if (-not (Test-Path $upgradeLog) -or -not (Select-String -Path $upgradeLog -Pattern 'Upgrade smoke localStorage: created-by-2.5.9' -Quiet)) {
+              throw "La versión anterior no pudo escribir la marca de prueba en localStorage."
+            }
             $markerFile = Join-Path $userDataDir "version-upgrade-smoke.txt"
             "created-by-2.5.9" | Set-Content -Path $markerFile -Encoding utf8
           } finally {
@@ -272,6 +278,144 @@ jobs:
             if (-not (Test-Path $portFile)) { throw "MILTVPLUS 2.6.0 no creó local-server-port.json después de actualizar." }
             $firstPort = (Get-Content $portFile -Raw | ConvertFrom-Json).port
             if (-not $firstPort) { throw "El puerto local persistente de 2.6.0 no es válido." }
+            for ($attempt = 0; $attempt -lt 20; $attempt++) {
+              $latestUpgradeLog = if (Test-Path $upgradeLog) { Select-String -Path $upgradeLog -Pattern 'Upgrade smoke localStorage:' | Select-Object -Last 1 } else { $null }
+              if ($latestUpgradeLog) { break }
+              if ($firstLaunch.HasExited) { throw "MILTVPLUS 2.6.0 se cerró antes de verificar localStorage." }
+              Start-Sleep -Seconds 1
+            }
+            if (-not $latestUpgradeLog -or $latestUpgradeLog.Line -notmatch 'Upgrade smoke localStorage: created-by-2.5.9
+          } finally {
+            if ($firstLaunch -and -not $firstLaunch.HasExited) {
+              Stop-Process -Id $firstLaunch.Id -Force
+            }
+          }
+
+          $secondLaunch = Start-Process -FilePath $installedExe -ArgumentList @("--user-data-dir=$userDataDir") -PassThru
+          try {
+            Start-Sleep -Seconds 5
+            if ($secondLaunch.HasExited) { throw "MILTVPLUS 2.6.0 no pudo reiniciar después de la actualización." }
+            $secondPort = (Get-Content $portFile -Raw | ConvertFrom-Json).port
+            if ($secondPort -ne $firstPort) { throw "El origen local cambió tras la actualización: $firstPort -> $secondPort." }
+            if (-not (Test-Path $markerFile) -or (Get-Content $markerFile -Raw).Trim() -ne "created-by-2.5.9") {
+              throw "Los datos del usuario no sobrevivieron al reinicio posterior a la actualización."
+            }
+            Write-Host "Actualización entre versiones correcta: 2.5.9 -> 2.6.0; datos de usuario conservados; origen estable en puerto $firstPort."
+          } finally {
+            if ($secondLaunch -and -not $secondLaunch.HasExited) {
+              Stop-Process -Id $secondLaunch.Id -Force
+            }
+          }
+
+          $uninstallResult = Start-Process -FilePath $uninstaller.FullName -ArgumentList @("/S") -Wait -PassThru
+          if ($uninstallResult.ExitCode -ne 0) { throw "El desinstalador NSIS termino con codigo $($uninstallResult.ExitCode)." }
+          if (Test-Path $installedExe) { throw "El desinstalador NSIS no elimino el ejecutable instalado." }
+          Write-Host "Prueba NSIS correcta: instalacion silenciosa y desinstalacion verificadas."
+
+      - name: Upload validated Windows x64 installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: MILTVPLUS-Windows-x64-Installer
+          path: |
+            desktop/release/MILTVPLUS-Setup-*.exe
+            !desktop/release/MILTVPLUS-Setup-*.__uninstaller.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  publish-windows-release:
+    name: Build and publish Windows x64 release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: validate-windows-runtime
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install application dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Set desktop release version from tag
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          if ($version -notmatch '^[0-9]+[.][0-9]+[.][0-9]+$') { throw "La etiqueta debe usar formato vX.Y.Z." }
+          "MILTVPLUS_RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          npm pkg set version=$version --prefix desktop
+
+      - name: Build MILTVPLUS web runtime
+        env:
+          VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
+          VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
+        run: npm run build
+
+      - name: Bundle local Express API for desktop
+        run: npx esbuild server.ts --bundle --platform=node --format=esm --external:vite --banner:js='import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' --outfile=desktop/server.mjs
+
+      - name: Install desktop packaging dependencies
+        run: npm ci --prefix desktop --no-audit --no-fund
+
+      - name: Validate Electron main process syntax
+        run: node --check desktop/main.cjs
+
+      - name: Validate Windows signing secrets
+        env:
+          WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_BASE64)) { throw "Falta WINDOWS_CERTIFICATE_BASE64. No se publicaran instaladores sin firma comercial." }
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) { throw "Falta WINDOWS_CERTIFICATE_PASSWORD." }
+
+      - name: Build signed installer and upload draft release
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_LINK: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          npm pkg set build.win.forceCodeSigning=true
+          npx electron-builder --win nsis --x64 --publish always
+
+      - name: Verify release package and update metadata
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem -Path "desktop/release" -Filter "MILTVPLUS-Setup-*.exe" -File | Where-Object { $_.Name -notmatch '\.__uninstaller\.exe$' } | Select-Object -First 1
+          $application = "desktop/release/win-unpacked/MILTVPLUS.exe"
+          $manifest = "desktop/release/latest.yml"
+          $updateConfig = "desktop/release/win-unpacked/resources/app-update.yml"
+          if (-not $installer) { throw "No se genero el instalador MILTVPLUS." }
+          if (-not (Test-Path $application)) { throw "No se genero el ejecutable principal MILTVPLUS.exe." }
+          if (-not (Test-Path $manifest)) { throw "No se genero el manifiesto latest.yml para actualizaciones." }
+          if (-not (Test-Path $updateConfig)) { throw "No se genero app-update.yml para electron-updater." }
+          $manifestText = Get-Content $manifest -Raw
+          if ($manifestText -notmatch "sha512:" -or $manifestText -notmatch "size:") {
+            throw "El manifiesto de actualizacion no contiene hash SHA-512 y tamano."
+          }
+          $updateConfigText = Get-Content $updateConfig -Raw
+          if ($updateConfigText -notmatch "provider:[ ]*github" -or $updateConfigText -match "verifyUpdateCodeSignature:[ ]*false") {
+            throw "El paquete no exige verificacion de firma Authenticode para actualizaciones."
+          }
+          $releaseSignature = Get-AuthenticodeSignature -FilePath $installer.FullName
+          $applicationSignature = Get-AuthenticodeSignature -FilePath $application
+          if ($releaseSignature.Status -ne "Valid" -or $applicationSignature.Status -ne "Valid") {
+            throw "El instalador y el ejecutable deben tener firma Authenticode valida. Instalador: $($releaseSignature.Status); app: $($applicationSignature.Status)."
+          }
+          Write-Host "Firmas Authenticode validas, app-update.yml y manifiesto SHA-512 verificados."
+
+      # Keep the verified signed release as a draft. Publishing publicly requires an explicit owner decision.
+) {
+              throw "La versión 2.6.0 no recuperó la marca real de localStorage creada por 2.5.9. Último registro: $($latestUpgradeLog.Line)"
+            }
           } finally {
             if ($firstLaunch -and -not $firstLaunch.HasExited) {
               Stop-Process -Id $firstLaunch.Id -Force
