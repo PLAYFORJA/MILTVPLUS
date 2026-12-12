@@ -11,3 +11,15 @@ export function shouldDeferCloudSync(assurance: MfaSessionAssurance): boolean {
 export function hasVerifiedTotpFactor(factors: readonly { status?: string }[]): boolean {
   return factors.some((factor) => factor.status === 'verified');
 }
+
+
+export interface BackupTotpEnrollmentState {
+  factorsLoaded: boolean;
+  assurance: 'aal1' | 'aal2' | 'unknown';
+  verifiedFactorCount: number;
+}
+
+/** Only allow adding a recovery authenticator after the current session is verified at AAL2. */
+export function canEnrollBackupTotp(state: BackupTotpEnrollmentState): boolean {
+  return state.factorsLoaded && state.assurance === 'aal2' && state.verifiedFactorCount > 0;
+}
