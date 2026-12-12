@@ -52,7 +52,7 @@ jobs:
 
       - name: Probe featured channels and public directory channels
         env:
-          IPTV_AUDIT_ALL: ${{ ((github.event_name == 'workflow_dispatch' && inputs.full_audit) || github.ref == 'refs/heads/fix/exhaustive-public-iptv-audit') && '1' || '0' }}
+          IPTV_AUDIT_ALL: ${{ github.event_name == 'workflow_dispatch' && inputs.full_audit && '1' || '0' }}
         run: npm run validate:iptv:live
 
       - name: Install FFmpeg decoder
