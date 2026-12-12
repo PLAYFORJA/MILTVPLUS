@@ -275,7 +275,7 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
   } catch (error) {
     const failure = withHealthStatus({
       ok: false,
-      stage: 'request',
+      stage: 'playlist',
       detail: error instanceof Error ? error.message : 'Unknown playlist error',
     });
     results.push({
@@ -283,7 +283,6 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
       source: source.label,
       playlistUrl: source.url,
       ...failure,
-      stage: 'playlist',
     });
   }
 });
