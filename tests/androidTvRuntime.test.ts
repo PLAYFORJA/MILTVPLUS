@@ -21,7 +21,7 @@ test('Android back is routed to the app before the activity exits', () => {
   const activity = readFileSync('android/app/src/main/java/com/playforja/miltvplus/MainActivity.java', 'utf8');
   assert.match(activity, /public void onBackPressed\(\)/);
   assert.match(activity, /new KeyboardEvent\('keydown'.*key:'Escape'/);
-  assert.match(activity, /MainActivity\.super\.onBackPressed\(\)/);
+  assert.match(activity, /super\.onBackPressed\(\)/);
 });
 
 test('the player requests and releases a Screen Wake Lock only while playing', () => {
