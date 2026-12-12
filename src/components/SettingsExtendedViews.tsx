@@ -242,11 +242,29 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
           'Content-Type': 'application/json',
         },
       });
-      const result = await response.json().catch(() => ({})) as { sent?: number; error?: string };
+      const result = await response.json().catch(() => ({})) as {
+        sent?: number;
+        expired?: number;
+        failed?: number;
+        error?: string;
+      };
       if (!response.ok) {
-        throw new Error(result.error || 'El servidor no pudo enviar la notificación de prueba.');
+        throw new Error(result.error || 'El servidor no pudo procesar la notificación de prueba.');
       }
-      setPushMessage(`El servidor envió ${result.sent || 0} notificación(es). Revisá este dispositivo.`);
+      const accepted = Number.isFinite(result.sent) ? Math.max(0, Number(result.sent)) : 0;
+      const failed = Number.isFinite(result.failed) ? Math.max(0, Number(result.failed)) : 0;
+      const expired = Number.isFinite(result.expired) ? Math.max(0, Number(result.expired)) : 0;
+      if (accepted === 0) {
+        throw new Error(expired > 0
+          ? 'La suscripción push venció. Desactivá y volvé a activar las notificaciones.'
+          : 'El servicio push no aceptó ningún envío para esta cuenta.');
+      }
+      const confirmation = `El servicio push aceptó el envío a ${accepted} suscripción(es). Comprobá si llegó el aviso a este dispositivo; la aceptación del proveedor no confirma su recepción.`;
+      if (failed > 0) {
+        setErrorMessage(`${confirmation} ${failed} envío(s) fallaron.`);
+      } else {
+        setPushMessage(confirmation);
+      }
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'No se pudo enviar la notificación de prueba.');
     } finally {
