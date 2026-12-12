@@ -14,10 +14,9 @@ Comandos de verificación:
 
 - `npx tsc --noEmit`: verificación de tipos TypeScript.
 - `npm run lint`: ESLint en frontend, backend y scripts.
-- `npm test`: suite automatizada de utilidades, seguridad, API Express y pruebas unitarias de los helpers de empaquetado Smart TV. Estas pruebas verifican la transformación HTML y los archivos ZIP; no sustituyen la validación ni certificación en televisores Samsung Tizen o LG webOS físicos.
+- `npm test`: suite automatizada de utilidades, seguridad, API Express y runtime Android/Android TV. Las pruebas y el empaquetado de Samsung Tizen y LG webOS están pausados y excluidos del flujo activo.
 - `npm run validate:iptv`: muestreo y validación de listas públicas y clasificación de flujos.
 - `npm run build` / `npm run build:vercel`: compilación web PWA y salida pública.
-- `npm run package:smart-tv && npm run validate:smart-tv`: generación y validación de paquetes staging para Tizen y webOS.
 
 ## Arquitectura de plataformas y publicación
 
@@ -25,6 +24,6 @@ Comandos de verificación:
 - **Supabase**: autenticación, MFA TOTP (`AAL2` obligatorio en tablas de usuario cuando hay factor verificado), PIN parental con hash `bcrypt` en esquema `private`, preferencias, dispositivos registrados y suscripciones Web Push (`supabase/schema.sql` y `supabase/migrations/`).
 - **Windows Escritorio (`desktop/README.md`)**: Electron + servidor local `127.0.0.1` + instalador NSIS (`electron-builder`). Las releases firmadas por etiqueta `vX.Y.Z` exigen `WINDOWS_CERTIFICATE_BASE64` y `WINDOWS_CERTIFICATE_PASSWORD`.
 - **Android / Android TV (`android/`)**: Capacitor + soporte Leanback y control remoto. Las releases firmadas exigen `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD`.
-- **Smart TV (`tv/README.md`)**: paquetes staging para Samsung Tizen y LG webOS con rutas relativas (`./`) y soporte `tv-remote.js`. Requieren firma con Tizen Studio / webOS CLI y pruebas en televisores físicos antes de publicar.
+- **Samsung Tizen / LG webOS**: trabajo pausado por alcance actual. Se conservan archivos históricos, pero no se generan ni validan paquetes en los flujos activos.
 
 Ver detalles completos de certificados, claves VAPID y pruebas físicas requeridas en [`docs/RELEASE-SIGNING.md`](./docs/RELEASE-SIGNING.md).
