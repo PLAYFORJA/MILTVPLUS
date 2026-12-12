@@ -41,7 +41,12 @@ test('Android TV remote navigation script is loaded by the application shell', (
   const index = readFileSync('index.html', 'utf8');
   const remote = readFileSync('public/tv-remote.js', 'utf8');
   assert.match(index, /<script src="\/tv-remote\.js" defer><\/script>/);
-  assert.match(remote, /var dialog = keyName === 'Escape' \? document\.querySelector/);
+  assert.match(remote, /function findTopVisibleDialog\(\)/);
+  assert.match(remote, /querySelectorAll\('\[role="dialog"\], \[aria-modal="true"\]'\)/);
+  assert.match(remote, /getAttribute\('aria-hidden'\) !== 'true'/);
+  assert.match(remote, /style\.visibility !== 'hidden'/);
+  assert.match(remote, /visibleDialogs\[visibleDialogs\.length - 1\]/);
+  assert.match(remote, /var dialog = keyName === 'Escape' \? findTopVisibleDialog\(\) : null/);
   assert.match(remote, /var target = dialog \|\| document\.activeElement \|\| document\.body \|\| document/);
   assert.match(remote, /target\.dispatchEvent\(new KeyboardEvent\('keydown'/);
   assert.match(remote, /event\.target\.closest\('\[data-sidebar\]'\)\) return/);
