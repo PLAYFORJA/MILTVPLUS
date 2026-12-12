@@ -13,7 +13,7 @@ import {
 } from '../types/tv';
 import { isValidEmail, isValidFourDigitPin } from '../utils/validation';
 import { resolveAuthRedirectUrl } from '../utils/authRedirect';
-import { hasVerifiedTotpFactor } from '../utils/mfaSessionGuard';
+import { hasVerifiedTotpFactor, shouldDeferPrivateAccountData } from '../utils/mfaSessionGuard';
 import { canReuseCachedUserData, getUserScopedStorageKey } from '../utils/userScopedStorage';
 import { DEFAULT_PLAYBACK_PREFERENCES, normalizePlaybackPreferences, type PlaybackPreferences } from '../utils/playbackPreferences';
 export { DEFAULT_PLAYBACK_PREFERENCES } from '../utils/playbackPreferences';
@@ -268,6 +268,20 @@ export async function loadPersistedState(
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) throw sessionError;
       currentSessionUser = sessionData.session?.user ?? null;
+      if (currentSessionUser) {
+        const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (assuranceError || !assurance) {
+          throw assuranceError || new Error('No se pudo confirmar MFA antes de restaurar los datos privados de la cuenta.');
+        }
+        if (shouldDeferPrivateAccountData({
+          requiresMfaChallenge: assurance.currentLevel === 'aal1' && assurance.nextLevel === 'aal2',
+          assuranceCheckFailed: false,
+        })) {
+          // Keep the device usable, but do not hydrate this account's local cache
+          // until the user completes the pending TOTP challenge at AAL2.
+          currentSessionUser = null;
+        }
+      }
     } catch (error) {
       sessionReadError = error;
       reportSupabaseSyncError('Comprobar la identidad antes de restaurar datos locales', error as { message?: string });
