@@ -124,6 +124,7 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
       setEnrollment(null);
       setCode('');
       setMessage('MFA activado y verificado. Tu sesión alcanzó el nivel de seguridad AAL2.');
+      await onMfaVerified();
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo verificar el código. Revisá la hora del teléfono e intentá de nuevo.');
@@ -209,6 +210,7 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
       const { error: removeError } = await supabase.auth.mfa.unenroll({ factorId });
       if (removeError) throw removeError;
       setMessage('El segundo factor se quitó de esta cuenta.');
+      await onMfaVerified();
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo quitar el segundo factor. Es posible que debas verificar MFA primero.');
