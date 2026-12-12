@@ -10,6 +10,7 @@ import {
   LIVE_TV_PILL_FILTERS,
   matchesLiveTvCategory,
   matchesSelectedCountry,
+  shouldRecordSharedWatchHistory,
 } from '../src/utils/channelFilters.ts';
 import { extractCountryCodeFromTvgId, parseM3uPlaylist } from '../src/utils/m3uParser.ts';
 import { getPlaybackEngineProfile, type DeviceProfile } from '../src/utils/deviceProfile.ts';
@@ -241,3 +242,29 @@ test('removed UI blocks stay absent and playback speed is available in settings'
   assert.equal(player.includes('resolvePreferredAudioTrackIndex('), true);
 });
 
+test('shared watch history excludes all adult/private channel activity', () => {
+  assert.equal(shouldRecordSharedWatchHistory({ isAdult: false }), true);
+  assert.equal(shouldRecordSharedWatchHistory({ isAdult: undefined }), true);
+  assert.equal(shouldRecordSharedWatchHistory({ isAdult: true }), false);
+});
+
+test('M3U parser marks common adult labels as private before they reach public channel lists', () => {
+  const labels = ['Porn', 'NSFW', 'XXX', 'Adult', 'Hentai', '18+', '+18'];
+  const sample = [
+    '#EXTM3U',
+    ...labels.flatMap((label, index) => [
+      `#EXTINF:-1 group-title="${label}",Canal ${index + 1}`,
+      `https://cdn.example.com/private/${index + 1}.m3u8`,
+    ]),
+    '#EXTINF:-1 group-title="Noticias",Canal público',
+    'https://cdn.example.com/public/news.m3u8',
+  ].join('\n');
+
+  const parsed = parseM3uPlaylist(sample);
+  assert.equal(parsed.length, labels.length + 1);
+  for (const channel of parsed.slice(0, labels.length)) {
+    assert.equal(channel.isAdult, true, `${channel.group} debe marcarse como privado`);
+    assert.equal(matchesCountryScope(channel, 'ALL'), false);
+  }
+  assert.equal(parsed.at(-1)?.isAdult, false);
+});

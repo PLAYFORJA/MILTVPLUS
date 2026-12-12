@@ -16,11 +16,12 @@ const SettingsView = lazy(() => import('./components/SettingsView').then((module
 const ZonaPrivadaView = lazy(() => import('./components/ZonaPrivadaView').then((module) => ({ default: module.ZonaPrivadaView })));
 import { CINE_CATALOG, FEATURED_PUBLIC_CHANNELS, COUNTRY_PLAYLISTS, GLOBAL_PLAYLISTS } from './data/playlists';
 import { resolveCountryCode } from './data/countries';
-import { filterChannelsForCountryScope } from './utils/channelFilters';
+import { filterChannelsForCountryScope, shouldRecordSharedWatchHistory } from './utils/channelFilters';
 import { fetchPlaylistChannelsCached } from './services/playlistCache';
 import {
   checkSessionAssuranceSupabase,
   clearHistorySupabase,
+  deleteWatchHistoryForChannelSupabase,
   resetLocalPersistedState,
   deleteCustomChannelSupabase,
   loadAndRegisterCurrentDeviceSupabase,
@@ -102,8 +103,9 @@ export function App() {
   const [theaterFavoriteChannel, setTheaterFavoriteChannel] = useState<Channel | null>(null);
   const authEpochRef = useRef(0);
   const [deviceProfile, setDeviceProfile] = useState<DeviceProfile | null>(null);
-  const [startupProgress, setStartupProgress] = useState(0);
+  const [startupStep, setStartupStep] = useState(0);
   const [startupStatus, setStartupStatus] = useState('Iniciando motor de arranque…');
+  const [startupNotice, setStartupNotice] = useState<string | null>(null);
   const [startupComplete, setStartupComplete] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [cloudReady, setCloudReady] = useState(!supabase);
@@ -149,18 +151,20 @@ export function App() {
   useEffect(() => {
     let cancelled = false;
     const startApplication = async () => {
+      let startupNoticeMessage: string | null = null;
       setStartupStatus('Detectando el dispositivo y sus capacidades…');
       const detected = detectDeviceProfile();
       if (cancelled) return;
       setDeviceProfile(detected);
       document.documentElement.dataset.performanceMode = detected.performanceMode;
-      setStartupProgress(18);
+      setStartupStep(1);
 
       setStartupStatus('Cargando preferencias guardadas en este dispositivo…');
       let localState = DEFAULT_PERSISTED_STATE;
       try {
         localState = await loadPersistedState(DEFAULT_PERSISTED_STATE, { includeCloud: false });
       } catch (error) {
+        startupNoticeMessage = 'No se pudieron recuperar los ajustes guardados; se usarán las preferencias predeterminadas.';
         console.error('[MILTVPLUS] No se pudo leer la configuración local:', error);
       }
       if (cancelled) return;
@@ -168,18 +172,22 @@ export function App() {
       stateRef.current = localState;
       setState(localState);
       setHydrated(true);
-      setStartupProgress(42);
+      setStartupStep(2);
 
       setStartupStatus('Preparando las pantallas esenciales…');
       const preloadResults = await Promise.allSettled([import('./components/HomeView')]);
       const failedPreloads = preloadResults.some((result) => result.status === 'rejected');
+      if (failedPreloads) {
+        startupNoticeMessage = [startupNoticeMessage, 'La pantalla principal no pudo precargarse; se intentará cargar al entrar.'].filter(Boolean).join(' ');
+      }
       if (cancelled) return;
-      setStartupProgress(88);
-      setStartupStatus(failedPreloads ? 'Preparando acceso local; algunas pantallas se cargarán al abrirlas…' : 'Verificando navegación y controles…');
+      setStartupNotice(startupNoticeMessage);
+      setStartupStep(3);
+      setStartupStatus(startupNoticeMessage ? 'Inicio completado con una advertencia' : 'Verificando navegación y controles…');
       await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
       if (cancelled) return;
-      setStartupProgress(100);
-      setStartupStatus(navigator.onLine ? 'MILTVPLUS está lista' : 'Lista en modo local; sincronizará al reconectar');
+      setStartupStep(3);
+      setStartupStatus(startupNoticeMessage ? 'MILTVPLUS está lista con una advertencia' : navigator.onLine ? 'MILTVPLUS está lista' : 'Lista en modo local; sincronizará al reconectar');
       setStartupComplete(true);
       if (supabase && !cloudSyncInFlightRef.current) {
         const startupAuthEpoch = authEpochRef.current;
@@ -459,6 +467,7 @@ export function App() {
   }, []);
 
   const handlePlayChannel = useCallback((channel: Channel) => {
+    if (!shouldRecordSharedWatchHistory(channel)) return;
     const entry = {
       channelId: channel.id,
       channelName: channel.name,
@@ -502,9 +511,11 @@ export function App() {
 
   const handleDeleteCustomChannel = useCallback((channelId: string) => {
     deleteCustomChannelSupabase(channelId);
+    deleteWatchHistoryForChannelSupabase(channelId);
     setState((prev) => ({
       ...prev,
       customChannels: prev.customChannels.filter((c) => c.id !== channelId),
+      history: prev.history.filter((entry) => entry.channelId !== channelId),
     }));
   }, []);
 
@@ -541,7 +552,7 @@ export function App() {
   const handleOpenMusicSection = useCallback(() => setActiveTab('musica'), []);
 
   if (!startupComplete || !deviceProfile) {
-    return <StartupScreen progress={startupProgress} status={startupStatus} deviceLabel={deviceProfile ? `${deviceProfile.label} · Perfil ${deviceProfile.performanceMode === 'lite' ? 'ligero' : 'equilibrado'}${deviceProfile.supportsRemote ? ' · teclado/mando compatible' : ''}` : 'Analizando…'} />;
+    return <StartupScreen completedSteps={startupStep} status={startupStatus} notice={startupNotice} deviceLabel={deviceProfile ? `${deviceProfile.label} · Perfil ${deviceProfile.performanceMode === 'lite' ? 'ligero' : 'equilibrado'}${deviceProfile.supportsRemote ? ' · teclado/mando compatible' : ''}` : 'Analizando…'} />;
   }
 
   return (
@@ -667,8 +678,13 @@ export function App() {
             channels={filterChannelsForCountryScope(state.favorites, selectedCountryCode, selectedCountryName)}
             groupByCountry={selectedCountryCode === 'ALL'}
             onPlayChannel={(ch) => {
-              handlePlayChannel(ch);
               const isCine = ch.id.startsWith('tmdb-') || ch.group.startsWith('Modo Cine');
+              if (isCine && !ch.streamUrl.trim()) {
+                setCineInitialCategory('Todo');
+                setActiveTab('cine');
+                return;
+              }
+              handlePlayChannel(ch);
               const groupLower = ch.group.toLowerCase();
               if (isCine) {
                 setTheaterFavoriteChannel(ch);

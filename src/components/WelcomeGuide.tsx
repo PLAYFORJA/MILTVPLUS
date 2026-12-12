@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, Check, Film, Gamepad2, Globe, Home, Monitor, ShieldCheck, Settings, Sparkles, Star, Tv, UserRound, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, Film, Gamepad2, Globe, Home, ShieldCheck, Settings, Sparkles, X, Wifi, CircleHelp } from 'lucide-react';
 import type { DeviceProfile } from '../utils/deviceProfile';
 import type { NavTab, SettingsSubView } from '../types/tv';
 
@@ -9,63 +9,103 @@ interface WelcomeGuideProps {
   onNavigate: (tab: NavTab, settingsView?: SettingsSubView) => void;
 }
 
-const GUIDE_STEPS: {
+const GUIDE_PAGES: {
   title: string;
   section: string;
   description: string;
   detail: string;
+  bullets: string[];
+  tip: string;
   icon: React.ComponentType<{ className?: string }>;
   tab?: NavTab;
   settingsView?: SettingsSubView;
 }[] = [
-  { title: 'Inicio: tu centro de entretenimiento', section: 'Botón Inicio', description: 'Volvé a la pantalla principal cuando quieras.', detail: 'Desde acá entrás a TV en Vivo, Modo Cine, deportes, infantil, música, favoritos, privacidad y tus accesos rápidos.', icon: Home, tab: 'inicio' },
-  { title: 'Accesos rápidos', section: 'Tarjetas de Inicio', description: 'Cada tarjeta abre una sección distinta.', detail: 'TV en Vivo abre canales en directo por país o categoría (Noticias, Cultura, Entretenimiento); Modo Cine muestra películas y series; Deportes, Infantil y Música abren sus propias secciones dedicadas.', icon: Tv, tab: 'inicio' },
-  { title: 'Descubrí señales', section: 'Recomendaciones', description: 'Encontrá opciones nuevas sin empezar desde cero.', detail: 'Las sugerencias se relacionan con el país o grupo de tus favoritos. Si todavía no guardaste ninguno, se muestran señales destacadas para explorar. No se inventan canales ni se garantiza que una señal siga activa.', icon: Sparkles, tab: 'inicio' },
-  { title: 'TV en Vivo: países y categorías', section: 'Selector de país y filtros', description: 'Elegí un país o una categoría para ordenar los canales.', detail: 'El selector de país filtra exclusivamente canales pertenecientes al país elegido sin mezclar otros orígenes. Las categorías reúnen señales en vivo como Noticias, Cultura, Entretenimiento y Documentales.', icon: Globe, tab: 'tv' },
-  { title: 'Cargar listas M3U', section: 'Botón Cargar listas M3U', description: 'Importá una lista pegando su dirección web.', detail: 'Pegá una URL HTTPS de una lista M3U o de un manifiesto M3U8 compatible y tocá importar. MILTVPLUS analiza el formato, procesa las entradas y comprueba la estructura y los enlaces seguros. Eso no garantiza que cada canal emita o sea compatible con todos los reproductores.', icon: Tv, tab: 'tv' },
-  { title: 'Tarjetas de canales', section: 'Reproducir y Favoritos', description: 'Abrí una señal o guardala para después.', detail: 'Seleccioná la tarjeta o el botón Reproducir para abrir el canal. La estrella agrega o quita el canal de Favoritos. Los indicadores de disponibilidad son orientativos porque las fuentes pueden cambiar.', icon: Star, tab: 'tv' },
-  { title: 'Controles del reproductor', section: 'Barra de reproducción', description: 'Usá los controles que la transmisión permita.', detail: 'Podés pausar, cambiar de señal o servidor, elegir calidad, audio, subtítulos, volumen y pantalla completa cuando estén disponibles. En teclado o mando: CH+ / Page Up va al canal anterior; CH− / Page Down al siguiente; M silencia; F cambia pantalla completa; K reproduce o pausa. Algunos mandos envían teclas distintas.', icon: Gamepad2, tab: 'tv' },
-  { title: 'Modo Cine', section: 'Botón Modo Cine', description: 'Explorá películas y series.', detail: 'Los filtros superiores separan el catálogo por tipo o género. La lupa abre la búsqueda. Reproducir inicia una fuente disponible; Más información abre la ficha con detalles y la estrella guarda el título en Favoritos.', icon: Film, tab: 'cine' },
-  { title: 'Favoritos', section: 'Botón Favoritos', description: 'Todo lo que guardaste queda reunido en un solo lugar.', detail: 'Podés volver a reproducir un canal o título y quitarlo de la lista con la estrella. Los favoritos sincronizados requieren una sesión válida; como invitado se guardan localmente.', icon: Star, tab: 'favoritos' },
-  { title: 'Configuración: menú general', section: 'Botón Configuración', description: 'Entrá a las tarjetas para ajustar la aplicación.', detail: 'El menú contiene Cuentas, Privacidad y Seguridad, Apariencia, Controles y Preferencias, Idioma y Región, Reproducción, Notificaciones, Dispositivos y Almacenamiento, Actualizaciones y Acerca de.', icon: Settings, tab: 'config' },
-  { title: 'Cuentas y perfiles', section: 'Configuración → Cuentas', description: 'Administrá tu sesión y los perfiles disponibles.', detail: 'Desde esta pantalla podés iniciar o cerrar sesión y gestionar perfiles. Las opciones de nube dependen de la conexión y de la configuración de la cuenta.', icon: UserRound, tab: 'config', settingsView: 'cuentas' },
-  { title: 'Privacidad y seguridad', section: 'Configuración → Privacidad', description: 'Revisá las protecciones de tu cuenta.', detail: 'Esta sección reúne las opciones de privacidad, historial y control parental. El PIN se verifica de forma segura; nunca debe mostrarse en pantalla. El bloqueo +18 permanece protegido si no se puede verificar la preferencia del servidor.', icon: ShieldCheck, tab: 'config', settingsView: 'privacidad' },
-  { title: 'Apariencia', section: 'Configuración → Apariencia', description: 'Ajustá la presentación visual.', detail: 'Podés elegir el tema, el modo de pantalla y el tamaño de letra. Los efectos visuales también se pueden ajustar; los equipos de bajo rendimiento usan un perfil gráfico más liviano.', icon: Monitor, tab: 'config', settingsView: 'apariencia' },
-  { title: 'Controles y preferencias', section: 'Configuración → Controles', description: 'Configurá las ayudas de navegación y protección.', detail: 'La guía de mando muestra las indicaciones de navegación. El control parental permite administrar el bloqueo +18, sujeto a verificación del PIN y la sesión.', icon: Gamepad2, tab: 'config', settingsView: 'controles' },
-  { title: 'Idioma y región', section: 'Configuración → Idioma', description: 'Elegí las preferencias regionales disponibles.', detail: 'Podés ajustar el país principal y la zona horaria. La interfaz completa de esta versión está en español; otros idiomas que aparezcan como pendientes todavía no traducen todas las pantallas.', icon: Globe, tab: 'config', settingsView: 'idioma' },
-  { title: 'Reproducción', section: 'Configuración → Reproducción', description: 'Revisá las preferencias del reproductor.', detail: 'Esta pantalla contiene los ajustes de reproducción disponibles en la versión actual. La calidad y las pistas de audio o subtítulos dependen también de las capacidades de la señal.', icon: Tv, tab: 'config', settingsView: 'reproduccion' },
-  { title: 'Notificaciones', section: 'Configuración → Notificaciones', description: 'Revisá las preferencias de avisos.', detail: 'Esta pantalla reúne las opciones de notificaciones que estén habilitadas en la versión actual. La entrega también depende de los permisos del sistema y del navegador.', icon: Monitor, tab: 'config', settingsView: 'notificaciones' },
-  { title: 'Dispositivos y almacenamiento', section: 'Configuración → Dispositivos', description: 'Consultá las opciones vinculadas a tus equipos.', detail: 'Esta pantalla muestra las opciones de dispositivos registrados y almacenamiento que estén disponibles para tu sesión. El navegador puede limitar los datos de espacio que informa.', icon: Monitor, tab: 'config', settingsView: 'dispositivos' },
-  { title: 'Actualizaciones', section: 'Configuración → Actualizaciones', description: 'Consultá la versión y la sincronización.', detail: 'Esta pantalla reúne la información de versión, cambios y opciones de actualización disponibles en la instalación actual.', icon: BookOpen, tab: 'config', settingsView: 'actualizaciones' },
-  { title: 'Acerca de MILTVPLUS', section: 'Configuración → Acerca de', description: 'Conocé la aplicación y sus funciones.', detail: 'Esta sección explica las funciones, compatibilidades y condiciones de uso de MILTVPLUS. Las funciones pueden variar según el dispositivo, la versión y las fuentes de contenido.', icon: BookOpen, tab: 'config', settingsView: 'acerca' },
-  { title: 'Zona Privada (+18)', section: 'Acceso restringido', description: 'La sección para adultos está protegida.', detail: 'El acceso está separado del resto del catálogo y puede requerir el PIN parental. El botón Abrir esta sección conserva la verificación de seguridad; la guía nunca la omite. Al terminar, bloqueá la sesión para proteger el acceso.', icon: ShieldCheck, tab: 'zona-privada' },
-  { title: 'Control remoto y teclado', section: 'Flechas + OK / Enter', description: 'Navegá por los controles sin usar un mouse.', detail: 'Las flechas mueven el foco entre elementos y Enter / OK activa el botón seleccionado. Escape o Atrás cierra esta guía. Page Up / Page Down y CH+ / CH− cambian de canal cuando el reproductor está activo. La compatibilidad final depende del modelo y del navegador del televisor.', icon: Gamepad2 },
-  { title: 'Detección y rendimiento', section: 'Adaptación del dispositivo', description: 'MILTVPLUS selecciona un perfil según las capacidades que informa el sistema.', detail: 'La app distingue PC, móvil, tablet, Smart TV y Android TV Box cuando el navegador aporta datos suficientes. Si detecta CPU, memoria o ahorro de datos limitados, reduce algunos efectos gráficos. No todos los navegadores permiten conocer el modelo exacto del equipo.', icon: BookOpen },
+  {
+    title: 'Bienvenido a MILTVPLUS',
+    section: 'Conocé la aplicación',
+    description: 'Un solo lugar para explorar tus secciones y accesos principales.',
+    detail: 'La pantalla Inicio funciona como punto de partida. Desde allí podés entrar a TV en Vivo, Modo Cine, deportes, infantil, música, favoritos y Zona Privada (+18). La barra de navegación mantiene visibles las áreas principales y el botón de ayuda vuelve a abrir esta guía cuando la necesites. La interfaz adapta su distribución al tamaño de pantalla y al tipo de dispositivo que informa el navegador.',
+    bullets: ['Usá las tarjetas de Inicio para abrir una sección.', 'Volvé a Inicio desde la navegación principal cuando quieras.', 'La disponibilidad de cada función depende de la versión y del dispositivo.'],
+    tip: 'En Windows, usá el mouse o las flechas del teclado; Enter activa la opción enfocada.',
+    icon: Home,
+    tab: 'inicio',
+  },
+  {
+    title: 'TV en Vivo y listas de canales',
+    section: 'Explorá señales',
+    description: 'Filtrá por país y categoría, buscá señales o importá una lista compatible.',
+    detail: 'TV en Vivo organiza las señales disponibles. El selector de país y los filtros ayudan a reducir el listado; la búsqueda permite encontrar un canal por nombre. Si tenés una lista M3U propia, usá la opción de importar y pegá una dirección HTTPS o seleccioná un archivo local cuando la pantalla lo permita. MILTVPLUS analiza el formato y las entradas, pero no controla las transmisiones externas ni garantiza que cada enlace siga activo.',
+    bullets: ['Elegí un país o una categoría antes de recorrer la lista.', 'La estrella agrega o quita una señal de Favoritos.', 'Importá únicamente listas que tengas derecho a utilizar y cuyo origen conozcas.'],
+    tip: 'Si una señal no abre, probá otra fuente o revisá si el proveedor sigue publicando el enlace.',
+    icon: Globe,
+    tab: 'tv',
+  },
+  {
+    title: 'Modo Cine, favoritos y descubrimiento',
+    section: 'Encontrá qué mirar',
+    description: 'Consultá fichas de películas y series y conservá tus accesos preferidos.',
+    detail: 'Modo Cine muestra información de catálogo, como títulos, imágenes, sinopsis y datos descriptivos. El catálogo informativo no equivale a una licencia de reproducción: una película o serie solo puede reproducirse cuando existe una fuente autorizada y compatible disponible. Favoritos reúne los canales y elementos que guardaste para volver a encontrarlos sin buscarlos otra vez. Las recomendaciones pueden cambiar según el contenido disponible y tus selecciones.',
+    bullets: ['Usá los filtros y la búsqueda para explorar el catálogo.', 'Abrí una ficha para consultar sus detalles antes de elegir.', 'Si un elemento no tiene una fuente reproducible, se mostrará como información o catálogo.'],
+    tip: 'Guardar un favorito no descarga el contenido ni garantiza que la fuente continúe disponible.',
+    icon: Film,
+    tab: 'cine',
+  },
+  {
+    title: 'Reproductor y controles',
+    section: 'Manejo de la reproducción',
+    description: 'Controles claros para teclado, mouse, pantalla táctil y mandos compatibles.',
+    detail: 'Al abrir una señal, el reproductor intenta utilizar el formato que admite el navegador o la aplicación. Algunas transmisiones permiten cambiar calidad, audio, subtítulos, volumen o pantalla completa; otras no ofrecen todas esas opciones. En computadora podés usar los controles en pantalla y las teclas que el reproductor reconozca. En móviles, los gestos y el modo de pantalla completa dependen del sistema operativo. En televisores, la navegación depende de las teclas que exponga el mando.',
+    bullets: ['Probá reproducir otra señal si el proveedor devuelve un error.', 'La calidad y las pistas disponibles dependen del flujo original.', 'No compartas enlaces privados ni credenciales de listas.'],
+    tip: 'Una conexión estable y un navegador actualizado mejoran la compatibilidad, pero no corrigen una fuente caída.',
+    icon: Gamepad2,
+    tab: 'tv',
+  },
+  {
+    title: 'Configuración, perfiles y privacidad',
+    section: 'Personalizá tu experiencia',
+    description: 'Ajustá la apariencia, región, controles, cuenta y protecciones.',
+    detail: 'En Configuración vas a encontrar secciones separadas para Cuentas y perfiles, Privacidad y seguridad, Apariencia, Controles y preferencias, Idioma y región, Reproducción, Notificaciones, Dispositivos y almacenamiento, Actualizaciones y Acerca de. Los cambios visuales se aplican a la interfaz. Las funciones vinculadas a la nube requieren una cuenta y conexión. El bloqueo de Zona Privada (+18) debe mantenerse protegido con el PIN parental; no compartas el PIN con otras personas.',
+    bullets: ['Elegí un tema, modo claro u oscuro y tamaño de letra en Apariencia.', 'Revisá país y zona horaria en Idioma y región.', 'Administrá sesiones, permisos y protección parental desde las secciones correspondientes.'],
+    tip: 'Si una opción aparece como no disponible, puede depender de permisos del navegador o de servicios aún no configurados.',
+    icon: Settings,
+    tab: 'config',
+    settingsView: 'menu',
+  },
+  {
+    title: 'Actualizaciones, ayuda y uso seguro',
+    section: 'Mantené la app al día',
+    description: 'Qué hacer ante problemas y cómo entender los límites de la plataforma.',
+    detail: 'Instalá MILTVPLUS desde canales oficiales y mantené el navegador o Windows actualizado. La sección Actualizaciones informa qué método está disponible para la instalación actual: PWA, escritorio o Android. Si la app no carga, comprobá la conexión, cerrá y volvé a abrirla y verificá si hay una actualización. Los catálogos, señales y proveedores externos pueden cambiar, bloquear regiones o dejar de funcionar. MILTVPLUS organiza la experiencia, pero no es la emisora ni propietaria de las señales de terceros.',
+    bullets: ['No instales archivos recibidos de sitios desconocidos.', 'No introduzcas contraseñas, PIN o claves en formularios que no reconozcas.', 'Al informar un problema, indicá dispositivo, versión y pasos para reproducirlo; nunca envíes secretos.'],
+    tip: 'Esta guía tiene seis páginas. Podés volver a abrirla desde el acceso de ayuda de la aplicación.',
+    icon: ShieldCheck,
+    tab: 'config',
+    settingsView: 'actualizaciones',
+  },
 ];
 
 export const WelcomeGuide: React.FC<WelcomeGuideProps> = ({ deviceProfile, onClose, onNavigate }) => {
-  const [step, setStep] = useState(0);
+  const [page, setPage] = useState(0);
   const sectionRef = useRef<HTMLElement | null>(null);
-  const current = GUIDE_STEPS[step];
+  const current = GUIDE_PAGES[page];
+  const Icon = current.icon;
+  const PageIcon = current.icon;
 
   const handleGuideKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
     const controls = Array.from(sectionRef.current?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') || []);
-    if (controls.length === 0) return;
+    if (!controls.length) return;
     const currentButton = (event.target as HTMLElement).closest('button');
     const currentIndex = currentButton ? controls.indexOf(currentButton) : -1;
     const backwards = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
-    const nextIndex = currentIndex < 0
-      ? 0
-      : (currentIndex + (backwards ? -1 : 1) + controls.length) % controls.length;
+    const nextIndex = currentIndex < 0 ? 0 : (currentIndex + (backwards ? -1 : 1) + controls.length) % controls.length;
     event.preventDefault();
     controls[nextIndex]?.focus();
   };
-  const Icon = current.icon;
 
   useEffect(() => {
     const handleBack = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' && event.key !== 'Backspace' && event.key !== 'BrowserBack' && event.key !== 'GoBack') return;
+      if (!['Escape', 'Backspace', 'BrowserBack', 'GoBack'].includes(event.key)) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
       event.preventDefault();
@@ -76,35 +116,63 @@ export const WelcomeGuide: React.FC<WelcomeGuideProps> = ({ deviceProfile, onClo
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#020612]/90 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="miltv-guide-title">
-      <section ref={sectionRef} onKeyDown={handleGuideKeyDown} className="miltv-panel relative w-full max-w-2xl rounded-3xl p-6 shadow-[var(--glow-active)] sm:p-8">
-        <button type="button" onClick={onClose} aria-label="Cerrar guía" className="tv-focus absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-white/15 text-slate-300 hover:bg-white/10"><X className="h-4 w-4" /></button>
-        <div className="mb-6 flex items-center gap-3 pr-10">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-neon)] bg-[#06183b]"><BookOpen className="h-5 w-5 text-[var(--accent-cyan)]" /></div>
-          <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--accent-cyan)]">Centro de ayuda</p><h2 id="miltv-guide-title" className="font-display text-xl font-extrabold text-white">Guía de MILTVPLUS</h2></div>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#020612]/90 p-3 backdrop-blur-md sm:p-6" role="dialog" aria-modal="true" aria-labelledby="miltv-guide-title">
+      <section ref={sectionRef} onKeyDown={handleGuideKeyDown} className="miltv-panel relative flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-[2rem] shadow-[var(--glow-active)]">
+        <div className="relative overflow-hidden border-b border-[var(--border-subtle)] bg-gradient-to-br from-[var(--accent)]/20 via-transparent to-violet-500/10 px-6 py-5 sm:px-8">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-20 h-60 w-60 rounded-full bg-cyan-400/10 blur-3xl" />
+          <button type="button" onClick={onClose} aria-label="Cerrar guía" className="tv-focus absolute right-5 top-5 z-10 flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-black/20 text-slate-300 hover:bg-white/10"><X className="h-4 w-4" /></button>
+          <div className="relative flex items-center gap-4 pr-12">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-neon)] bg-[#06183b] text-[var(--accent-cyan)] shadow-[var(--glow-active)]"><BookOpen className="h-7 w-7" /></div>
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[var(--accent-cyan)]">Centro de ayuda · Manual de usuario</p>
+              <h2 id="miltv-guide-title" className="font-display text-2xl font-extrabold text-white sm:text-3xl">Guía de MILTVPLUS</h2>
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">Seis páginas para conocer, configurar y usar la aplicación con confianza.</p>
+            </div>
+          </div>
         </div>
 
-        <div className="mb-5 flex items-center justify-between gap-3">
-          <span className="text-xs font-semibold text-slate-300">{current.section}</span>
-          <span className="font-mono text-xs tabular-nums text-[var(--accent-cyan)]">{step + 1} / {GUIDE_STEPS.length}</span>
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5 sm:px-8">
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-300"><span className="rounded-full border border-[var(--border-neon)] bg-[var(--accent)]/10 px-3 py-1 text-[var(--accent-cyan)]">Página {page + 1} de 6</span><span>{current.section}</span></div>
+          <span className="text-[10px] text-slate-400">{deviceProfile.label} · Perfil {deviceProfile.performanceMode === 'lite' ? 'ligero' : 'equilibrado'}</span>
         </div>
-        <div className="mb-5 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-blue-500 to-violet-500 transition-[width]" style={{ width: `${((step + 1) / GUIDE_STEPS.length) * 100}%` }} /></div>
+        <div className="mx-6 mt-3 h-1.5 overflow-hidden rounded-full bg-white/10 sm:mx-8"><div className="h-full rounded-full bg-gradient-to-r from-blue-500 via-cyan-400 to-violet-500 transition-[width] duration-300" style={{ width: `${((page + 1) / GUIDE_PAGES.length) * 100}%` }} /></div>
 
-        <div className="min-h-52 rounded-2xl border border-[var(--border-subtle)] bg-[#06132b]/75 p-5 sm:p-6">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--accent)]/20 text-[var(--accent-cyan)]"><Icon className="h-6 w-6" /></div>
-          <h3 className="font-display text-2xl font-bold text-white">{current.title}</h3>
-          <p className="mt-2 text-sm font-semibold text-[var(--accent-cyan)]">{current.description}</p>
-          <p className="mt-3 text-sm leading-6 text-slate-300">{current.detail}</p>
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 sm:px-8">
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
+            <article className="rounded-3xl border border-[var(--border-subtle)] bg-gradient-to-br from-[#071a3b]/95 to-[#050d20]/95 p-5 sm:p-7">
+              <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--border-neon)]/50 bg-[var(--accent)]/15 text-[var(--accent-cyan)] shadow-[var(--glow-panel)]"><Icon className="h-7 w-7" /></div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--accent-cyan)]">{current.section}</p>
+              <h3 className="mt-2 font-display text-2xl font-extrabold leading-tight text-white sm:text-3xl">{current.title}</h3>
+              <p className="mt-3 text-sm font-semibold leading-6 text-slate-200">{current.description}</p>
+              <p className="mt-4 text-sm leading-7 text-slate-300">{current.detail}</p>
+              <div className="mt-6 border-t border-white/10 pt-5">
+                <h4 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-white"><Sparkles className="h-4 w-4 text-[var(--accent-cyan)]" />Pasos recomendados</h4>
+                <ul className="mt-3 space-y-3">
+                  {current.bullets.map((bullet) => <li key={bullet} className="flex gap-3 text-sm leading-6 text-slate-300"><Check className="mt-1 h-4 w-4 shrink-0 text-emerald-300" />{bullet}</li>)}
+                </ul>
+              </div>
+            </article>
+            <aside className="space-y-4">
+              <div className="rounded-3xl border border-[var(--border-neon)]/50 bg-[var(--accent)]/10 p-5">
+                <div className="flex items-center gap-2 text-xs font-bold text-[var(--accent-cyan)]"><CircleHelp className="h-4 w-4" />Consejo útil</div>
+                <p className="mt-3 text-sm leading-6 text-slate-200">{current.tip}</p>
+              </div>
+              <div className="rounded-3xl border border-white/10 bg-black/15 p-5">
+                <div className="flex items-center gap-2 text-xs font-bold text-white"><Wifi className="h-4 w-4 text-[var(--accent-cyan)]" />Recordatorio</div>
+                <p className="mt-3 text-xs leading-6 text-slate-400">Las funciones en línea requieren conectividad. Los permisos, el rendimiento y la compatibilidad pueden variar entre Windows, navegador, Android y Smart TV.</p>
+              </div>
+              {current.tab && <button type="button" onClick={() => { onNavigate(current.tab!, current.settingsView); onClose(); }} className="tv-focus flex w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border-neon)] px-4 py-3 text-xs font-bold text-white transition hover:bg-white/10"><PageIcon className="h-4 w-4 text-[var(--accent-cyan)]" />Abrir esta sección</button>}
+            </aside>
+          </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-400">
-          <span>Tu dispositivo: <strong className="text-slate-200">{deviceProfile.label}</strong> · Perfil {deviceProfile.performanceMode === 'lite' ? 'ligero' : 'equilibrado'}</span>
-          {current.tab && <button type="button" onClick={() => onNavigate(current.tab!, current.settingsView)} className="tv-focus rounded-lg border border-[var(--border-neon)] px-3 py-2 font-semibold text-white hover:bg-white/10">Abrir esta sección</button>}
-        </div>
-        <div className="mt-6 flex items-center justify-between gap-3">
-          <button type="button" onClick={() => setStep((value) => Math.max(0, value - 1))} disabled={step === 0} className="tv-focus inline-flex items-center gap-2 rounded-xl border border-white/20 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40"><ArrowLeft className="h-4 w-4" />Anterior</button>
-          {step < GUIDE_STEPS.length - 1 ? (
-            <button type="button" onClick={() => setStep((value) => Math.min(GUIDE_STEPS.length - 1, value + 1))} className="tv-focus miltv-active-btn inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold">Siguiente<ArrowRight className="h-4 w-4" /></button>
+        <div className="flex items-center justify-between gap-3 border-t border-[var(--border-subtle)] bg-black/15 px-6 py-4 sm:px-8">
+          <button type="button" onClick={() => setPage((value) => Math.max(0, value - 1))} disabled={page === 0} className="tv-focus inline-flex items-center gap-2 rounded-xl border border-white/20 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40"><ArrowLeft className="h-4 w-4" />Anterior</button>
+          <div className="hidden items-center gap-1.5 sm:flex" aria-label="Páginas de la guía">
+            {GUIDE_PAGES.map((item, index) => <span key={item.title} className={`h-1.5 rounded-full transition-all ${index === page ? 'w-7 bg-[var(--accent-cyan)]' : index < page ? 'w-3 bg-emerald-400/70' : 'w-3 bg-white/20'}`} />)}
+          </div>
+          {page < GUIDE_PAGES.length - 1 ? (
+            <button type="button" onClick={() => setPage((value) => Math.min(GUIDE_PAGES.length - 1, value + 1))} className="tv-focus miltv-active-btn inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold">Siguiente<ArrowRight className="h-4 w-4" /></button>
           ) : (
             <button type="button" onClick={onClose} className="tv-focus miltv-active-btn inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold">Comenzar<Check className="h-4 w-4" /></button>
           )}

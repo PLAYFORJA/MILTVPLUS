@@ -92,6 +92,11 @@ export const CATEGORY_SECTION_CONFIGS: Record<CategorySectionKey, CategorySectio
   },
 };
 
+/** Shared watch history must never contain +18/private channel activity. */
+export function shouldRecordSharedWatchHistory(channel: Pick<Channel, 'isAdult'>): boolean {
+  return channel.isAdult !== true;
+}
+
 export function getCanonicalChannelCountryCode(channel: Channel): string | undefined {
   return resolveCountryCode(channel.countryCode) || resolveCountryCode(channel.country);
 }

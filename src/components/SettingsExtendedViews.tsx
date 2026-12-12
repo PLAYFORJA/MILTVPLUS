@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Bell,
+  Download,
   HardDrive,
   Laptop,
   Loader2,
@@ -13,9 +14,11 @@ import {
   Tablet,
   Trash2,
   Tv,
+  Upload,
   Volume2,
 } from 'lucide-react';
-import { SettingsSubView } from '../types/tv';
+import { AccountState, AppearanceState, ControlsRegionState, PrivacyState, SettingsSubView } from '../types/tv';
+import { parseSettingsBackup } from '../utils/settingsBackup';
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
   DEFAULT_PLAYBACK_PREFERENCES,
@@ -41,6 +44,14 @@ type ExtendedSettingsView = Extract<SettingsSubView, 'reproduccion' | 'notificac
 interface SettingsExtendedViewsProps {
   view: ExtendedSettingsView;
   isSignedIn: boolean;
+  account: AccountState;
+  privacy: PrivacyState;
+  appearance: AppearanceState;
+  controls: ControlsRegionState;
+  onUpdateAccount: (next: AccountState) => void;
+  onUpdatePrivacy: (next: PrivacyState) => void;
+  onUpdateAppearance: (next: AppearanceState) => void;
+  onUpdateControls: (next: ControlsRegionState) => void;
   autoPlayOnSelect: boolean;
   onAutoPlayChange: (enabled: boolean) => void;
   onBack: () => void;
@@ -80,6 +91,14 @@ const DEVICE_ICON = {
 export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
   view,
   isSignedIn,
+  account,
+  privacy,
+  appearance,
+  controls,
+  onUpdateAccount,
+  onUpdatePrivacy,
+  onUpdateAppearance,
+  onUpdateControls,
   autoPlayOnSelect,
   onAutoPlayChange,
   onBack,
@@ -101,6 +120,17 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushMessage, setPushMessage] = useState<string | null>(null);
+  const backup = useMemo(() => ({
+    product: 'MILTVPLUS',
+    schemaVersion: 1,
+    exportedAt: new Date().toISOString(),
+    settings: {
+      account: { username: account.username, email: account.email, profiles: account.profiles, activeProfileId: account.activeProfileId },
+      privacy,
+      appearance,
+      controls,
+    },
+  }), [account, privacy, appearance, controls]);
   const pushPublicKey = import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY as string | undefined;
   const hasRemotePushApi = hasApiBackend() && (
     Boolean(getApiBaseUrl()) ||
@@ -327,6 +357,64 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
     }
   };
 
+  const exportSettingsBackup = () => {
+    try {
+      const blob = new Blob([JSON.stringify({ ...backup, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `miltvplus-ajustes-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      setErrorMessage(null);
+      setStatusMessage('Copia de ajustes descargada. Guardala en un lugar seguro.');
+    } catch {
+      setErrorMessage('No se pudo generar la copia de ajustes.');
+    }
+  };
+
+  const importSettingsBackup = async (file?: File) => {
+    if (!file) return;
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      if (file.size > 1024 * 1024) throw new Error('El archivo supera el límite de 1 MB.');
+      const data = parseSettingsBackup(JSON.parse(await file.text()));
+      onUpdateAccount({
+        ...account,
+        username: data.account.username,
+        email: data.account.email,
+        profiles: data.account.profiles,
+        activeProfileId: data.account.activeProfileId,
+      });
+      onUpdatePrivacy({
+        twoFactorEnabled: privacy.twoFactorEnabled,
+        parentalLockEnabled: privacy.parentalLockEnabled,
+        cookiesAccepted: data.privacy.cookiesAccepted,
+        dataAnalyticsEnabled: data.privacy.dataAnalyticsEnabled,
+      });
+      onUpdateAppearance({
+        theme: data.appearance.theme,
+        screenMode: data.appearance.screenMode,
+        fontSize: data.appearance.fontSize,
+        visualEffects: data.appearance.visualEffects,
+      });
+      onUpdateControls({
+        ...controls,
+        remoteNavigationHints: data.controls.remoteNavigationHints,
+        autoPlayOnSelect: data.controls.autoPlayOnSelect,
+        language: data.controls.language,
+        country: data.controls.country.slice(0, 80),
+        timezone: data.controls.timezone.slice(0, 80),
+      });
+      setStatusMessage('Ajustes importados. Se conservaron la sesión, el PIN parental y la verificación MFA actuales por seguridad.');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'No se pudo importar la copia de ajustes.');
+    }
+  };
+
   const savePlayback = async (next: PlaybackPreferences) => {
     setPlayback(next);
     setSaving(true);
@@ -525,6 +613,13 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
 
         {view === 'notificaciones' && (
           <div className="space-y-3">
+            <div className="flex items-start gap-3 rounded-2xl border border-amber-400/30 bg-amber-400/5 p-4">
+              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-amber-200" />
+              <div>
+                <p className="text-xs font-bold text-amber-100">Estado de los avisos automáticos</p>
+                <p className="mt-1 text-xs leading-5 text-amber-100/80">Estas preferencias se guardan en tu dispositivo o cuenta. Los avisos automáticos por estrenos, recordatorios y actividad todavía no están conectados a un servicio de eventos en esta versión. La notificación de prueba solo funciona si el backend y las claves VAPID están configurados.</p>
+              </div>
+            </div>
             {([
               ['newReleases', 'Nuevos estrenos', 'Avisos cuando se agreguen estrenos al catálogo.'],
               ['newMovies', 'Nuevas películas', 'Avisos de películas incorporadas a Modo Cine.'],
@@ -574,6 +669,25 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
 
         {view === 'dispositivos' && (
           <div className="space-y-4">
+            <div className="miltv-card space-y-3 rounded-2xl p-5">
+              <div className="flex items-center gap-3">
+                <Download className="h-6 w-6 text-[var(--accent-cyan)]" />
+                <div>
+                  <div className="text-sm font-bold text-[var(--text-primary)]">Copia de seguridad de ajustes</div>
+                  <p className="text-xs text-[var(--text-secondary)]">Guardá tus perfiles y preferencias para restaurarlos en otro dispositivo.</p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={exportSettingsBackup} className="tv-focus inline-flex items-center gap-2 rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white">
+                  <Download className="h-3.5 w-3.5" /> Exportar ajustes
+                </button>
+                <label className="tv-focus inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--border-neon)] px-4 py-2 text-xs font-semibold text-[var(--accent-cyan)]">
+                  <Upload className="h-3.5 w-3.5" /> Importar ajustes
+                  <input type="file" accept="application/json,.json" className="sr-only" onChange={(event) => { void importSettingsBackup(event.target.files?.[0]); event.currentTarget.value = ''; }} />
+                </label>
+              </div>
+              <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">La copia incluye perfiles, apariencia, región y preferencias no sensibles. No incluye contraseñas, PIN parental, sesiones, tokens ni factores MFA.</p>
+            </div>
             <div className="miltv-card rounded-2xl p-5">
               <div className="mb-3 flex items-center gap-3">
                 <HardDrive className="h-6 w-6 text-[var(--accent-cyan)]" />

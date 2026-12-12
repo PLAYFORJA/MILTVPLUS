@@ -20,10 +20,6 @@ const dist = path.join(root, 'dist');
 const build = path.join(root, 'tv', 'build');
 const version = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 
-if (!existsSync(path.join(dist, 'index.html'))) {
-  throw new Error('No existe dist/index.html. Ejecutá npm run build antes de empaquetar Smart TV.');
-}
-
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let i = 0; i < 256; i += 1) {
@@ -180,6 +176,9 @@ function pruneServiceWorkerArtifacts(appDir) {
 }
 
 export function packageSmartTvBundles() {
+  if (!existsSync(path.join(dist, 'index.html'))) {
+    throw new Error('No existe dist/index.html. Ejecutá npm run build antes de empaquetar Smart TV.');
+  }
   rmSync(build, { recursive: true, force: true });
   const tizenDir = path.join(build, 'tizen');
   const webosDir = path.join(build, 'webos');

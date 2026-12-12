@@ -20,7 +20,8 @@ export type SettingsSubView =
   | 'actualizaciones'
   | 'reproduccion'
   | 'notificaciones'
-  | 'dispositivos';
+  | 'dispositivos'
+;
 
 export type AppTheme = 'azul-neon' | 'morado' | 'oscuro';
 export type ScreenMode = 'auto' | 'light' | 'dark';

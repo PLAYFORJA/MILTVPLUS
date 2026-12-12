@@ -1,3 +1,14 @@
+function getSafeNotificationTarget(value) {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) return '/';
+  try {
+    const parsed = new URL(value, self.location.origin);
+    if (parsed.origin !== self.location.origin) return '/';
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return '/';
+  }
+}
+
 self.addEventListener('push', (event) => {
   let payload = {};
   try {
@@ -9,11 +20,7 @@ self.addEventListener('push', (event) => {
     ? payload.title.slice(0, 100)
     : 'MILTVPLUS';
   const body = typeof payload.body === 'string' ? payload.body.slice(0, 240) : 'Tenés una novedad disponible.';
-  const target = typeof payload.url === 'string'
-    && payload.url.startsWith('/')
-    && !payload.url.startsWith('//')
-    ? payload.url
-    : '/';
+  const target = getSafeNotificationTarget(payload.url);
   event.waitUntil(self.registration.showNotification(title, {
     body,
     icon: '/pwa-192x192.png',

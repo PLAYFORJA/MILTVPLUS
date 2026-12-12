@@ -47,7 +47,8 @@
         }
       ],
       "artifactName": "MILTVPLUS-Setup-${version}-x64.${ext}",
-      "forceCodeSigning": false
+      "forceCodeSigning": false,
+      "icon": "icon.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -59,7 +60,10 @@
       "shortcutName": "MILTVPLUS",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
-      "differentialPackage": false
+      "differentialPackage": false,
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico",
+      "installerHeaderIcon": "icon.ico"
     },
     "publish": [
       {
