@@ -42,3 +42,12 @@ export function classifyIptvHealthStatus(result: {
 
   return 'failed';
 }
+
+/** Browser-side HTTP checks cannot distinguish CORS/network failures from an offline origin. */
+export type BrowserStreamHealth = 'ready' | 'unavailable' | 'inconclusive';
+
+export function classifyBrowserHttpStatus(status: number): BrowserStreamHealth {
+  if (status >= 200 && status < 300) return 'ready';
+  if (status === 404 || status === 410) return 'unavailable';
+  return 'inconclusive';
+}
