@@ -225,3 +225,34 @@ test('Supabase service endpoint accepts HTTPS and loopback HTTP only', async () 
   assert.equal(isSecureSupabaseEndpoint('http://example.com'), false);
   assert.equal(isSecureSupabaseEndpoint('not-a-url'), false);
 });
+
+
+test('desktop runtime does not trust client-supplied Vercel forwarding headers', async () => {
+  const previousVercel = process.env.VERCEL;
+  const previousDesktop = process.env.MILTVPLUS_DESKTOP;
+  process.env.VERCEL = '1';
+  process.env.MILTVPLUS_DESKTOP = '1';
+  const app = await createApp({ enableVite: false, disableRateLimit: true });
+  app.get('/api/_test/desktop-limited', createRateLimiter({
+    windowMs: 60_000,
+    maxRequests: 1,
+    keyPrefix: 'desktop-test',
+  }), (_req, res) => res.json({ ok: true }));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve, reject) => {
+    server.once('listening', resolve);
+    server.once('error', reject);
+  });
+  const address = server.address() as AddressInfo;
+  const target = `http://127.0.0.1:${address.port}/api/_test/desktop-limited`;
+  try {
+    assert.equal((await fetch(target, { headers: { 'x-vercel-forwarded-for': '8.8.8.8' } })).status, 200);
+    assert.equal((await fetch(target, { headers: { 'x-vercel-forwarded-for': '1.1.1.1' } })).status, 429);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    if (previousVercel === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = previousVercel;
+    if (previousDesktop === undefined) delete process.env.MILTVPLUS_DESKTOP;
+    else process.env.MILTVPLUS_DESKTOP = previousDesktop;
+  }
+});
