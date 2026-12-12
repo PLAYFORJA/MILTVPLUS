@@ -95,6 +95,17 @@ function getTmdbAuth(): { token?: string; apiKey?: string } {
   return { token, apiKey };
 }
 
+export function isSecureSupabaseEndpoint(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'https:' || (
+      parsed.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
 function getCinePlaybackProviderConfig(): { baseUrl?: string; token?: string } {
   const baseUrl = process.env.CINE_PLAYBACK_PROVIDER_URL?.trim().replace(/\/+$/, '');
   const token = process.env.CINE_PLAYBACK_PROVIDER_TOKEN?.trim();
@@ -311,11 +322,7 @@ export async function createApp(options: CreateAppOptions = {}) {
         return;
       }
 
-      const parsedSupabaseUrl = new URL(supabaseUrl);
-      const isSecureSupabaseUrl = parsedSupabaseUrl.protocol === 'https:' || (
-        parsedSupabaseUrl.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(parsedSupabaseUrl.hostname)
-      );
-      if (!isSecureSupabaseUrl) {
+      if (!isSecureSupabaseEndpoint(supabaseUrl)) {
         res.status(503).json({ error: 'La URL del proyecto Supabase debe usar HTTPS.' });
         return;
       }
