@@ -50,13 +50,16 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Enable full audit for manual dispatch
-        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.full_audit == 'true' }}
-        run: echo "IPTV_AUDIT_ALL=1" >> "$GITHUB_ENV"
-
-      - name: Enable full audit for explicit push
-        if: ${{ github.event_name == 'push' && github.event.head_commit.message == 'audit: full IPTV audit' }}
-        run: echo "IPTV_AUDIT_ALL=1" >> "$GITHUB_ENV"
+      - name: Configure audit depth
+        shell: bash
+        run: |
+          FULL_AUDIT="0"
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]] && [[ "$(jq -r '.inputs.full_audit // "false"' "$GITHUB_EVENT_PATH")" == "true" ]]; then
+            FULL_AUDIT="1"
+          elif [[ "$GITHUB_EVENT_NAME" == "push" ]] && [[ "$(jq -r '.head_commit.message // ""' "$GITHUB_EVENT_PATH")" == "audit: full IPTV audit" ]]; then
+            FULL_AUDIT="1"
+          fi
+          echo "IPTV_AUDIT_ALL=$FULL_AUDIT" >> "$GITHUB_ENV"
 
       - name: Probe featured channels and public directory channels
         run: npm run validate:iptv:live
