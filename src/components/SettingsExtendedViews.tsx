@@ -403,7 +403,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
   const subtitle = view === 'reproduccion'
     ? 'Ajustá la calidad, subtítulos e idioma de audio'
     : view === 'notificaciones'
-      ? 'Elegí qué avisos querés recibir en MILTVPLUS'
+      ? 'Configurá preferencias y probá la entrega push'
       : 'Administrá los equipos registrados y revisá el espacio utilizado';
 
   const HeaderIcon = view === 'reproduccion'
@@ -525,6 +525,9 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
 
         {view === 'notificaciones' && (
           <div className="space-y-3">
+            <p className="rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-xs leading-relaxed text-amber-100">
+              Estas preferencias se guardan en tu cuenta, pero los avisos automáticos por estrenos, películas, series, recordatorios y actividad todavía no están conectados a eventos del catálogo. La notificación de prueba verifica el envío del servidor; la recepción debe comprobarse en el dispositivo.
+            </p>
             {([
               ['newReleases', 'Nuevos estrenos', 'Avisos cuando se agreguen estrenos al catálogo.'],
               ['newMovies', 'Nuevas películas', 'Avisos de películas incorporadas a Modo Cine.'],
@@ -666,7 +669,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
                   })}
                 </div>
               )}
-              {isSignedIn && devices.some((device) => !device.isCurrentDevice) && (
+              {isSignedIn && (
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-400/5 p-3">
                   <p className="text-xs text-amber-100">
                     Para revocar el acceso real de otros navegadores o equipos, cerrá todas las demás sesiones activas de Supabase Auth.
