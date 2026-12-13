@@ -19,10 +19,44 @@ import {
 } from 'lucide-react';
 import { Channel } from '../types/tv';
 import { DEFAULT_PLAYBACK_PREFERENCES, loadPlaybackPreferencesSupabase, PlaybackPreferences, savePlaybackPreferencesSupabase } from '../lib/supabase';
-import { audioLanguagePreferenceFromTrack, resolvePreferredAudioTrackIndex, resolvePreferredSubtitleTrackIndex } from '../utils/playbackTrackPreferences';
+import { applyNativeAudioTrackPreference, audioLanguagePreferenceFromTrack, resolvePreferredAudioTrackIndex, resolvePreferredSubtitleTrackIndex, setNativeAudioTrackIndex } from '../utils/playbackTrackPreferences';
 import { playbackQualityFromHeight } from '../utils/playbackPreferences';
 import { classifyStreamUrl } from '../utils/streamClassification';
 import { detectDeviceProfile, DeviceProfile, getPlaybackEngineProfile } from '../utils/deviceProfile';
+
+interface NativeAudioTrackLike {
+  enabled: boolean;
+  language?: string;
+  label?: string;
+  kind?: string;
+}
+
+interface NativeAudioTrackListLike {
+  length: number;
+  [index: number]: NativeAudioTrackLike;
+  addEventListener?: (type: string, listener: EventListener) => void;
+  removeEventListener?: (type: string, listener: EventListener) => void;
+}
+
+function getNativeAudioTrackList(videoEl: HTMLVideoElement): NativeAudioTrackListLike | null {
+  return (videoEl as HTMLVideoElement & { audioTracks?: NativeAudioTrackListLike }).audioTracks ?? null;
+}
+
+function getNativeAudioTracks(videoEl: HTMLVideoElement): NativeAudioTrackLike[] {
+  const list = getNativeAudioTrackList(videoEl);
+  return list ? Array.from({ length: list.length }, (_, index) => list[index]) : [];
+}
+
+function mapNativeAudioTracks(tracks: NativeAudioTrackLike[]) {
+  return tracks.map((track, index) => {
+    const language = (track.language || '').toLowerCase();
+    return {
+      index,
+      label: track.label || (language ? language.toUpperCase() : 'Pista ' + (index + 1)),
+      language,
+    };
+  });
+}
 
 function mapMediaErrorToMessage(error: MediaError | null): string {
   if (!error) return 'Señal offline — Error al cargar el video.';
@@ -168,11 +202,35 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
       const selectedIndex = resolvePreferredSubtitleTrackIndex(nativeTracks.map((track) => ({ language: track.language, label: track.label, isDefault: track.mode === 'showing' })), playbackPreferences.subtitleLanguage);
       nativeTracks.forEach((track, index) => { track.mode = playbackPreferences.subtitlesEnabled && index === selectedIndex ? 'showing' : 'hidden'; });
     };
+    const syncNativeAudioTracks = () => {
+      if (!videoEl || hlsRef.current) return;
+      const nativeTracks = getNativeAudioTracks(videoEl);
+      if (nativeTracks.length === 0) {
+        setAudioTracks([]);
+        setCurrentAudioTrack(-1);
+        return;
+      }
+      const selectedIndex = applyNativeAudioTrackPreference(nativeTracks, playbackPreferences.audioLanguage);
+      setAudioTracks(mapNativeAudioTracks(nativeTracks));
+      setCurrentAudioTrack(selectedIndex);
+    };
+    const refreshNativeAudioTrackState = () => {
+      if (!videoEl || hlsRef.current) return;
+      const nativeTracks = getNativeAudioTracks(videoEl);
+      setAudioTracks(mapNativeAudioTracks(nativeTracks));
+      setCurrentAudioTrack(nativeTracks.findIndex((track) => track.enabled));
+    };
+    const nativeAudioTrackList = videoEl ? getNativeAudioTrackList(videoEl) : null;
     if (videoEl) {
       videoEl.playbackRate = playbackPreferences.playbackSpeed;
       syncNativeSubtitleTracks();
+      syncNativeAudioTracks();
       videoEl.addEventListener('loadedmetadata', syncNativeSubtitleTracks);
+      videoEl.addEventListener('loadedmetadata', syncNativeAudioTracks);
       videoEl.textTracks.addEventListener('addtrack', syncNativeSubtitleTracks);
+      nativeAudioTrackList?.addEventListener?.('addtrack', syncNativeAudioTracks);
+      nativeAudioTrackList?.addEventListener?.('removetrack', syncNativeAudioTracks);
+      nativeAudioTrackList?.addEventListener?.('change', refreshNativeAudioTrackState);
     }
     const hls = hlsRef.current;
     if (hls) {
@@ -191,7 +249,11 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     return () => {
       if (videoEl) {
         videoEl.removeEventListener('loadedmetadata', syncNativeSubtitleTracks);
+        videoEl.removeEventListener('loadedmetadata', syncNativeAudioTracks);
         videoEl.textTracks.removeEventListener('addtrack', syncNativeSubtitleTracks);
+        nativeAudioTrackList?.removeEventListener?.('addtrack', syncNativeAudioTracks);
+        nativeAudioTrackList?.removeEventListener?.('removetrack', syncNativeAudioTracks);
+        nativeAudioTrackList?.removeEventListener?.('change', refreshNativeAudioTrackState);
       }
     };
   }, [engineProfile.maxHeight, playbackPreferences]);
@@ -959,17 +1021,30 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                   onChange={(event) => {
                     const requestedIndex = Number(event.target.value);
                     const hls = hlsRef.current;
-                    const defaultIndex = hls?.audioTracks.findIndex((track) => track.default) ?? -1;
+                    const hlsTracks = hls?.audioTracks ?? [];
+                    const nativeTracks = videoRef.current ? getNativeAudioTracks(videoRef.current) : [];
+                    const candidates = hlsTracks.length > 0
+                      ? hlsTracks.map((track) => ({ language: track.lang, isDefault: track.default }))
+                      : nativeTracks.map((track) => ({
+                          language: track.language,
+                          label: track.label,
+                          isDefault: track.enabled || track.kind === 'main',
+                        }));
                     const selectedIndex = requestedIndex >= 0
                       ? requestedIndex
-                      : defaultIndex >= 0
-                        ? defaultIndex
-                        : 0;
+                      : resolvePreferredAudioTrackIndex(candidates, playbackPreferencesRef.current.audioLanguage);
                     setCurrentAudioTrack(selectedIndex);
-                    if (hls && hls.audioTracks.length > 0) hls.audioTrack = selectedIndex;
+                    if (hls && hlsTracks.length > 0) {
+                      hls.audioTrack = selectedIndex;
+                    } else if (nativeTracks.length > 0) {
+                      setNativeAudioTrackIndex(nativeTracks, selectedIndex);
+                    }
+                    const selectedLanguage = hlsTracks.length > 0
+                      ? hlsTracks[selectedIndex]?.lang
+                      : nativeTracks[selectedIndex]?.language;
                     const nextPreferences: PlaybackPreferences = {
                       ...playbackPreferencesRef.current,
-                      audioLanguage: audioLanguagePreferenceFromTrack(hls?.audioTracks[selectedIndex]?.lang),
+                      audioLanguage: audioLanguagePreferenceFromTrack(selectedLanguage),
                     };
                     playbackPreferencesRef.current = nextPreferences;
                     setPlaybackPreferences(nextPreferences);

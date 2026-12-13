@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  applyNativeAudioTrackPreference,
   audioLanguagePreferenceFromTrack,
   resolvePreferredAudioTrackIndex,
+  setNativeAudioTrackIndex,
   resolvePreferredSubtitleTrackIndex,
 } from '../src/utils/playbackTrackPreferences.ts';
 
@@ -59,4 +61,28 @@ test('subtitle selection falls back safely when the preferred language is absent
   assert.equal(resolvePreferredSubtitleTrackIndex([{ language: 'en', isDefault: false }, { language: 'pt', isDefault: true }], 'es'), 1);
   assert.equal(resolvePreferredSubtitleTrackIndex([{ language: 'en', isDefault: false }, { language: 'pt', isDefault: false }], 'es'), 0);
   assert.equal(resolvePreferredSubtitleTrackIndex([], 'es'), -1);
+});
+
+
+test('applies a saved audio language preference to native media tracks', () => {
+  const tracks = [
+    { language: 'en-US', label: 'English', kind: 'main', enabled: true },
+    { language: 'es-419', label: 'Español latino', kind: 'alternative', enabled: false },
+    { language: 'pt-BR', label: 'Português', kind: 'alternative', enabled: false },
+  ];
+  assert.equal(applyNativeAudioTrackPreference(tracks, 'Español'), 1);
+  assert.equal(tracks[0].enabled, false);
+  assert.equal(tracks[1].enabled, true);
+  assert.equal(tracks[2].enabled, false);
+});
+
+test('native audio track preference falls back to the enabled track and can be changed manually', () => {
+  const tracks = [
+    { language: 'fr', label: 'Français', enabled: false },
+    { language: 'de', label: 'Deutsch', enabled: true },
+  ];
+  assert.equal(applyNativeAudioTrackPreference(tracks, 'Español'), 1);
+  assert.equal(setNativeAudioTrackIndex(tracks, 0), 0);
+  assert.equal(tracks[0].enabled, true);
+  assert.equal(tracks[1].enabled, false);
 });
