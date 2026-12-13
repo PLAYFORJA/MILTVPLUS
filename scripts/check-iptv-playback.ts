@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { FEATURED_PUBLIC_CHANNELS } from '../src/data/playlists.ts';
+import { redactAuditUrl, redactUrlsInText } from './iptv-audit-redaction.ts';
 
 const execFileAsync = promisify(execFile);
 const DECODE_SECONDS = 5;
@@ -78,13 +79,19 @@ async function mapWithConcurrency<T, R>(
 }
 
 const results = await mapWithConcurrency(FEATURED_PUBLIC_CHANNELS, 2, probeChannel);
+const safeResults = results.map((item) => ({
+  ...item,
+  streamUrl: redactAuditUrl(item.streamUrl),
+  detail: redactUrlsInText(item.detail),
+}));
 const report = {
   checkedAt: new Date().toISOString(),
   decodeSecondsPerChannel: DECODE_SECONDS,
-  channelsChecked: results.length,
-  passed: results.filter((item) => item.ok).length,
-  failed: results.filter((item) => !item.ok).length,
-  results,
+  channelsChecked: safeResults.length,
+  passed: safeResults.filter((item) => item.ok).length,
+  failed: safeResults.filter((item) => !item.ok).length,
+  urlRedaction: 'origin-only; path, query, credentials and fragment removed',
+  results: safeResults,
 };
 
 await writeFile('iptv-playback-report.json', JSON.stringify(report, null, 2));
