@@ -1768,7 +1768,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </select>
               <p className="mt-2 text-[11px] leading-relaxed text-[var(--text-secondary)]">
                 Español es el idioma completo disponible actualmente. No ofrecemos idiomas que todavía no estén traducidos en toda la aplicación.
-              </p>              </p>
+              </p>
             </div>
 
             <div className="miltv-card rounded-2xl p-4">
