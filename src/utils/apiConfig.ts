@@ -58,6 +58,8 @@ export function hasApiBackend(env: ApiConfigEnvironment = readBrowserEnvironment
  * Push registration requires an origin that is publicly reachable without
  * Vercel preview SSO, unless an explicit public API base URL is configured.
  */
+const VERIFIED_PUBLIC_VERCEL_API_HOSTS = new Set(['miltvplus-preview.vercel.app']);
+
 export function hasPublicApiBackend(env: ApiConfigEnvironment = readBrowserEnvironment()): boolean {
   const configuredBaseUrl = getApiBaseUrl(env);
   const configuredHost = configuredBaseUrl ? new URL(configuredBaseUrl).hostname.toLowerCase() : '';
@@ -67,9 +69,15 @@ export function hasPublicApiBackend(env: ApiConfigEnvironment = readBrowserEnvir
     hostname === 'localhost' ||
     hostname === '127.0.0.1' ||
     hostname === '::1' ||
-    hostname.endsWith('.localhost') ||
-    hostname === 'vercel.app' ||
-    hostname.endsWith('.vercel.app')
+    hostname.endsWith('.localhost')
+  ) {
+    return false;
+  }
+  // Only the stable production alias is allowed. Branch previews remain blocked
+  // because they may require Vercel SSO and cannot reliably receive push events.
+  if (
+    (hostname === 'vercel.app' || hostname.endsWith('.vercel.app')) &&
+    !VERIFIED_PUBLIC_VERCEL_API_HOSTS.has(hostname)
   ) {
     return false;
   }

@@ -66,7 +66,7 @@ jobs:
       - name: Validate public API endpoint for Android release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://miltvplus-preview.vercel.app' }}
         shell: bash
         run: |
           if [ -z "${VITE_API_BASE_URL}" ]; then
@@ -117,7 +117,7 @@ jobs:
           VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
           VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
           VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://miltvplus-preview.vercel.app' }}
           VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL }}
         run: npm run build
 

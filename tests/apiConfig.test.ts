@@ -19,8 +19,9 @@ test('normalizeApiBaseUrl strips trailing slashes and rejects unsafe protocols',
   assert.equal(normalizeApiBaseUrl('not-a-url'), '');
 });
 
-test('public API availability excludes loopback and SSO-protected Vercel previews unless explicitly configured', () => {
-  assert.equal(hasPublicApiBackend({ protocol: 'https:', hostname: 'miltvplus-preview.vercel.app' }), false);
+test('public API availability allows only the verified production Vercel alias and blocks previews', () => {
+  assert.equal(hasPublicApiBackend({ protocol: 'https:', hostname: 'miltvplus-preview.vercel.app' }), true);
+  assert.equal(hasPublicApiBackend({ protocol: 'https:', hostname: 'miltvplus-preview-git-feature.vercel.app' }), false);
   assert.equal(hasPublicApiBackend({ protocol: 'http:', hostname: 'localhost' }), false);
   assert.equal(hasPublicApiBackend({ protocol: 'https:', hostname: 'miltvplus.com' }), true);
   assert.equal(hasPublicApiBackend({
@@ -37,6 +38,11 @@ test('public API availability excludes loopback and SSO-protected Vercel preview
     protocol: 'https:',
     hostname: 'miltvplus.com',
     configuredBaseUrl: 'https://miltvplus-preview.vercel.app',
+  }), true);
+  assert.equal(hasPublicApiBackend({
+    protocol: 'https:',
+    hostname: 'miltvplus.com',
+    configuredBaseUrl: 'https://miltvplus-preview-git-feature.vercel.app',
   }), false);
 });
 
@@ -63,6 +69,18 @@ test('resolveApiUrl and hasApiBackend behave accurately across web, Capacitor, a
   assert.equal(
     resolveApiUrl('/api/app/version', capacitorWithBackend),
     'https://api.miltvplus.example/api/app/version'
+  );
+
+  const capacitorWithVerifiedProductionAlias = {
+    protocol: 'capacitor:',
+    hostname: 'localhost',
+    isCapacitorNative: true,
+    configuredBaseUrl: 'https://miltvplus-preview.vercel.app',
+  };
+  assert.equal(hasPublicApiBackend(capacitorWithVerifiedProductionAlias), true);
+  assert.equal(
+    resolveApiUrl('/api/tmdb/status', capacitorWithVerifiedProductionAlias),
+    'https://miltvplus-preview.vercel.app/api/tmdb/status'
   );
 
   const capacitorWithoutBackend = {
