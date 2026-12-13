@@ -1,5 +1,5 @@
 import express from 'express';
-import { BUILD_DATE } from './src/generated/buildInfo';
+import { BUILD_DATE } from './src/generated/buildInfo.js';
 import { createClient } from '@supabase/supabase-js';
 import type { Request, Response } from 'express';
 import fs from 'node:fs';
