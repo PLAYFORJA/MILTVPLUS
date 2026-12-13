@@ -84,28 +84,31 @@ https://cdn.example.com/live/https-logo.m3u8
   assert.equal(parsed[2]?.logoUrl, 'https://cdn.example.com/secure.png');
 });
 
-test('parseM3uPlaylist suppresses streams confirmed HTTP 404 in consecutive live audits', () => {
-  const unavailableUrls = [
+test('parseM3uPlaylist suppresses only the local stream with repeated 404 and preserves other countries for regional checks', () => {
+  const localUnavailableUrl = 'https://streamyes.alsolnet.com/azaharesfm/live/playlist.m3u8';
+  const regionallyUnverifiedUrls = [
     'https://fe.tring.al/delta/105/out/u/1200_1.m3u8',
     'https://2gblive.akamaized.net/hls/live/2033805/2GB/index.m3u8',
     'https://3awlive.akamaized.net/hls/live/2032295/3AW/index.m3u8',
     'https://video1.getstreamhosting.com:1936/8306/8306/playlist.m3u8',
     'https://cdn4.mjunoon.tv:8087/streamtest/131M/chunks.m3u8',
-    'https://streamyes.alsolnet.com/azaharesfm/live/playlist.m3u8',
     'https://s5.mexside.net:1936/clientetv/clientetv/playlist.m3u8',
   ];
   const sampleM3u = [
     '#EXTM3U',
-    ...unavailableUrls.flatMap((url, index) => [
-      `#EXTINF:-1 group-title="Noticias",Fuente caída ${index + 1}`,
+    '#EXTINF:-1 group-title="Argentina",Fuente local caída',
+    localUnavailableUrl,
+    ...regionallyUnverifiedUrls.flatMap((url, index) => [
+      `#EXTINF:-1 group-title="Otros países",Fuente regional ${index + 1}`,
       url,
     ]),
-    '#EXTINF:-1 group-title="Noticias",Fuente recuperada o nueva',
+    '#EXTINF:-1 group-title="Noticias",Fuente nueva',
     'https://cdn.example.com/live/available.m3u8',
-  ].join('\n');
+  ].join('\\n');
 
   const parsed = parseM3uPlaylist(sampleM3u);
-  assert.deepEqual(parsed.map((channel) => channel.streamUrl), [
-    'https://cdn.example.com/live/available.m3u8',
-  ]);
+  assert.deepEqual(
+    parsed.map((channel) => channel.streamUrl),
+    [...regionallyUnverifiedUrls, 'https://cdn.example.com/live/available.m3u8'],
+  );
 });
