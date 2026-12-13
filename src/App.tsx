@@ -915,7 +915,6 @@ export function App() {
           onClose={() => setShowImportModal(false)}
         />
       )}
-}
       </>
     </Suspense>
   );
