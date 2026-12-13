@@ -4,6 +4,8 @@ import {
   CATEGORY_PLAYLISTS,
   COUNTRY_PLAYLISTS,
   FEATURED_PUBLIC_CHANNELS,
+  FREE_TV_EMPTY_OR_ALIAS_PLAYLISTS,
+  FREE_TV_VOD_PLAYLISTS,
   GLOBAL_PLAYLISTS,
 } from '../src/data/playlists.ts';
 import { parseM3uPlaylist } from '../src/utils/m3uParser.ts';
@@ -213,18 +215,61 @@ async function probeStream(rawUrl: string): Promise<AuditedProbeResult> {
 
 // Normal scheduled checks stay bounded. A manually requested full audit traverses
 // every configured global, country and category directory.
-const selectedSources = FULL_AUDIT
+type AuditSource = {
+  id: string;
+  label: string;
+  url: string;
+  scope: 'global' | 'country' | 'category';
+  catalogType: 'live' | 'vod' | 'alias';
+};
+
+const selectedDirectorySources = FULL_AUDIT
   ? [...GLOBAL_PLAYLISTS, ...COUNTRY_PLAYLISTS, ...CATEGORY_PLAYLISTS]
   : [
       ...GLOBAL_PLAYLISTS,
       ...CATEGORY_PLAYLISTS.filter((source) => ['news', 'culture', 'sports', 'kids', 'music'].includes(source.id)),
       ...COUNTRY_PLAYLISTS.filter((source) => ['ar', 'es', 'mx', 'us', 'co'].includes(source.id.toLowerCase())),
     ];
-const uniqueSources = Array.from(new Map(selectedSources.map((source) => [source.url, source])).values());
+
+// Expand every configured supplementary feed into its own auditable list. Do not collapse
+// distinct country/category catalogs merely because two lists happen to reuse one URL.
+const liveSources: AuditSource[] = selectedDirectorySources.flatMap((source) => [
+  { id: source.id, label: source.label, url: source.url, scope: source.scope, catalogType: 'live' as const },
+  ...(FULL_AUDIT ? (source.additionalUrls || []) : (source.additionalUrls || []).slice(0, 1)).map((url, index) => ({
+    id: `${source.id}-supplemental-${index + 1}`,
+    label: `${source.label} · lista complementaria ${index + 1}`,
+    url,
+    scope: source.scope,
+    catalogType: 'live' as const,
+  })),
+]);
+
+const separateCatalogSources: AuditSource[] = FULL_AUDIT
+  ? [
+      ...FREE_TV_VOD_PLAYLISTS.map((source) => ({
+        ...source,
+        scope: 'global' as const,
+        catalogType: 'vod' as const,
+      })),
+      ...FREE_TV_EMPTY_OR_ALIAS_PLAYLISTS.map((source) => ({
+        ...source,
+        scope: 'global' as const,
+        catalogType: 'alias' as const,
+      })),
+    ]
+  : [];
+
+const selectedSources: AuditSource[] = [...liveSources, ...separateCatalogSources];
+const uniqueSources = Array.from(
+  new Map(selectedSources.map((source) => [`${source.catalogType}|${source.id}|${source.url}`, source])).values()
+);
 console.log(`[MILTVPLUS IPTV] ${FULL_AUDIT ? 'EXHAUSTIVE' : 'SCHEDULED SAMPLE'} audit: ${uniqueSources.length} unique playlists; ${CONCURRENCY} stream probes in parallel; ${TIMEOUT_MS} ms timeout.`);
 const results: Array<Record<string, unknown>> = [];
-const checkedStreamUrls = new Set(FEATURED_PUBLIC_CHANNELS.map((channel) => channel.streamUrl));
+const checkedStreamUrls = new Set(FEATURED_PUBLIC_CHANNELS.map((channel) => `live|${channel.streamUrl}`));
 let directoryChannelsParsed = 0;
+let liveChannelsParsed = 0;
+let vodChannelsParsed = 0;
+let countryAssignmentMismatches = 0;
 let uniqueDirectoryStreamsProbed = 0;
 
 const featuredChecks = await mapWithConcurrency(FEATURED_PUBLIC_CHANNELS, CONCURRENCY, async (channel) => {
@@ -242,15 +287,23 @@ results.push(...featuredChecks);
 await mapWithConcurrency(uniqueSources, 2, async (source) => {
   try {
     const text = await fetchPlaylist(source.url);
-    const fallbackGroup = source.scope === 'category' ? source.label : 'Otros';
-    const fallbackCountry = source.scope === 'country' ? source.label : 'Global';
+    const fallbackGroup = source.scope === 'category' ? source.label : 'General';
+    // Country directory identity is valid fallback provenance. Global/category/VOD feeds
+    // remain unassigned unless their own metadata identifies a country.
+    const fallbackCountry = source.scope === 'country' ? source.label : 'Sin país';
     const channels = parseM3uPlaylist(text, fallbackGroup, fallbackCountry).filter((channel) => channel.streamUrl);
     directoryChannelsParsed += channels.length;
-    // The full audit checks every unique URL across all directories; the normal
-    // scheduled run retains its small sample to avoid excessive external traffic.
-    const unseenChannels = channels.filter((channel) => !checkedStreamUrls.has(channel.streamUrl));
+    if (source.catalogType === 'live') liveChannelsParsed += channels.length;
+    if (source.catalogType === 'vod') vodChannelsParsed += channels.length;
+    const mismatches = source.scope === 'country'
+      ? channels.filter((channel) => channel.countryCode && channel.countryCode.toUpperCase() !== source.id.slice(0, 2).toUpperCase())
+      : [];
+    countryAssignmentMismatches += mismatches.length;
+    // Deduplicate stream probes within each catalog type, but preserve each list's
+    // independent result and its country/category provenance in the report.
+    const unseenChannels = channels.filter((channel) => !checkedStreamUrls.has(`${source.catalogType}|${channel.streamUrl}`));
     const sample = FULL_AUDIT ? unseenChannels : unseenChannels.slice(0, SAMPLE_PER_SOURCE);
-    for (const channel of sample) checkedStreamUrls.add(channel.streamUrl);
+    for (const channel of sample) checkedStreamUrls.add(`${source.catalogType}|${channel.streamUrl}`);
     uniqueDirectoryStreamsProbed += sample.length;
     if (sample.length === 0) {
       const containsPreviouslyCheckedChannels = channels.length > 0;
@@ -263,7 +316,10 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
       });
       results.push({
         type: 'directory',
+        catalogType: source.catalogType,
+        playlistId: source.id,
         source: source.label,
+        countryScope: source.scope === 'country' ? source.id.slice(0, 2).toUpperCase() : null,
         playlistUrl: source.url,
         ...directoryResult,
       });
@@ -273,9 +329,13 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
       const health = await probeStream(channel.streamUrl);
       return {
         type: 'directory-channel',
+        catalogType: source.catalogType,
+        playlistId: source.id,
         source: source.label,
-        channel: channel.name,
+        expectedCountry: source.scope === 'country' ? source.id.slice(0, 2).toUpperCase() : null,
         country: channel.country || null,
+        countryCode: channel.countryCode || null,
+        countryAssignment: source.scope === 'country' && channel.countryCode && channel.countryCode.toUpperCase() !== source.id.slice(0, 2).toUpperCase() ? 'mismatch' : channel.countryCode ? 'verified-or-explicit' : 'unassigned',
         streamUrl: channel.streamUrl,
         ...health,
         status: classifyIptvAuditStatus(health, channel.name),
@@ -290,7 +350,10 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
     });
     results.push({
       type: 'directory',
+      catalogType: source.catalogType,
+      playlistId: source.id,
       source: source.label,
+      countryScope: source.scope === 'country' ? source.id.slice(0, 2).toUpperCase() : null,
       playlistUrl: source.url,
       ...failure,
     });
@@ -323,7 +386,13 @@ const report = {
   checkedAt: new Date().toISOString(),
   auditMode: FULL_AUDIT ? 'exhaustive-all-directories' : 'scheduled-sample',
   playlistSourcesChecked: uniqueSources.length,
+  livePlaylistSourcesChecked: uniqueSources.filter((source) => source.catalogType === 'live').length,
+  vodPlaylistSourcesChecked: uniqueSources.filter((source) => source.catalogType === 'vod').length,
+  aliasPlaylistSourcesChecked: uniqueSources.filter((source) => source.catalogType === 'alias').length,
   directoryChannelsParsed,
+  liveChannelsParsed,
+  vodChannelsParsed,
+  countryAssignmentMismatches,
   uniqueDirectoryStreamsProbed,
   totalStreamsChecked: results.filter((item) => item.type !== 'directory').length,
   featuredChecked: FEATURED_PUBLIC_CHANNELS.length,
