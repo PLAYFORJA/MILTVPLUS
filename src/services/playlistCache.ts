@@ -71,8 +71,9 @@ export async function fetchPlaylistChannelsCached(
   signal?: AbortSignal
 ): Promise<CachedPlaylistResult> {
   const fallbackGroup = source.scope === 'category' ? source.label : 'General';
-  // Never force a country fallback so channels without country metadata never leak into country filters.
-  const fallbackCountry = 'Sin país';
+  // A country-specific directory is itself trusted territorial provenance. Category/global feeds
+  // must rely on channel metadata and never inherit a country from the currently selected filter.
+  const fallbackCountry = source.scope === 'country' ? source.label : 'Sin país';
   const playlistUrls = [source.url, ...(source.additionalUrls || [])];
   const cacheKey = `${playlistUrls.join('|')}|${source.scope}|${source.id}`;
 
@@ -86,7 +87,7 @@ export async function fetchPlaylistChannelsCached(
     sharedPromise = (async () => {
       const settled = await Promise.allSettled(
         playlistUrls.map(async (url, sourceIndex) => {
-          const { text, isEmptySource } = await fetchPlaylistText(url, signal);
+          const { text, isEmptySource } = await fetchPlaylistText(url);
           if (isEmptySource || !text.trim()) return [] as Channel[];
           return parseM3uPlaylist(text, fallbackGroup, fallbackCountry).map((channel) => ({
             ...channel,
@@ -95,7 +96,6 @@ export async function fetchPlaylistChannelsCached(
           }));
         })
       );
-      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
       const successful = settled.filter(
         (item): item is PromiseFulfilledResult<Channel[]> => item.status === 'fulfilled'
       );
