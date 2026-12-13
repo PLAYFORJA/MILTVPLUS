@@ -92,7 +92,10 @@ export function parseM3uPlaylist(
       const rawLogo = logoMatch?.[1]?.trim();
       const safeLogo = rawLogo && isValidLogoUrl(rawLogo) ? rawLogo : undefined;
       const rawCountryAttr = countryMatch?.[1]?.trim();
-      const inferredCode = resolveCountryCode(rawCountryAttr) || extractCountryCodeFromTvgId(idMatch?.[1]);
+      const inferredCode = resolveCountryCode(rawCountryAttr)
+        || extractCountryCodeFromTvgId(idMatch?.[1])
+        // Free-TV country files identify their territory through group-title.
+        || resolveCountryCode(rawGroup);
       const country = inferredCode
         ? getCountryName(inferredCode, normalizedFallbackCountry)
         : rawCountryAttr

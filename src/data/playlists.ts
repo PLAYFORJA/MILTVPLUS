@@ -95,3 +95,8 @@ export const CATEGORY_PLAYLISTS: PlaylistSource[] = [
   { id: 'classic', label: 'TV clásica', url: 'https://iptv-org.github.io/iptv/categories/classic.m3u', scope: 'category' },
   { id: 'auto', label: 'Autos y motorización', url: 'https://iptv-org.github.io/iptv/categories/auto.m3u', scope: 'category' },
 ];
+
+/** Empty duplicate retained in the upstream directory; the populated Hong Kong file is used above. */
+export const FREE_TV_EMPTY_OR_ALIAS_PLAYLISTS = [
+  { id: 'free-tv-empty-hongkong-alias', label: 'Hongkong (alias duplicado, sin canales)', url: 'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_hongkong.m3u8' },
+] as const;

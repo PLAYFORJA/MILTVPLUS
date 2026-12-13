@@ -328,3 +328,52 @@ test('stream availability probe leaves cross-origin HLS segments inconclusive', 
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test('playlist cache merges supplemental Free-TV feeds, deduplicates streams, and keeps stable country metadata', async () => {
+  const { fetchPlaylistChannelsCached, clearPlaylistCache } = await import('../src/services/playlistCache.ts');
+  clearPlaylistCache();
+  const originalFetch = globalThis.fetch;
+  let requests = 0;
+  const firstList = [
+    '#EXTM3U',
+    '#EXTINF:-1 group-title="Argentina",Canal A',
+    'https://cdn.example.com/shared/live.m3u8',
+  ].join('\n');
+  const secondList = [
+    '#EXTM3U',
+    '#EXTINF:-1 group-title="Argentina",Canal A duplicado',
+    'https://cdn.example.com/shared/live.m3u8#alternate',
+    '#EXTINF:-1 group-title="Argentina",Canal B',
+    'https://cdn.example.com/ar/second/live.m3u8',
+  ].join('\n');
+  globalThis.fetch = (async (input) => {
+    requests += 1;
+    const requestUrl = new URL(String(input), 'https://miltvplus.test');
+    const upstreamUrl = requestUrl.searchParams.get('url') || requestUrl.href;
+    return new Response(upstreamUrl.includes('first.m3u')
+      ? firstList
+      : secondList, { status: 200 });
+  }) as typeof fetch;
+
+  try {
+    const source = {
+      id: 'ar-test',
+      label: 'Argentina',
+      url: 'https://feeds.example.com/first.m3u',
+      additionalUrls: ['https://feeds.example.com/second.m3u'],
+      scope: 'country' as const,
+    };
+    const result = await fetchPlaylistChannelsCached(source);
+    assert.equal(result.status, 'ok');
+    assert.equal(result.channels.length, 2);
+    assert.ok(result.channels.every((channel) => channel.countryCode === 'AR'));
+    assert.notEqual(result.channels[0]?.id, result.channels[1]?.id);
+    const cached = await fetchPlaylistChannelsCached(source);
+    assert.equal(cached.fromCache, true);
+    assert.equal(requests, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+    clearPlaylistCache();
+  }
+});

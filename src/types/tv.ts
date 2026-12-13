@@ -87,6 +87,8 @@ export interface PlaylistSource {
   label: string;
   url: string;
   scope: 'global' | 'country' | 'category';
+  /** Additional independent upstream feeds merged with the primary playlist. */
+  additionalUrls?: string[];
 }
 
 export interface WatchHistoryEntry {
