@@ -18,6 +18,7 @@ Construir MILTVPLUS como software multiplataforma de PLAYFORJA que pueda:
 - El README describe Modo Cine como informativo con proveedor VOD autorizado opcional.
 - El esquema actual contiene tablas centradas en usuario (por ejemplo `profiles`, `favorites`, `app_settings`, `watch_history`, `user_devices` y `push_subscriptions`).
 - No se observa todavía un modelo completo de clientes/organizaciones, licencias comerciales, asignación de instalaciones, panel de administración de clientes ni aprovisionamiento comercial.
+- El emisor Web Push `supabase/functions/send-push/index.ts` sí existe en el repositorio y exige token `service_role`; la entrega real sigue dependiendo de que la función esté desplegada y configurada con claves VAPID/secretos correctos y de una prueba de recepción en dispositivo.
 
 Este diagnóstico es una lectura del código y la documentación actual; no es una auditoría legal ni una prueba de despliegue.
 
