@@ -11,6 +11,7 @@ import {
 } from '../src/server/security.ts';
 
 process.env.MILTVPLUS_NO_AUTO_LISTEN = '1';
+process.env.MILTVPLUS_BUILD_DATE = '2026-12-13';
 
 const { createApp } = await import('../server.ts');
 
@@ -137,10 +138,12 @@ test('Express API routes return accurate status and block SSRF playlist probes',
     assert.equal(versionRes.status, 200);
     const versionBody = (await versionRes.json()) as {
       version: string;
+      buildDate: string;
       tmdbConfigured: boolean;
       cinePlaybackConfigured: boolean;
     };
     assert.ok(versionBody.version.length > 0);
+    assert.equal(versionBody.buildDate, '2026-12-13');
     assert.equal(typeof versionBody.tmdbConfigured, 'boolean');
     assert.equal(typeof versionBody.cinePlaybackConfigured, 'boolean');
 
