@@ -38,3 +38,8 @@ No eliminar ni bloquear una fuente por un único fallo. Un 403/451, rate limit, 
 La auditoría de muestra detectó segmentos HLS que respondían correctamente a una petición `Range: bytes=0-2047`, pero algunos servidores ignoraban el rango y devolvían segmentos completos de varios megabytes. El límite anterior de 256 KiB los clasificaba como inconclusos aunque el origen sí estuviera entregando datos.
 
 El comprobador ahora puede truncar de forma explícita la respuesta del primer segmento a 2 KiB, solo en esa petición y después de validar el destino público y los redirects. Las descargas de playlists/manifiestos mantienen sus límites estrictos; no se desactiva la protección de tamaño general. Esta prueba confirma accesibilidad de los primeros bytes del segmento, no decodificación completa: la decodificación de video sigue reservada a las pruebas de reproducción con FFmpeg.
+
+
+## Ejecución integral posterior al ajuste de segmentos
+
+La auditoría completa se ejecuta sobre esta revisión para volver a comprobar todos los streams únicos configurados después de habilitar la lectura acotada de segmentos HLS que ignoran Range. El resultado de esta ejecución no autoriza a retirar fuentes por fallos aislados; las causas regionales, temporales y de TLS se mantienen separadas de los 404/410 repetidos.
