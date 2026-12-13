@@ -123,6 +123,8 @@ test('parseM3uPlaylist infers country from Free-TV country group-title values', 
     'https://cdn.example.com/gb/live.m3u8',
     '#EXTINF:-1 group-title="日本 / Japan",Canal japonés',
     'https://cdn.example.com/jp/live.m3u8',
+    '#EXTINF:-1 group-title="Japan / 日本",Canal japonés alternativo',
+    'https://cdn.example.com/jp/alternate.m3u8',
     '#EXTINF:-1 group-title="News (ES)",Noticias internacionales',
     'https://cdn.example.com/news/live.m3u8',
   ].join('\n');
@@ -130,5 +132,6 @@ test('parseM3uPlaylist infers country from Free-TV country group-title values', 
   assert.equal(parsed[0]?.countryCode, 'AR');
   assert.equal(parsed[1]?.countryCode, 'GB');
   assert.equal(parsed[2]?.countryCode, 'JP');
-  assert.equal(parsed[3]?.countryCode, undefined);
+  assert.equal(parsed[3]?.countryCode, 'JP');
+  assert.equal(parsed[4]?.countryCode, undefined);
 });
