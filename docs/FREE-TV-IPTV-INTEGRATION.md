@@ -33,3 +33,8 @@ MILTVPLUS registra por separado las 98 entradas de la carpeta `playlists/`:
 En la auditoría exhaustiva se deben recorrer también todos los `additionalUrls`, además de las fuentes principales. Los directorios IPTV-org globales, territoriales y temáticos permanecen como catálogos independientes. Las URLs repetidas se pueden sondear una sola vez por tipo de catálogo, pero cada lista conserva su identidad y su resultado de auditoría.
 
 Las listas territoriales son procedencia válida para completar metadatos ausentes; una etiqueta de categoría o una lista global nunca debe inventar un país. Cuando un canal declara explícitamente un país distinto del directorio territorial, el metadato explícito se conserva y el auditor registra la discrepancia en vez de reasignarlo silenciosamente.
+
+
+## Carga del filtro "Todos los países"
+
+El filtro global combina el índice territorial de IPTV-org con las 87 listas territoriales complementarias de Free-TV. Las listas se descargan con concurrencia limitada para no saturar la red. Cada complemento conserva su país de procedencia; los feeds de categorías y VOD nunca se incorporan a esta carga global. Si un mismo stream aparece legítimamente en dos países, se mantienen dos registros territoriales separados; los duplicados dentro del mismo país se colapsan.
