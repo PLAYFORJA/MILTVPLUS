@@ -10,6 +10,7 @@ interface PinGateModalProps {
   onUnlock: () => void;
   onCancel: () => void;
   onRequireAccount: () => void;
+  onForgotPin: () => Promise<{ error?: string; message?: string }>;
 }
 
 type GateMode = 'checking' | 'create' | 'verify' | 'blocked';
@@ -21,6 +22,7 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
   onUnlock,
   onCancel,
   onRequireAccount,
+  onForgotPin,
 }) => {
   const [mode, setMode] = useState<GateMode>('checking');
   const [pin, setPin] = useState('');
@@ -28,6 +30,8 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
+  const [recoveryMessage, setRecoveryMessage] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -191,6 +195,25 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
               <span>Confirmo que soy mayor de 18 años y autorizo el acceso a esta sección.</span>
             </label>
 
+            {mode === 'verify' && (
+              <div className="space-y-2">
+                <button type="button" disabled={recoveryBusy} onClick={async () => {
+                  setRecoveryBusy(true);
+                  setRecoveryMessage(null);
+                  try {
+                    const result = await onForgotPin();
+                    setRecoveryMessage(result.error || result.message || 'Revisá el correo de tu cuenta.');
+                  } catch {
+                    setRecoveryMessage('No se pudo solicitar la recuperación del PIN.');
+                  } finally {
+                    setRecoveryBusy(false);
+                  }
+                }} className="text-xs font-semibold text-[var(--accent-cyan)] underline underline-offset-4 disabled:opacity-50">
+                  {recoveryBusy ? 'Enviando enlace…' : '¿Olvidaste tu PIN? Recuperarlo por correo'}
+                </button>
+                {recoveryMessage && <p role="status" className="text-xs text-slate-300">{recoveryMessage}</p>}
+              </div>
+            )}
             {error && <p role="alert" className="text-xs font-semibold text-red-400">{error}</p>}
 
             <div className="flex justify-end gap-3">

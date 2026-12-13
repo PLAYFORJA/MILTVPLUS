@@ -12,6 +12,7 @@ import {
   filterChannelsForCountryScope,
   filterChannelsStrictlyByCountry,
   getCanonicalChannelCountryName,
+  getCanonicalChannelCountryCode,
   LIVE_TV_PILL_FILTERS,
   LiveTvPillId,
   matchesLiveTvCategory,
@@ -344,7 +345,10 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
         selectedCountryCode,
         selectedCountryName
       );
-      return dedupeChannelsByStreamUrl([...matchingLocal, ...taggedLoaded]);
+      // Do not discard category-feed channels that lack country metadata.
+      // They remain visible as "País sin identificar", never mislabeled as the selected country.
+      const unclassifiedLoaded = loadedChannels.filter((channel) => !getCanonicalChannelCountryCode(channel));
+      return dedupeChannelsByStreamUrl([...matchingLocal, ...taggedLoaded, ...unclassifiedLoaded]);
     }
     return dedupeChannelsByStreamUrl(matchingLocal);
   }, [activePill, loadedChannels, publicBaseChannels, selectedPlaylist, selectedCountryCode, selectedCountryName]);

@@ -37,6 +37,7 @@ import {
   supabase,
   syncFavoriteSupabase,
   hasParentalPinSupabase,
+  sendPasswordRecoverySupabase,
   setParentalPinSupabase,
   verifyParentalPinSupabase,
 } from './lib/supabase';
@@ -362,7 +363,9 @@ export function App() {
         try { window.localStorage.setItem('miltvplus_password_recovery_pending_v1', '1'); } catch { /* Session event still navigates to account settings. */ }
         setIsAdultUnlocked(false);
         setActiveTab('config');
-        setSettingsSubView('cuentas');
+        let pinRecoveryPending = false;
+        try { pinRecoveryPending = window.localStorage.getItem('miltvplus_pin_recovery_pending_v1') === '1'; } catch { /* Continue with account recovery if local storage is unavailable. */ }
+        setSettingsSubView(pinRecoveryPending ? 'privacidad' : 'cuentas');
         window.setTimeout(() => {
           if (authEpochRef.current === authEpoch) void hydrateFromStorageAndCloud();
         }, 0);
@@ -603,15 +606,15 @@ export function App() {
     }));
   }, []);
 
-  const canEnterZonaPrivada = canEnterPrivateZone(isAdultUnlocked);
+  const canEnterZonaPrivada = !state.privacy.parentalLockEnabled || canEnterPrivateZone(isAdultUnlocked);
 
   const openZonaPrivadaWithGate = useCallback(() => {
-    if (isAdultUnlocked) {
+    if (!state.privacy.parentalLockEnabled || isAdultUnlocked) {
       setActiveTab('zona-privada');
       return;
     }
     setPendingAdultAction(() => () => setActiveTab('zona-privada'));
-  }, [isAdultUnlocked]);
+  }, [isAdultUnlocked, state.privacy.parentalLockEnabled]);
 
   const pageTitle =
     activeTab === 'tv'
@@ -698,7 +701,7 @@ export function App() {
             onOpenKids={handleOpenKidsSection}
             onOpenMusic={handleOpenMusicSection}
             onOpenRadio={() => setActiveTab('radios')}
-            parentalLockEnabled={true}
+            parentalLockEnabled={state.privacy.parentalLockEnabled}
             isAdultUnlocked={isAdultUnlocked}
             privateCount={privateChannels.length}
             onStartWatching={() => {
@@ -809,7 +812,7 @@ export function App() {
           <ZonaPrivadaView
             privateChannels={privateChannels}
             autoPlayOnSelect={state.controls.autoPlayOnSelect}
-            parentalLockEnabled={true}
+            parentalLockEnabled={state.privacy.parentalLockEnabled}
             onAddPrivateChannels={handleAddCustomChannels}
             onDeletePrivateChannel={handleDeleteCustomChannel}
             onRecordWatch={handlePlayChannel}
@@ -896,6 +899,16 @@ export function App() {
             setIsAdultUnlocked(false);
             setActiveTab('config');
             setSettingsSubView('cuentas');
+          }}
+          onForgotPin={async () => {
+            if (!state.account.email) return { error: 'Agregá y verificá un correo en tu cuenta para recuperar el PIN.' };
+            try { window.localStorage.setItem('miltvplus_pin_recovery_pending_v1', '1'); } catch { return { error: 'No se pudo iniciar la recuperación en este dispositivo.' }; }
+            const result = await sendPasswordRecoverySupabase(state.account.email);
+            if (result.error) {
+              try { window.localStorage.removeItem('miltvplus_pin_recovery_pending_v1'); } catch { /* Ignore storage cleanup failure. */ }
+              return { error: result.error };
+            }
+            return { message: 'Enviamos un enlace de recuperación al correo de tu cuenta. Abrilo en este dispositivo y después configurá un PIN nuevo en Privacidad.' };
           }}
         />
       )}
