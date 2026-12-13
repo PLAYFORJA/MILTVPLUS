@@ -1,4 +1,5 @@
 import { writeFile } from 'node:fs/promises';
+import { redactAuditUrl, redactUrlsInText } from './iptv-audit-redaction.ts';
 import {
   CATEGORY_PLAYLISTS,
   COUNTRY_PLAYLISTS,
@@ -219,6 +220,7 @@ const selectedSources = FULL_AUDIT
       ...COUNTRY_PLAYLISTS.filter((source) => ['ar', 'es', 'mx', 'us', 'co'].includes(source.id.toLowerCase())),
     ];
 const uniqueSources = Array.from(new Map(selectedSources.map((source) => [source.url, source])).values());
+console.log(`[MILTVPLUS IPTV] ${FULL_AUDIT ? 'EXHAUSTIVE' : 'SCHEDULED SAMPLE'} audit: ${uniqueSources.length} unique playlists; ${CONCURRENCY} stream probes in parallel; ${TIMEOUT_MS} ms timeout.`);
 const results: Array<Record<string, unknown>> = [];
 const checkedStreamUrls = new Set(FEATURED_PUBLIC_CHANNELS.map((channel) => channel.streamUrl));
 let directoryChannelsParsed = 0;
@@ -305,6 +307,16 @@ for (const entry of results) {
   }
 }
 
+const safeResults = results.map((entry) => {
+  const safeEntry = { ...entry };
+  for (const field of ['streamUrl', 'playlistUrl']) {
+    const value = safeEntry[field];
+    if (typeof value === 'string') safeEntry[field] = redactAuditUrl(value);
+  }
+  if (typeof safeEntry.detail === 'string') safeEntry.detail = redactUrlsInText(safeEntry.detail);
+  return safeEntry;
+});
+
 const featuredPassed = results.filter((item) => item.type === 'featured' && item.status === 'passed').length;
 const report = {
   checkedAt: new Date().toISOString(),
@@ -322,7 +334,8 @@ const report = {
   deduplicatedDirectories: results.filter((item) => item.status === 'deduplicated').length,
   failureBreakdown,
   inconclusiveBreakdown,
-  results,
+  urlRedaction: 'origin-only; path, query, credentials and fragment removed',
+  results: safeResults,
 };
 
 await writeFile('iptv-health-report.json', JSON.stringify(report, null, 2));
