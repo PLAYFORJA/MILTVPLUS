@@ -2,6 +2,22 @@ import { Channel } from '../types/tv';
 import { getCountryName, resolveCountryCode } from '../data/countries';
 import { classifyStreamUrl } from './streamClassification';
 
+// URLs que devolvieron HTTP 404 en dos auditorías programadas consecutivas (13/12/2026).
+// Se excluyen del catálogo dinámico hasta que el directorio upstream publique una URL válida.
+// Azahares (Argentina) devolvió HTTP 404 en dos auditorías consecutivas desde la región de CI.
+// Solo se suprime esta señal local; los fallos de otros países quedan visibles hasta verificar su disponibilidad regional.
+const CONFIRMED_UNAVAILABLE_STREAM_URLS = new Set([
+  'https://streamyes.alsolnet.com/azaharesfm/live/playlist.m3u8',
+]);
+
+function isConfirmedUnavailableStream(rawUrl: string): boolean {
+  try {
+    return CONFIRMED_UNAVAILABLE_STREAM_URLS.has(new URL(rawUrl.trim()).toString());
+  } catch {
+    return false;
+  }
+}
+
 export function isValidStreamUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl.trim());
@@ -106,7 +122,7 @@ export function parseM3uPlaylist(
     } else if (!line.startsWith('#')) {
       const streamUrl = line;
       const classification = classifyStreamUrl(streamUrl, { requireHttps: true });
-      if (!classification.playable || pendingMeta?.requiresExternalHeaders) {
+      if (!classification.playable || pendingMeta?.requiresExternalHeaders || isConfirmedUnavailableStream(streamUrl)) {
         pendingMeta = null;
         continue;
       }
