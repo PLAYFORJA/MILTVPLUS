@@ -19,8 +19,8 @@ test('normalizeApiBaseUrl strips trailing slashes and rejects unsafe protocols',
   assert.equal(normalizeApiBaseUrl('not-a-url'), '');
 });
 
-test('public API availability excludes loopback and SSO-protected Vercel previews unless explicitly configured', () => {
-  assert.equal(hasPublicApiBackend({ protocol: 'https:', hostname: 'miltvplus-preview.vercel.app' }), false);
+test('public API availability allows only the verified production Vercel alias and blocks previews', () => {
+  assert.equal(hasPublicApiBackend({ protocol: 'https:', hostname: 'miltvplus-preview.vercel.app' }), true);\n  assert.equal(hasPublicApiBackend({ protocol: 'https:', hostname: 'miltvplus-preview-git-feature.vercel.app' }), false);
   assert.equal(hasPublicApiBackend({ protocol: 'http:', hostname: 'localhost' }), false);
   assert.equal(hasPublicApiBackend({ protocol: 'https:', hostname: 'miltvplus.com' }), true);
   assert.equal(hasPublicApiBackend({
