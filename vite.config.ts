@@ -97,6 +97,22 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const normalizedId = id.replace(/\\/g, '/');
+          if (!normalizedId.includes('/node_modules/')) return;
+          if (normalizedId.includes('/node_modules/hls.js/')) return 'vendor-hls';
+          if (/(^|\/)node_modules\/(react|react-dom|scheduler)\//.test(normalizedId)) {
+            return 'vendor-react';
+          }
+          if (normalizedId.includes('/node_modules/@supabase/')) return 'vendor-supabase';
+          if (normalizedId.includes('/node_modules/lucide-react/')) return 'vendor-icons';
+        },
+      },
+    },
+  },
   server: {
     host: '0.0.0.0',
     port: 3000,
