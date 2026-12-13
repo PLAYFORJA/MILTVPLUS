@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Globe, Loader2, RefreshCw, Search, Star, Tv } from 'lucide-react';
+import { BookOpen, Clapperboard, FileVideo, Globe, ListPlus, Loader2, Newspaper, RefreshCw, Search, Star, Tv } from 'lucide-react';
 import {
   CATEGORY_PLAYLISTS,
   COUNTRY_PLAYLISTS,
@@ -25,6 +25,20 @@ import {
 import type { DeviceProfile } from '../utils/deviceProfile';
 import { ChannelBrandMark } from './ChannelBrandMark';
 import { HlsPlayer } from './HlsPlayer';
+
+const PILL_VISUALS: Record<LiveTvPillId, {
+  icon: React.ComponentType<{ className?: string }>;
+  tone: string;
+  accent: string;
+}> = {
+  Todos: { icon: Tv, tone: 'from-cyan-950 via-blue-950 to-slate-950', accent: 'text-cyan-200' },
+  Mundo: { icon: Globe, tone: 'from-sky-950 via-blue-950 to-slate-950', accent: 'text-sky-200' },
+  Noticias: { icon: Newspaper, tone: 'from-rose-950 via-red-950 to-slate-950', accent: 'text-rose-200' },
+  Cultura: { icon: BookOpen, tone: 'from-amber-950 via-orange-950 to-slate-950', accent: 'text-amber-200' },
+  Entretenimiento: { icon: Clapperboard, tone: 'from-fuchsia-950 via-purple-950 to-slate-950', accent: 'text-fuchsia-200' },
+  Documentales: { icon: FileVideo, tone: 'from-emerald-950 via-green-950 to-slate-950', accent: 'text-emerald-200' },
+  'Cargar listas M3U': { icon: ListPlus, tone: 'from-slate-800 via-slate-900 to-slate-950', accent: 'text-slate-200' },
+};
 
 interface LiveTvViewProps {
   baseChannels: Channel[];
@@ -405,21 +419,33 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
 
       {/* Live TV Category Filters & Country Selector */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
           {LIVE_TV_PILL_FILTERS.map((pill) => {
             const isActive = selectedPlaylist?.scope !== 'country' && activePill === pill.id;
+            const visual = PILL_VISUALS[pill.id];
+            const Icon = visual.icon;
+            const isImportAction = pill.id === 'Cargar listas M3U';
             return (
               <button
                 key={pill.id}
                 type="button"
+                aria-pressed={isImportAction ? undefined : isActive}
                 onClick={() => handlePillClick(pill.id, pill.playlistId)}
-                className={`tv-focus rounded-full px-5 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition ${
-                  isActive
-                    ? 'miltv-active-btn text-white'
-                    : 'border border-[var(--border-neon)]/65 bg-[#071534]/75 text-slate-200 hover:border-[var(--accent-cyan)] hover:text-white'
+                className={`tv-focus group relative isolate flex min-h-[82px] items-center gap-2.5 overflow-hidden rounded-xl border bg-gradient-to-br ${visual.tone} p-3 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-white/45 hover:shadow-lg ${
+                  isActive ? 'border-white/65 ring-1 ring-white/25' : 'border-white/15'
                 }`}
               >
-                {pill.label}
+                <span aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-br from-black/10 via-black/25 to-black/65" />
+                <span aria-hidden="true" className="pointer-events-none absolute -right-4 -top-5 -z-10 h-20 w-20 rounded-full border border-white/10 bg-white/5" />
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-black/30 ${visual.accent}`}>
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[11px] font-extrabold leading-snug text-white sm:text-xs">{pill.label}</span>
+                  <span className={`mt-1 block text-[9px] font-semibold leading-tight ${visual.accent}`}>
+                    {isImportAction ? 'Importar playlist' : isActive ? 'Filtro activo' : 'Ver canales'}
+                  </span>
+                </span>
               </button>
             );
           })}

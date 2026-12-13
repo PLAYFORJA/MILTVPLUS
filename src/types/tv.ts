@@ -5,6 +5,7 @@ export type NavTab =
   | 'deportes'
   | 'infantil'
   | 'musica'
+  | 'radios'
   | 'favoritos'
   | 'config'
   | 'zona-privada';
