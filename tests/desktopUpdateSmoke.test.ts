@@ -29,6 +29,9 @@ test('upgrade smoke verifies app data, playback preferences and notification pre
   assert.ok(source.includes('miltvplus_playback_preferences_v1'));
   assert.ok(source.includes('miltvplus_notification_preferences_v1'));
   assert.ok(source.includes('miltvplus_upgrade_smoke_initialized_v1'));
+  assert.ok(source.includes('window.__MILTVPLUS_UPGRADE_SMOKE_SKIP_FLUSH__ = true'));
+  const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  assert.ok(appSource.includes('__MILTVPLUS_UPGRADE_SMOKE_SKIP_FLUSH__'));
   assert.ok(source.includes('favorites?.[0]?.id'));
   assert.ok(source.includes('history?.[0]?.channelId'));
   assert.ok(source.includes('customChannels?.[0]?.id'));
