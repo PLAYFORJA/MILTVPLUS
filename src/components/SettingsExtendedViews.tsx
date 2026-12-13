@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Bell,
+  Download,
   HardDrive,
   Laptop,
   Loader2,
@@ -13,9 +14,11 @@ import {
   Tablet,
   Trash2,
   Tv,
+  Upload,
   Volume2,
 } from 'lucide-react';
-import { SettingsSubView } from '../types/tv';
+import { AccountState, AppearanceState, ControlsRegionState, PrivacyState, SettingsSubView } from '../types/tv';
+import { parseSettingsBackup } from '../utils/settingsBackup';
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
   DEFAULT_PLAYBACK_PREFERENCES,
@@ -41,6 +44,14 @@ type ExtendedSettingsView = Extract<SettingsSubView, 'reproduccion' | 'notificac
 interface SettingsExtendedViewsProps {
   view: ExtendedSettingsView;
   isSignedIn: boolean;
+  account: AccountState;
+  privacy: PrivacyState;
+  appearance: AppearanceState;
+  controls: ControlsRegionState;
+  onUpdateAccount: (next: AccountState) => void;
+  onUpdatePrivacy: (next: PrivacyState) => void;
+  onUpdateAppearance: (next: AppearanceState) => void;
+  onUpdateControls: (next: ControlsRegionState) => void;
   autoPlayOnSelect: boolean;
   onAutoPlayChange: (enabled: boolean) => void;
   onBack: () => void;
@@ -87,6 +98,14 @@ function settingsLoadErrorMessage(error: unknown, fallback: string): string {
 export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
   view,
   isSignedIn,
+  account,
+  privacy,
+  appearance,
+  controls,
+  onUpdateAccount,
+  onUpdatePrivacy,
+  onUpdateAppearance,
+  onUpdateControls,
   autoPlayOnSelect,
   onAutoPlayChange,
   onBack,
@@ -108,6 +127,24 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushMessage, setPushMessage] = useState<string | null>(null);
+  const backup = useMemo(() => ({
+    product: 'MILTVPLUS',
+    schemaVersion: 1,
+    exportedAt: new Date().toISOString(),
+    settings: {
+      account: {
+        username: account.username,
+        profiles: account.profiles,
+        activeProfileId: account.activeProfileId,
+      },
+      privacy: {
+        dataAnalyticsEnabled: privacy.dataAnalyticsEnabled,
+        cookiesAccepted: privacy.cookiesAccepted,
+      },
+      appearance,
+      controls,
+    },
+  }), [account, privacy, appearance, controls]);
   const pushPublicKey = import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY as string | undefined;
   const hasRemotePushApi = hasPublicApiBackend();
   const canSendPushTest = Boolean(pushPublicKey) && hasRemotePushApi;
@@ -346,6 +383,60 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
       setErrorMessage('No se pudo limpiar la caché de MILTVPLUS.');
     } finally {
       setIsClearingCache(false);
+    }
+  };
+
+  const exportSettingsBackup = () => {
+    try {
+      const payload = { ...backup, exportedAt: new Date().toISOString() };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `miltvplus-ajustes-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setErrorMessage(null);
+      setStatusMessage('Copia de ajustes descargada. Guardala en un lugar seguro.');
+    } catch {
+      setErrorMessage('No se pudo generar la copia de ajustes.');
+    }
+  };
+
+  const importSettingsBackup = async (file?: File) => {
+    if (!file) return;
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      if (file.size > 1024 * 1024) throw new Error('El archivo supera el límite de 1 MB.');
+      const data = parseSettingsBackup(JSON.parse(await file.text()));
+      onUpdateAccount({
+        ...account,
+        username: data.account.username,
+        // The authenticated email belongs to Supabase Auth; never replace it from a local backup.
+        email: account.email,
+        profiles: data.account.profiles,
+        activeProfileId: data.account.activeProfileId,
+      });
+      onUpdatePrivacy({
+        ...privacy,
+        cookiesAccepted: data.privacy.cookiesAccepted,
+        dataAnalyticsEnabled: data.privacy.dataAnalyticsEnabled,
+      });
+      onUpdateAppearance(data.appearance);
+      onUpdateControls({
+        ...controls,
+        remoteNavigationHints: data.controls.remoteNavigationHints,
+        autoPlayOnSelect: data.controls.autoPlayOnSelect,
+        language: data.controls.language,
+        country: data.controls.country,
+        timezone: data.controls.timezone,
+      });
+      setStatusMessage('Ajustes importados. Se conservaron la sesión, el PIN parental y la verificación MFA actuales por seguridad.');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'No se pudo importar la copia de ajustes.');
     }
   };
 
@@ -612,6 +703,25 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
 
         {view === 'dispositivos' && (
           <div className="space-y-4">
+            <div className="miltv-card space-y-3 rounded-2xl p-5">
+              <div className="flex items-center gap-3">
+                <Download className="h-6 w-6 text-[var(--accent-cyan)]" />
+                <div>
+                  <div className="text-sm font-bold text-[var(--text-primary)]">Copia de seguridad de ajustes</div>
+                  <p className="text-xs text-[var(--text-secondary)]">Guardá perfiles y preferencias para restaurarlos en otro dispositivo.</p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={exportSettingsBackup} className="tv-focus inline-flex items-center gap-2 rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white">
+                  <Download className="h-3.5 w-3.5" /> Exportar ajustes
+                </button>
+                <label className="tv-focus inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--border-neon)] px-4 py-2 text-xs font-semibold text-[var(--accent-cyan)]">
+                  <Upload className="h-3.5 w-3.5" /> Importar ajustes
+                  <input type="file" accept="application/json,.json" className="sr-only" onChange={(event) => { void importSettingsBackup(event.target.files?.[0]); event.currentTarget.value = ''; }} />
+                </label>
+              </div>
+              <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">Incluye perfiles, apariencia, región y privacidad no sensible. Excluye el correo de acceso, contraseñas, PIN parental, sesiones, tokens y configuración MFA.</p>
+            </div>
             <div className="miltv-card rounded-2xl p-5">
               <div className="mb-3 flex items-center gap-3">
                 <HardDrive className="h-6 w-6 text-[var(--accent-cyan)]" />
