@@ -38,6 +38,7 @@ import {
   supabase,
 } from '../lib/supabase';
 import { hasPublicApiBackend, resolveApiUrl } from '../utils/apiConfig';
+import { formatDateTimeInTimeZone } from '../utils/dateTime';
 
 type ExtendedSettingsView = Extract<SettingsSubView, 'reproduccion' | 'notificaciones' | 'dispositivos'>;
 
@@ -671,6 +672,12 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
               </div>
               <Switch checked={autoPlayOnSelect} disabled={saving || loading} label="Reproducción automática" onChange={() => onAutoPlayChange(!autoPlayOnSelect)} />
             </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] px-4 py-3">
+              <p className="text-xs text-[var(--text-secondary)]">Volver a los valores iniciales de calidad, audio, subtítulos y velocidad.</p>
+              <button type="button" disabled={saving || loading} onClick={() => void savePlayback(DEFAULT_PLAYBACK_PREFERENCES)} className="tv-focus rounded-lg border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-50">
+                Restablecer reproducción
+              </button>
+            </div>
           </div>
         )}
 
@@ -700,6 +707,12 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
                 />
               </div>
             ))}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] px-4 py-3">
+              <p className="text-xs text-[var(--text-secondary)]">Restablece las seis categorías de avisos a sus valores iniciales.</p>
+              <button type="button" disabled={saving || loading} onClick={() => void saveNotifications(DEFAULT_NOTIFICATION_PREFERENCES)} className="tv-focus rounded-lg border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-50">
+                Restablecer notificaciones
+              </button>
+            </div>
             <div className="miltv-card space-y-3 rounded-2xl p-5">
               <div>
                 <div className="text-sm font-bold text-[var(--text-primary)]">Notificaciones push en este dispositivo</div>
@@ -821,7 +834,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
                               {device.isCurrentDevice && <span className="rounded-full border border-[var(--border-neon)] px-2 py-0.5 text-[9px] font-bold text-[var(--accent-cyan)]">Este dispositivo</span>}
                             </div>
                             <div className="truncate text-[11px] text-[var(--text-secondary)]">{device.platform}</div>
-                            <div className="text-[10px] text-[var(--text-secondary)]">Última actividad: {new Date(device.lastSeenAt).toLocaleString('es-AR')}</div>
+                            <div className="text-[10px] text-[var(--text-secondary)]">Última actividad: {formatDateTimeInTimeZone(device.lastSeenAt, controls.timezone)}</div>
                           </div>
                         </div>
                         <button

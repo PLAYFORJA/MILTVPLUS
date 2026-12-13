@@ -485,17 +485,11 @@ export function App() {
     const nextName = nextCode === 'ALL'
       ? 'Todos los países'
       : COUNTRY_PLAYLISTS.find((item) => item.id.toUpperCase() === nextCode)?.label || country;
-    const timezoneByCode: Record<string, string> = {
-      AR: 'America/Argentina/Buenos_Aires', BR: 'America/Sao_Paulo', CL: 'America/Santiago',
-      UY: 'America/Montevideo', MX: 'America/Mexico_City', ES: 'Europe/Madrid',
-      CO: 'America/Bogota', PE: 'America/Lima', US: 'America/New_York',
-    };
     setState((previous) => ({
       ...previous,
       controls: {
         ...previous.controls,
         country: nextName,
-        ...(nextCode && timezoneByCode[nextCode] ? { timezone: timezoneByCode[nextCode] } : {}),
       },
     }));
     setActiveChannel(null);
