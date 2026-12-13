@@ -11,7 +11,7 @@ function isUnsafeAuthRedirectHost(hostname: string): boolean {
     host.endsWith('.local') ||
     host.endsWith('.internal') ||
     host === 'vercel.app' ||
-    (host.endsWith('.vercel.app') && host !== 'miltvplus-preview.vercel.app')
+    host.endsWith('.vercel.app')
   );
 }
 
