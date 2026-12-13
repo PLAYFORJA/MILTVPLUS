@@ -21,6 +21,7 @@ import { filterChannelsForCountryScope } from './utils/channelFilters';
 import { shouldDeferCloudSync } from './utils/mfaSessionGuard';
 import { shouldLockPrivateSessionOnNavigation } from './utils/privateSessionGuard';
 import { resolveRemoteBackAction } from './utils/remoteBackNavigation';
+import { resolveScreenModePreference } from './utils/appearancePreferences';
 import { fetchPlaylistChannelsCached } from './services/playlistCache';
 import {
   checkSessionAssuranceSupabase,
@@ -391,20 +392,30 @@ export function App() {
     return () => window.removeEventListener('pagehide', flushState);
   }, [cloudReady, hydrated]);
 
-  // Apply live Appearance settings to <html> element
+  // Apply appearance settings and keep automatic mode in sync with OS theme changes.
   useEffect(() => {
     const root = document.documentElement;
-    root.setAttribute('data-theme', state.appearance.theme);
-    root.setAttribute(
-      'data-screen-mode',
-      state.appearance.screenMode === 'auto'
-        ? window.matchMedia('(prefers-color-scheme: light)').matches
-          ? 'light'
-          : 'dark'
-        : state.appearance.screenMode
-    );
-    root.setAttribute('data-font-size', state.appearance.fontSize);
-    root.setAttribute('data-effects', state.appearance.visualEffects ? 'on' : 'off');
+    const colorScheme = window.matchMedia('(prefers-color-scheme: light)');
+    const applyAppearance = () => {
+      root.setAttribute('data-theme', state.appearance.theme);
+      root.setAttribute(
+        'data-screen-mode',
+        resolveScreenModePreference(state.appearance.screenMode, colorScheme.matches)
+      );
+      root.setAttribute('data-font-size', state.appearance.fontSize);
+      root.setAttribute('data-effects', state.appearance.visualEffects ? 'on' : 'off');
+    };
+
+    applyAppearance();
+    if (state.appearance.screenMode !== 'auto') return;
+
+    if (typeof colorScheme.addEventListener === 'function') {
+      colorScheme.addEventListener('change', applyAppearance);
+      return () => colorScheme.removeEventListener('change', applyAppearance);
+    }
+
+    colorScheme.addListener(applyAppearance);
+    return () => colorScheme.removeListener(applyAppearance);
   }, [state.appearance]);
 
   const allBaseChannels = useMemo(
