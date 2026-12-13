@@ -71,6 +71,18 @@ test('resolveApiUrl and hasApiBackend behave accurately across web, Capacitor, a
     'https://api.miltvplus.example/api/app/version'
   );
 
+  const capacitorWithVerifiedProductionAlias = {
+    protocol: 'capacitor:',
+    hostname: 'localhost',
+    isCapacitorNative: true,
+    configuredBaseUrl: 'https://miltvplus-preview.vercel.app',
+  };
+  assert.equal(hasPublicApiBackend(capacitorWithVerifiedProductionAlias), true);
+  assert.equal(
+    resolveApiUrl('/api/tmdb/status', capacitorWithVerifiedProductionAlias),
+    'https://miltvplus-preview.vercel.app/api/tmdb/status'
+  );
+
   const capacitorWithoutBackend = {
     protocol: 'capacitor:',
     hostname: 'localhost',
