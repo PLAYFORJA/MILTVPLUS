@@ -1169,6 +1169,36 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="space-y-3">
             <MfaSettingsPanel isSignedIn={account.signedIn} onMfaVerified={onAuthSessionChanged} />
 
+            <div className="miltv-card rounded-2xl border border-[var(--border-neon)]/40 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <MonitorSmartphone className="h-5 w-5 text-[var(--accent-cyan)]" />
+                  <div>
+                    <div className="text-sm font-bold text-[var(--text-primary)]">Dispositivos y sesiones activas</div>
+                    <p className="text-xs text-[var(--text-secondary)]">Revisá equipos registrados y cerrá las demás sesiones de tu cuenta.</p>
+                  </div>
+                </div>
+                <button type="button" onClick={() => onChangeSubView('dispositivos')}
+                  className="tv-focus rounded-xl border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)]">
+                  Administrar sesiones
+                </button>
+              </div>
+              {!account.signedIn && <p className="mt-2 text-[11px] text-amber-200">Iniciá sesión para consultar y revocar sesiones de tu cuenta.</p>}
+            </div>
+
+            <div className="miltv-card rounded-2xl border border-[var(--border-subtle)] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-sm font-bold text-[var(--text-primary)]">Contraseña de la cuenta</div>
+                  <p className="text-xs text-[var(--text-secondary)]">Actualizá tu contraseña desde la administración de cuenta.</p>
+                </div>
+                <button type="button" onClick={() => onChangeSubView('cuentas')}
+                  className="tv-focus rounded-xl border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)]">
+                  Administrar cuenta
+                </button>
+              </div>
+            </div>
+
             {/* Privacidad de datos */}
             <div className="miltv-card rounded-2xl">
               <button
