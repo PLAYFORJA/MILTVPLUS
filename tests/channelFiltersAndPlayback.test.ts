@@ -435,3 +435,41 @@ test('all-country catalog keeps shared stream URLs in their own country instead 
   assert.equal(filterChannelsStrictlyByCountry(channels, 'AR').length, 1);
   assert.equal(filterChannelsStrictlyByCountry(channels, 'BR').length, 1);
 });
+
+
+test('fetchPlaylistChannelsForSources loads country feeds with bounded concurrency and country provenance', async () => {
+  const { fetchPlaylistChannelsForSources, clearPlaylistCache } = await import('../src/services/playlistCache.ts');
+  clearPlaylistCache();
+  const originalFetch = globalThis.fetch;
+  let activeRequests = 0;
+  let maximumConcurrentRequests = 0;
+
+  globalThis.fetch = (async (input) => {
+    activeRequests += 1;
+    maximumConcurrentRequests = Math.max(maximumConcurrentRequests, activeRequests);
+    const requestUrl = new URL(String(input), 'https://miltvplus.test');
+    const upstreamUrl = requestUrl.searchParams.get('url') || requestUrl.href;
+    await Promise.resolve();
+    activeRequests -= 1;
+    const isArgentina = upstreamUrl.includes('/ar/');
+    const name = isArgentina ? 'Canal Argentina' : 'Canal Brasil';
+    return new Response([
+      '#EXTM3U',
+      `#EXTINF:-1 group-title="Noticias",${name}`,
+      `https://cdn.example.com/${isArgentina ? 'ar' : 'br'}/live.m3u8`,
+    ].join('\n'), { status: 200 });
+  }) as typeof fetch;
+
+  try {
+    const channels = await fetchPlaylistChannelsForSources([
+      { id: 'ar', label: 'Argentina', url: 'https://feeds.example.com/ar/list.m3u', scope: 'country' },
+      { id: 'br', label: 'Brasil', url: 'https://feeds.example.com/br/list.m3u', scope: 'country' },
+    ], undefined, 1);
+
+    assert.equal(maximumConcurrentRequests, 1);
+    assert.deepEqual(channels.map((channel) => channel.countryCode).sort(), ['AR', 'BR']);
+  } finally {
+    globalThis.fetch = originalFetch;
+    clearPlaylistCache();
+  }
+});
