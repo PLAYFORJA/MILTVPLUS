@@ -1,4 +1,6 @@
 import type { AccountState, AppearanceState, ControlsRegionState, PrivacyState } from '../types/tv';
+import type { NotificationPreferences } from '../lib/supabase';
+import type { PlaybackPreferences } from './playbackPreferences';
 import { resolveCountryCode } from '../data/countries';
 
 export interface SettingsBackupData {
@@ -6,11 +8,13 @@ export interface SettingsBackupData {
   privacy: Pick<PrivacyState, 'dataAnalyticsEnabled' | 'cookiesAccepted'>;
   appearance: AppearanceState;
   controls: ControlsRegionState;
+  playback?: PlaybackPreferences;
+  notifications?: NotificationPreferences;
 }
 
 interface SettingsBackupEnvelope {
   product: 'MILTVPLUS';
-  schemaVersion: 1;
+  schemaVersion: 1 | 2;
   exportedAt: string;
   settings: unknown;
 }
@@ -19,6 +23,10 @@ const ALLOWED_LANGUAGES = new Set(['Español', 'English', 'Português']);
 const ALLOWED_THEMES = new Set(['azul-neon', 'morado', 'oscuro']);
 const ALLOWED_SCREEN_MODES = new Set(['auto', 'light', 'dark']);
 const ALLOWED_FONT_SIZES = new Set(['normal', 'large', 'xlarge']);
+const ALLOWED_PLAYBACK_QUALITIES = new Set(['auto', '1080p', '720p', '480p']);
+const ALLOWED_AUDIO_LANGUAGES = new Set(['Español', 'English', 'Português', 'Original']);
+const ALLOWED_SUBTITLE_LANGUAGES = new Set(['original', 'es', 'en', 'pt', 'fr', 'de', 'it', 'ja']);
+const ALLOWED_PLAYBACK_SPEEDS = new Set([0.5, 0.75, 1, 1.25, 1.5, 2]);
 
 function asRecord(value: unknown, label: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -69,12 +77,45 @@ function isValidTimeZone(value: string): boolean {
   }
 }
 
+function parsePlaybackPreferences(value: unknown): PlaybackPreferences {
+  const item = asRecord(value, 'preferencias de reproducción');
+  const quality = requiredString(item.playbackQuality, 'calidad de reproducción', 16);
+  const audioLanguage = requiredString(item.audioLanguage, 'idioma de audio', 24);
+  const subtitleLanguage = requiredString(item.subtitleLanguage, 'idioma de subtítulos', 16);
+  const speed = item.playbackSpeed;
+  if (!ALLOWED_PLAYBACK_QUALITIES.has(quality)) throw new Error('La calidad de reproducción de la copia no está admitida.');
+  if (!ALLOWED_AUDIO_LANGUAGES.has(audioLanguage)) throw new Error('El idioma de audio de la copia no está admitido.');
+  if (!ALLOWED_SUBTITLE_LANGUAGES.has(subtitleLanguage)) throw new Error('El idioma de subtítulos de la copia no está admitido.');
+  if (typeof speed !== 'number' || !ALLOWED_PLAYBACK_SPEEDS.has(speed)) {
+    throw new Error('La velocidad de reproducción de la copia no está admitida.');
+  }
+  return {
+    playbackQuality: quality as PlaybackPreferences['playbackQuality'],
+    subtitlesEnabled: requiredBoolean(item.subtitlesEnabled, 'subtítulos habilitados'),
+    audioLanguage: audioLanguage as PlaybackPreferences['audioLanguage'],
+    subtitleLanguage: subtitleLanguage as PlaybackPreferences['subtitleLanguage'],
+    playbackSpeed: speed as PlaybackPreferences['playbackSpeed'],
+  };
+}
+
+function parseNotificationPreferences(value: unknown): NotificationPreferences {
+  const item = asRecord(value, 'preferencias de notificaciones');
+  return {
+    newReleases: requiredBoolean(item.newReleases, 'estrenos'),
+    newMovies: requiredBoolean(item.newMovies, 'películas nuevas'),
+    newSeries: requiredBoolean(item.newSeries, 'series nuevas'),
+    reminders: requiredBoolean(item.reminders, 'recordatorios'),
+    appUpdates: requiredBoolean(item.appUpdates, 'actualizaciones de la aplicación'),
+    accountActivity: requiredBoolean(item.accountActivity, 'actividad de la cuenta'),
+  };
+}
+
 /** Parse a portable settings backup while discarding every field outside the allow-list. */
 export function parseSettingsBackup(value: unknown): SettingsBackupData {
   const envelope = asRecord(value, 'principal') as unknown as Partial<SettingsBackupEnvelope>;
   if (
     envelope.product !== 'MILTVPLUS' ||
-    envelope.schemaVersion !== 1 ||
+    (envelope.schemaVersion !== 1 && envelope.schemaVersion !== 2) ||
     typeof envelope.exportedAt !== 'string' ||
     !Number.isFinite(Date.parse(envelope.exportedAt))
   ) {
@@ -109,6 +150,10 @@ export function parseSettingsBackup(value: unknown): SettingsBackupData {
   }
   if (!isValidTimeZone(timezone)) throw new Error('La zona horaria de la copia no está admitida.');
 
+  if (envelope.schemaVersion === 2 && (settings.playback === undefined || settings.notifications === undefined)) {
+    throw new Error('La copia versión 2 debe incluir reproducción y notificaciones.');
+  }
+
   return {
     account: { username, profiles, activeProfileId },
     privacy: {
@@ -128,5 +173,7 @@ export function parseSettingsBackup(value: unknown): SettingsBackupData {
       country,
       timezone,
     },
+    ...(settings.playback === undefined ? {} : { playback: parsePlaybackPreferences(settings.playback) }),
+    ...(settings.notifications === undefined ? {} : { notifications: parseNotificationPreferences(settings.notifications) }),
   };
 }
