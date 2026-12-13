@@ -4,6 +4,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import {
   assertSafePublicHttpUrl,
+  executePinnedRequest,
   createRateLimiter,
   getRedirectRequestHeaders,
   isPrivateIpAddress,
@@ -28,6 +29,70 @@ async function withTestServer(run: (baseUrl: string) => Promise<void>) {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 }
+
+test('bounded media probes truncate oversized responses when servers ignore Range', async () => {
+  const payload = Buffer.alloc(1024 * 1024, 0x47);
+  const server = http.createServer((_req, res) => {
+    res.writeHead(200, {
+      'content-type': 'video/mp2t',
+      'content-length': String(payload.byteLength),
+    });
+    res.end(payload);
+  });
+  server.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve, reject) => {
+    server.once('listening', resolve);
+    server.once('error', reject);
+  });
+  const address = server.address() as AddressInfo;
+  const target = {
+    url: new URL(`http://127.0.0.1:${address.port}/segment.ts`),
+    resolvedAddress: null,
+    family: null,
+  };
+  try {
+    const result = await executePinnedRequest(
+      target,
+      { Range: 'bytes=0-2047' },
+      2_000,
+      2 * 1024,
+      Date.now() + 2_000,
+      true,
+    );
+    assert.equal(result.status, 200);
+    assert.equal(result.body.byteLength, 2 * 1024);
+    assert.equal(result.headers['content-length'], String(payload.byteLength));
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('safe HTTP requests still reject oversized bodies unless bounded truncation is explicitly enabled', async () => {
+  const payload = Buffer.alloc(1024 * 1024, 0x47);
+  const server = http.createServer((_req, res) => {
+    res.writeHead(200, { 'content-length': String(payload.byteLength) });
+    res.end(payload);
+  });
+  server.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve, reject) => {
+    server.once('listening', resolve);
+    server.once('error', reject);
+  });
+  const address = server.address() as AddressInfo;
+  const target = {
+    url: new URL(`http://127.0.0.1:${address.port}/large.bin`),
+    resolvedAddress: null,
+    family: null,
+  };
+  try {
+    await assert.rejects(
+      executePinnedRequest(target, {}, 2_000, 2 * 1024, Date.now() + 2_000),
+      /RESPONSE_EXCEEDS_2048_BYTES/,
+    );
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
 
 test('isPrivateIpAddress and assertSafePublicHttpUrl block internal, loopback, metadata, and CGNAT targets', async () => {
   assert.equal(isPrivateIpAddress('127.0.0.1'), true);

@@ -61,8 +61,8 @@ test('keeps timeouts and transport/TLS/DNS errors inconclusive', () => {
   assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'request', detail: 'certificate has expired' }), 'inconclusive');
 });
 
-test('keeps oversized responses inconclusive when servers ignore Range', () => {
-  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'segment', detail: 'RESPONSE_EXCEEDS_262144_BYTES' }), 'inconclusive');
+test('keeps oversized playlist manifests inconclusive instead of treating them as dead streams', () => {
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: 'RESPONSE_EXCEEDS_5242880_BYTES' }), 'inconclusive');
 });
 
 test('classifies missing and permanently removed URLs as failed', () => {
