@@ -1,5 +1,5 @@
 import express from 'express';
-import { BUILD_DATE } from './src/generated/buildInfo';
+import { BUILD_DATE } from './src/generated/buildInfo.js';
 import { createClient } from '@supabase/supabase-js';
 import type { Request, Response } from 'express';
 import fs from 'node:fs';
@@ -28,8 +28,11 @@ try {
 const MILTVPLUS_VERSION = process.env.MILTVPLUS_RELEASE_VERSION?.trim()
   || process.env.npm_package_version
   || '2.6.0';
+const GENERATED_BUILD_DATE: string = String(BUILD_DATE);
 const MILTVPLUS_BUILD_DATE = process.env.MILTVPLUS_BUILD_DATE?.trim()
-  || (BUILD_DATE !== 'development' ? BUILD_DATE : new Date().toISOString().slice(0, 10));
+  || (GENERATED_BUILD_DATE !== 'development'
+    ? GENERATED_BUILD_DATE
+    : new Date().toISOString().slice(0, 10));
 
 const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
 const TMDB_POSTER_BASE = 'https://image.tmdb.org/t/p/w500';
