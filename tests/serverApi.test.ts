@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import {
   assertSafePublicHttpUrl,
   createRateLimiter,
+  getRedirectRequestHeaders,
   isPrivateIpAddress,
 } from '../src/server/security.ts';
 
@@ -255,4 +256,31 @@ test('desktop runtime does not trust client-supplied Vercel forwarding headers',
     if (previousDesktop === undefined) delete process.env.MILTVPLUS_DESKTOP;
     else process.env.MILTVPLUS_DESKTOP = previousDesktop;
   }
+});
+
+
+test('safe HTTP redirects never forward credentials to a different origin', () => {
+  const headers = {
+    Accept: 'application/json',
+    Authorization: 'Bearer private-provider-token',
+    'X-Api-Key': 'private-api-key',
+    Cookie: 'session=private',
+    'User-Agent': 'MILTVPLUS/2.6',
+  };
+  const sameOrigin = getRedirectRequestHeaders(
+    headers,
+    new URL('https://provider.example/api'),
+    new URL('https://provider.example/v2/api'),
+  );
+  assert.deepEqual(sameOrigin, headers);
+
+  const crossOrigin = getRedirectRequestHeaders(
+    headers,
+    new URL('https://provider.example/api'),
+    new URL('https://cdn.example/manifest.json'),
+  );
+  assert.deepEqual(crossOrigin, {
+    Accept: 'application/json',
+    'User-Agent': 'MILTVPLUS/2.6',
+  });
 });
