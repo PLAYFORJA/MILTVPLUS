@@ -98,9 +98,11 @@ export function parseM3uPlaylist(
         || resolveCountryCode(rawGroup);
       const country = inferredCode
         ? getCountryName(inferredCode, normalizedFallbackCountry)
-        : rawCountryAttr
-          ? getCountryName(rawCountryAttr, normalizedFallbackCountry)
-          : normalizedFallbackCountry;
+        : resolvedFallbackCode
+          ? normalizedFallbackCountry
+          : rawCountryAttr
+            ? getCountryName(rawCountryAttr, normalizedFallbackCountry)
+            : normalizedFallbackCountry;
 
       const tierMatch = line.match(/tvg-tier="([^"]*)"/i);
       const rawTier = tierMatch?.[1]?.trim().toLowerCase();
