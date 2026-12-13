@@ -202,3 +202,5 @@ export const FREE_TV_VOD_PLAYLISTS = [
 export const FREE_TV_EMPTY_OR_ALIAS_PLAYLISTS = [
   { id: 'free-tv-empty-hongkong-alias', label: 'Hongkong (alias duplicado, sin canales)', url: 'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_hongkong.m3u8' },
 ] as const;
+
+// audit: full IPTV audit — include every primary, supplemental, VOD and alias source.
