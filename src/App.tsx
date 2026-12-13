@@ -21,7 +21,7 @@ import { shouldDeferCloudSync } from './utils/mfaSessionGuard';
 import { canEnterPrivateZone, shouldLockPrivateSessionOnNavigation } from './utils/privateSessionGuard';
 import { resolveRemoteBackAction } from './utils/remoteBackNavigation';
 import { resolveScreenModePreference } from './utils/appearancePreferences';
-import { fetchPlaylistChannelsCached } from './services/playlistCache';
+import { fetchPlaylistChannelsCached, fetchPlaylistChannelsForSources } from './services/playlistCache';
 import {
   checkSessionAssuranceSupabase,
   clearHistorySupabase,
@@ -40,7 +40,7 @@ import {
   setParentalPinSupabase,
   verifyParentalPinSupabase,
 } from './lib/supabase';
-import { Channel, NavTab, SettingsSubView } from './types/tv';
+import { Channel, NavTab, SettingsSubView, type PlaylistSource } from './types/tv';
 import { shouldRecordSharedWatchHistory } from './utils/watchHistoryPrivacy';
 
 const DEFAULT_PERSISTED_STATE: PersistedAppState = {
@@ -459,21 +459,41 @@ export function App() {
     : COUNTRY_PLAYLISTS.find((country) => country.id.toUpperCase() === selectedCountryCode)?.label || state.controls.country;
 
   useEffect(() => {
-    const source = selectedCountryCode === 'ALL'
-      ? GLOBAL_PLAYLISTS.find((playlist) => playlist.id === 'world-country')
-      : COUNTRY_PLAYLISTS.find((country) => country.id.toUpperCase() === selectedCountryCode);
-    if (!source) {
+    const sources: PlaylistSource[] = [];
+    if (selectedCountryCode === 'ALL') {
+      const worldCountrySource = GLOBAL_PLAYLISTS.find((playlist) => playlist.id === 'world-country');
+      if (worldCountrySource) sources.push(worldCountrySource);
+
+      // The world index does not contain every Free-TV territorial supplement.
+      // Load those 87 country feeds separately with bounded concurrency, preserving
+      // each source's country provenance. Categories and VOD are intentionally excluded.
+      for (const country of COUNTRY_PLAYLISTS) {
+        const supplementalUrls = country.additionalUrls || [];
+        if (supplementalUrls.length === 0) continue;
+        sources.push({
+          ...country,
+          url: supplementalUrls[0],
+          additionalUrls: supplementalUrls.slice(1),
+        });
+      }
+    } else {
+      const countrySource = COUNTRY_PLAYLISTS.find((country) => country.id.toUpperCase() === selectedCountryCode);
+      if (countrySource) sources.push(countrySource);
+    }
+
+    if (sources.length === 0) {
       setCountryPlaylistChannels([]);
       setCountryPlaylistLoading(false);
       return;
     }
+
     const controller = new AbortController();
     setCountryPlaylistLoading(true);
     setCountryPlaylistChannels([]);
-    void fetchPlaylistChannelsCached(source, controller.signal)
-      .then((result) => {
+    void fetchPlaylistChannelsForSources(sources, controller.signal, 6)
+      .then((channels) => {
         if (controller.signal.aborted) return;
-        setCountryPlaylistChannels(result.channels.filter((channel) => !channel.isAdult));
+        setCountryPlaylistChannels(channels.filter((channel) => !channel.isAdult));
       })
       .catch((error) => {
         if (error instanceof DOMException && error.name === 'AbortError') return;
