@@ -37,6 +37,8 @@ import {
   savePersistedState,
   supabase,
   syncFavoriteSupabase,
+  hasParentalPinSupabase,
+  setParentalPinSupabase,
   verifyParentalPinSupabase,
 } from './lib/supabase';
 import { Channel, NavTab, SettingsSubView } from './types/tv';
@@ -128,6 +130,8 @@ export function App() {
     prevActiveTabRef.current = activeTab;
   }, [activeTab]);
 
+  const handleCheckParentalPin = useCallback(() => hasParentalPinSupabase(), []);
+  const handleCreateParentalPin = useCallback((pin: string) => setParentalPinSupabase(pin), []);
   const handleVerifyParentalPin = useCallback(
     (pin: string) => verifyParentalPinSupabase(pin),
     []
@@ -240,11 +244,6 @@ export function App() {
           .finally(() => {
             cloudSyncInFlightRef.current = false;
           });
-      }
-      try {
-        if (window.localStorage.getItem('miltvplus_guide_seen_v1') !== '1') setShowGuide(true);
-      } catch {
-        setShowGuide(true);
       }
     };
     void startApplication();
@@ -583,17 +582,15 @@ export function App() {
     }));
   }, []);
 
-  const canEnterZonaPrivada = !state.privacy.parentalLockEnabled || isAdultUnlocked;
+  const canEnterZonaPrivada = isAdultUnlocked;
 
   const openZonaPrivadaWithGate = useCallback(() => {
-    if (!state.privacy.parentalLockEnabled || isAdultUnlocked) {
+    if (isAdultUnlocked) {
       setActiveTab('zona-privada');
       return;
     }
-    setPendingAdultAction(() => () => {
-      setActiveTab('zona-privada');
-    });
-  }, [isAdultUnlocked, state.privacy.parentalLockEnabled]);
+    setPendingAdultAction(() => () => setActiveTab('zona-privada'));
+  }, [isAdultUnlocked]);
 
   const pageTitle =
     activeTab === 'tv'
@@ -677,7 +674,7 @@ export function App() {
             onOpenKids={handleOpenKidsSection}
             onOpenMusic={handleOpenMusicSection}
             onOpenRadio={() => setActiveTab('radios')}
-            parentalLockEnabled={state.privacy.parentalLockEnabled}
+            parentalLockEnabled={true}
             isAdultUnlocked={isAdultUnlocked}
             privateCount={privateChannels.length}
             onStartWatching={() => {
@@ -860,6 +857,8 @@ export function App() {
 
       {pendingAdultAction && (
         <PinGateModal
+          onCheckPin={handleCheckParentalPin}
+          onCreatePin={handleCreateParentalPin}
           onVerifyPin={handleVerifyParentalPin}
           onUnlock={() => {
             setIsAdultUnlocked(true);
@@ -868,6 +867,12 @@ export function App() {
             action();
           }}
           onCancel={() => setPendingAdultAction(null)}
+          onRequireAccount={() => {
+            setPendingAdultAction(null);
+            setIsAdultUnlocked(false);
+            setActiveTab('config');
+            setSettingsSubView('cuentas');
+          }}
         />
       )}
 
@@ -891,7 +896,6 @@ export function App() {
           deviceProfile={deviceProfile}
           onClose={() => {
             setShowGuide(false);
-            try { window.localStorage.setItem('miltvplus_guide_seen_v1', '1'); } catch { /* Storage can be disabled. */ }
           }}
           onNavigate={(tab, settingsView) => {
             if (tab === 'zona-privada') {
