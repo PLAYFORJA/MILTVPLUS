@@ -461,13 +461,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       }
       const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       if (assuranceError || assurance.currentLevel !== 'aal2') {
-        setAuthMessage('El código fue aceptado, pero la sesión no alcanzó AAL2. Volvé a iniciar sesión.');
+        setAuthMessage('El código fue aceptado, pero no se pudo confirmar el nivel de seguridad. Volvé a iniciar sesión.');
         return;
       }
       setLoginMfaChallenge(null);
       setLoginMfaFactors([]);
       setLoginMfaCode('');
-      setAuthMessage('Verificación MFA correcta. Sesión protegida con AAL2.');
+      setAuthMessage('Verificación en dos pasos correcta. Sesión protegida.');
       setShowAuthForm(false);
       setAuthPassword('');
       onAuthSessionChanged();

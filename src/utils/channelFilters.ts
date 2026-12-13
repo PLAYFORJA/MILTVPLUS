@@ -199,7 +199,6 @@ export function dedupeChannelsForDisplay(channels: Channel[]): Channel[] {
   return channels.filter((channel) => {
     const streamKey = channel.streamUrl.trim().toLowerCase();
     if (streamKey && streamSeen.has(streamKey)) return false;
-    if (streamKey) streamSeen.add(streamKey);
 
     const normalizedName = channel.name
       .normalize('NFD')
@@ -213,6 +212,7 @@ export function dedupeChannelsForDisplay(channels: Channel[]): Channel[] {
       if (stationSeen.has(stationKey)) return false;
       stationSeen.add(stationKey);
     }
+    if (streamKey) streamSeen.add(streamKey);
     return true;
   });
 }

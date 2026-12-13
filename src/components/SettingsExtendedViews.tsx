@@ -233,11 +233,11 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
       return;
     }
     if (!pushPublicKey) {
-      setErrorMessage('La clave pública VAPID todavía no está configurada en el entorno de publicación.');
+      setErrorMessage('La configuración de notificaciones todavía no está disponible en esta versión.');
       return;
     }
     if (!hasRemotePushApi) {
-      setErrorMessage('Las notificaciones push requieren un backend público configurado. No se activará una suscripción que el servidor no pueda enviar.');
+      setErrorMessage('El servicio de notificaciones todavía no está disponible. No se activará una suscripción que no pueda recibir avisos.');
       return;
     }
     if (!('Notification' in window)) {
@@ -265,7 +265,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
 
   const handleSendPushTest = async () => {
     if (!supabase) {
-      setErrorMessage('El envío de notificaciones no está disponible en esta versión.');
+      setErrorMessage('El envío de notificaciones no está disponible en este momento.');
       return;
     }
     setPushBusy(true);

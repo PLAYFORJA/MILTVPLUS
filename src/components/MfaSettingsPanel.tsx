@@ -137,12 +137,12 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
       try {
         await onMfaVerified();
       } catch {
-        postVerificationWarning = 'MFA se verificó correctamente, pero no se pudo completar la sincronización de la cuenta. Reintentá cuando haya conexión.';
+        postVerificationWarning = 'La verificación en dos pasos se completó, pero no se pudo sincronizar la cuenta. Reintentá cuando haya conexión.';
       }
       try {
         await refresh();
       } catch {
-        postVerificationWarning = 'MFA se verificó correctamente, pero no se pudo actualizar el estado de seguridad. Reintentá la comprobación MFA.';
+        postVerificationWarning = 'La verificación en dos pasos se completó, pero no se pudo actualizar el estado de seguridad. Reintentá la comprobación MFA.';
       }
       if (postVerificationWarning) setError(postVerificationWarning);
     } catch (err) {
@@ -196,7 +196,7 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
       const { data: levelData, error: levelError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       if (levelError || !levelData || levelData.currentLevel !== 'aal2') {
         setAssurance('unknown');
-        setError('El código fue aceptado, pero no se pudo confirmar AAL2. Reintentá la comprobación MFA antes de continuar.');
+        setError('El código fue aceptado, pero no se pudo confirmar el nivel de seguridad. Reintentá la comprobación antes de continuar.');
         return;
       }
       setAssurance('aal2');
@@ -294,7 +294,7 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
           </div>
         </div>
         <span className={`rounded-full border px-3 py-1 text-[10px] font-bold ${factorsLoaded && assurance === 'aal2' && factors.some((factor) => factor.status === 'verified') ? 'border-emerald-400/40 text-emerald-200' : 'border-amber-400/40 text-amber-200'}`}>
-          {loading ? 'Comprobando…' : !factorsLoaded || assurance === 'unknown' ? 'Estado sin verificar' : factors.some((factor) => factor.status === 'verified') ? `Activo · ${assurance.toUpperCase()}` : 'No activado'}
+          {loading ? 'Comprobando…' : !factorsLoaded || assurance === 'unknown' ? 'Estado sin verificar' : factors.some((factor) => factor.status === 'verified') ? `Activo` : 'No activado'}
         </span>
       </div>
 
@@ -326,7 +326,7 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
           </div>
           <input value={code} onChange={(event) => setCode(sanitizeDigits(event.target.value, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="Código de 6 dígitos" className="w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-center font-mono text-lg tracking-[0.3em] text-white" />
           <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={loading || code.length !== 6} className="rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{loading ? 'Verificando…' : 'Verificar y activar MFA'}</button>
+            <button type="submit" disabled={loading || code.length !== 6} className="rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{loading ? 'Verificando…' : 'Verificar y activar'}</button>
             <button type="button" onClick={() => { setEnrollment(null); setCode(''); }} className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs text-[var(--text-secondary)]">Cancelar alta</button>
           </div>
         </form>
@@ -334,7 +334,7 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
         <div className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-4">
           <p className="mb-3 text-xs text-amber-100">No se pudo confirmar todavía si esta cuenta tiene factores registrados. No se ofrecerá un alta nueva hasta completar la consulta.</p>
           <button type="button" disabled={loading} onClick={() => void handleRefresh()} className="rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
-            {loading ? 'Comprobando…' : 'Reintentar consulta MFA'}
+            {loading ? 'Comprobando…' : 'Reintentar consulta'}
           </button>
         </div>
       ) : factors.every((factor) => factor.status !== 'verified') ? (
@@ -345,7 +345,7 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
         <div className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-4">
           <p className="mb-3 text-xs text-amber-100">El factor está registrado, pero no se pudo confirmar el nivel de seguridad. El acceso a datos protegidos permanece pausado hasta verificarlo.</p>
           <button type="button" disabled={loading} onClick={() => void handleRefresh()} className="rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
-            {loading ? 'Comprobando…' : 'Reintentar comprobación MFA'}
+            {loading ? 'Comprobando…' : 'Reintentar comprobación'}
           </button>
         </div>
       ) : (
