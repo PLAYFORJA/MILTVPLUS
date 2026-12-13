@@ -146,7 +146,7 @@ test('country-scoped playlist provenance fills missing or unknown country metada
     'https://cdn.example.com/ar/general.m3u8',
     '#EXTINF:-1 tvg-country="BR" group-title="Noticias",Canal brasileño en lista argentina',
     'https://cdn.example.com/br/news.m3u8',
-  ].join('\\n');
+  ].join('\n');
   const parsed = parseM3uPlaylist(sample, 'General', 'Argentina');
   assert.equal(parsed[0]?.countryCode, 'AR');
   assert.equal(parsed[0]?.country, 'Argentina');
@@ -161,7 +161,7 @@ test('global and category playlists do not inherit a country from a fallback lab
     '#EXTM3U',
     '#EXTINF:-1 group-title="Noticias",Canal global',
     'https://cdn.example.com/global/news.m3u8',
-  ].join('\\n');
+  ].join('\n');
   const parsed = parseM3uPlaylist(sample, 'Noticias', 'Sin país');
   assert.equal(parsed[0]?.countryCode, undefined);
   assert.equal(parsed[0]?.country, 'Sin país');
