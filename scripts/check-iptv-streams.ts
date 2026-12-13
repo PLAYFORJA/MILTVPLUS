@@ -130,7 +130,8 @@ async function probeHls(rawUrl: string): Promise<ProbeResult> {
     const segmentResult = await safePublicHttpRequest(segmentUrl, {
       requireHttps: true,
       timeoutMs: TIMEOUT_MS,
-      maxBytes: 256 * 1024,
+      maxBytes: 2 * 1024,
+      truncateResponse: true,
       headers: {
         'User-Agent': USER_AGENT,
         Range: 'bytes=0-2047',
