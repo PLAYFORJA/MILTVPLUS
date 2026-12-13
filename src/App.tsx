@@ -399,7 +399,9 @@ export function App() {
       .__MILTVPLUS_UPGRADE_SMOKE_SKIP_FLUSH__ === true;
     if (!hydrated || skipUpgradeSmokeFlush) return;
     const timer = window.setTimeout(() => {
-      savePersistedState(state, cloudReady);
+      const skipUpgradeSmokeFlush = (window as Window & { __MILTVPLUS_UPGRADE_SMOKE_SKIP_FLUSH__?: boolean })
+        .__MILTVPLUS_UPGRADE_SMOKE_SKIP_FLUSH__ === true;
+      if (!skipUpgradeSmokeFlush) savePersistedState(state, cloudReady);
     }, 300);
     return () => window.clearTimeout(timer);
   }, [cloudReady, hydrated, state]);
