@@ -19,7 +19,7 @@ import { CINE_CATALOG, FEATURED_PUBLIC_CHANNELS, COUNTRY_PLAYLISTS, GLOBAL_PLAYL
 import { resolveCountryCode } from './data/countries';
 import { filterChannelsForCountryScope } from './utils/channelFilters';
 import { shouldDeferCloudSync } from './utils/mfaSessionGuard';
-import { shouldLockPrivateSessionOnNavigation } from './utils/privateSessionGuard';
+import { canEnterPrivateZone, shouldLockPrivateSessionOnNavigation } from './utils/privateSessionGuard';
 import { resolveRemoteBackAction } from './utils/remoteBackNavigation';
 import { resolveScreenModePreference } from './utils/appearancePreferences';
 import { fetchPlaylistChannelsCached } from './services/playlistCache';
@@ -582,7 +582,7 @@ export function App() {
     }));
   }, []);
 
-  const canEnterZonaPrivada = isAdultUnlocked;
+  const canEnterZonaPrivada = canEnterPrivateZone(isAdultUnlocked);
 
   const openZonaPrivadaWithGate = useCallback(() => {
     if (isAdultUnlocked) {
