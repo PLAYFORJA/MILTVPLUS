@@ -1,7 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Layout } from './components/Layout';
 import { StartupScreen } from './components/StartupScreen';
-import { WelcomeGuide } from './components/WelcomeGuide';
 import { detectDeviceProfile, type DeviceProfile } from './utils/deviceProfile';
 
 const CategoryChannelsView = lazy(() => import('./components/CategoryChannelsView').then((module) => ({ default: module.CategoryChannelsView })));
@@ -115,7 +114,6 @@ export function App() {
   const [startupProgress, setStartupProgress] = useState(0);
   const [startupStatus, setStartupStatus] = useState('Iniciando motor de arranque…');
   const [startupComplete, setStartupComplete] = useState(false);
-  const [showGuide, setShowGuide] = useState(false);
   const [cloudReady, setCloudReady] = useState(!supabase);
   const stateRef = useRef(state);
   const localStartupStateRef = useRef<PersistedAppState>(DEFAULT_PERSISTED_STATE);
@@ -658,7 +656,6 @@ export function App() {
       <Layout
         activeTab={activeTab}
         deviceProfile={deviceProfile}
-        onOpenGuide={() => setShowGuide(true)}
         onSelectTab={(tab) => {
           if (tab === 'zona-privada') {
             openZonaPrivadaWithGate();
@@ -918,26 +915,7 @@ export function App() {
           onClose={() => setShowImportModal(false)}
         />
       )}
-      {showGuide && deviceProfile && (
-        <WelcomeGuide
-          deviceProfile={deviceProfile}
-          onClose={() => {
-            setShowGuide(false);
-          }}
-          onNavigate={(tab, settingsView) => {
-            if (tab === 'zona-privada') {
-              openZonaPrivadaWithGate();
-            } else {
-              if (shouldLockPrivateSessionOnNavigation(activeTab, tab)) setIsAdultUnlocked(false);
-              setActiveTab(tab);
-              if (tab === 'tv') setTvInitialGroup(null);
-              if (tab === 'cine') setCineInitialCategory('Todo');
-              if (tab === 'config') setSettingsSubView(settingsView || 'menu');
-            }
-            setShowGuide(false);
-          }}
-        />
-      )}
+}
       </>
     </Suspense>
   );
