@@ -5,6 +5,29 @@ import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 
 const INSTALLED_APP_VERSION = import.meta.env.VITE_APP_VERSION || '2.6.0';
 
+interface DesktopUpdateStatus {
+  supported: boolean;
+  state: 'idle' | 'checking' | 'available' | 'current' | 'downloading' | 'downloaded' | 'installing' | 'error';
+  version: string;
+  message: string;
+  percent?: number;
+  checkedAt?: string;
+}
+
+interface DesktopUpdateBridge {
+  getStatus: () => Promise<DesktopUpdateStatus>;
+  check: () => Promise<DesktopUpdateStatus>;
+  download: () => Promise<DesktopUpdateStatus>;
+  install: () => Promise<DesktopUpdateStatus>;
+  onStatus: (callback: (status: DesktopUpdateStatus) => void) => () => void;
+}
+
+declare global {
+  interface Window {
+    miltvplusDesktopUpdates?: DesktopUpdateBridge;
+  }
+}
+
 interface ReleaseInfo {
   version: string;
   buildDate: string;
@@ -37,6 +60,9 @@ export const SettingsUpdatesView: React.FC = () => {
   const [status, setStatus] = useState('Todavía no se realizó una comprobación.');
   const [error, setError] = useState<string | null>(null);
   const [waitingAvailable, setWaitingAvailable] = useState(false);
+  const [desktopUpdate, setDesktopUpdate] = useState<DesktopUpdateStatus | null>(null);
+  const [desktopBusy, setDesktopBusy] = useState(false);
+  const [desktopError, setDesktopError] = useState<string | null>(null);
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
   const waitingWorkerRef = useRef<ServiceWorker | null>(null);
   const observedRegistrationRef = useRef<ServiceWorkerRegistration | null>(null);
@@ -142,6 +168,37 @@ export const SettingsUpdatesView: React.FC = () => {
     Boolean(release && compareVersions(release.version, INSTALLED_APP_VERSION) > 0);
 
   useEffect(() => {
+    const bridge = window.miltvplusDesktopUpdates;
+    if (!bridge) return;
+    let active = true;
+    const unsubscribe = bridge.onStatus((next) => {
+      if (active) setDesktopUpdate(next);
+    });
+    void bridge.getStatus()
+      .then((next) => { if (active) setDesktopUpdate(next); })
+      .catch((cause) => { if (active) setDesktopError(cause instanceof Error ? cause.message : 'No se pudo consultar el actualizador de Windows.'); });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+
+  const runDesktopUpdateAction = async (action: 'check' | 'download' | 'install') => {
+    const bridge = window.miltvplusDesktopUpdates;
+    if (!bridge || desktopBusy) return;
+    setDesktopBusy(true);
+    setDesktopError(null);
+    try {
+      const result = await bridge[action]();
+      setDesktopUpdate(result);
+    } catch (cause) {
+      setDesktopError(cause instanceof Error ? cause.message : 'No se pudo completar la operación de actualización.');
+    } finally {
+      setDesktopBusy(false);
+    }
+  };
+
+  useEffect(() => {
     void checkForUpdates();
   }, [checkForUpdates]);
 
@@ -223,19 +280,49 @@ export const SettingsUpdatesView: React.FC = () => {
       </div>
 
       {typeof navigator !== 'undefined' && navigator.userAgent.includes('Electron') && (
-        <div className="miltv-card rounded-2xl border border-[var(--border-neon)]/70 p-5 space-y-2">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#071a42] text-[var(--accent-cyan)]"><Download className="h-5 w-5" /></div>
-            <div>
-              <h2 className="font-display text-base font-bold text-white">Actualización automática de Windows</h2>
-              <p className="text-xs text-[var(--text-secondary)]">MILTVPLUS Desktop · versión instalada {INSTALLED_APP_VERSION}</p>
+        <div className="miltv-card rounded-2xl border border-[var(--border-neon)]/70 p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#071a42] text-[var(--accent-cyan)]"><Download className="h-5 w-5" /></div>
+              <div>
+                <h2 className="font-display text-base font-bold text-white">Actualizaciones de Windows</h2>
+                <p className="text-xs text-[var(--text-secondary)]">MILTVPLUS Desktop · versión instalada {INSTALLED_APP_VERSION}</p>
+              </div>
             </div>
+            <button type="button" onClick={() => void runDesktopUpdateAction('check')}
+              disabled={desktopBusy || desktopUpdate?.state === 'checking'}
+              className="tv-focus inline-flex items-center gap-2 rounded-xl miltv-active-btn px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+              <RefreshCw className={`h-3.5 w-3.5 ${desktopUpdate?.state === 'checking' ? 'animate-spin' : ''}`} />
+              Buscar versión
+            </button>
           </div>
-          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-            Windows comprueba nuevas versiones al iniciar y cada 6 horas. Cuando una versión estable esté publicada en GitHub, se descarga en segundo plano y MILTVPLUS te avisa cuando esté lista para reiniciar e instalarla. También se aplica al cerrar la aplicación si elegís «Más tarde».
-          </p>
-          <p className="text-[11px] text-amber-200">
-            Las versiones en borrador no se distribuyen automáticamente: la actualización llega cuando la publicación oficial esté disponible.
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-black/20 p-3 text-xs text-[var(--text-secondary)]" role="status">
+            <div className="flex items-start gap-2">
+              {desktopUpdate?.state === 'error' || desktopError
+                ? <AlertCircle className="h-4 w-4 shrink-0 text-amber-400" />
+                : <Info className="h-4 w-4 shrink-0 text-[var(--accent-cyan)]" />}
+              <span>{desktopError || desktopUpdate?.message || 'Consultando el estado del actualizador de Windows…'}</span>
+            </div>
+            {typeof desktopUpdate?.percent === 'number' && desktopUpdate.state === 'downloading' && (
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-800">
+                <div className="h-full rounded-full bg-cyan-400 transition-all" style={{ width: `${desktopUpdate.percent}%` }} />
+              </div>
+            )}
+          </div>
+          {desktopUpdate?.state === 'available' && (
+            <button type="button" onClick={() => void runDesktopUpdateAction('download')} disabled={desktopBusy}
+              className="tv-focus inline-flex w-full items-center justify-center gap-2 rounded-xl miltv-active-btn px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
+              <Download className="h-4 w-4" />Descargar versión {desktopUpdate.version}
+            </button>
+          )}
+          {desktopUpdate?.state === 'downloaded' && (
+            <button type="button" onClick={() => void runDesktopUpdateAction('install')} disabled={desktopBusy}
+              className="tv-focus inline-flex w-full items-center justify-center gap-2 rounded-xl miltv-active-btn px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
+              <RefreshCw className="h-4 w-4" />Reiniciar e instalar v{desktopUpdate.version}
+            </button>
+          )}
+          <p className="text-[11px] text-[var(--text-secondary)]">
+            Las comprobaciones automáticas se realizan al iniciar y cada 6 horas. La descarga y el reinicio se controlan desde esta pantalla; el instalador oficial verifica la firma y los hashes del manifiesto de publicación.
           </p>
         </div>
       )}
