@@ -391,6 +391,12 @@ export function App() {
   }, [hydrateFromStorageAndCloud]);
 
   useEffect(() => {
+    if (hydrated) {
+      (window as Window & { __MILTVPLUS_APP_HYDRATED__?: boolean }).__MILTVPLUS_APP_HYDRATED__ = true;
+    }
+  }, [hydrated]);
+
+  useEffect(() => {
     stateRef.current = state;
   }, [state]);
 
