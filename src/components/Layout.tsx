@@ -93,7 +93,6 @@ interface LayoutProps {
   onOpenAccount: () => void;
   remoteNavigationHints: boolean;
   deviceProfile: DeviceProfile;
-  onOpenGuide: () => void;
   children: React.ReactNode;
 }
 
@@ -105,7 +104,6 @@ export const Layout: React.FC<LayoutProps> = ({
   onOpenAccount,
   remoteNavigationHints,
   deviceProfile,
-  onOpenGuide,
   children,
 }) => {
   React.useEffect(() => {
@@ -119,7 +117,7 @@ export const Layout: React.FC<LayoutProps> = ({
 
   return (
     <div className="miltv-bg flex min-h-screen w-full text-[var(--text-primary)]" data-device-kind={deviceProfile.kind} data-performance-mode={deviceProfile.performanceMode}>
-      <Sidebar activeTab={activeTab} onSelectTab={onSelectTab} onOpenGuide={onOpenGuide} />
+      <Sidebar activeTab={activeTab} onSelectTab={onSelectTab} />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <TopUtilityBar
