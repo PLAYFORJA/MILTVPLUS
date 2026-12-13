@@ -130,6 +130,23 @@ export function App() {
     prevActiveTabRef.current = activeTab;
   }, [activeTab]);
 
+  useEffect(() => {
+    const lockPrivateSession = () => {
+      if (document.visibilityState === 'hidden') {
+        setIsAdultUnlocked(false);
+        setPendingAdultAction(null);
+      }
+    };
+    document.addEventListener('visibilitychange', lockPrivateSession);
+    window.addEventListener('pagehide', lockPrivateSession);
+    window.addEventListener('blur', lockPrivateSession);
+    return () => {
+      document.removeEventListener('visibilitychange', lockPrivateSession);
+      window.removeEventListener('pagehide', lockPrivateSession);
+      window.removeEventListener('blur', lockPrivateSession);
+    };
+  }, []);
+
   const handleCheckParentalPin = useCallback(() => hasParentalPinSupabase(), []);
   const handleCreateParentalPin = useCallback((pin: string) => setParentalPinSupabase(pin), []);
   const handleVerifyParentalPin = useCallback(
