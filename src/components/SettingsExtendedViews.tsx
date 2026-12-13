@@ -129,7 +129,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
   const [pushMessage, setPushMessage] = useState<string | null>(null);
   const backup = useMemo(() => ({
     product: 'MILTVPLUS',
-    schemaVersion: 1,
+    schemaVersion: 2,
     exportedAt: new Date().toISOString(),
     settings: {
       account: {
@@ -143,8 +143,10 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
       },
       appearance,
       controls,
+      playback,
+      notifications,
     },
-  }), [account, privacy, appearance, controls]);
+  }), [account, privacy, appearance, controls, playback, notifications]);
   const pushPublicKey = import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY as string | undefined;
   const hasRemotePushApi = hasPublicApiBackend();
   const canSendPushTest = Boolean(pushPublicKey) && hasRemotePushApi;
@@ -386,9 +388,23 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
     }
   };
 
-  const exportSettingsBackup = () => {
+  const exportSettingsBackup = async () => {
     try {
-      const payload = { ...backup, exportedAt: new Date().toISOString() };
+      const [latestPlayback, latestNotifications] = await Promise.all([
+        loadPlaybackPreferencesSupabase(),
+        loadNotificationPreferencesSupabase(),
+      ]);
+      setPlayback(latestPlayback);
+      setNotifications(latestNotifications);
+      const payload = {
+        ...backup,
+        exportedAt: new Date().toISOString(),
+        settings: {
+          ...backup.settings,
+          playback: latestPlayback,
+          notifications: latestNotifications,
+        },
+      };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
@@ -399,9 +415,9 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setErrorMessage(null);
-      setStatusMessage('Copia de ajustes descargada. Guardala en un lugar seguro.');
-    } catch {
-      setErrorMessage('No se pudo generar la copia de ajustes.');
+      setStatusMessage('Copia completa descargada: perfiles, privacidad, apariencia, región, reproducción y notificaciones. No incluye credenciales ni sesiones.');
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'No se pudo generar la copia de ajustes.');
     }
   };
 
@@ -434,7 +450,16 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
         country: data.controls.country,
         timezone: data.controls.timezone,
       });
-      setStatusMessage('Ajustes importados. Se conservaron la sesión, el PIN parental y la verificación MFA actuales por seguridad.');
+      if (data.playback) setPlayback(data.playback);
+      if (data.notifications) setNotifications(data.notifications);
+      const syncResults = await Promise.allSettled([
+        ...(data.playback ? [savePlaybackPreferencesSupabase(data.playback)] : []),
+        ...(data.notifications ? [saveNotificationPreferencesSupabase(data.notifications)] : []),
+      ]);
+      const syncFailed = syncResults.some((result) => result.status === 'rejected');
+      setStatusMessage(syncFailed
+        ? 'Ajustes importados. Algunas preferencias quedaron aplicadas localmente, pero no se pudieron sincronizar con la cuenta; revisá la conexión y volvé a guardarlas.'
+        : 'Ajustes importados. Se conservaron la sesión, el PIN parental y la verificación MFA actuales por seguridad.');
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'No se pudo importar la copia de ajustes.');
     }

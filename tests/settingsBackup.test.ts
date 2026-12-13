@@ -32,6 +32,32 @@ const validBackup = () => ({
   },
 });
 
+const validBackupV2 = () => {
+  const legacy = validBackup();
+  return {
+    ...legacy,
+    schemaVersion: 2,
+    settings: {
+      ...legacy.settings,
+      playback: {
+        playbackQuality: '720p',
+        subtitlesEnabled: false,
+        audioLanguage: 'English',
+        subtitleLanguage: 'en',
+        playbackSpeed: 1.5,
+      },
+      notifications: {
+        newReleases: false,
+        newMovies: true,
+        newSeries: false,
+        reminders: true,
+        appUpdates: true,
+        accountActivity: false,
+      },
+    },
+  };
+};
+
 test('parseSettingsBackup accepts valid settings and returns only restorable fields', () => {
   const parsed = parseSettingsBackup(validBackup());
   assert.equal(parsed.account.username, 'Invitado');
@@ -93,4 +119,34 @@ test('parseSettingsBackup rejects more than 20 profiles and malformed dates', ()
   const badDate = validBackup();
   badDate.exportedAt = 'not-a-date';
   assert.throws(() => parseSettingsBackup(badDate), /compatible/);
+});
+
+test('parseSettingsBackup accepts complete version 2 backups with playback and notification preferences', () => {
+  const parsed = parseSettingsBackup(validBackupV2());
+  assert.equal(parsed.playback?.playbackQuality, '720p');
+  assert.equal(parsed.playback?.playbackSpeed, 1.5);
+  assert.equal(parsed.notifications?.newReleases, false);
+  assert.equal(parsed.notifications?.appUpdates, true);
+});
+
+test('parseSettingsBackup keeps legacy version 1 backups compatible without overwriting new preference groups', () => {
+  const parsed = parseSettingsBackup(validBackup());
+  assert.equal(parsed.playback, undefined);
+  assert.equal(parsed.notifications, undefined);
+});
+
+test('parseSettingsBackup rejects version 2 backups missing required preference groups', () => {
+  const backup = validBackup();
+  backup.schemaVersion = 2;
+  assert.throws(() => parseSettingsBackup(backup), /debe incluir reproducción y notificaciones/);
+});
+
+test('parseSettingsBackup rejects invalid playback and notification preference values', () => {
+  const badSpeed = validBackupV2();
+  badSpeed.settings.playback.playbackSpeed = 3;
+  assert.throws(() => parseSettingsBackup(badSpeed), /velocidad/);
+
+  const badNotification = validBackupV2();
+  Object.assign(badNotification.settings.notifications, { newMovies: 'yes' });
+  assert.throws(() => parseSettingsBackup(badNotification), /películas nuevas/);
 });
