@@ -2,6 +2,26 @@ import { Channel } from '../types/tv';
 import { getCountryName, resolveCountryCode } from '../data/countries';
 import { classifyStreamUrl } from './streamClassification';
 
+// URLs que devolvieron HTTP 404 en dos auditorías programadas consecutivas (13/12/2026).
+// Se excluyen del catálogo dinámico hasta que el directorio upstream publique una URL válida.
+const CONFIRMED_UNAVAILABLE_STREAM_URLS = new Set([
+  'https://fe.tring.al/delta/105/out/u/1200_1.m3u8',
+  'https://2gblive.akamaized.net/hls/live/2033805/2GB/index.m3u8',
+  'https://3awlive.akamaized.net/hls/live/2032295/3AW/index.m3u8',
+  'https://video1.getstreamhosting.com:1936/8306/8306/playlist.m3u8',
+  'https://cdn4.mjunoon.tv:8087/streamtest/131M/chunks.m3u8',
+  'https://streamyes.alsolnet.com/azaharesfm/live/playlist.m3u8',
+  'https://s5.mexside.net:1936/clientetv/clientetv/playlist.m3u8',
+]);
+
+function isConfirmedUnavailableStream(rawUrl: string): boolean {
+  try {
+    return CONFIRMED_UNAVAILABLE_STREAM_URLS.has(new URL(rawUrl.trim()).toString());
+  } catch {
+    return false;
+  }
+}
+
 export function isValidStreamUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl.trim());
@@ -106,7 +126,7 @@ export function parseM3uPlaylist(
     } else if (!line.startsWith('#')) {
       const streamUrl = line;
       const classification = classifyStreamUrl(streamUrl, { requireHttps: true });
-      if (!classification.playable || pendingMeta?.requiresExternalHeaders) {
+      if (!classification.playable || pendingMeta?.requiresExternalHeaders || isConfirmedUnavailableStream(streamUrl)) {
         pendingMeta = null;
         continue;
       }
