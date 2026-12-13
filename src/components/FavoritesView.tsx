@@ -1,5 +1,5 @@
 import React from 'react';
-import { Film, Play, Star, Trash2, Tv } from 'lucide-react';
+import { Film, Play, Radio, Star, Trash2, Tv } from 'lucide-react';
 import { Channel } from '../types/tv';
 import { getCanonicalChannelCountryName } from '../utils/channelFilters';
 
@@ -39,7 +39,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
               Tus Favoritos
             </h1>
             <p className="text-xs text-[var(--text-secondary)]">
-              Canales de TV en Vivo y películas/series de TMDB guardados en tu cuenta.
+              Canales de TV en Vivo, emisoras de radio y títulos de TMDB guardados en tu cuenta.
             </p>
           </div>
         </div>
@@ -52,7 +52,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
             Tu lista de favoritos está vacía
           </p>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">
-            Pulsa la estrella en cualquier canal de TV en Vivo o título de Modo Cine para guardarlo aquí.
+            Pulsa la estrella en cualquier canal de TV en Vivo, emisora de radio o título de Modo Cine para guardarlo aquí.
           </p>
           <button
             type="button"
@@ -74,6 +74,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {groupedFavorites.map((ch) => {
             const isCine = ch.id.startsWith('tmdb-') || ch.group.startsWith('Modo Cine');
+            const isRadio = ch.group.toLowerCase().includes('radio');
             return (
               <div
                 key={ch.id}
@@ -89,13 +90,13 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                     />
                   ) : (
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--accent-cyan)]">
-                      {isCine ? <Film className="h-5 w-5" /> : <Tv className="h-5 w-5" />}
+                      {isCine ? <Film className="h-5 w-5" /> : isRadio ? <Radio className="h-5 w-5" /> : <Tv className="h-5 w-5" />}
                     </div>
                   )}
 
                   <div className="min-w-0 flex-1">
                     <span className="inline-block rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-cyan)]">
-                      {isCine ? 'Modo Cine · TMDB' : 'TV en Vivo'}
+                      {isCine ? 'Modo Cine · TMDB' : isRadio ? 'Radio en Vivo' : 'TV en Vivo'}
                     </span>
                     <p className="mt-1 truncate font-display text-sm font-bold text-[var(--text-primary)]">
                       {ch.name}
@@ -113,7 +114,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                     className="tv-focus inline-flex items-center gap-1.5 rounded-xl miltv-active-btn px-3.5 py-2 text-xs font-semibold text-white"
                   >
                     <Play className="h-3.5 w-3.5 fill-white" />
-                    <span>Ver</span>
+                    <span>{isRadio ? 'Escuchar' : 'Ver'}</span>
                   </button>
                   <button
                     type="button"
