@@ -103,6 +103,7 @@ export default defineConfig({
         manualChunks(id) {
           const normalizedId = id.replace(/\\/g, '/');
           if (!normalizedId.includes('/node_modules/')) return;
+          if (normalizedId.includes('/node_modules/hls.js/')) return 'vendor-hls';
           if (/(^|\/)node_modules\/(react|react-dom|scheduler)\//.test(normalizedId)) {
             return 'vendor-react';
           }
