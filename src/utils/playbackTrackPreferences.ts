@@ -58,3 +58,34 @@ export function resolvePreferredSubtitleTrackIndex(tracks: AudioTrackPreferenceC
   const defaultIndex = tracks.findIndex((track) => track.isDefault === true);
   return defaultIndex >= 0 ? defaultIndex : 0;
 }
+
+
+export interface NativeAudioTrackLike {
+  enabled: boolean;
+  language?: string | null;
+  label?: string | null;
+  kind?: string | null;
+}
+
+export function setNativeAudioTrackIndex(tracks: NativeAudioTrackLike[], selectedIndex: number): number {
+  if (selectedIndex < 0 || selectedIndex >= tracks.length) return -1;
+  tracks.forEach((track, index) => {
+    track.enabled = index === selectedIndex;
+  });
+  return selectedIndex;
+}
+
+export function applyNativeAudioTrackPreference(
+  tracks: NativeAudioTrackLike[],
+  preference: PlaybackAudioLanguage,
+): number {
+  const selectedIndex = resolvePreferredAudioTrackIndex(
+    tracks.map((track) => ({
+      language: track.language,
+      label: track.label,
+      isDefault: track.enabled || track.kind === 'main',
+    })),
+    preference,
+  );
+  return setNativeAudioTrackIndex(tracks, selectedIndex);
+}
