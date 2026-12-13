@@ -37,6 +37,7 @@ function normalizeCountryKey(value: string): string {
 }
 
 const COUNTRY_BY_CODE = new Map(COUNTRIES.map((country) => [country.code.toUpperCase(), country.name]));
+COUNTRY_BY_CODE.set('XK', 'Kosovo');
 const CODE_BY_NORMALIZED_NAME = new Map<string, string>();
 
 for (const country of COUNTRIES) {
@@ -75,6 +76,18 @@ const EXTRA_COUNTRY_ALIASES: Record<string, string> = {
   turquia: 'TR',
   czechia: 'CZ',
   chequia: 'CZ',
+  kosovo: 'XK',
+  'hong kong': 'HK',
+  macau: 'MO',
+  'north korea': 'KP',
+  korea: 'KR',
+  trinidad: 'TT',
+  chad: 'TD',
+  'faroe islands': 'FO',
+  greenland: 'GL',
+  'north macedonia': 'MK',
+  '日本 / japan': 'JP',
+  '日本': 'JP',
 };
 
 for (const [alias, code] of Object.entries(EXTRA_COUNTRY_ALIASES)) {
