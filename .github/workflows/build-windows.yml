@@ -83,7 +83,8 @@ jobs:
         shell: pwsh
         run: |
           # Build a reproducible 2.5.9 installer fixture from the current Electron source.
-          # This validates NSIS in-place upgrade and actual Chromium localStorage continuity; it is not a claim that 2.5.9 was publicly released.
+          # It verifies app state, favorites/history/custom channels, playback and notification preferences across NSIS upgrade.
+          # It is not a claim that 2.5.9 was publicly released or that a real authenticated Supabase session was tested.
           npm pkg set version=2.5.9 --prefix desktop
           npm pkg set build.nsis.runAfterFinish=false --prefix desktop
           Push-Location desktop
