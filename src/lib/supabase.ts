@@ -33,6 +33,27 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(supabaseUrl!, supabaseAnonKey!)
   : null;
 
+export async function hasParentalPinSupabase(): Promise<{ configured: boolean; error?: string }> {
+  if (!supabase) {
+    return { configured: false, error: 'La protección +18 requiere una cuenta conectada.' };
+  }
+  let user: User | null;
+  try {
+    user = await getPrivateSessionUserOrThrow();
+  } catch (error) {
+    return {
+      configured: false,
+      error: error instanceof Error ? error.message : 'No se pudo verificar la seguridad de la sesión.',
+    };
+  }
+  if (!user) return { configured: false, error: 'Iniciá sesión para crear tu PIN personal de acceso +18.' };
+  const { data, error } = await supabase.rpc('has_parental_pin');
+  if (error) {
+    return { configured: false, error: 'No se pudo comprobar el PIN con el servidor. La Zona Privada permanece bloqueada.' };
+  }
+  return { configured: data === true };
+}
+
 export async function verifyParentalPinSupabase(
   pin: string
 ): Promise<{ valid: boolean; error?: string }> {
@@ -55,29 +76,6 @@ export async function verifyParentalPinSupabase(
   const { data, error } = await supabase.rpc('verify_parental_pin', { p_pin: pin });
   if (error) return { valid: false, error: 'No se pudo verificar el PIN con el servidor.' };
   return { valid: data === true };
-}
-
-export async function setParentalLockEnabledSupabase(
-  enabled: boolean,
-  pin = ''
-): Promise<{ error?: string }> {
-  if (!supabase) return { error: 'No se pudo conectar con el servidor de protección parental.' };
-  if (!enabled && !isValidFourDigitPin(pin)) {
-    return { error: 'Ingresá tu PIN actual de 4 dígitos para desactivar la protección.' };
-  }
-  let user: User | null;
-  try {
-    user = await getPrivateSessionUserOrThrow();
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : 'No se pudo verificar el nivel MFA.' };
-  }
-  if (!user) return { error: 'Iniciá sesión para modificar el control parental.' };
-  const { data, error } = await supabase.rpc('set_parental_lock_enabled', {
-    p_enabled: enabled,
-    p_pin: enabled ? null : pin,
-  });
-  if (error) return { error: 'No se pudo actualizar el control parental. Verificá que la migración de seguridad esté aplicada.' };
-  return data === true ? {} : { error: 'El PIN es incorrecto, no está configurado o el acceso está temporalmente bloqueado.' };
 }
 
 export async function setParentalPinSupabase(pin: string, currentPin = ''): Promise<{ error?: string }> {
