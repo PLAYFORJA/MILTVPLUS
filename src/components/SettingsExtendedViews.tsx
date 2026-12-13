@@ -520,7 +520,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
     try {
       const result = await revokeOtherSessionsSupabase();
       if (result.error) {
-        setErrorMessage(result.error);
+        setErrorMessage(getUserFacingServiceError(result.error, 'No se pudieron cerrar las demás sesiones. Volvé a intentarlo.'));
         return;
       }
       setDevices((current) => current.filter((item) => item.isCurrentDevice));

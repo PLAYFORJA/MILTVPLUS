@@ -654,9 +654,11 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
             {groupedDisplayedChannels.map(({ country, category, channels }, groupIndex) => (
               <section key={`${country}::${category}`} className="space-y-3">
                 {selectedCountryCode === 'ALL' && (
-                  <h2 className="border-b border-[var(--border-neon)]/60 pb-2 text-sm font-bold text-white">
-                    {country}
-                  </h2>
+                  (groupIndex === 0 || groupedDisplayedChannels[groupIndex - 1]?.country !== country) && (
+                    <h2 className="border-b border-[var(--border-neon)]/60 pb-2 text-sm font-bold text-white">
+                      {country}
+                    </h2>
+                  )
                 )}
                 <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--accent-cyan)]">
                   <span className="h-px flex-1 bg-[var(--border-neon)]/40" />

@@ -8,6 +8,7 @@ import {
   dedupeChannelsForDisplay,
   filterChannelsForCountryScope,
   getCanonicalChannelCountryName,
+  getCanonicalChannelCategory,
   matchesCountryScope,
 } from '../utils/channelFilters';
 import { checkStreamInBrowser, fetchPlaylistChannelsCached } from '../services/playlistCache';
@@ -253,14 +254,18 @@ export const CategoryChannelsView: React.FC<CategoryChannelsViewProps> = ({
   );
 
   const groupedDisplayedChannels = useMemo(() => {
-    const groups = new Map<string, Channel[]>();
+    const groups = new Map<string, { country: string; category: string; channels: Channel[] }>();
     for (const channel of displayedChannels) {
       const country = getCanonicalChannelCountryName(channel);
-      const current = groups.get(country) || [];
-      current.push(channel);
-      groups.set(country, current);
+      const category = getCanonicalChannelCategory(channel.group);
+      const key = `${country}::${category}`;
+      const current = groups.get(key) || { country, category, channels: [] };
+      current.channels.push(channel);
+      groups.set(key, current);
     }
-    return Array.from(groups.entries()).sort(([left], [right]) => left.localeCompare(right, 'es'));
+    return Array.from(groups.values())
+      .map((group) => ({ ...group, channels: [...group.channels].sort((a, b) => a.name.localeCompare(b.name, 'es')) }))
+      .sort((a, b) => a.country.localeCompare(b.country, 'es') || a.category.localeCompare(b.category, 'es'));
   }, [displayedChannels]);
 
   const playerChannel = useMemo(() => {
@@ -392,11 +397,18 @@ export const CategoryChannelsView: React.FC<CategoryChannelsViewProps> = ({
       ) : (
         <>
           <div className="space-y-5">
-            {groupedDisplayedChannels.map(([country, channels]) => (
-              <section key={country} className="space-y-3">
+            {groupedDisplayedChannels.map(({ country, category, channels }, groupIndex) => (
+              <section key={`${country}::${category}`} className="space-y-3">
                 {selectedCountryCode === 'ALL' && (
-                  <h2 className="border-b border-[var(--border-neon)]/60 pb-2 text-sm font-bold text-white">{country}</h2>
+                  (groupIndex === 0 || groupedDisplayedChannels[groupIndex - 1]?.country !== country) && (
+                    <h2 className="border-b border-[var(--border-neon)]/60 pb-2 text-sm font-bold text-white">{country}</h2>
+                  )
                 )}
+                <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--accent-cyan)]">
+                  <span className="h-px flex-1 bg-[var(--border-neon)]/40" />
+                  {category}
+                  <span className="text-[10px] font-medium normal-case tracking-normal text-[var(--text-secondary)]">{channels.length} señales</span>
+                </h3>
                 <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
                   {channels.map((ch) => (
                     <CategoryChannelCard

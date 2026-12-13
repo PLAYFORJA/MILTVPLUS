@@ -173,7 +173,7 @@ export function filterChannelsForCountryScope(
 }
 
 export function getCanonicalChannelCategory(group: string): string {
-  const value = group.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+  const value = group.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   if (/news|notic/.test(value)) return 'Noticias';
   if (/sport|deport|football|soccer|basket|tennis|racing/.test(value)) return 'Deportes';
   if (/kid|child|infantil|family|cartoon|animation/.test(value)) return 'Infantil';
@@ -203,9 +203,9 @@ export function dedupeChannelsForDisplay(channels: Channel[]): Channel[] {
 
     const normalizedName = channel.name
       .normalize('NFD')
-      .replace(/[\\u0300-\\u036f]/g, '')
+      .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
-      .replace(/\\b(4k|uhd|fhd|hd|sd|hevc|1080p|720p)\\b/g, '')
+      .replace(/\b(4k|uhd|fhd|hd|sd|hevc|1080p|720p)\b/g, '')
       .replace(/[^a-z0-9]/g, '');
     const country = getCanonicalChannelCountryCode(channel);
     if (normalizedName.length >= 3 && country) {

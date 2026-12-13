@@ -58,7 +58,7 @@ import { SettingsExtendedViews } from './SettingsExtendedViews';
 import { SettingsUpdatesView } from './SettingsUpdatesView';
 import { MfaSettingsPanel } from './MfaSettingsPanel';
 import { isValidSixDigitCode, sanitizeDigits } from '../utils/validation';
-import { getUserFacingAuthError } from '../utils/userFacingErrors';
+import { getUserFacingAuthError, getUserFacingServiceError } from '../utils/userFacingErrors';
 import { getNewPasswordPolicyError, MIN_NEW_PASSWORD_LENGTH } from '../utils/passwordPolicy';
 import { getVerifiedTotpFactors } from '../utils/mfaSessionGuard';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
@@ -298,7 +298,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     if (account.signedIn && requestedEmail.toLowerCase() !== account.email.toLowerCase()) {
       const result = await updateAccountEmailSupabase(requestedEmail);
       if (result.error) {
-        setProfileStatus(result.error);
+        setProfileStatus(getUserFacingServiceError(result.error, 'No se pudo actualizar el correo de la cuenta. Intentá nuevamente.'));
         return;
       }
       if (result.confirmationSent) {
@@ -539,7 +539,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setPinError(null);
     const result = await setParentalPinSupabase(pinDraft, currentPinDraft);
     if (result.error) {
-      setPinError(result.error);
+      setPinError(getUserFacingServiceError(result.error, 'No se pudo actualizar el PIN parental. Revisá el código e intentá nuevamente.'));
       return;
     }
     setPinDraft('');
