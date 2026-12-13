@@ -65,6 +65,7 @@ import { getNewPasswordPolicyError, MIN_NEW_PASSWORD_LENGTH } from '../utils/pas
 import { getVerifiedTotpFactors } from '../utils/mfaSessionGuard';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 import { formatTimeInTimeZone } from '../utils/dateTime';
+import { COUNTRIES, getDefaultTimezoneForCountryCode, resolveCountryCode } from '../data/countries';
 
 const TIME_ZONE_OPTIONS = [
   { value: 'America/Argentina/Buenos_Aires', label: 'Argentina · Buenos Aires' },
@@ -1758,18 +1759,39 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 Idioma
               </label>
               <select
-                value={controls.language}
-                onChange={(e) =>
-                  onUpdateControls({ ...controls, language: e.target.value })
-                }
+                value="Español"
+                disabled
+                aria-label="Idioma activo de la interfaz"
+                className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-sm text-white opacity-90"
+              >
+                <option value="Español">Español — activo</option>
+              </select>
+              <p className="mt-2 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                Español es el idioma completo disponible actualmente. No ofrecemos idiomas que todavía no estén traducidos en toda la aplicación.
+              </p>              </p>
+            </div>
+
+            <div className="miltv-card rounded-2xl p-4">
+              <label className="block text-xs font-semibold text-[var(--text-secondary)]">
+                País o región
+              </label>
+              <select
+                value={controls.country}
+                onChange={(event) => {
+                  const country = event.target.value;
+                  const code = country === 'Todos los países' ? undefined : resolveCountryCode(country);
+                  const timezone = getDefaultTimezoneForCountryCode(code) || controls.timezone;
+                  onUpdateControls({ ...controls, country, timezone });
+                }}
                 className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-sm text-white"
               >
-                <option value="Español">Español</option>
-                <option value="English" disabled>English — traducción pendiente</option>
-                <option value="Português" disabled>Português — tradução pendiente</option>
+                <option value="Todos los países">Todos los países</option>
+                {COUNTRIES.map((country) => (
+                  <option key={country.code} value={country.name}>{country.name}</option>
+                ))}
               </select>
-              <p className="mt-2 text-[11px] leading-relaxed text-amber-200">
-                La interfaz completa de esta versión está disponible en español. English y Português aparecen como próximos idiomas, pero todavía no se aplican a todas las pantallas.
+              <p className="mt-2 text-[11px] text-[var(--text-secondary)]">
+                Esta selección define el país inicial de los catálogos y ajusta la zona horaria cuando existe una región predeterminada.
               </p>
             </div>
 
@@ -1791,6 +1813,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <option key={option.value} value={option.value}>{option.label}</option>
                 ))}
               </select>
+              <p className="mt-2 rounded-lg border border-[var(--border-subtle)] bg-[#040B1A]/60 px-3 py-2 text-[11px] text-[var(--text-secondary)]">
+                Hora local de referencia: <strong className="text-[var(--accent-cyan)]">{formatTimeInTimeZone(new Date().toISOString(), controls.timezone)}</strong>
+              </p>
             </div>
           </div>
         </div>
