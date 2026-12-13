@@ -151,6 +151,41 @@ export async function fetchPlaylistChannelsCached(
   return { ...result, fromCache: false };
 }
 
+
+/**
+ * Loads independent playlist sources with bounded concurrency.
+ * Failed feeds are isolated; one unavailable country must not suppress other countries.
+ */
+export async function fetchPlaylistChannelsForSources(
+  sources: PlaylistSource[],
+  signal?: AbortSignal,
+  concurrency = 6
+): Promise<Channel[]> {
+  if (sources.length === 0) return [];
+  const results: Channel[][] = Array.from({ length: sources.length }, () => []);
+  let nextIndex = 0;
+  const workerCount = Math.min(sources.length, Math.max(1, Math.floor(concurrency)));
+
+  const worker = async () => {
+    while (true) {
+      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+      const index = nextIndex++;
+      if (index >= sources.length) return;
+      try {
+        const result = await fetchPlaylistChannelsCached(sources[index], signal);
+        results[index] = result.channels;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') throw error;
+        // Keep a failed feed isolated; other country lists remain available.
+        results[index] = [];
+      }
+    }
+  };
+
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+  return results.flat();
+}
+
 async function hasReadableMediaBytes(response: Response): Promise<boolean> {
   const reader = response.body?.getReader();
   if (!reader) return false;
