@@ -27,13 +27,21 @@ test('blocks auth email flows from loopback origins when no public redirect is c
   );
 });
 
-test('blocks auth email flows from Vercel preview origins even when explicitly configured', () => {
+test('allows only the verified public production Vercel alias for auth email flows', () => {
+  assert.equal(
+    resolveAuthRedirectUrl(undefined, 'https://miltvplus-preview.vercel.app'),
+    'https://miltvplus-preview.vercel.app',
+  );
+  assert.equal(
+    resolveAuthRedirectUrl('https://miltvplus-preview.vercel.app/auth/recovery', 'http://127.0.0.1:4173'),
+    'https://miltvplus-preview.vercel.app',
+  );
   assert.throws(
-    () => resolveAuthRedirectUrl(undefined, 'https://miltvplus-preview.vercel.app'),
+    () => resolveAuthRedirectUrl(undefined, 'https://miltvplus-preview-git-feature.vercel.app'),
     /AUTH_REDIRECT_DOMAIN_REQUIRED/,
   );
   assert.throws(
-    () => resolveAuthRedirectUrl('https://miltvplus-preview.vercel.app/auth/recovery', 'https://miltvplus.com'),
+    () => resolveAuthRedirectUrl('https://miltvplus-preview-git-feature.vercel.app/auth/recovery', 'https://miltvplus-preview.vercel.app'),
     /AUTH_REDIRECT_DOMAIN_REQUIRED/,
   );
 });
