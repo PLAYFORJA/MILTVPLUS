@@ -2,6 +2,7 @@ import { Channel, PlaylistSource } from '../types/tv';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 import { parseM3uPlaylist } from '../utils/m3uParser';
 import { classifyBrowserHttpStatus, type BrowserStreamHealth } from '../utils/iptvHealthStatus';
+import { classifyStreamUrl } from '../utils/streamClassification';
 
 const PLAYLIST_CACHE_TTL_MS = 5 * 60 * 1000;
 
@@ -133,53 +134,147 @@ export async function fetchPlaylistChannelsCached(
   return { ...result, fromCache: false };
 }
 
-export async function checkHlsStreamInBrowser(rawUrl: string): Promise<BrowserStreamHealth> {
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 9000);
+async function hasReadableMediaBytes(response: Response): Promise<boolean> {
+  const reader = response.body?.getReader();
+  if (!reader) return false;
 
   try {
-    const fetchPlaylist = async (url: string) => {
-      const response = await fetch(url, {
-        cache: 'no-store',
-        signal: controller.signal,
-        headers: { Accept: 'application/vnd.apple.mpegurl, application/x-mpegURL, */*' },
-      });
-      if (!response.ok) return { health: classifyBrowserHttpStatus(response.status) as Exclude<BrowserStreamHealth, 'ready'> };
-      const content = await response.text();
-      if (!content.trimStart().startsWith('#EXTM3U')) return { health: 'unavailable' as const };
-      return { health: 'ready' as const, content, url };
-    };
+    const { done, value } = await reader.read();
+    return !done && (value?.byteLength ?? 0) > 0;
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+}
 
-    let playlist = await fetchPlaylist(rawUrl);
-    if (playlist.health !== 'ready') return playlist.health;
-    const lines = playlist.content.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-    if (lines.some((line) => line.startsWith('#EXT-X-STREAM-INF'))) {
-      const variantUrl = lines.find((line) => !line.startsWith('#'));
-      if (!variantUrl) return 'unavailable';
-      playlist = await fetchPlaylist(new URL(variantUrl, playlist.url).toString());
-      if (playlist.health !== 'ready') return playlist.health;
+function getHlsMediaReferences(playlistText: string): { variant?: string; media: string[] } {
+  const lines = playlistText
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const streamInfoIndex = lines.findIndex((line) => line.startsWith('#EXT-X-STREAM-INF'));
+  if (streamInfoIndex >= 0) {
+    const variant = lines.slice(streamInfoIndex + 1).find((line) => !line.startsWith('#'));
+    return { variant, media: [] };
+  }
+
+  const mapLine = lines.find((line) => line.startsWith('#EXT-X-MAP:'));
+  const mapUri = mapLine?.match(/URI="([^"]+)"/i)?.[1];
+  const firstSegment = lines.find((line) => !line.startsWith('#'));
+  const media = [mapUri, firstSegment].filter((value): value is string => Boolean(value));
+  return { media: [...new Set(media)] };
+}
+
+async function probeHlsPlaylist(
+  playlistUrl: string,
+  signal: AbortSignal,
+  depth = 0,
+): Promise<BrowserStreamHealth> {
+  const response = await fetch(playlistUrl, {
+    signal,
+    cache: 'no-store',
+    headers: { Accept: 'application/vnd.apple.mpegurl, application/x-mpegURL, */*;q=0.8' },
+  });
+  const playlistStatus = classifyBrowserHttpStatus(response.status);
+  if (playlistStatus !== 'ready') {
+    await response.body?.cancel().catch(() => undefined);
+    return playlistStatus;
+  }
+
+  if ((response.headers.get('content-type') || '').toLowerCase().includes('text/html')) {
+    return 'unavailable';
+  }
+
+  const playlistText = await response.text();
+  if (!playlistText.trimStart().startsWith('#EXTM3U')) return 'unavailable';
+
+  const references = getHlsMediaReferences(playlistText);
+  if (references.variant) {
+    if (depth >= 2) return 'inconclusive';
+    let variantUrl: URL;
+    try {
+      variantUrl = new URL(references.variant, playlistUrl);
+    } catch {
+      return 'unavailable';
+    }
+    if (variantUrl.protocol !== 'https:' || variantUrl.origin !== new URL(playlistUrl).origin) {
+      return 'inconclusive';
+    }
+    return probeHlsPlaylist(variantUrl.href, signal, depth + 1);
+  }
+
+  if (references.media.length === 0) return 'inconclusive';
+
+  for (const reference of references.media) {
+    let mediaUrl: URL;
+    try {
+      mediaUrl = new URL(reference, playlistUrl);
+    } catch {
+      return 'unavailable';
     }
 
-    const segmentUrl = playlist.content
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .find((line) => line && !line.startsWith('#'));
-    if (!segmentUrl) return 'unavailable';
+    // Only probe same-origin HLS variants/segments. Cross-origin references may be
+    // valid CDNs, but are left inconclusive rather than issuing a new cross-site request.
+    if (mediaUrl.protocol !== 'https:' || mediaUrl.origin !== new URL(playlistUrl).origin) {
+      return 'inconclusive';
+    }
 
-    const segmentResponse = await fetch(new URL(segmentUrl, playlist.url).toString(), {
+    const segmentResponse = await fetch(mediaUrl.href, {
+      signal,
       cache: 'no-store',
-      signal: controller.signal,
-      headers: { Range: 'bytes=0-1023' },
+      headers: { Range: 'bytes=0-1023', Accept: 'video/*, application/octet-stream;q=0.9, */*;q=0.8' },
     });
-    const segmentHealth = classifyBrowserHttpStatus(segmentResponse.status);
-    if (segmentHealth !== 'ready') return segmentHealth;
-    await segmentResponse.body?.cancel();
-    return 'ready';
+    const segmentStatus = classifyBrowserHttpStatus(segmentResponse.status);
+    if (segmentStatus !== 'ready') {
+      await segmentResponse.body?.cancel().catch(() => undefined);
+      return segmentStatus;
+    }
+
+    if ((segmentResponse.headers.get('content-type') || '').toLowerCase().includes('text/html')) {
+      return 'unavailable';
+    }
+
+    if (!(await hasReadableMediaBytes(segmentResponse))) return 'unavailable';
+  }
+
+  return 'ready';
+}
+
+export async function checkStreamInBrowser(
+  rawUrl: string,
+  timeoutMs = 9000,
+): Promise<BrowserStreamHealth> {
+  const streamUrl = rawUrl.trim();
+  const classification = classifyStreamUrl(streamUrl, { requireHttps: true });
+  if (!classification.playable) return 'unavailable';
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    if (classification.kind === 'hls') {
+      return await probeHlsPlaylist(streamUrl, controller.signal);
+    }
+
+    const response = await fetch(streamUrl, {
+      signal: controller.signal,
+      cache: 'no-store',
+      headers: { Range: 'bytes=0-1023', Accept: 'video/*, audio/*, application/octet-stream;q=0.9, */*;q=0.8' },
+    });
+    const status = classifyBrowserHttpStatus(response.status);
+    if (status !== 'ready') {
+      await response.body?.cancel().catch(() => undefined);
+      return status;
+    }
+
+    if ((response.headers.get('content-type') || '').toLowerCase().includes('text/html')) {
+      return 'unavailable';
+    }
+
+    return (await hasReadableMediaBytes(response)) ? 'ready' : 'unavailable';
   } catch {
-    // Failed fetch includes CORS, DNS, TLS, connection and timeout errors.
-    // None of these proves that a broadcaster has taken the stream offline.
     return 'inconclusive';
   } finally {
-    window.clearTimeout(timeout);
+    clearTimeout(timeout);
   }
 }

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Clapperboard, FileVideo, Globe, ListPlus, Loader2, Newspaper, RefreshCw, Search, Star, Tv } from 'lucide-react';
+import { BookOpen, Briefcase, CarFront, ChefHat, Clapperboard, Cloud, FileVideo, FlaskConical, Globe, GraduationCap, Laugh, ListPlus, Loader2, Newspaper, Plane, RefreshCw, Search, Star, Tv } from 'lucide-react';
 import {
   CATEGORY_PLAYLISTS,
   COUNTRY_PLAYLISTS,
@@ -19,7 +19,7 @@ import {
   matchesSelectedCountry,
 } from '../utils/channelFilters';
 import {
-  checkHlsStreamInBrowser,
+  checkStreamInBrowser,
   fetchPlaylistChannelsCached,
 } from '../services/playlistCache';
 import type { DeviceProfile } from '../utils/deviceProfile';
@@ -37,6 +37,15 @@ const PILL_VISUALS: Record<LiveTvPillId, {
   Cultura: { icon: BookOpen, tone: 'from-amber-950 via-orange-950 to-slate-950', accent: 'text-amber-200' },
   Entretenimiento: { icon: Clapperboard, tone: 'from-fuchsia-950 via-purple-950 to-slate-950', accent: 'text-fuchsia-200' },
   Documentales: { icon: FileVideo, tone: 'from-emerald-950 via-green-950 to-slate-950', accent: 'text-emerald-200' },
+  Comedia: { icon: Laugh, tone: 'from-fuchsia-950 via-purple-950 to-slate-950', accent: 'text-fuchsia-200' },
+  Cocina: { icon: ChefHat, tone: 'from-orange-950 via-amber-950 to-slate-950', accent: 'text-orange-200' },
+  Viajes: { icon: Plane, tone: 'from-sky-950 via-cyan-950 to-slate-950', accent: 'text-sky-200' },
+  Ciencia: { icon: FlaskConical, tone: 'from-emerald-950 via-teal-950 to-slate-950', accent: 'text-emerald-200' },
+  Educación: { icon: GraduationCap, tone: 'from-blue-950 via-indigo-950 to-slate-950', accent: 'text-blue-200' },
+  Negocios: { icon: Briefcase, tone: 'from-indigo-950 via-slate-900 to-slate-950', accent: 'text-indigo-200' },
+  Clima: { icon: Cloud, tone: 'from-sky-950 via-slate-900 to-slate-950', accent: 'text-sky-200' },
+  'TV clásica': { icon: Tv, tone: 'from-amber-950 via-yellow-950 to-slate-950', accent: 'text-amber-200' },
+  Autos: { icon: CarFront, tone: 'from-slate-800 via-zinc-900 to-slate-950', accent: 'text-slate-200' },
   'Cargar listas M3U': { icon: ListPlus, tone: 'from-slate-800 via-slate-900 to-slate-950', accent: 'text-slate-200' },
 };
 
@@ -200,7 +209,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   const checkChannelHealth = useCallback(async (channel: Channel) => {
     setCheckingChannelIds((current) => (current.includes(channel.id) ? current : [...current, channel.id]));
     setChannelHealth((current) => ({ ...current, [channel.id]: 'checking' }));
-    const health = await checkHlsStreamInBrowser(channel.streamUrl);
+    const health = await checkStreamInBrowser(channel.streamUrl);
     setChannelHealth((current) => ({ ...current, [channel.id]: health }));
     setCheckingChannelIds((current) => current.filter((id) => id !== channel.id));
   }, []);

@@ -15,6 +15,8 @@ import { extractCountryCodeFromTvgId, parseM3uPlaylist } from '../src/utils/m3uP
 import { getPlaybackEngineProfile, type DeviceProfile } from '../src/utils/deviceProfile.ts';
 import { Channel } from '../src/types/tv.ts';
 import { classifyStreamUrl } from '../src/utils/streamClassification.ts';
+import { checkStreamInBrowser } from '../src/services/playlistCache.ts';
+import { CATEGORY_PLAYLISTS } from '../src/data/playlists.ts';
 
 test('LIVE_TV_PILL_FILTERS excludes Deportes, Cine, Infantil, and Música and includes verified Cultura', () => {
   const pillIds = LIVE_TV_PILL_FILTERS.map((p) => p.id.toLowerCase());
@@ -247,4 +249,83 @@ test('removed UI blocks stay absent and playback speed is available in settings'
 test('playback stream classification rejects cleartext HTTP consistently with Android network policy', () => {
   assert.equal(classifyStreamUrl('http://example.com/live/index.m3u8').playable, false);
   assert.equal(classifyStreamUrl('https://example.com/live/index.m3u8').playable, true);
+});
+
+test('Live TV pills expose the configured category playlists', () => {
+  const expected = [
+    ['Comedia', 'comedy'],
+    ['Cocina', 'cooking'],
+    ['Viajes', 'travel'],
+    ['Ciencia', 'science'],
+    ['Educación', 'education'],
+    ['Negocios', 'business'],
+    ['Clima', 'weather'],
+    ['TV clásica', 'classic'],
+    ['Autos', 'auto'],
+  ] as const;
+
+  for (const [pillId, playlistId] of expected) {
+    const pill = LIVE_TV_PILL_FILTERS.find((item) => item.id === pillId);
+    assert.equal(pill?.playlistId, playlistId);
+    assert.ok(CATEGORY_PLAYLISTS.some((source) => source.id === playlistId));
+  }
+});
+
+test('stream availability probe reads bytes from progressive media', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(new Uint8Array([0, 0, 0, 1]), {
+    status: 206,
+    headers: { 'content-type': 'video/mp4' },
+  })) as typeof fetch;
+
+  try {
+    assert.equal(await checkStreamInBrowser('https://media.example.com/movie.mp4'), 'ready');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('stream availability probe checks the HLS initialization map before declaring a stream ready', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (input) => {
+    const url = String(input);
+    if (url.endsWith('/index.m3u8')) {
+      return new Response('#EXTM3U\n#EXT-X-MAP:URI="init.mp4"\n#EXTINF:5,\nsegment.m4s\n#EXT-X-ENDLIST', {
+        status: 200,
+        headers: { 'content-type': 'application/vnd.apple.mpegurl' },
+      });
+    }
+    if (url.endsWith('/init.mp4') || url.endsWith('/segment.m4s')) {
+      return new Response(new Uint8Array([0, 0, 0, 1]), {
+        status: 206,
+        headers: { 'content-type': 'video/mp4' },
+      });
+    }
+    throw new Error('Unexpected media probe URL');
+  }) as typeof fetch;
+
+  try {
+    assert.equal(await checkStreamInBrowser('https://media.example.com/live/index.m3u8'), 'ready');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('stream availability probe leaves cross-origin HLS segments inconclusive', async () => {
+  const originalFetch = globalThis.fetch;
+  let requestCount = 0;
+  globalThis.fetch = (async () => {
+    requestCount += 1;
+    return new Response('#EXTM3U\n#EXTINF:5,\nhttps://cdn.other.example/segment.ts', {
+      status: 200,
+      headers: { 'content-type': 'application/vnd.apple.mpegurl' },
+    });
+  }) as typeof fetch;
+
+  try {
+    assert.equal(await checkStreamInBrowser('https://media.example.com/live/index.m3u8'), 'inconclusive');
+    assert.equal(requestCount, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
