@@ -1,5 +1,5 @@
 const AUTH_REDIRECT_DOMAIN_REQUIRED =
-  'AUTH_REDIRECT_DOMAIN_REQUIRED: conectá un dominio público HTTPS propio y configurá VITE_AUTH_REDIRECT_URL antes de enviar enlaces de confirmación o recuperación.';
+  'AUTH_REDIRECT_DOMAIN_REQUIRED: configurá un origen público HTTPS permitido y VITE_AUTH_REDIRECT_URL antes de enviar enlaces de confirmación o recuperación.';
 
 function isUnsafeAuthRedirectHost(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
@@ -11,7 +11,7 @@ function isUnsafeAuthRedirectHost(hostname: string): boolean {
     host.endsWith('.local') ||
     host.endsWith('.internal') ||
     host === 'vercel.app' ||
-    host.endsWith('.vercel.app')
+    (host.endsWith('.vercel.app') && host !== 'miltvplus-preview.vercel.app')
   );
 }
 
