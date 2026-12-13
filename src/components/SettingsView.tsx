@@ -58,6 +58,7 @@ import { SettingsExtendedViews } from './SettingsExtendedViews';
 import { SettingsUpdatesView } from './SettingsUpdatesView';
 import { MfaSettingsPanel } from './MfaSettingsPanel';
 import { isValidSixDigitCode, sanitizeDigits } from '../utils/validation';
+import { getNewPasswordPolicyError, MIN_NEW_PASSWORD_LENGTH } from '../utils/passwordPolicy';
 import { getVerifiedTotpFactors } from '../utils/mfaSessionGuard';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 import { formatTimeInTimeZone } from '../utils/dateTime';
@@ -322,8 +323,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const handleSavePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPassword.length < 6) {
-      setPasswordStatus('La contraseña debe tener al menos 6 caracteres.');
+    const passwordError = getNewPasswordPolicyError(newPassword);
+    if (passwordError) {
+      setPasswordStatus(passwordError);
       return;
     }
     try {
@@ -348,8 +350,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!authEmail.trim() || authPassword.length < 6) {
-      setAuthMessage('Ingresa un correo válido y una contraseña de al menos 6 caracteres.');
+    if (!authEmail.trim()) {
+      setAuthMessage('Ingresá un correo electrónico válido.');
+      return;
+    }
+    if (authMode === 'register') {
+      const passwordError = getNewPasswordPolicyError(authPassword);
+      if (passwordError) {
+        setAuthMessage(passwordError);
+        return;
+      }
+    } else if (authPassword.length < 6) {
+      setAuthMessage('Ingresá tu contraseña actual.');
       return;
     }
     setAuthLoading(true);
@@ -866,7 +878,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       type="password"
                       value={authPassword}
                       onChange={(e) => setAuthPassword(e.target.value)}
-                      placeholder="Contraseña (mín. 6 caracteres)"
+                      placeholder={authMode === 'login' ? 'Contraseña' : 'Nueva contraseña (mín. 12 caracteres)'}
+                      autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
+                      minLength={authMode === 'register' ? MIN_NEW_PASSWORD_LENGTH : 6}
                       required
                       className="rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-xs text-white"
                     />
@@ -959,7 +973,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       type="password"
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="Nueva contraseña (mín. 6 caracteres)"
+                      placeholder="Nueva contraseña (mín. 12 caracteres)"
+                      autoComplete="new-password"
+                      minLength={MIN_NEW_PASSWORD_LENGTH}
+                      required
                       className="flex-1 min-w-[200px] rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-xs text-white"
                     />
                     <button

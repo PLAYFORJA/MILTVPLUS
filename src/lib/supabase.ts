@@ -12,6 +12,7 @@ import {
   WatchHistoryEntry,
 } from '../types/tv';
 import { isValidEmail, isValidFourDigitPin } from '../utils/validation';
+import { getNewPasswordPolicyError } from '../utils/passwordPolicy';
 import { resolveAuthRedirectUrl } from '../utils/authRedirect';
 import { hasVerifiedTotpFactor, shouldDeferPrivateAccountData } from '../utils/mfaSessionGuard';
 import { canReuseCachedUserData, getUserScopedStorageKey } from '../utils/userScopedStorage';
@@ -147,6 +148,8 @@ export async function signUpWithSupabase(
   password: string,
   username: string
 ): Promise<{ userId?: string; email?: string; error?: string; needsConfirmation?: boolean }> {
+  const passwordError = getNewPasswordPolicyError(password);
+  if (passwordError) return { error: passwordError };
   if (!supabase) {
     return {
       error: 'Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en .env para registrar usuarios.',
@@ -287,6 +290,8 @@ export async function updateAccountEmailSupabase(email: string): Promise<{ error
 export async function updatePasswordSupabase(
   newPassword: string
 ): Promise<{ error?: string }> {
+  const passwordError = getNewPasswordPolicyError(newPassword);
+  if (passwordError) return { error: passwordError };
   if (!supabase) return { error: 'Supabase no está configurado en esta instancia.' };
   let user: User | null;
   try {
