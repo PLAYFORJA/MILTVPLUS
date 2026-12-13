@@ -1178,9 +1178,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       Bloqueo de contenido
                     </div>
                     <div className="text-xs text-[var(--text-secondary)]">
-                      {privacy.parentalLockEnabled
-                        ? 'Protección activa con PIN de 4 dígitos para Zona Privada (+18)'
-                        : 'Protección parental desactivada'}
+                      Protección obligatoria con PIN personal para Zona Privada (+18)
                     </div>
                   </div>
                 </div>
@@ -1511,7 +1509,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             subtitle="Preferencias de mando a distancia y navegación"
           />
 
-                            <div className="miltv-card flex items-center justify-between rounded-2xl px-5 py-4">
+          <div className="miltv-card flex items-center justify-between rounded-2xl px-5 py-4">
             <div>
               <div className="text-sm font-bold text-[var(--text-primary)]">
                 Guía de teclado / Control remoto Smart TV
