@@ -637,6 +637,10 @@ export function App() {
         deviceProfile={deviceProfile}
         onOpenGuide={() => setShowGuide(true)}
         onSelectTab={(tab) => {
+          if (tab === 'zona-privada') {
+            openZonaPrivadaWithGate();
+            return;
+          }
           if (shouldLockPrivateSessionOnNavigation(activeTab, tab)) setIsAdultUnlocked(false);
           setActiveTab(tab);
           if (tab === 'tv') {
