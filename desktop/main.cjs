@@ -232,43 +232,68 @@ function installUpgradeSmokeShutdownWatcher() {
 
 function installUpgradeSmokeProbe() {
   if (process.env.MILTVPLUS_UPGRADE_SMOKE !== '1' || !mainWindow) return;
-  mainWindow.webContents.once('did-finish-load', async () => {
+  const appVersion = app.getVersion();
+  const probe = async () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
     try {
+      // Let React hydrate and flush its local state before comparing the stored values.
+      await new Promise((resolve) => setTimeout(resolve, 1500));
       const marker = await mainWindow.webContents.executeJavaScript(`
         (() => {
-          const key = 'miltvplus_playback_preferences_v1';
-          const expected = {
-            playbackQuality: '720p',
-            subtitlesEnabled: false,
-            audioLanguage: 'English',
-            playbackSpeed: 1.25
+          const expected = {"appState":{"account":{"authUserId":null,"username":"MILTVPLUS Upgrade Smoke","email":"","profiles":[{"id":"main","name":"MILTVPLUS Upgrade Smoke","email":""}],"activeProfileId":"main","signedIn":false},"privacy":{"twoFactorEnabled":false,"dataAnalyticsEnabled":false,"parentalLockEnabled":true,"cookiesAccepted":false},"appearance":{"theme":"oscuro","screenMode":"dark","fontSize":"large","visualEffects":false},"controls":{"remoteNavigationHints":false,"autoPlayOnSelect":false,"language":"Español","country":"Argentina","timezone":"America/Argentina/Buenos_Aires"},"favorites":[{"id":"upgrade-smoke-channel","name":"Canal de prueba","streamUrl":"https://example.com/live.m3u8","group":"Prueba","country":"Argentina","isAdult":false}],"history":[{"channelId":"upgrade-smoke-channel","channelName":"Canal de prueba","streamUrl":"https://example.com/live.m3u8","watchedAt":"2026-12-12T12:00:00.000Z"}],"customChannels":[{"id":"upgrade-smoke-custom","name":"Canal personalizado","streamUrl":"https://example.com/custom.m3u8","group":"Prueba","country":"Argentina","isAdult":false,"isCustom":true}]},"playbackPreferences":{"playbackQuality":"720p","subtitlesEnabled":false,"audioLanguage":"English","subtitleLanguage":"es","playbackSpeed":1.25},"notificationPreferences":{"newReleases":false,"newMovies":true,"newSeries":false,"reminders":true,"appUpdates":false,"accountActivity":true}};
+          const appVersion = ${JSON.stringify(appVersion)};
+          const appStateKey = 'miltvplus_app_state_v3';
+          const playbackKey = 'miltvplus_playback_preferences_v1';
+          const notificationKey = 'miltvplus_notification_preferences_v1';
+          const initializedKey = 'miltvplus_upgrade_smoke_initialized_v1';
+          const readJson = (key) => {
+            try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; }
           };
-          const raw = localStorage.getItem(key);
-          if (!raw && '${app.getVersion()}' === '2.5.9') {
-            localStorage.setItem(key, JSON.stringify(expected));
-            return 'created-by-2.5.9';
+          const initialized = localStorage.getItem(initializedKey) === '1';
+          if (!initialized && appVersion === '2.5.9') {
+            localStorage.setItem(appStateKey, JSON.stringify(expected.appState));
+            localStorage.setItem(playbackKey, JSON.stringify(expected.playbackPreferences));
+            localStorage.setItem(notificationKey, JSON.stringify(expected.notificationPreferences));
+            localStorage.setItem(initializedKey, '1');
+            return 'seeded-by-2.5.9';
           }
-          if (!raw) return 'missing-after-upgrade';
-          try {
-            const saved = JSON.parse(raw);
-            return saved.playbackQuality === expected.playbackQuality
-              && saved.subtitlesEnabled === expected.subtitlesEnabled
-              && saved.audioLanguage === expected.audioLanguage
-              && saved.playbackSpeed === expected.playbackSpeed
-              ? 'created-by-2.5.9'
-              : 'preference-mismatch';
-          } catch (_) {
-            return 'invalid-preferences';
-          }
+          const appState = readJson(appStateKey);
+          const playback = readJson(playbackKey);
+          const notifications = readJson(notificationKey);
+          const appStateOk = appState?.account?.username === expected.appState.account.username
+            && appState?.account?.activeProfileId === 'main'
+            && appState?.appearance?.theme === expected.appState.appearance.theme
+            && appState?.controls?.timezone === expected.appState.controls.timezone
+            && appState?.privacy?.cookiesAccepted === false
+            && appState?.favorites?.[0]?.id === expected.appState.favorites[0].id
+            && appState?.history?.[0]?.channelId === expected.appState.history[0].channelId
+            && appState?.customChannels?.[0]?.id === expected.appState.customChannels[0].id;
+          const playbackOk = playback?.playbackQuality === expected.playbackPreferences.playbackQuality
+            && playback?.subtitlesEnabled === expected.playbackPreferences.subtitlesEnabled
+            && playback?.audioLanguage === expected.playbackPreferences.audioLanguage
+            && playback?.subtitleLanguage === expected.playbackPreferences.subtitleLanguage
+            && playback?.playbackSpeed === expected.playbackPreferences.playbackSpeed;
+          const notificationsOk = Object.entries(expected.notificationPreferences)
+            .every(([key, value]) => notifications?.[key] === value);
+          return appStateOk && playbackOk && notificationsOk
+            ? 'created-by-2.5.9'
+            : !appStateOk ? 'app-state-mismatch'
+              : !playbackOk ? 'playback-preferences-mismatch'
+                : 'notification-preferences-mismatch';
         })()
       `);
       writeRuntimeLog('Upgrade smoke localStorage', marker);
+      if (marker === 'seeded-by-2.5.9' && mainWindow && !mainWindow.isDestroyed()) {
+        // Reload once so the previous app version itself hydrates and persists the fixture.
+        mainWindow.webContents.once('did-finish-load', probe);
+        mainWindow.webContents.reload();
+      }
     } catch (error) {
       writeRuntimeLog('Upgrade smoke localStorage', error);
     }
-  });
+  };
+  mainWindow.webContents.once('did-finish-load', probe);
 }
-
 function createMainWindow(origin, onReady = () => {}, onLoadFailure = () => {}) {
   mainWindow = new BrowserWindow({
     width: 1366,
