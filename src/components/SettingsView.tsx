@@ -61,6 +61,39 @@ import { isValidSixDigitCode, sanitizeDigits } from '../utils/validation';
 import { getVerifiedTotpFactors } from '../utils/mfaSessionGuard';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 
+const TIME_ZONE_OPTIONS = [
+  { value: 'America/Argentina/Buenos_Aires', label: 'Argentina · Buenos Aires' },
+  { value: 'America/Argentina/Cordoba', label: 'Argentina · Córdoba' },
+  { value: 'America/Sao_Paulo', label: 'Brasil · São Paulo' },
+  { value: 'America/Santiago', label: 'Chile · Santiago' },
+  { value: 'America/Montevideo', label: 'Uruguay · Montevideo' },
+  { value: 'America/Bogota', label: 'Colombia · Bogotá' },
+  { value: 'America/Lima', label: 'Perú · Lima' },
+  { value: 'America/Mexico_City', label: 'México · Ciudad de México' },
+  { value: 'America/New_York', label: 'Estados Unidos · Nueva York' },
+  { value: 'America/Chicago', label: 'Estados Unidos · Chicago' },
+  { value: 'America/Denver', label: 'Estados Unidos · Denver' },
+  { value: 'America/Los_Angeles', label: 'Estados Unidos · Los Ángeles' },
+  { value: 'America/Toronto', label: 'Canadá · Toronto' },
+  { value: 'America/Vancouver', label: 'Canadá · Vancouver' },
+  { value: 'Europe/London', label: 'Reino Unido · Londres' },
+  { value: 'Europe/Madrid', label: 'España · Madrid' },
+  { value: 'Europe/Paris', label: 'Francia · París' },
+  { value: 'Europe/Berlin', label: 'Alemania · Berlín' },
+  { value: 'Europe/Rome', label: 'Italia · Roma' },
+  { value: 'Europe/Lisbon', label: 'Portugal · Lisboa' },
+  { value: 'Africa/Johannesburg', label: 'Sudáfrica · Johannesburgo' },
+  { value: 'Asia/Dubai', label: 'Emiratos Árabes · Dubái' },
+  { value: 'Asia/Kolkata', label: 'India · Calcuta' },
+  { value: 'Asia/Singapore', label: 'Singapur' },
+  { value: 'Asia/Tokyo', label: 'Japón · Tokio' },
+  { value: 'Asia/Seoul', label: 'Corea del Sur · Seúl' },
+  { value: 'Australia/Sydney', label: 'Australia · Sídney' },
+  { value: 'Pacific/Auckland', label: 'Nueva Zelanda · Auckland' },
+  { value: 'UTC', label: 'UTC' },
+] as const;
+
+
 interface SettingsViewProps {
   subView: SettingsSubView;
   onChangeSubView: (view: SettingsSubView) => void;
@@ -1597,10 +1630,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 }
                 className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-sm text-white"
               >
-                <option value="America/Argentina/Buenos_Aires">Buenos Aires (GMT-3)</option>
-                <option value="Europe/Madrid">Madrid (GMT+1)</option>
-                <option value="America/Mexico_City">Ciudad de México (GMT-6)</option>
-                <option value="America/New_York">Nueva York (GMT-5)</option>
+                {!TIME_ZONE_OPTIONS.some((option) => option.value === controls.timezone) && (
+                  <option value={controls.timezone}>{controls.timezone}</option>
+                )}
+                {TIME_ZONE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
               </select>
             </div>
           </div>
