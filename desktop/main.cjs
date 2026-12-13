@@ -268,14 +268,18 @@ function installUpgradeSmokeProbe() {
           const appState = readJson(appStateKey);
           const playback = readJson(playbackKey);
           const notifications = readJson(notificationKey);
-          const appStateOk = appState?.account?.username === expected.appState.account.username
-            && appState?.account?.activeProfileId === 'main'
-            && appState?.appearance?.theme === expected.appState.appearance.theme
-            && appState?.controls?.timezone === expected.appState.controls.timezone
-            && appState?.privacy?.cookiesAccepted === false
-            && appState?.favorites?.[0]?.id === expected.appState.favorites[0].id
-            && appState?.history?.[0]?.channelId === expected.appState.history[0].channelId
-            && appState?.customChannels?.[0]?.id === expected.appState.customChannels[0].id;
+          const appStateChecks = {
+            username: appState?.account?.username === expected.appState.account.username,
+            activeProfileId: appState?.account?.activeProfileId === 'main',
+            theme: appState?.appearance?.theme === expected.appState.appearance.theme,
+            timezone: appState?.controls?.timezone === expected.appState.controls.timezone,
+            cookiesAccepted: appState?.privacy?.cookiesAccepted === false,
+            favorite: appState?.favorites?.[0]?.id === expected.appState.favorites[0].id,
+            history: appState?.history?.[0]?.channelId === expected.appState.history[0].channelId,
+            customChannel: appState?.customChannels?.[0]?.id === expected.appState.customChannels[0].id,
+          };
+          const appStateFailures = Object.keys(appStateChecks).filter((key) => !appStateChecks[key]);
+          const appStateOk = appStateFailures.length === 0;
           const playbackOk = playback?.playbackQuality === expected.playbackPreferences.playbackQuality
             && playback?.subtitlesEnabled === expected.playbackPreferences.subtitlesEnabled
             && playback?.audioLanguage === expected.playbackPreferences.audioLanguage
@@ -285,7 +289,7 @@ function installUpgradeSmokeProbe() {
             .every(([key, value]) => notifications?.[key] === value);
           return appStateOk && playbackOk && notificationsOk
             ? 'created-by-2.5.9'
-            : !appStateOk ? 'app-state-mismatch'
+            : !appStateOk ? 'app-state-mismatch:' + appStateFailures.join(',')
               : !playbackOk ? 'playback-preferences-mismatch'
                 : 'notification-preferences-mismatch';
         })()
