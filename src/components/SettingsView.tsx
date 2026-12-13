@@ -603,7 +603,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const handleResetPinAfterRecovery = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!/^\\d{4}$/.test(recoveryPinDraft) || recoveryPinDraft !== recoveryPinConfirmDraft) {
+    if (!/^\d{4}$/.test(recoveryPinDraft) || recoveryPinDraft !== recoveryPinConfirmDraft) {
       setPinError('Ingresá y confirmá el nuevo PIN de cuatro dígitos.');
       return;
     }
@@ -1377,8 +1377,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       <p className="text-xs font-bold text-[var(--accent-cyan)]">Recuperación de PIN verificada por correo</p>
                       <p className="text-[11px] text-slate-300">Creá un PIN nuevo después de abrir el enlace enviado al correo de tu cuenta.</p>
                       <div className="flex flex-wrap gap-2">
-                        <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} value={recoveryPinDraft} onChange={(event) => setRecoveryPinDraft(event.target.value.replace(/\\D/g, '').slice(0, 4))} placeholder="Nuevo PIN (4 dígitos)" className="w-40 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]" />
-                        <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} value={recoveryPinConfirmDraft} onChange={(event) => setRecoveryPinConfirmDraft(event.target.value.replace(/\\D/g, '').slice(0, 4))} placeholder="Confirmar PIN" className="w-40 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]" />
+                        <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} value={recoveryPinDraft} onChange={(event) => setRecoveryPinDraft(event.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="Nuevo PIN (4 dígitos)" className="w-40 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]" />
+                        <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} value={recoveryPinConfirmDraft} onChange={(event) => setRecoveryPinConfirmDraft(event.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="Confirmar PIN" className="w-40 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]" />
                         <button type="submit" disabled={recoveryPinDraft.length !== 4 || recoveryPinConfirmDraft.length !== 4} className="rounded-xl miltv-active-btn px-3.5 py-1.5 text-xs font-semibold text-white">Guardar PIN nuevo</button>
                       </div>
                     </form>
