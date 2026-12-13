@@ -337,14 +337,14 @@ test('playlist cache merges supplemental Free-TV feeds, deduplicates streams, an
   let requests = 0;
   const firstList = [
     '#EXTM3U',
-    '#EXTINF:-1 group-title="Argentina",Canal A',
+    '#EXTINF:-1 group-title="Noticias",Canal A',
     'https://cdn.example.com/shared/live.m3u8',
   ].join('\n');
   const secondList = [
     '#EXTM3U',
-    '#EXTINF:-1 group-title="Argentina",Canal A duplicado',
+    '#EXTINF:-1 group-title="Noticias",Canal A duplicado',
     'https://cdn.example.com/shared/live.m3u8#alternate',
-    '#EXTINF:-1 group-title="Argentina",Canal B',
+    '#EXTINF:-1 group-title="Noticias",Canal B',
     'https://cdn.example.com/ar/second/live.m3u8',
   ].join('\n');
   globalThis.fetch = (async (input) => {
@@ -372,6 +372,49 @@ test('playlist cache merges supplemental Free-TV feeds, deduplicates streams, an
     const cached = await fetchPlaylistChannelsCached(source);
     assert.equal(cached.fromCache, true);
     assert.equal(requests, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+    clearPlaylistCache();
+  }
+});
+
+
+test('aborting one playlist subscriber does not cancel the shared request for another subscriber', async () => {
+  const { fetchPlaylistChannelsCached, clearPlaylistCache } = await import('../src/services/playlistCache.ts');
+  clearPlaylistCache();
+  const originalFetch = globalThis.fetch;
+  let releaseResponse: ((response: Response) => void) | undefined;
+  const responseGate = new Promise<Response>((resolve) => { releaseResponse = resolve; });
+  globalThis.fetch = (async () => responseGate) as typeof fetch;
+
+  const source = {
+    id: 'ar-cancel-test',
+    label: 'Argentina',
+    url: 'https://feeds.example.com/ar/cancel-test.m3u',
+    scope: 'country' as const,
+  };
+  const controller = new AbortController();
+
+  try {
+    const cancelledSubscriber = fetchPlaylistChannelsCached(source, controller.signal);
+    const activeSubscriber = fetchPlaylistChannelsCached(source);
+    controller.abort();
+    await assert.rejects(
+      cancelledSubscriber,
+      (error: unknown) => error instanceof DOMException && error.name === 'AbortError'
+    );
+
+    releaseResponse?.(new Response([
+      '#EXTM3U',
+      '#EXTINF:-1 group-title="Noticias",Canal Argentina',
+      'https://cdn.example.com/ar/news.m3u8',
+    ].join('\\n'), { status: 200 }));
+
+    const result = await activeSubscriber;
+    assert.equal(result.status, 'ok');
+    assert.equal(result.channels.length, 1);
+    assert.equal(result.channels[0]?.countryCode, 'AR');
+    assert.equal(result.channels[0]?.country, 'Argentina');
   } finally {
     globalThis.fetch = originalFetch;
     clearPlaylistCache();
