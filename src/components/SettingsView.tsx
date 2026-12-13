@@ -236,6 +236,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   >('block');
   const [pinDraft, setPinDraft] = useState('');
   const [currentPinDraft, setCurrentPinDraft] = useState('');
+  const [confirmPinDraft, setConfirmPinDraft] = useState('');
   const [pinUpdated, setPinUpdated] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
   const [showLocalResetConfirmation, setShowLocalResetConfirmation] = useState(false);
@@ -492,6 +493,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setPinError('El PIN debe tener exactamente 4 dígitos numéricos.');
       return;
     }
+    if (pinDraft !== confirmPinDraft) {
+      setPinError('La confirmación no coincide con el nuevo PIN.');
+      return;
+    }
     setPinError(null);
     const result = await setParentalPinSupabase(pinDraft, currentPinDraft);
     if (result.error) {
@@ -500,6 +505,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
     setPinDraft('');
     setCurrentPinDraft('');
+    setConfirmPinDraft('');
     onToggleAdultLockSession();
     setPinUpdated(true);
     window.setTimeout(() => setPinUpdated(false), 2500);
@@ -1217,9 +1223,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         placeholder="Nuevo PIN (4 dígitos)"
                         className="w-40 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]"
                       />
+                      <input
+                        type="password"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        maxLength={4}
+                        value={confirmPinDraft}
+                        onChange={(e) => {
+                          setConfirmPinDraft(e.target.value.replace(/\D/g, '').slice(0, 4));
+                          setPinError(null);
+                        }}
+                        placeholder="Confirmar nuevo PIN"
+                        aria-label="Confirmar nuevo PIN parental"
+                        className="w-40 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]"
+                      />
                       <button
                         type="submit"
-                        disabled={!account.signedIn || pinDraft.length !== 4}
+                        disabled={!account.signedIn || pinDraft.length !== 4 || confirmPinDraft.length !== 4}
                         className="rounded-xl miltv-active-btn px-3.5 py-1.5 text-xs font-semibold text-white"
                       >
                         {pinUpdated ? 'PIN guardado' : 'Guardar PIN'}
