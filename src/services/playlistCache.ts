@@ -73,7 +73,8 @@ export async function fetchPlaylistChannelsCached(
   const fallbackGroup = source.scope === 'category' ? source.label : 'General';
   // Never force a country fallback so channels without country metadata never leak into country filters.
   const fallbackCountry = 'Sin país';
-  const cacheKey = `${source.url}|${source.scope}|${source.id}`;
+  const playlistUrls = [source.url, ...(source.additionalUrls || [])];
+  const cacheKey = `${playlistUrls.join('|')}|${source.scope}|${source.id}`;
 
   const cached = playlistCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
@@ -83,17 +84,33 @@ export async function fetchPlaylistChannelsCached(
   let sharedPromise = inFlightPlaylists.get(cacheKey);
   if (!sharedPromise) {
     sharedPromise = (async () => {
-      const { text, isEmptySource } = await fetchPlaylistText(source.url);
-      if (isEmptySource || !text.trim()) {
-        const entry: CacheEntry = {
-          expiresAt: Date.now() + PLAYLIST_CACHE_TTL_MS,
-          status: 'empty',
-          channels: [],
-        };
-        playlistCache.set(cacheKey, entry);
-        return { status: 'empty' as const, channels: [] };
+      const settled = await Promise.allSettled(
+        playlistUrls.map(async (url, sourceIndex) => {
+          const { text, isEmptySource } = await fetchPlaylistText(url, signal);
+          if (isEmptySource || !text.trim()) return [] as Channel[];
+          return parseM3uPlaylist(text, fallbackGroup, fallbackCountry).map((channel) => ({
+            ...channel,
+            // IDs must remain unique when several upstream lists are merged.
+            id: `${source.id}-${sourceIndex}-${channel.id}`,
+          }));
+        })
+      );
+      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+      const successful = settled.filter(
+        (item): item is PromiseFulfilledResult<Channel[]> => item.status === 'fulfilled'
+      );
+      if (successful.length === 0) {
+        throw (settled.find((item): item is PromiseRejectedResult => item.status === 'rejected')?.reason
+          || new Error('No se pudieron consultar las listas.'));
       }
-      const parsed = parseM3uPlaylist(text, fallbackGroup, fallbackCountry);
+      // One upstream can be temporarily unavailable; keep channels from the feeds that did load.
+      const seenUrls = new Set<string>();
+      const parsed = successful.flatMap((item) => item.value).filter((channel) => {
+        const key = channel.streamUrl.split('#')[0].trim();
+        if (seenUrls.has(key)) return false;
+        seenUrls.add(key);
+        return true;
+      });
       const status: 'ok' | 'empty' = parsed.length > 0 ? 'ok' : 'empty';
       playlistCache.set(cacheKey, {
         expiresAt: Date.now() + PLAYLIST_CACHE_TTL_MS,

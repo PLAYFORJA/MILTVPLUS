@@ -112,3 +112,23 @@ test('parseM3uPlaylist suppresses only the local stream with repeated 404 and pr
     [...regionallyUnverifiedUrls, 'https://cdn.example.com/live/available.m3u8'],
   );
 });
+
+
+test('parseM3uPlaylist infers country from Free-TV country group-title values', () => {
+  const sample = [
+    '#EXTM3U',
+    '#EXTINF:-1 group-title="Argentina",Canal argentino',
+    'https://cdn.example.com/ar/live.m3u8',
+    '#EXTINF:-1 group-title="UK",Canal británico',
+    'https://cdn.example.com/gb/live.m3u8',
+    '#EXTINF:-1 group-title="日本 / Japan",Canal japonés',
+    'https://cdn.example.com/jp/live.m3u8',
+    '#EXTINF:-1 group-title="News (ES)",Noticias internacionales',
+    'https://cdn.example.com/news/live.m3u8',
+  ].join('\n');
+  const parsed = parseM3uPlaylist(sample);
+  assert.equal(parsed[0]?.countryCode, 'AR');
+  assert.equal(parsed[1]?.countryCode, 'GB');
+  assert.equal(parsed[2]?.countryCode, 'JP');
+  assert.equal(parsed[3]?.countryCode, undefined);
+});
