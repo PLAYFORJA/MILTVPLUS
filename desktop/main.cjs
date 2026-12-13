@@ -239,7 +239,7 @@ function installUpgradeSmokeProbe() {
       // Let React hydrate and flush its local state before comparing the stored values.
       await new Promise((resolve) => setTimeout(resolve, 1500));
       const marker = await mainWindow.webContents.executeJavaScript(`
-        (() => {
+        (async () => {
           const expected = {"appState":{"account":{"authUserId":null,"username":"MILTVPLUS Upgrade Smoke","email":"","profiles":[{"id":"main","name":"MILTVPLUS Upgrade Smoke","email":""}],"activeProfileId":"main","signedIn":false},"privacy":{"twoFactorEnabled":false,"dataAnalyticsEnabled":false,"parentalLockEnabled":true,"cookiesAccepted":false},"appearance":{"theme":"oscuro","screenMode":"dark","fontSize":"large","visualEffects":false},"controls":{"remoteNavigationHints":false,"autoPlayOnSelect":false,"language":"Español","country":"Argentina","timezone":"America/Argentina/Buenos_Aires"},"favorites":[{"id":"upgrade-smoke-channel","name":"Canal de prueba","streamUrl":"https://example.com/live.m3u8","group":"Prueba","country":"Argentina","isAdult":false}],"history":[{"channelId":"upgrade-smoke-channel","channelName":"Canal de prueba","streamUrl":"https://example.com/live.m3u8","watchedAt":"2026-12-12T12:00:00.000Z"}],"customChannels":[{"id":"upgrade-smoke-custom","name":"Canal personalizado","streamUrl":"https://example.com/custom.m3u8","group":"Prueba","country":"Argentina","isAdult":false,"isCustom":true}]},"playbackPreferences":{"playbackQuality":"720p","subtitlesEnabled":false,"audioLanguage":"English","subtitleLanguage":"es","playbackSpeed":1.25},"notificationPreferences":{"newReleases":false,"newMovies":true,"newSeries":false,"reminders":true,"appUpdates":false,"accountActivity":true}};
           const appVersion = ${JSON.stringify(appVersion)};
           const appStateKey = 'miltvplus_app_state_v3';
@@ -250,6 +250,13 @@ function installUpgradeSmokeProbe() {
             try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; }
           };
           const initialized = localStorage.getItem(initializedKey) === '1';
+          if (appVersion !== '2.5.9') {
+            const hydrationStartedAt = Date.now();
+            while (window.__MILTVPLUS_APP_HYDRATED__ !== true && Date.now() - hydrationStartedAt < 10000) {
+              await new Promise((resolve) => setTimeout(resolve, 100));
+            }
+            if (window.__MILTVPLUS_APP_HYDRATED__ !== true) return 'app-not-hydrated';
+          }
           if (!initialized && appVersion === '2.5.9') {
             localStorage.setItem(appStateKey, JSON.stringify(expected.appState));
             localStorage.setItem(playbackKey, JSON.stringify(expected.playbackPreferences));
