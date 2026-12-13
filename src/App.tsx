@@ -21,7 +21,7 @@ import { shouldDeferCloudSync } from './utils/mfaSessionGuard';
 import { canEnterPrivateZone, shouldLockPrivateSessionOnNavigation } from './utils/privateSessionGuard';
 import { resolveRemoteBackAction } from './utils/remoteBackNavigation';
 import { resolveScreenModePreference } from './utils/appearancePreferences';
-import { fetchPlaylistChannelsCached, fetchPlaylistChannelsForSources } from './services/playlistCache';
+import { fetchPlaylistChannelsForSources } from './services/playlistCache';
 import {
   checkSessionAssuranceSupabase,
   clearHistorySupabase,
