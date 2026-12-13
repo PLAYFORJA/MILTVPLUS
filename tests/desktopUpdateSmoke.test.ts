@@ -21,3 +21,17 @@ test('desktop startup splash reports completed backend milestones and preserves 
   assert.ok(source.includes('installUpgradeSmokeProbe();'));
   assert.ok(source.includes('installUpgradeSmokeShutdownWatcher();'));
 });
+
+
+test('upgrade smoke verifies app data, playback preferences and notification preferences across versions', () => {
+  const source = readFileSync(new URL('../desktop/main.cjs', import.meta.url), 'utf8');
+  assert.ok(source.includes('miltvplus_app_state_v3'));
+  assert.ok(source.includes('miltvplus_playback_preferences_v1'));
+  assert.ok(source.includes('miltvplus_notification_preferences_v1'));
+  assert.ok(source.includes('miltvplus_upgrade_smoke_initialized_v1'));
+  assert.ok(source.includes('favorites?.[0]?.id'));
+  assert.ok(source.includes('history?.[0]?.channelId'));
+  assert.ok(source.includes('customChannels?.[0]?.id'));
+  assert.ok(source.includes('notification-preferences-mismatch'));
+  assert.ok(source.includes("mainWindow.webContents.once('did-finish-load', probe)"));
+});
