@@ -75,6 +75,31 @@ jobs:
           fi
           node -e "const u = new URL(process.env.VITE_API_BASE_URL); if (u.protocol !== 'https:' || u.username || u.password) process.exit(1);"
 
+      - name: Probe currently deployed public Vercel backend on pull requests
+        if: github.event_name == 'pull_request'
+        env:
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://miltvplus-preview.vercel.app' }}
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const expected = JSON.parse(readFileSync('package.json', 'utf8')).version;
+          const base = process.env.VITE_API_BASE_URL.replace(/\/+$/, '');
+          const response = await fetch(`${base}/api/app/version`, {
+            headers: { Accept: 'application/json' },
+            signal: AbortSignal.timeout(20000),
+          });
+          if (!response.ok) throw new Error(`Backend público respondió HTTP ${response.status}.`);
+          if (!response.headers.get('content-type')?.includes('application/json')) {
+            throw new Error('El backend público no devolvió JSON; puede estar protegido por SSO.');
+          }
+          const payload = await response.json();
+          if (payload.version !== expected) {
+            throw new Error(`Backend desplegado ${payload.version ?? 'sin versión'}; se esperaba ${expected}.`);
+          }
+          console.log(`Probe real del backend público correcto: MILTVPLUS ${payload.version}.`);
+          NODE
+
       - name: Probe public Vercel API before signed Android release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
