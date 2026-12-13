@@ -16,7 +16,6 @@ import { getPlaybackEngineProfile, type DeviceProfile } from '../src/utils/devic
 import { Channel } from '../src/types/tv.ts';
 import { classifyStreamUrl } from '../src/utils/streamClassification.ts';
 import { checkStreamInBrowser } from '../src/services/playlistCache.ts';
-import { CATEGORY_PLAYLISTS } from '../src/data/playlists.ts';
 
 test('LIVE_TV_PILL_FILTERS excludes Deportes, Cine, Infantil, and Música and includes verified Cultura', () => {
   const pillIds = LIVE_TV_PILL_FILTERS.map((p) => p.id.toLowerCase());
