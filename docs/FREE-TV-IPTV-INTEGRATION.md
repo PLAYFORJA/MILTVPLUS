@@ -19,3 +19,17 @@ Las listas se consultan en el momento de uso; sus contenidos, disponibilidad, CO
 ## Atribución y autorización
 
 Fuente: [Free-TV/IPTV](https://github.com/Free-TV/IPTV), rama `master`, directorio `playlists/`. El README del proyecto describe su catálogo como canales gratuitos ofrecidos oficialmente. MILTVPLUS conserva enlaces remotos y atribución; cada titular mantiene los derechos y condiciones aplicables a su señal. La autorización comunicada por el propietario de MILTVPLUS no sustituye las condiciones de los titulares individuales de cada emisión.
+
+
+## Inventario completo de archivos Free-TV
+
+MILTVPLUS registra por separado las 98 entradas de la carpeta `playlists/`:
+
+- 87 listas territoriales, cada una asociada a su país.
+- 6 listas temáticas: Noticias (árabe, inglés y español), Documentales (árabe e inglés) y Música (inglés).
+- 4 listas VOD, conservadas fuera del catálogo de TV en vivo.
+- 1 alias vacío de Hong Kong, identificado y auditado sin duplicar su lista territorial.
+
+En la auditoría exhaustiva se deben recorrer también todos los `additionalUrls`, además de las fuentes principales. Los directorios IPTV-org globales, territoriales y temáticos permanecen como catálogos independientes. Las URLs repetidas se pueden sondear una sola vez por tipo de catálogo, pero cada lista conserva su identidad y su resultado de auditoría.
+
+Las listas territoriales son procedencia válida para completar metadatos ausentes; una etiqueta de categoría o una lista global nunca debe inventar un país. Cuando un canal declara explícitamente un país distinto del directorio territorial, el metadato explícito se conserva y el auditor registra la discrepancia en vez de reasignarlo silenciosamente.
