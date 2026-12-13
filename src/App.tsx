@@ -785,7 +785,7 @@ export function App() {
           <ZonaPrivadaView
             privateChannels={privateChannels}
             autoPlayOnSelect={state.controls.autoPlayOnSelect}
-            parentalLockEnabled={state.privacy.parentalLockEnabled}
+            parentalLockEnabled={true}
             onAddPrivateChannels={handleAddCustomChannels}
             onDeletePrivateChannel={handleDeleteCustomChannel}
             onRecordWatch={handlePlayChannel}
@@ -908,7 +908,6 @@ export function App() {
               if (tab === 'config') setSettingsSubView(settingsView || 'menu');
             }
             setShowGuide(false);
-            try { window.localStorage.setItem('miltvplus_guide_seen_v1', '1'); } catch { /* Storage can be disabled. */ }
           }}
         />
       )}
