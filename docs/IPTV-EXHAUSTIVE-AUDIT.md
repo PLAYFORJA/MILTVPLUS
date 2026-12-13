@@ -26,7 +26,7 @@ Las cuatro señales destacadas también se someten a una prueba separada de deco
 
 ## Privacidad del informe
 
-Las comprobaciones usan las URLs originales solo en memoria durante la ejecución. Los informes y logs sustituyen las URLs por su origen y \`/[redacted]\`; no guardan credenciales, rutas, parámetros de consulta ni fragmentos. Los detalles de error también se sane an antes de publicarse.
+Las comprobaciones usan las URLs originales solo en memoria durante la ejecución. Los informes y logs sustituyen las URLs por su origen y \`/[redacted]\`; no guardan credenciales, rutas, parámetros de consulta ni fragmentos. Los detalles de error también se sanean antes de publicarse.
 
 ## Criterio de mantenimiento
 
