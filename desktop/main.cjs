@@ -255,7 +255,8 @@ function installUpgradeSmokeProbe() {
             localStorage.setItem(playbackKey, JSON.stringify(expected.playbackPreferences));
             localStorage.setItem(notificationKey, JSON.stringify(expected.notificationPreferences));
             localStorage.setItem(initializedKey, '1');
-            return 'seeded-by-2.5.9';
+            window.__MILTVPLUS_UPGRADE_SMOKE_SKIP_FLUSH__ = true;
+            return 'created-by-2.5.9';
           }
           const appState = readJson(appStateKey);
           const playback = readJson(playbackKey);
@@ -283,11 +284,6 @@ function installUpgradeSmokeProbe() {
         })()
       `);
       writeRuntimeLog('Upgrade smoke localStorage', marker);
-      if (marker === 'seeded-by-2.5.9' && mainWindow && !mainWindow.isDestroyed()) {
-        // Reload once so the previous app version itself hydrates and persists the fixture.
-        mainWindow.webContents.once('did-finish-load', probe);
-        mainWindow.webContents.reload();
-      }
     } catch (error) {
       writeRuntimeLog('Upgrade smoke localStorage', error);
     }
