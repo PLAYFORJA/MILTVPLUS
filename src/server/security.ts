@@ -144,12 +144,13 @@ function normalizeHeaders(raw: http.IncomingHttpHeaders): Record<string, string>
   return out;
 }
 
-function executePinnedRequest(
+export function executePinnedRequest(
   target: SafeLookupTarget,
   requestHeaders: Record<string, string>,
   timeoutMs: number,
   maxBytes: number,
-  deadlineAt: number
+  deadlineAt: number,
+  truncateResponse = false
 ): Promise<{ status: number; headers: Record<string, string>; body: Buffer }> {
   return new Promise((resolve, reject) => {
     const remainingMs = Math.max(100, deadlineAt - Date.now());
@@ -210,7 +211,7 @@ function executePinnedRequest(
       const headers = normalizeHeaders(res.headers);
 
       const contentLength = Number.parseInt(headers['content-length'] || '', 10);
-      if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+      if (!truncateResponse && Number.isFinite(contentLength) && contentLength > maxBytes) {
         fail(new PayloadTooLargeError(maxBytes));
         return;
       }
@@ -227,11 +228,24 @@ function executePinnedRequest(
       let totalBytes = 0;
 
       res.on('data', (chunk: Buffer) => {
-        totalBytes += chunk.length;
-        if (totalBytes > maxBytes) {
-          fail(new PayloadTooLargeError(maxBytes));
+        const nextTotalBytes = totalBytes + chunk.length;
+        if (nextTotalBytes > maxBytes) {
+          if (!truncateResponse) {
+            fail(new PayloadTooLargeError(maxBytes));
+            return;
+          }
+          const remainingBytes = Math.max(0, maxBytes - totalBytes);
+          if (remainingBytes > 0) chunks.push(chunk.subarray(0, remainingBytes));
+          settled = true;
+          clearTimeout(timer);
+          resolve({ status, headers, body: Buffer.concat(chunks) });
+          // Some HLS hosts ignore Range and return a full multi-megabyte segment.
+          // Stop after the bounded prefix; the caller only needs to prove the
+          // first media bytes are reachable, not download the entire segment.
+          res.destroy();
           return;
         }
+        totalBytes = nextTotalBytes;
         chunks.push(chunk);
       });
 
@@ -272,6 +286,7 @@ export async function safePublicHttpRequest(
     requireHttps?: boolean;
     lookupFn?: DnsLookupFn;
     validateTargetUrl?: (url: URL) => void;
+    truncateResponse?: boolean;
   } = {}
 ): Promise<SafeHttpResponse> {
   const maxBytes = options.maxBytes ?? MAX_PLAYLIST_BYTES;
@@ -295,7 +310,8 @@ export async function safePublicHttpRequest(
       currentHeaders,
       timeoutMs,
       maxBytes,
-      deadlineAt
+      deadlineAt,
+      options.truncateResponse ?? false
     );
 
     if (result.status >= 300 && result.status < 400) {
