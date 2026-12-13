@@ -8,6 +8,7 @@ import {
   Check,
   ChevronRight,
   Database,
+  Download,
   Eye,
   Globe,
   History,
@@ -275,6 +276,49 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [pinUpdated, setPinUpdated] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
   const [showLocalResetConfirmation, setShowLocalResetConfirmation] = useState(false);
+  const [privacyExportMessage, setPrivacyExportMessage] = useState<string | null>(null);
+
+  const handleExportPrivacyData = () => {
+    try {
+      const exportData = {
+        product: 'MILTVPLUS',
+        exportType: 'profile-and-local-activity',
+        exportedAt: new Date().toISOString(),
+        account: {
+          username: account.username,
+          email: account.email,
+          profiles: account.profiles,
+          activeProfileId: account.activeProfileId,
+        },
+        privacy,
+        controls: {
+          language: controls.language,
+          country: controls.country,
+          timezone: controls.timezone,
+          remoteNavigationHints: controls.remoteNavigationHints,
+          autoPlayOnSelect: controls.autoPlayOnSelect,
+        },
+        watchHistory: history,
+        excludedForSecurity: [
+          'Contraseñas y tokens de sesión',
+          'Secretos de autenticación en dos pasos',
+          'PIN parental',
+        ],
+      };
+      const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `miltvplus-datos-personales-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setPrivacyExportMessage('Se descargó el perfil y el historial disponibles en este dispositivo. No contiene contraseñas, sesiones, secretos MFA ni PIN parental.');
+    } catch {
+      setPrivacyExportMessage('No se pudo exportar la información. Volvé a intentarlo.');
+    }
+  };
 
   useEffect(() => {
     try {
@@ -1148,13 +1192,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <ChevronRight className="h-5 w-5 text-[var(--text-secondary)]" />
               </button>
               {activePrivacyPanel === 'data' && (
-                <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-5 py-3.5 text-xs">
-                  <span className="text-[var(--text-secondary)]">
-                    No se recopilan ni envían métricas de reproducción en esta versión.
-                  </span>
-                  <span className="shrink-0 rounded-full border border-[var(--border-subtle)] px-3 py-1 font-semibold text-[var(--text-secondary)]">
-                    Desactivado
-                  </span>
+                <div className="border-t border-[var(--border-subtle)] px-5 py-4 space-y-3">
+                  <div className="rounded-xl border border-[var(--border-subtle)] bg-black/10 p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+                    En esta versión no se envían métricas de reproducción ni se utiliza analítica publicitaria. El historial y las preferencias se usan para las funciones de la aplicación y pueden gestionarse desde esta sección.
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-semibold text-[var(--text-primary)]">Exportación de datos personales</div>
+                      <p className="mt-1 text-[11px] text-[var(--text-secondary)]">Descarga tu perfil, preferencias de privacidad y región, y el historial disponible en este dispositivo.</p>
+                    </div>
+                    <button type="button" onClick={handleExportPrivacyData}
+                      className="tv-focus inline-flex items-center gap-2 rounded-xl border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)]">
+                      <Download className="h-3.5 w-3.5" />Exportar mis datos
+                    </button>
+                  </div>
+                  {privacyExportMessage && <p className="text-xs text-[var(--accent-cyan)]" role="status">{privacyExportMessage}</p>}
+                  <p className="text-[11px] text-[var(--text-secondary)]">Por seguridad, el archivo excluye contraseñas, tokens de sesión, secretos MFA y PIN parental. Para solicitar la eliminación de la cuenta y sus datos remotos, contactá al administrador del servicio; restablecer datos locales no elimina la cuenta en la nube.</p>
                 </div>
               )}
             </div>
