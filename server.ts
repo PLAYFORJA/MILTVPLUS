@@ -13,6 +13,7 @@ import {
   safePublicHttpRequest,
 } from './src/server/security.ts';
 import { classifyStreamUrl } from './src/utils/streamClassification.ts';
+import { getPushDeliveryFailure } from './src/utils/pushDeliveryResult.ts';
 
 try {
   const envPath = path.resolve(process.cwd(), '.env');
@@ -358,11 +359,10 @@ export async function createApp(options: CreateAppOptions = {}) {
         });
         return;
       }
-      if (!Number.isFinite(pushResult.sent) || (pushResult.sent || 0) < 1) {
-        res.status(409).json({
-          error: pushResult.expired
-            ? 'La suscripción del navegador venció. Desactivá y volvé a activar las notificaciones.'
-            : 'No hay una suscripción push activa para esta cuenta.',
+      const deliveryFailure = getPushDeliveryFailure(pushResult);
+      if (deliveryFailure) {
+        res.status(deliveryFailure.status).json({
+          error: deliveryFailure.message,
           sent: pushResult.sent || 0,
           expired: pushResult.expired || 0,
           failed: pushResult.failed || 0,
