@@ -126,7 +126,6 @@ export const Layout: React.FC<LayoutProps> = ({
           username={username}
           pageTitle={pageTitle}
           onOpenAccount={onOpenAccount}
-          onOpenGuide={onOpenGuide}
         />
 
         {remoteNavigationHints && (

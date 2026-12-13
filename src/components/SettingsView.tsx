@@ -38,7 +38,6 @@ import {
   signUpWithSupabase,
   updatePasswordSupabase,
   setParentalPinSupabase,
-  setParentalLockEnabledSupabase,
   sendPasswordRecoverySupabase,
   updateAccountEmailSupabase,
   supabase,
@@ -237,13 +236,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   >('block');
   const [pinDraft, setPinDraft] = useState('');
   const [currentPinDraft, setCurrentPinDraft] = useState('');
+  const [confirmPinDraft, setConfirmPinDraft] = useState('');
   const [pinUpdated, setPinUpdated] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
-  const [showDisablePinForm, setShowDisablePinForm] = useState(false);
-  const [disablePinDraft, setDisablePinDraft] = useState('');
-  const [disablePinError, setDisablePinError] = useState<string | null>(null);
-  const [parentalLockError, setParentalLockError] = useState<string | null>(null);
-  const [isCheckingDisablePin, setIsCheckingDisablePin] = useState(false);
   const [showLocalResetConfirmation, setShowLocalResetConfirmation] = useState(false);
 
   useEffect(() => {
@@ -498,6 +493,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setPinError('El PIN debe tener exactamente 4 dígitos numéricos.');
       return;
     }
+    if (pinDraft !== confirmPinDraft) {
+      setPinError('La confirmación no coincide con el nuevo PIN.');
+      return;
+    }
     setPinError(null);
     const result = await setParentalPinSupabase(pinDraft, currentPinDraft);
     if (result.error) {
@@ -506,55 +505,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
     setPinDraft('');
     setCurrentPinDraft('');
+    setConfirmPinDraft('');
     onToggleAdultLockSession();
     setPinUpdated(true);
     window.setTimeout(() => setPinUpdated(false), 2500);
-  };
-
-  const handleEnableParentalLock = async () => {
-    setParentalLockError(null);
-    const result = await setParentalLockEnabledSupabase(true);
-    if (result.error) {
-      setParentalLockError(result.error);
-      return;
-    }
-    onUpdatePrivacy({ ...privacy, parentalLockEnabled: true });
-    onToggleAdultLockSession();
-  };
-
-  const handleRequestParentalLockToggle = () => {
-    if (privacy.parentalLockEnabled) {
-      setShowDisablePinForm(true);
-      setDisablePinError(null);
-      setDisablePinDraft('');
-      setParentalLockError(null);
-      return;
-    }
-    void handleEnableParentalLock();
-  };
-
-  const handleConfirmDisableParentalLock = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!/^\d{4}$/.test(disablePinDraft) || isCheckingDisablePin) return;
-    setIsCheckingDisablePin(true);
-    setDisablePinError(null);
-    try {
-      const result = await setParentalLockEnabledSupabase(false, disablePinDraft);
-      if (result.error) {
-        setDisablePinError(result.error);
-        setDisablePinDraft('');
-        return;
-      }
-      onUpdatePrivacy({ ...privacy, parentalLockEnabled: false });
-      onToggleAdultLockSession();
-      setShowDisablePinForm(false);
-      setDisablePinDraft('');
-      setParentalLockError(null);
-    } catch {
-      setDisablePinError('No se pudo verificar el PIN. Intentá nuevamente.');
-    } finally {
-      setIsCheckingDisablePin(false);
-    }
   };
 
   const BackHeader: React.FC<{
@@ -1230,9 +1184,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       Bloqueo de contenido
                     </div>
                     <div className="text-xs text-[var(--text-secondary)]">
-                      {privacy.parentalLockEnabled
-                        ? 'Protección activa con PIN de 4 dígitos para Zona Privada (+18)'
-                        : 'Protección parental desactivada'}
+                      Protección obligatoria con PIN personal para Zona Privada (+18)
                     </div>
                   </div>
                 </div>
@@ -1240,28 +1192,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </button>
               {activePrivacyPanel === 'block' && (
                 <div className="border-t border-[var(--border-subtle)] px-5 py-4 space-y-3">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-[var(--text-primary)]">
-                      Exigir PIN para acceder a Zona Privada (+18)
-                    </span>
-                    <ToggleSwitch
-                      checked={privacy.parentalLockEnabled}
-                      onChange={handleRequestParentalLockToggle}
-                      label="Bloqueo de contenido +18"
-                    />
+                  <div className="rounded-xl border border-[var(--border-neon)]/50 bg-[#06183b]/50 p-3 text-xs leading-relaxed text-slate-200">
+                    <p className="font-bold text-[var(--accent-cyan)]">Protección +18 siempre activa</p>
+                    <p className="mt-1">No se puede desactivar. Para entrar, cada cuenta debe crear su propio PIN de cuatro dígitos y confirmarlo; después se solicitará en cada nuevo acceso.</p>
                   </div>
-                  {showDisablePinForm && privacy.parentalLockEnabled && (
-                    <form onSubmit={handleConfirmDisableParentalLock} className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-2">
-                      <p className="text-xs text-amber-200">Confirmá tu PIN actual para desactivar la protección +18.</p>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <input type="password" inputMode="numeric" maxLength={4} value={disablePinDraft} onChange={(e) => { setDisablePinDraft(e.target.value.replace(/\D/g, '').slice(0, 4)); setDisablePinError(null); }} placeholder="PIN actual" className="w-36 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]" />
-                        <button type="submit" disabled={!account.signedIn || disablePinDraft.length !== 4 || isCheckingDisablePin} className="rounded-xl miltv-active-btn px-3.5 py-1.5 text-xs font-semibold text-white">{isCheckingDisablePin ? 'Verificando…' : 'Confirmar y desactivar'}</button>
-                        <button type="button" onClick={() => { setShowDisablePinForm(false); setDisablePinDraft(''); setDisablePinError(null); }} className="rounded-xl border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">Cancelar</button>
-                      </div>
-                      {disablePinError && <p className="text-xs font-medium text-rose-400">{disablePinError}</p>}
-                    </form>
-                  )}
-                  {parentalLockError && <p className="text-xs font-medium text-rose-400">{parentalLockError}</p>}
                   <form onSubmit={handleSavePin} className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <input
@@ -1289,9 +1223,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         placeholder="Nuevo PIN (4 dígitos)"
                         className="w-40 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]"
                       />
+                      <input
+                        type="password"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        maxLength={4}
+                        value={confirmPinDraft}
+                        onChange={(e) => {
+                          setConfirmPinDraft(e.target.value.replace(/\D/g, '').slice(0, 4));
+                          setPinError(null);
+                        }}
+                        placeholder="Confirmar nuevo PIN"
+                        aria-label="Confirmar nuevo PIN parental"
+                        className="w-40 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]"
+                      />
                       <button
                         type="submit"
-                        disabled={!account.signedIn || pinDraft.length !== 4}
+                        disabled={!account.signedIn || pinDraft.length !== 4 || confirmPinDraft.length !== 4}
                         className="rounded-xl miltv-active-btn px-3.5 py-1.5 text-xs font-semibold text-white"
                       >
                         {pinUpdated ? 'PIN guardado' : 'Guardar PIN'}
@@ -1578,36 +1526,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <BackHeader
             icon={<Sliders className="h-6 w-6" />}
             title="Controles y Preferencias"
-            subtitle="Preferencias de mando a distancia y control parental"
+            subtitle="Preferencias de mando a distancia y navegación"
           />
-
-                            {showDisablePinForm && privacy.parentalLockEnabled && (
-                    <form onSubmit={handleConfirmDisableParentalLock} className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-2">
-                      <p className="text-xs text-amber-200">Confirmá tu PIN actual para desactivar la protección +18.</p>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <input type="password" inputMode="numeric" maxLength={4} value={disablePinDraft} onChange={(e) => { setDisablePinDraft(e.target.value.replace(/\D/g, '').slice(0, 4)); setDisablePinError(null); }} placeholder="PIN actual" className="w-36 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]" />
-                        <button type="submit" disabled={!account.signedIn || disablePinDraft.length !== 4 || isCheckingDisablePin} className="rounded-xl miltv-active-btn px-3.5 py-1.5 text-xs font-semibold text-white">{isCheckingDisablePin ? 'Verificando…' : 'Confirmar y desactivar'}</button>
-                        <button type="button" onClick={() => { setShowDisablePinForm(false); setDisablePinDraft(''); setDisablePinError(null); }} className="rounded-xl border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">Cancelar</button>
-                      </div>
-                      {disablePinError && <p className="text-xs font-medium text-rose-400">{disablePinError}</p>}
-                    </form>
-                  )}
-                  {parentalLockError && <p className="text-xs font-medium text-rose-400">{parentalLockError}</p>}
-<div className="miltv-card flex items-center justify-between rounded-2xl px-5 py-4">
-            <div>
-              <div className="text-sm font-bold text-[var(--text-primary)]">
-                Control parental (+18) con PIN
-              </div>
-              <div className="text-xs text-[var(--text-secondary)]">
-                El PIN se verifica en el servidor y nunca se muestra en pantalla.
-              </div>
-            </div>
-            <ToggleSwitch
-              checked={privacy.parentalLockEnabled}
-              onChange={handleRequestParentalLockToggle}
-              label="Control parental"
-            />
-          </div>
 
           <div className="miltv-card flex items-center justify-between rounded-2xl px-5 py-4">
             <div>

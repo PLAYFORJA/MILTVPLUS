@@ -19,7 +19,7 @@ import { CINE_CATALOG, FEATURED_PUBLIC_CHANNELS, COUNTRY_PLAYLISTS, GLOBAL_PLAYL
 import { resolveCountryCode } from './data/countries';
 import { filterChannelsForCountryScope } from './utils/channelFilters';
 import { shouldDeferCloudSync } from './utils/mfaSessionGuard';
-import { shouldLockPrivateSessionOnNavigation } from './utils/privateSessionGuard';
+import { canEnterPrivateZone, shouldLockPrivateSessionOnNavigation } from './utils/privateSessionGuard';
 import { resolveRemoteBackAction } from './utils/remoteBackNavigation';
 import { resolveScreenModePreference } from './utils/appearancePreferences';
 import { fetchPlaylistChannelsCached } from './services/playlistCache';
@@ -37,6 +37,8 @@ import {
   savePersistedState,
   supabase,
   syncFavoriteSupabase,
+  hasParentalPinSupabase,
+  setParentalPinSupabase,
   verifyParentalPinSupabase,
 } from './lib/supabase';
 import { Channel, NavTab, SettingsSubView } from './types/tv';
@@ -128,6 +130,25 @@ export function App() {
     prevActiveTabRef.current = activeTab;
   }, [activeTab]);
 
+  useEffect(() => {
+    const lockPrivateSession = () => {
+      if (document.visibilityState === 'hidden') {
+        setIsAdultUnlocked(false);
+        setPendingAdultAction(null);
+      }
+    };
+    document.addEventListener('visibilitychange', lockPrivateSession);
+    window.addEventListener('pagehide', lockPrivateSession);
+    window.addEventListener('blur', lockPrivateSession);
+    return () => {
+      document.removeEventListener('visibilitychange', lockPrivateSession);
+      window.removeEventListener('pagehide', lockPrivateSession);
+      window.removeEventListener('blur', lockPrivateSession);
+    };
+  }, []);
+
+  const handleCheckParentalPin = useCallback(() => hasParentalPinSupabase(), []);
+  const handleCreateParentalPin = useCallback((pin: string) => setParentalPinSupabase(pin), []);
   const handleVerifyParentalPin = useCallback(
     (pin: string) => verifyParentalPinSupabase(pin),
     []
@@ -240,11 +261,6 @@ export function App() {
           .finally(() => {
             cloudSyncInFlightRef.current = false;
           });
-      }
-      try {
-        if (window.localStorage.getItem('miltvplus_guide_seen_v1') !== '1') setShowGuide(true);
-      } catch {
-        setShowGuide(true);
       }
     };
     void startApplication();
@@ -583,17 +599,15 @@ export function App() {
     }));
   }, []);
 
-  const canEnterZonaPrivada = !state.privacy.parentalLockEnabled || isAdultUnlocked;
+  const canEnterZonaPrivada = canEnterPrivateZone(isAdultUnlocked);
 
   const openZonaPrivadaWithGate = useCallback(() => {
-    if (!state.privacy.parentalLockEnabled || isAdultUnlocked) {
+    if (isAdultUnlocked) {
       setActiveTab('zona-privada');
       return;
     }
-    setPendingAdultAction(() => () => {
-      setActiveTab('zona-privada');
-    });
-  }, [isAdultUnlocked, state.privacy.parentalLockEnabled]);
+    setPendingAdultAction(() => () => setActiveTab('zona-privada'));
+  }, [isAdultUnlocked]);
 
   const pageTitle =
     activeTab === 'tv'
@@ -640,6 +654,10 @@ export function App() {
         deviceProfile={deviceProfile}
         onOpenGuide={() => setShowGuide(true)}
         onSelectTab={(tab) => {
+          if (tab === 'zona-privada') {
+            openZonaPrivadaWithGate();
+            return;
+          }
           if (shouldLockPrivateSessionOnNavigation(activeTab, tab)) setIsAdultUnlocked(false);
           setActiveTab(tab);
           if (tab === 'tv') {
@@ -677,7 +695,7 @@ export function App() {
             onOpenKids={handleOpenKidsSection}
             onOpenMusic={handleOpenMusicSection}
             onOpenRadio={() => setActiveTab('radios')}
-            parentalLockEnabled={state.privacy.parentalLockEnabled}
+            parentalLockEnabled={true}
             isAdultUnlocked={isAdultUnlocked}
             privateCount={privateChannels.length}
             onStartWatching={() => {
@@ -788,7 +806,7 @@ export function App() {
           <ZonaPrivadaView
             privateChannels={privateChannels}
             autoPlayOnSelect={state.controls.autoPlayOnSelect}
-            parentalLockEnabled={state.privacy.parentalLockEnabled}
+            parentalLockEnabled={true}
             onAddPrivateChannels={handleAddCustomChannels}
             onDeletePrivateChannel={handleDeleteCustomChannel}
             onRecordWatch={handlePlayChannel}
@@ -860,6 +878,8 @@ export function App() {
 
       {pendingAdultAction && (
         <PinGateModal
+          onCheckPin={handleCheckParentalPin}
+          onCreatePin={handleCreateParentalPin}
           onVerifyPin={handleVerifyParentalPin}
           onUnlock={() => {
             setIsAdultUnlocked(true);
@@ -868,6 +888,12 @@ export function App() {
             action();
           }}
           onCancel={() => setPendingAdultAction(null)}
+          onRequireAccount={() => {
+            setPendingAdultAction(null);
+            setIsAdultUnlocked(false);
+            setActiveTab('config');
+            setSettingsSubView('cuentas');
+          }}
         />
       )}
 
@@ -891,7 +917,6 @@ export function App() {
           deviceProfile={deviceProfile}
           onClose={() => {
             setShowGuide(false);
-            try { window.localStorage.setItem('miltvplus_guide_seen_v1', '1'); } catch { /* Storage can be disabled. */ }
           }}
           onNavigate={(tab, settingsView) => {
             if (tab === 'zona-privada') {
@@ -904,7 +929,6 @@ export function App() {
               if (tab === 'config') setSettingsSubView(settingsView || 'menu');
             }
             setShowGuide(false);
-            try { window.localStorage.setItem('miltvplus_guide_seen_v1', '1'); } catch { /* Storage can be disabled. */ }
           }}
         />
       )}
