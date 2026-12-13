@@ -111,7 +111,7 @@ export function resolveCountryCode(value: string | undefined): string | undefine
   const cleaned = value?.trim();
   if (!cleaned) return undefined;
   const firstValue = cleaned.split(/[;,]/)[0].trim();
-  const candidates = firstValue.split(/\\s*\\/\\s*/).map((part) => part.trim()).filter(Boolean);
+  const candidates = firstValue.split(/\s*\/\s*/).map((part) => part.trim()).filter(Boolean);
 
   for (const candidate of candidates) {
     const normalized = normalizeCountryKey(candidate);
