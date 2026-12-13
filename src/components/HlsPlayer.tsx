@@ -20,7 +20,7 @@ import {
 import { Channel } from '../types/tv';
 import { DEFAULT_PLAYBACK_PREFERENCES, loadPlaybackPreferencesSupabase, PlaybackPreferences, savePlaybackPreferencesSupabase } from '../lib/supabase';
 import { applyNativeAudioTrackPreference, audioLanguagePreferenceFromTrack, resolvePreferredAudioTrackIndex, resolvePreferredSubtitleTrackIndex, setNativeAudioTrackIndex } from '../utils/playbackTrackPreferences';
-import { playbackQualityFromHeight } from '../utils/playbackPreferences';
+import { normalizePlaybackPreferences, PLAYBACK_PREFERENCES_CHANGED_EVENT, playbackQualityFromHeight } from '../utils/playbackPreferences';
 import { classifyStreamUrl } from '../utils/streamClassification';
 import { detectDeviceProfile, DeviceProfile, getPlaybackEngineProfile } from '../utils/deviceProfile';
 
@@ -190,6 +190,18 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
         // Keep defaults if cloud preferences are unreachable.
       });
     return () => { cancelled = true; };
+  }, []);
+
+  // Keep an already-open player in sync when the user changes playback settings.
+  // The preference writer emits this event after updating the device-scoped cache.
+  useEffect(() => {
+    const handlePreferencesChanged = (event: Event) => {
+      const detail = (event as CustomEvent<PlaybackPreferences>).detail;
+      if (!detail || typeof detail !== 'object') return;
+      setPlaybackPreferences(normalizePlaybackPreferences(detail));
+    };
+    window.addEventListener(PLAYBACK_PREFERENCES_CHANGED_EVENT, handlePreferencesChanged);
+    return () => window.removeEventListener(PLAYBACK_PREFERENCES_CHANGED_EVENT, handlePreferencesChanged);
   }, []);
 
   useEffect(() => {

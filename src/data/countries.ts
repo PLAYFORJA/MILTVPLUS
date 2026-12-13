@@ -111,15 +111,24 @@ export function resolveCountryCode(value: string | undefined): string | undefine
   const cleaned = value?.trim();
   if (!cleaned) return undefined;
   const firstValue = cleaned.split(/[;,]/)[0].trim();
-  const normalized = normalizeCountryKey(firstValue);
-  if (UNKNOWN_COUNTRY_TOKENS.has(normalized)) return undefined;
+  const candidates = firstValue.split(/\s*\/\s*/).map((part) => part.trim()).filter(Boolean);
 
-  if (normalized === 'uk') return 'GB';
-  if (/^[a-z]{2}$/i.test(firstValue)) {
-    const upper = firstValue.toUpperCase();
-    return COUNTRY_BY_CODE.has(upper) ? upper : undefined;
+  for (const candidate of candidates) {
+    const normalized = normalizeCountryKey(candidate);
+    if (UNKNOWN_COUNTRY_TOKENS.has(normalized)) continue;
+
+    if (normalized === 'uk') return 'GB';
+    if (/^[a-z]{2}$/i.test(candidate)) {
+      const upper = candidate.toUpperCase();
+      if (COUNTRY_BY_CODE.has(upper)) return upper;
+      continue;
+    }
+
+    const code = CODE_BY_NORMALIZED_NAME.get(normalized);
+    if (code) return code;
   }
-  return CODE_BY_NORMALIZED_NAME.get(normalized);
+
+  return undefined;
 }
 
 export function getCountryName(value: string | undefined, fallback = 'Sin país'): string {

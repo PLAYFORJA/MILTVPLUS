@@ -11,6 +11,8 @@ export interface PlaybackPreferences {
   playbackSpeed: PlaybackSpeed;
 }
 
+export const PLAYBACK_PREFERENCES_CHANGED_EVENT = 'miltvplus:playback-preferences-changed';
+
 export const DEFAULT_PLAYBACK_PREFERENCES: PlaybackPreferences = {
   playbackQuality: 'auto',
   subtitlesEnabled: true,
