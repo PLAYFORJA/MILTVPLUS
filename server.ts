@@ -27,6 +27,8 @@ try {
 const MILTVPLUS_VERSION = process.env.MILTVPLUS_RELEASE_VERSION?.trim()
   || process.env.npm_package_version
   || '2.6.0';
+const MILTVPLUS_BUILD_DATE = process.env.MILTVPLUS_BUILD_DATE?.trim()
+  || new Date().toISOString().slice(0, 10);
 
 const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
 const TMDB_POSTER_BASE = 'https://image.tmdb.org/t/p/w500';
@@ -387,7 +389,7 @@ export async function createApp(options: CreateAppOptions = {}) {
     res.setHeader('Cache-Control', 'no-store, max-age=0');
     res.json({
       version: MILTVPLUS_VERSION,
-      buildDate: '2026-12-10',
+      buildDate: MILTVPLUS_BUILD_DATE,
       releaseType: 'Mejoras y nuevas funciones',
       summary: 'Actualización del centro de versiones: comprobación real de archivos web, instalación PWA con consentimiento explícito y separación clara del canal Android.',
       termsVersion: `MILTVPLUS-UPDATE-${MILTVPLUS_VERSION}`,
