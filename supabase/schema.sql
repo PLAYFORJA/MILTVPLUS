@@ -46,7 +46,7 @@ create table if not exists public.app_settings (
   two_factor_enabled boolean not null default false,
   data_analytics_enabled boolean not null default false,
   parental_lock_enabled boolean not null default true,
-  cookies_accepted boolean not null default true,
+  cookies_accepted boolean not null default false,
   remote_navigation_hints boolean not null default true,
   auto_play_on_select boolean not null default true,
   language text not null default 'Español',
@@ -129,8 +129,8 @@ begin
   )
   on conflict (id) do nothing;
 
-  insert into public.app_settings (user_id)
-  values (new.id)
+  insert into public.app_settings (user_id, cookies_accepted)
+  values (new.id, false)
   on conflict (user_id) do nothing;
 
   return new;
@@ -602,3 +602,8 @@ BEGIN
   END LOOP;
 END
 $mfa_guard$;
+
+
+-- Cookie consent is opt-in; never infer consent from a database default.
+ALTER TABLE public.app_settings
+  ALTER COLUMN cookies_accepted SET DEFAULT false;
