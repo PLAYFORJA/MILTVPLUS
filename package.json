@@ -49,6 +49,8 @@
     "vite": "^6.1.0"
   },
   "allowScripts": {
-    "esbuild": true
+    "esbuild": true,
+    "electron@39.2.3": true,
+    "electron-winstaller@5.4.0": true
   }
 }
