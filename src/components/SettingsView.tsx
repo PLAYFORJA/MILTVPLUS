@@ -60,6 +60,7 @@ import { MfaSettingsPanel } from './MfaSettingsPanel';
 import { isValidSixDigitCode, sanitizeDigits } from '../utils/validation';
 import { getVerifiedTotpFactors } from '../utils/mfaSessionGuard';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
+import { formatTimeInTimeZone } from '../utils/dateTime';
 
 const TIME_ZONE_OPTIONS = [
   { value: 'America/Argentina/Buenos_Aires', label: 'Argentina · Buenos Aires' },
@@ -1179,11 +1180,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           >
                             <span>{item.channelName}</span>
                             <span className="font-mono text-[11px] text-slate-400">
-                              {new Date(item.watchedAt).toLocaleTimeString('es-AR', {
-                                hour: '2-digit',
-                                minute: '2-digit',
-                                timeZone: controls.timezone,
-                              })}
+                              {formatTimeInTimeZone(item.watchedAt, controls.timezone)}
                             </span>
                           </li>
                         ))}
