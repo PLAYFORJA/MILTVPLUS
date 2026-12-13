@@ -391,20 +391,32 @@ export function App() {
   }, [hydrateFromStorageAndCloud]);
 
   useEffect(() => {
+    if (hydrated) {
+      (window as Window & { __MILTVPLUS_APP_HYDRATED__?: boolean }).__MILTVPLUS_APP_HYDRATED__ = true;
+    }
+  }, [hydrated]);
+
+  useEffect(() => {
     stateRef.current = state;
   }, [state]);
 
   useEffect(() => {
-    if (!hydrated) return;
+    const skipUpgradeSmokeFlush = (window as Window & { __MILTVPLUS_UPGRADE_SMOKE_SKIP_FLUSH__?: boolean })
+      .__MILTVPLUS_UPGRADE_SMOKE_SKIP_FLUSH__ === true;
+    if (!hydrated || skipUpgradeSmokeFlush) return;
     const timer = window.setTimeout(() => {
-      savePersistedState(state, cloudReady);
+      const skipUpgradeSmokeFlush = (window as Window & { __MILTVPLUS_UPGRADE_SMOKE_SKIP_FLUSH__?: boolean })
+        .__MILTVPLUS_UPGRADE_SMOKE_SKIP_FLUSH__ === true;
+      if (!skipUpgradeSmokeFlush) savePersistedState(state, cloudReady);
     }, 300);
     return () => window.clearTimeout(timer);
   }, [cloudReady, hydrated, state]);
 
   useEffect(() => {
     const flushState = () => {
-      if (hydrated) savePersistedState(stateRef.current, cloudReady);
+      const skipUpgradeSmokeFlush = (window as Window & { __MILTVPLUS_UPGRADE_SMOKE_SKIP_FLUSH__?: boolean })
+        .__MILTVPLUS_UPGRADE_SMOKE_SKIP_FLUSH__ === true;
+      if (hydrated && !skipUpgradeSmokeFlush) savePersistedState(stateRef.current, cloudReady);
     };
     window.addEventListener('pagehide', flushState);
     return () => window.removeEventListener('pagehide', flushState);
