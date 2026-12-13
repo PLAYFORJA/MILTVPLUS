@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseSettingsBackup } from '../src/utils/settingsBackup.ts';
+
+const validBackup = () => ({
+  product: 'MILTVPLUS',
+  schemaVersion: 1,
+  exportedAt: '2026-12-11T20:00:00.000Z',
+  settings: {
+    account: {
+      username: 'Invitado',
+      profiles: [{ id: 'main', name: 'Invitado', email: '', isKids: false }],
+      activeProfileId: 'main',
+    },
+    privacy: {
+      dataAnalyticsEnabled: false,
+      cookiesAccepted: false,
+    },
+    appearance: {
+      theme: 'azul-neon',
+      screenMode: 'dark',
+      fontSize: 'normal',
+      visualEffects: true,
+    },
+    controls: {
+      remoteNavigationHints: true,
+      autoPlayOnSelect: true,
+      language: 'Español',
+      country: 'Argentina',
+      timezone: 'America/Argentina/Cordoba',
+    },
+  },
+});
+
+test('parseSettingsBackup accepts valid settings and returns only restorable fields', () => {
+  const parsed = parseSettingsBackup(validBackup());
+  assert.equal(parsed.account.username, 'Invitado');
+  assert.equal(parsed.controls.timezone, 'America/Argentina/Cordoba');
+  assert.equal('signedIn' in parsed.account, false);
+  assert.equal('email' in parsed.account, false);
+  assert.equal('twoFactorEnabled' in parsed.privacy, false);
+  assert.equal('parentalLockEnabled' in parsed.privacy, false);
+});
+
+test('parseSettingsBackup rejects incompatible product and schema', () => {
+  const backup = validBackup();
+  backup.product = 'OTHER_APP';
+  assert.throws(() => parseSettingsBackup(backup), /compatible/);
+});
+
+test('parseSettingsBackup rejects duplicate profiles and missing active profile', () => {
+  const duplicate = validBackup();
+  duplicate.settings.account.profiles.push({ id: 'main', name: 'Duplicado', email: '', isKids: false });
+  assert.throws(() => parseSettingsBackup(duplicate), /duplicados/);
+
+  const missingActive = validBackup();
+  missingActive.settings.account.activeProfileId = 'missing';
+  assert.throws(() => parseSettingsBackup(missingActive), /perfil activo/);
+});
+
+test('parseSettingsBackup rejects invalid country, timezone, theme and non-boolean flags', () => {
+  const badCountry = validBackup();
+  badCountry.settings.controls.country = 'No es un país';
+  assert.throws(() => parseSettingsBackup(badCountry), /país/);
+
+  const badTimezone = validBackup();
+  badTimezone.settings.controls.timezone = 'Mars/Olympus';
+  assert.throws(() => parseSettingsBackup(badTimezone), /zona horaria/);
+
+  const badTheme = validBackup();
+  badTheme.settings.appearance.theme = 'rainbow';
+  assert.throws(() => parseSettingsBackup(badTheme), /visual/);
+
+  const badFlag = validBackup();
+  badFlag.settings.privacy.cookiesAccepted = 'yes';
+  assert.throws(() => parseSettingsBackup(badFlag), /cookies/);
+});
+
+test('parseSettingsBackup accepts the all-countries catalogue scope', () => {
+  const backup = validBackup();
+  backup.settings.controls.country = 'Todos los países';
+  assert.equal(parseSettingsBackup(backup).controls.country, 'Todos los países');
+});
+
+test('parseSettingsBackup rejects more than 20 profiles and malformed dates', () => {
+  const tooMany = validBackup();
+  tooMany.settings.account.profiles = Array.from({ length: 21 }, (_, index) => ({
+    id: String(index), name: `Perfil ${index}`, email: '', isKids: false,
+  }));
+  tooMany.settings.account.activeProfileId = '0';
+  assert.throws(() => parseSettingsBackup(tooMany), /entre 1 y 20/);
+
+  const badDate = validBackup();
+  badDate.exportedAt = 'not-a-date';
+  assert.throws(() => parseSettingsBackup(badDate), /compatible/);
+});
