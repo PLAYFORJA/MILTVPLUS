@@ -94,3 +94,66 @@ test('parseSettingsBackup rejects more than 20 profiles and malformed dates', ()
   badDate.exportedAt = 'not-a-date';
   assert.throws(() => parseSettingsBackup(badDate), /compatible/);
 });
+
+test('parseSettingsBackup accepts complete version 2 backups with playback and notification preferences', () => {
+  const backup = validBackup();
+  backup.schemaVersion = 2;
+  backup.settings.playback = {
+    playbackQuality: '720p',
+    subtitlesEnabled: false,
+    audioLanguage: 'English',
+    subtitleLanguage: 'en',
+    playbackSpeed: 1.5,
+  };
+  backup.settings.notifications = {
+    newReleases: false,
+    newMovies: true,
+    newSeries: false,
+    reminders: true,
+    appUpdates: true,
+    accountActivity: false,
+  };
+  const parsed = parseSettingsBackup(backup);
+  assert.equal(parsed.playback?.playbackQuality, '720p');
+  assert.equal(parsed.playback?.playbackSpeed, 1.5);
+  assert.equal(parsed.notifications?.newReleases, false);
+  assert.equal(parsed.notifications?.appUpdates, true);
+});
+
+test('parseSettingsBackup keeps legacy version 1 backups compatible without overwriting new preference groups', () => {
+  const parsed = parseSettingsBackup(validBackup());
+  assert.equal(parsed.playback, undefined);
+  assert.equal(parsed.notifications, undefined);
+});
+
+test('parseSettingsBackup rejects invalid playback and notification preference values', () => {
+  const badSpeed = validBackup();
+  badSpeed.schemaVersion = 2;
+  badSpeed.settings.playback = {
+    playbackQuality: 'auto',
+    subtitlesEnabled: true,
+    audioLanguage: 'Español',
+    subtitleLanguage: 'original',
+    playbackSpeed: 3,
+  };
+  badSpeed.settings.notifications = {
+    newReleases: true, newMovies: true, newSeries: true,
+    reminders: true, appUpdates: false, accountActivity: true,
+  };
+  assert.throws(() => parseSettingsBackup(badSpeed), /velocidad/);
+
+  const badNotification = validBackup();
+  badNotification.schemaVersion = 2;
+  badNotification.settings.playback = {
+    playbackQuality: 'auto',
+    subtitlesEnabled: true,
+    audioLanguage: 'Español',
+    subtitleLanguage: 'original',
+    playbackSpeed: 1,
+  };
+  badNotification.settings.notifications = {
+    newReleases: true, newMovies: 'yes', newSeries: true,
+    reminders: true, appUpdates: false, accountActivity: true,
+  };
+  assert.throws(() => parseSettingsBackup(badNotification), /películas nuevas/);
+});
