@@ -4,6 +4,7 @@
   "private": true,
   "description": "MILTVPLUS para Windows",
   "main": "main.cjs",
+      "preload.cjs",
   "license": "UNLICENSED",
   "dependencies": {
     "electron-updater": "6.8.9"
