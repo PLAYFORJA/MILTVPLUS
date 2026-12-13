@@ -420,3 +420,18 @@ test('aborting one playlist subscriber does not cancel the shared request for an
     clearPlaylistCache();
   }
 });
+
+
+test('all-country catalog keeps shared stream URLs in their own country instead of mixing territories', () => {
+  const sharedUrl = 'https://cdn.example.com/shared/live.m3u8';
+  const channels = [
+    { id: 'ar-1', name: 'Canal compartido', streamUrl: sharedUrl, country: 'Argentina', countryCode: 'AR', group: 'Noticias', isAdult: false },
+    { id: 'br-1', name: 'Canal compartido', streamUrl: sharedUrl, country: 'Brasil', countryCode: 'BR', group: 'Noticias', isAdult: false },
+    { id: 'ar-duplicate', name: 'Canal compartido duplicado', streamUrl: sharedUrl, country: 'Argentina', countryCode: 'AR', group: 'Noticias', isAdult: false },
+  ] as Channel[];
+
+  const allCountries = filterChannelsForCountryScope(channels, 'ALL');
+  assert.deepEqual(allCountries.map((channel) => channel.countryCode).sort(), ['AR', 'BR']);
+  assert.equal(filterChannelsStrictlyByCountry(channels, 'AR').length, 1);
+  assert.equal(filterChannelsStrictlyByCountry(channels, 'BR').length, 1);
+});
