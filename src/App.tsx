@@ -28,6 +28,7 @@ import {
   clearHistorySupabase,
   resetLocalPersistedState,
   deleteCustomChannelSupabase,
+  deleteWatchHistoryForChannelSupabase,
   loadAndRegisterCurrentDeviceSupabase,
   loadPersistedState,
   PersistedAppState,
@@ -39,6 +40,7 @@ import {
   verifyParentalPinSupabase,
 } from './lib/supabase';
 import { Channel, NavTab, SettingsSubView } from './types/tv';
+import { shouldRecordSharedWatchHistory } from './utils/watchHistoryPrivacy';
 
 const DEFAULT_PERSISTED_STATE: PersistedAppState = {
   account: {
@@ -531,15 +533,14 @@ export function App() {
   }, []);
 
   const handlePlayChannel = useCallback((channel: Channel) => {
+    if (!shouldRecordSharedWatchHistory(channel)) return;
     const entry = {
       channelId: channel.id,
       channelName: channel.name,
       streamUrl: channel.streamUrl,
       watchedAt: new Date().toISOString(),
     };
-    if (!channel.isAdult) {
-      setActiveChannel(channel);
-    }
+    setActiveChannel(channel);
     setState((prev) => ({
       ...prev,
       history: [entry, ...prev.history].slice(0, 30),
@@ -573,10 +574,12 @@ export function App() {
   }, []);
 
   const handleDeleteCustomChannel = useCallback((channelId: string) => {
-    deleteCustomChannelSupabase(channelId);
+    void deleteCustomChannelSupabase(channelId);
+    void deleteWatchHistoryForChannelSupabase(channelId);
     setState((prev) => ({
       ...prev,
       customChannels: prev.customChannels.filter((c) => c.id !== channelId),
+      history: prev.history.filter((entry) => entry.channelId !== channelId),
     }));
   }, []);
 

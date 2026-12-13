@@ -562,9 +562,9 @@ export async function syncFavoriteSupabase(
 ): Promise<void> {
   if (!supabase) return;
   try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const userId = sessionData.session?.user?.id;
-    if (!userId) return;
+    const user = await getPrivateSessionUserOrThrow();
+    if (!user) return;
+    const userId = user.id;
 
     if (shouldAdd) {
       const { error } = await supabase.from('favorites').upsert(
@@ -599,12 +599,11 @@ export async function syncFavoriteSupabase(
 export async function recordWatchHistorySupabase(entry: WatchHistoryEntry): Promise<void> {
   if (!supabase) return;
   try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const userId = sessionData.session?.user?.id;
-    if (!userId) return;
+    const user = await getPrivateSessionUserOrThrow();
+    if (!user) return;
 
     const { error } = await supabase.from('watch_history').insert({
-      user_id: userId,
+      user_id: user.id,
       channel_id: entry.channelId,
       channel_name: entry.channelName,
       stream_url: entry.streamUrl || '',
@@ -619,10 +618,9 @@ export async function recordWatchHistorySupabase(entry: WatchHistoryEntry): Prom
 export async function clearHistorySupabase(): Promise<void> {
   if (!supabase) return;
   try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const userId = sessionData.session?.user?.id;
-    if (!userId) return;
-    const { error } = await supabase.from('watch_history').delete().eq('user_id', userId);
+    const user = await getPrivateSessionUserOrThrow();
+    if (!user) return;
+    const { error } = await supabase.from('watch_history').delete().eq('user_id', user.id);
     reportSupabaseSyncError('Limpiar historial', error);
   } catch (error) {
     reportSupabaseSyncError('Limpiar historial', error as { message?: string });
@@ -632,13 +630,12 @@ export async function clearHistorySupabase(): Promise<void> {
 export async function saveCustomChannelsSupabase(channels: Channel[]): Promise<void> {
   if (!supabase || channels.length === 0) return;
   try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const userId = sessionData.session?.user?.id;
-    if (!userId) return;
+    const user = await getPrivateSessionUserOrThrow();
+    if (!user) return;
     const { error } = await supabase.from('custom_channels').upsert(
       channels.map((ch) => ({
         id: ch.id,
-        user_id: userId,
+        user_id: user.id,
         name: ch.name,
         stream_url: ch.streamUrl,
         channel_group: ch.group,
@@ -655,13 +652,12 @@ export async function saveCustomChannelsSupabase(channels: Channel[]): Promise<v
 export async function deleteCustomChannelSupabase(channelId: string): Promise<void> {
   if (!supabase) return;
   try {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const userId = sessionData.session?.user?.id;
-    if (!userId) return;
+    const user = await getPrivateSessionUserOrThrow();
+    if (!user) return;
     const { error } = await supabase
       .from('custom_channels')
       .delete()
-      .eq('user_id', userId)
+      .eq('user_id', user.id)
       .eq('id', channelId);
     reportSupabaseSyncError('Eliminar canal personalizado', error);
   } catch (error) {
@@ -669,7 +665,21 @@ export async function deleteCustomChannelSupabase(channelId: string): Promise<vo
   }
 }
 
-
+export async function deleteWatchHistoryForChannelSupabase(channelId: string): Promise<void> {
+  if (!supabase || !channelId.trim()) return;
+  try {
+    const user = await getPrivateSessionUserOrThrow();
+    if (!user) return;
+    const { error } = await supabase
+      .from('watch_history')
+      .delete()
+      .eq('user_id', user.id)
+      .eq('channel_id', channelId);
+    reportSupabaseSyncError('Eliminar historial del canal', error);
+  } catch (error) {
+    reportSupabaseSyncError('Eliminar historial del canal', error as { message?: string });
+  }
+}
 
 export interface NotificationPreferences {
   newReleases: boolean;
