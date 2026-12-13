@@ -39,6 +39,7 @@ import {
 } from '../lib/supabase';
 import { hasPublicApiBackend, resolveApiUrl } from '../utils/apiConfig';
 import { formatDateTimeInTimeZone } from '../utils/dateTime';
+import { getUserFacingServiceError } from '../utils/userFacingErrors';
 
 type ExtendedSettingsView = Extract<SettingsSubView, 'reproduccion' | 'notificaciones' | 'dispositivos'>;
 
@@ -90,10 +91,7 @@ const DEVICE_ICON = {
 } as const;
 
 function settingsLoadErrorMessage(error: unknown, fallback: string): string {
-  const message = error instanceof Error ? error.message : '';
-  if (message.includes('MFA_REQUIRED')) return 'Completá la verificación en dos pasos para acceder a la configuración privada de tu cuenta.';
-  if (message.includes('SESSION_REQUIRED')) return 'Iniciá sesión para acceder a esta configuración.';
-  return fallback;
+  return getUserFacingServiceError(error, fallback);
 }
 
 export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
@@ -259,7 +257,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
       setPushEnabled(true);
       setPushMessage('Este dispositivo quedó suscripto y vinculado a tu cuenta. Si el servidor está configurado, ya podés enviar una notificación de prueba.');
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'No se pudo activar la suscripción push.');
+      setErrorMessage(getUserFacingServiceError(error, 'No se pudieron activar las notificaciones en este dispositivo.'));
     } finally {
       setPushBusy(false);
     }
@@ -267,7 +265,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
 
   const handleSendPushTest = async () => {
     if (!supabase) {
-      setErrorMessage('Supabase no está configurado en esta instancia.');
+      setErrorMessage('El envío de notificaciones no está disponible en esta versión.');
       return;
     }
     setPushBusy(true);
@@ -310,7 +308,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
         setPushMessage(confirmation);
       }
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'No se pudo enviar la notificación de prueba.');
+      setErrorMessage(getUserFacingServiceError(error, 'No se pudo enviar la notificación de prueba.'));
     } finally {
       setPushBusy(false);
     }
@@ -332,7 +330,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
       } catch {
         // Keep the last known state if the browser cannot query its push subscription.
       }
-      setErrorMessage(error instanceof Error ? error.message : 'No se pudo cancelar la suscripción push.');
+      setErrorMessage(getUserFacingServiceError(error, 'No se pudo desactivar la suscripción de este dispositivo.'));
     } finally {
       setPushBusy(false);
     }
@@ -418,7 +416,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
       setErrorMessage(null);
       setStatusMessage('Copia completa descargada: perfiles, privacidad, apariencia, región, reproducción y notificaciones. No incluye credenciales ni sesiones.');
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'No se pudo generar la copia de ajustes.');
+      setErrorMessage(getUserFacingServiceError(error, 'No se pudo generar la copia de ajustes.'));
     }
   };
 
@@ -462,7 +460,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
         ? 'Ajustes importados. Algunas preferencias quedaron aplicadas localmente, pero no se pudieron sincronizar con la cuenta; revisá la conexión y volvé a guardarlas.'
         : 'Ajustes importados. Se conservaron la sesión, el PIN parental y la verificación MFA actuales por seguridad.');
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'No se pudo importar la copia de ajustes.');
+      setErrorMessage(getUserFacingServiceError(error, 'No se pudo importar la copia de ajustes. Revisá que sea un archivo de MILTVPLUS válido.'));
     }
   };
 
@@ -477,7 +475,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
         ? 'Preferencias guardadas y sincronizadas con tu cuenta.'
         : 'Preferencias guardadas en este dispositivo. Iniciá sesión para sincronizarlas entre dispositivos.');
     } catch {
-      setErrorMessage('No se pudo sincronizar la configuración con Supabase. Los cambios locales se conservaron.');
+      setErrorMessage('No se pudo sincronizar la configuración. Los cambios locales se conservaron.');
     } finally {
       setSaving(false);
     }
@@ -526,7 +524,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
         return;
       }
       setDevices((current) => current.filter((item) => item.isCurrentDevice));
-      setStatusMessage('Se cerraron las demás sesiones activas de tu cuenta en Supabase Auth y se conservó únicamente este dispositivo.');
+      setStatusMessage('Se cerraron las demás sesiones activas y se conservó únicamente este dispositivo.');
     } catch {
       setErrorMessage('No se pudieron cerrar las otras sesiones en este momento.');
     } finally {
@@ -730,11 +728,11 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
               {!pushPublicKey && <p className="text-[11px] text-amber-200">Push no disponible: falta configurar `VITE_WEB_PUSH_PUBLIC_KEY`.</p>}
               {pushPublicKey && !hasRemotePushApi && <p className="text-[11px] text-amber-200">Push no disponible: esta versión no tiene un backend público configurado. No se registrará una suscripción que no pueda recibir avisos.</p>}
               <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
-                Permiso del navegador: {typeof Notification === 'undefined' ? 'no compatible' : Notification.permission}. {pushEnabled ? 'La suscripción se guardó en Supabase.' : 'La suscripción aún no está activa.'}
+                Permiso del navegador: {typeof Notification === 'undefined' ? 'no compatible' : Notification.permission}. {pushEnabled ? 'La suscripción quedó registrada para este dispositivo.' : 'La suscripción aún no está activa.'}
               </p>
             </div>
             <p className="rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-xs text-amber-200">
-              El envío real requiere backend público, `SUPABASE_SERVICE_ROLE_KEY` solo en servidor, claves VAPID coincidentes y la Edge Function `send-push` desplegada. Si falta alguno, la activación permanece deshabilitada.
+              El envío de avisos requiere que el servicio de notificaciones esté completamente configurado. Si todavía no está disponible, la activación permanece deshabilitada.
             </p>
           </div>
         )}
@@ -855,7 +853,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
               {isSignedIn && (
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-400/5 p-3">
                   <p className="text-xs text-amber-100">
-                    Para revocar el acceso real de otros navegadores o equipos, cerrá todas las demás sesiones activas de Supabase Auth.
+                    Para revocar el acceso de otros navegadores o equipos, usá «Cerrar otras sesiones».
                   </p>
                   <button
                     type="button"

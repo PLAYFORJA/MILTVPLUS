@@ -5,7 +5,7 @@ import { Channel } from '../types/tv';
 import {
   CATEGORY_SECTION_CONFIGS,
   CategorySectionKey,
-  dedupeChannelsByStreamUrl,
+  dedupeChannelsForDisplay,
   filterChannelsForCountryScope,
   getCanonicalChannelCountryName,
   matchesCountryScope,
@@ -233,7 +233,7 @@ export const CategoryChannelsView: React.FC<CategoryChannelsViewProps> = ({
       selectedCountryCode,
       selectedCountryName
     );
-    return dedupeChannelsByStreamUrl([...scopedLoaded, ...customMatching]);
+    return dedupeChannelsForDisplay([...scopedLoaded, ...customMatching]);
   }, [baseChannels, config, loadedChannels, selectedCountryCode, selectedCountryName]);
 
   const filteredChannels = useMemo(() => {

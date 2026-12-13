@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, ShieldCheck, Trash2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { getUserFacingAuthError } from '../utils/userFacingErrors';
 import { isValidSixDigitCode, sanitizeDigits } from '../utils/validation';
 import { canEnrollBackupTotp, isVerifiedTotpFactor } from '../utils/mfaSessionGuard';
 
@@ -47,7 +48,7 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
     const { data: levelData, error: levelError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     if (levelError || !levelData) {
       setAssurance('unknown');
-      throw levelError || new Error('Supabase no devolvió el nivel de seguridad de la sesión.');
+      throw levelError || new Error('No se pudo confirmar el nivel de seguridad de la sesión.');
     }
     setAssurance(levelData.currentLevel === 'aal2' ? 'aal2' : 'aal1');
   }, [isSignedIn]);
@@ -64,7 +65,7 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
     }
     setLoading(true);
     void refresh()
-      .catch(() => { if (!cancelled) setError('No se pudo consultar el estado MFA. Verificá la configuración de Auth en Supabase.'); })
+      .catch(() => { if (!cancelled) setError('No se pudo consultar el estado de la verificación en dos pasos. Intentá nuevamente más tarde.'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [isSignedIn, refresh]);
@@ -74,7 +75,7 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
     try {
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo consultar el estado MFA.');
+      setError(getUserFacingAuthError(err, 'No se pudo consultar el estado de la verificación en dos pasos.'));
     } finally {
       setLoading(false);
     }
@@ -101,7 +102,7 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
       setCode('');
       setMessage('Escaneá el QR con Google Authenticator, Microsoft Authenticator, 1Password o una app TOTP compatible.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo iniciar el alta de MFA.');
+      setError(getUserFacingAuthError(err, 'No se pudo iniciar la configuración de la verificación en dos pasos.'));
     } finally {
       setLoading(false);
     }
@@ -145,7 +146,7 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
       }
       if (postVerificationWarning) setError(postVerificationWarning);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo verificar el código. Revisá la hora del teléfono e intentá de nuevo.');
+      setError(getUserFacingAuthError(err, 'No se pudo verificar el código. Revisá la hora del teléfono e intentá de nuevo.'));
     } finally {
       setLoading(false);
     }
@@ -164,12 +165,12 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
     try {
       const { data, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: verifiedFactor.id });
       if (challengeError) throw challengeError;
-      if (!data?.id) throw new Error('Supabase no devolvió un desafío MFA válido.');
+      if (!data?.id) throw new Error('No se pudo iniciar el desafío de verificación.');
       setChallenge({ factorId: verifiedFactor.id, challengeId: data.id });
       setCode('');
       setMessage('Ingresá el código actual de tu aplicación autenticadora para recuperar la sesión protegida.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo iniciar el desafío TOTP.');
+      setError(getUserFacingAuthError(err, 'No se pudo iniciar la verificación en dos pasos.'));
     } finally {
       setLoading(false);
     }
@@ -213,7 +214,7 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
       }
       if (postVerificationWarning) setError(postVerificationWarning);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo verificar el desafío TOTP.');
+      setError(getUserFacingAuthError(err, 'No se pudo verificar el código de seguridad.'));
     } finally {
       setLoading(false);
     }
@@ -262,7 +263,7 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
 
       if (postRemovalWarnings.length > 0) setError(postRemovalWarnings.join(' '));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo quitar el segundo factor. Es posible que debas verificar MFA primero.');
+      setError(getUserFacingAuthError(err, 'No se pudo quitar el segundo factor. Es posible que debas verificar tu identidad primero.'));
     } finally {
       setLoading(false);
     }
@@ -301,7 +302,7 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
         <div key={factor.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] p-3">
           <div className="min-w-0">
             <p className="text-xs font-semibold text-[var(--text-primary)]">{factor.friendly_name || 'Aplicación autenticadora'}</p>
-            <p className="text-[11px] text-[var(--text-secondary)]">Segundo factor verificado en Supabase Auth.</p>
+            <p className="text-[11px] text-[var(--text-secondary)]">Segundo factor verificado en tu cuenta.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {assurance === 'aal1' && !challenge && (
@@ -394,7 +395,7 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
       )}
       {message && <p className="rounded-lg border border-emerald-400/30 bg-emerald-400/5 p-3 text-xs text-emerald-200">{message}</p>}
       {error && <p role="alert" className="rounded-lg border border-rose-400/30 bg-rose-400/5 p-3 text-xs text-rose-200">{error}</p>}
-      <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">Guardá la app autenticadora en un dispositivo seguro. La app no almacena el secreto TOTP en el perfil ni marca MFA como activo hasta que Supabase verifica el primer código.</p>
+      <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">Guardá la app autenticadora en un dispositivo seguro. La app no almacena el secreto TOTP en el perfil ni marca MFA como activo hasta que se verifica el primer código.</p>
     </section>
   );
 };

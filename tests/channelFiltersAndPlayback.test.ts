@@ -6,6 +6,8 @@ import {
   filterChannelsForCountryScope,
   filterChannelsStrictlyByCountry,
   getCanonicalChannelCountryName,
+  getCanonicalChannelCategory,
+  dedupeChannelsForDisplay,
   matchesCountryScope,
   LIVE_TV_PILL_FILTERS,
   matchesLiveTvCategory,
@@ -327,4 +329,26 @@ test('stream availability probe leaves cross-origin HLS segments inconclusive', 
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+
+test('Live TV assigns a clear category to each channel group instead of mixing genres', () => {
+  assert.equal(getCanonicalChannelCategory('News'), 'Noticias');
+  assert.equal(getCanonicalChannelCategory('Sports'), 'Deportes');
+  assert.equal(getCanonicalChannelCategory('Kids'), 'Infantil');
+  assert.equal(getCanonicalChannelCategory('Music'), 'Música');
+  assert.equal(getCanonicalChannelCategory('Documentary'), 'Documentales');
+  assert.equal(getCanonicalChannelCategory('Entertainment'), 'Entretenimiento');
+  assert.equal(getCanonicalChannelCategory('Unclassified feed'), 'General y otros');
+});
+
+test('display deduplication removes repeated station names within the same country, including HD/SD variants', () => {
+  const channels: Channel[] = [
+    { id: 'a', name: 'Canal 26 HD', group: 'News', country: 'Argentina', countryCode: 'AR', streamUrl: 'https://a.example/live.m3u8' },
+    { id: 'b', name: 'Canal 26 SD', group: 'Noticias', country: 'Argentina', countryCode: 'AR', streamUrl: 'https://b.example/live.m3u8' },
+    { id: 'c', name: 'Canal 26', group: 'Noticias', country: 'España', countryCode: 'ES', streamUrl: 'https://c.example/live.m3u8' },
+    { id: 'd', name: 'Otra señal', group: 'Noticias', country: 'Argentina', countryCode: 'AR', streamUrl: 'https://a.example/live.m3u8' },
+  ];
+  const result = dedupeChannelsForDisplay(channels);
+  assert.deepEqual(result.map((channel) => channel.id), ['a', 'c']);
 });

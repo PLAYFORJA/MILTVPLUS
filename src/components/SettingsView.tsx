@@ -58,6 +58,7 @@ import { SettingsExtendedViews } from './SettingsExtendedViews';
 import { SettingsUpdatesView } from './SettingsUpdatesView';
 import { MfaSettingsPanel } from './MfaSettingsPanel';
 import { isValidSixDigitCode, sanitizeDigits } from '../utils/validation';
+import { getUserFacingAuthError } from '../utils/userFacingErrors';
 import { getNewPasswordPolicyError, MIN_NEW_PASSWORD_LENGTH } from '../utils/passwordPolicy';
 import { getVerifiedTotpFactors } from '../utils/mfaSessionGuard';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
@@ -257,7 +258,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       } catch (error) {
         if (!cancelled) {
           setShowAuthForm(true);
-          setAuthMessage(error instanceof Error ? error.message : 'No se pudo reanudar la verificación MFA de la sesión guardada.');
+          setAuthMessage(getUserFacingAuthError(error, 'No se pudo reanudar la verificación en dos pasos.'));
         }
       }
     };
@@ -331,7 +332,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     try {
       const res = await updatePasswordSupabase(newPassword);
       if (res.error) {
-        setPasswordStatus(res.error);
+        setPasswordStatus(getUserFacingAuthError(res.error, 'No se pudo actualizar la contraseña. Revisá los datos e intentá nuevamente.'));
         return;
       }
       setPasswordStatus('Contraseña actualizada correctamente.');
@@ -342,9 +343,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         setShowPasswordBox(false);
       }, 1800);
     } catch (error) {
-      setPasswordStatus(error instanceof Error
-        ? error.message
-        : 'No se pudo actualizar la contraseña. Comprobá la conexión e intentá nuevamente.');
+      setPasswordStatus(getUserFacingAuthError(error, 'No se pudo actualizar la contraseña. Comprobá la conexión e intentá nuevamente.'));
     }
   };
 
@@ -376,7 +375,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       if (authMode === 'login') {
         const res = await signInWithSupabase(authEmail.trim(), authPassword);
         if (res.error) {
-          setAuthMessage(res.error);
+          setAuthMessage(getUserFacingAuthError(res.error, 'No se pudo completar el acceso. Revisá tus datos e intentá nuevamente.'));
           return;
         }
         if (supabase) {
@@ -400,7 +399,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             const selectedFactor = verifiedFactors[0];
             const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: selectedFactor.id });
             if (challengeError || !challenge?.id) {
-              setAuthMessage(challengeError?.message || 'Supabase no devolvió un desafío MFA válido.');
+              setAuthMessage(getUserFacingAuthError(challengeError, 'No se pudo iniciar la verificación en dos pasos.'));
               return;
             }
             setLoginMfaChallenge({ factorId: selectedFactor.id, challengeId: challenge.id });
@@ -411,7 +410,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             return;
           }
         }
-        setAuthMessage('Sesión iniciada y sincronizada con Supabase.');
+        setAuthMessage('Sesión iniciada correctamente.');
         setShowAuthForm(false);
         setAuthPassword('');
         setLoginMfaChallenge(null);
@@ -423,22 +422,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           authUsername.trim() || authEmail.split('@')[0]
         );
         if (res.error) {
-          setAuthMessage(res.error);
+          setAuthMessage(getUserFacingAuthError(res.error, 'No se pudo crear la cuenta. Revisá los datos e intentá nuevamente.'));
           return;
         }
         if (res.needsConfirmation) {
           setAuthMessage('Cuenta creada. Revisa tu correo para confirmar y luego inicia sesión.');
         } else {
-          setAuthMessage('Registro completado y conectado con Supabase.');
+          setAuthMessage('Tu cuenta se creó correctamente.');
           setShowAuthForm(false);
           onAuthSessionChanged();
         }
         setAuthPassword('');
       }
     } catch (error) {
-      setAuthMessage(error instanceof Error
-        ? error.message
-        : 'No se pudo completar la autenticación. Comprobá tu conexión e intentá nuevamente.');
+      setAuthMessage(getUserFacingAuthError(error, 'No se pudo completar la autenticación. Comprobá tu conexión e intentá nuevamente.'));
     } finally {
       setAuthLoading(false);
     }
@@ -459,7 +456,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         code: loginMfaCode,
       });
       if (error) {
-        setAuthMessage(error.message);
+        setAuthMessage(getUserFacingAuthError(error, 'El código de seguridad no es válido o venció. Volvé a intentarlo.'));
         return;
       }
       const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -475,9 +472,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setAuthPassword('');
       onAuthSessionChanged();
     } catch (error) {
-      setAuthMessage(error instanceof Error
-        ? error.message
-        : 'No se pudo completar la verificación MFA. Intentá nuevamente.');
+      setAuthMessage(getUserFacingAuthError(error, 'No se pudo completar la verificación en dos pasos. Intentá nuevamente.'));
     } finally {
       setLoginMfaLoading(false);
     }
@@ -492,12 +487,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setAuthMessage(null);
     try {
       const { data, error } = await supabase.auth.mfa.challenge({ factorId: selectedFactor.id });
-      if (error || !data?.id) throw error || new Error('Supabase no devolvió un desafío MFA válido.');
+      if (error || !data?.id) throw error || new Error('No se pudo iniciar la verificación en dos pasos.');
       setLoginMfaChallenge({ factorId: selectedFactor.id, challengeId: data.id });
       setLoginMfaCode('');
       setAuthMessage(`Autenticador seleccionado: ${selectedFactor.label}. Ingresá su código actual de seis dígitos.`);
     } catch (error) {
-      setAuthMessage(error instanceof Error ? error.message : 'No se pudo iniciar el desafío del autenticador seleccionado.');
+      setAuthMessage(getUserFacingAuthError(error, 'No se pudo iniciar la verificación del autenticador seleccionado.'));
     } finally {
       setLoginMfaLoading(false);
     }
@@ -508,11 +503,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setAuthMessage(null);
     try {
       const result = await sendPasswordRecoverySupabase(authEmail);
-      setAuthMessage(result.error || 'Si el correo está registrado, Supabase enviará un enlace para recuperar la contraseña. Revisá también la carpeta de spam.');
+      setAuthMessage(result.error ? getUserFacingAuthError(result.error, 'No se pudo solicitar la recuperación. Revisá el correo e intentá nuevamente.') : 'Si el correo está registrado, recibirás un enlace para recuperar la contraseña. Revisá también la carpeta de correo no deseado.');
     } catch (error) {
-      setAuthMessage(error instanceof Error
-        ? error.message
-        : 'No se pudo solicitar la recuperación. Comprobá la conexión e intentá nuevamente.');
+      setAuthMessage(getUserFacingAuthError(error, 'No se pudo solicitar la recuperación. Comprobá la conexión e intentá nuevamente.'));
     } finally {
       setAuthLoading(false);
     }
@@ -787,21 +780,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           <div className="space-y-3">
-            {/* Cuenta en la Nube (Supabase Auth) */}
+            {/* Cuenta y sincronización */}
             <div className="miltv-card rounded-2xl">
               <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                 <div className="flex items-center gap-3.5">
                   <Database className="h-5 w-5 text-[var(--accent-cyan)]" />
                   <div>
                     <div className="text-sm font-semibold text-[var(--text-primary)]">
-                      Sincronización en la Nube (Supabase)
+                      Sincronización de tu cuenta
                     </div>
                     <div className="text-xs text-[var(--text-secondary)]">
                       {account.authUserId
                         ? `Conectado como ${account.email}`
                         : isSupabaseConfigured
                           ? 'Inicia sesión o regístrate para sincronizar favoritos, historial y PIN.'
-                          : 'Modo local activo (configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en .env para activar la nube).'}
+                          : 'El acceso con cuenta no está disponible en esta versión. Tus datos locales siguen funcionando en este dispositivo.'}
                     </div>
                   </div>
                 </div>
@@ -895,8 +888,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       {authLoading
                         ? 'Procesando...'
                         : authMode === 'login'
-                          ? 'Entrar con Supabase'
-                          : 'Registrarme en Supabase'}
+                          ? 'Iniciar sesión'
+                          : 'Crear cuenta'}
                     </button>
                     {authMode === 'login' && (
                       <button type="button" disabled={authLoading || !authEmail.trim()} onClick={() => void handlePasswordRecovery()} className="rounded-xl border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] disabled:opacity-50">
@@ -1084,7 +1077,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     setAuthMode('login');
                     setShowAuthForm(true);
                   } else {
-                    setAuthMessage('Configura Supabase para iniciar sesión.');
+                    setAuthMessage('El acceso con cuenta no está disponible en esta versión.');
                   }
                 }
               }}
@@ -1098,7 +1091,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </span>
                   {!account.signedIn && (
                     <p className="text-[11px] text-amber-300">
-                      Sesión cerrada. Pulsa para reactivar tu perfil o conectarte con Supabase.
+                      Sesión cerrada. Podés volver a iniciar sesión cuando quieras.
                     </p>
                   )}
                 </div>

@@ -172,6 +172,51 @@ export function filterChannelsForCountryScope(
   );
 }
 
+export function getCanonicalChannelCategory(group: string): string {
+  const value = group.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+  if (/news|notic/.test(value)) return 'Noticias';
+  if (/sport|deport|football|soccer|basket|tennis|racing/.test(value)) return 'Deportes';
+  if (/kid|child|infantil|family|cartoon|animation/.test(value)) return 'Infantil';
+  if (/music|musica|radio/.test(value)) return 'Música';
+  if (/document/.test(value)) return 'Documentales';
+  if (/comedy|comedia|humor/.test(value)) return 'Comedia';
+  if (/cook|cocin|food|gastronom/.test(value)) return 'Cocina';
+  if (/travel|viaje|tourism/.test(value)) return 'Viajes';
+  if (/science|ciencia|technology|tecnolog/.test(value)) return 'Ciencia y tecnología';
+  if (/education|educa|culture|cultur|arte/.test(value)) return 'Cultura y educación';
+  if (/business|negocio|econom|finance/.test(value)) return 'Negocios';
+  if (/weather|clima|meteorolog/.test(value)) return 'Clima';
+  if (/classic|clasico|retro|vintage/.test(value)) return 'TV clásica';
+  if (/auto|motor|automovil/.test(value)) return 'Autos';
+  if (/movie|movies|cinema|cine|series|film/.test(value)) return 'Cine y series';
+  if (/entertain|general|variety/.test(value)) return 'Entretenimiento';
+  return 'General y otros';
+}
+
+export function dedupeChannelsForDisplay(channels: Channel[]): Channel[] {
+  const streamSeen = new Set<string>();
+  const stationSeen = new Set<string>();
+  return channels.filter((channel) => {
+    const streamKey = channel.streamUrl.trim().toLowerCase();
+    if (streamKey && streamSeen.has(streamKey)) return false;
+    if (streamKey) streamSeen.add(streamKey);
+
+    const normalizedName = channel.name
+      .normalize('NFD')
+      .replace(/[\\u0300-\\u036f]/g, '')
+      .toLowerCase()
+      .replace(/\\b(4k|uhd|fhd|hd|sd|hevc|1080p|720p)\\b/g, '')
+      .replace(/[^a-z0-9]/g, '');
+    const country = getCanonicalChannelCountryCode(channel);
+    if (normalizedName.length >= 3 && country) {
+      const stationKey = `${country}:${normalizedName}`;
+      if (stationSeen.has(stationKey)) return false;
+      stationSeen.add(stationKey);
+    }
+    return true;
+  });
+}
+
 export function dedupeChannelsByStreamUrl(channels: Channel[]): Channel[] {
   const seen = new Set<string>();
   return channels.filter((channel) => {

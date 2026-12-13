@@ -8,7 +8,8 @@ import {
 import { Channel, PlaylistSource } from '../types/tv';
 import { getCountryFlagUrl } from '../data/countries';
 import {
-  dedupeChannelsByStreamUrl,
+  dedupeChannelsForDisplay,
+  getCanonicalChannelCategory,
   filterChannelsForCountryScope,
   filterChannelsStrictlyByCountry,
   getCanonicalChannelCountryName,
@@ -330,7 +331,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
     }
 
     if (activePill === 'Todos' && !selectedPlaylist) {
-      return filterChannelsForCountryScope(publicBaseChannels, selectedCountryCode, selectedCountryName);
+      return dedupeChannelsForDisplay(filterChannelsForCountryScope(publicBaseChannels, selectedCountryCode, selectedCountryName));
     }
 
     const matchingLocal = filterChannelsForCountryScope(
@@ -344,9 +345,9 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
         selectedCountryCode,
         selectedCountryName
       );
-      return dedupeChannelsByStreamUrl([...matchingLocal, ...taggedLoaded]);
+      return dedupeChannelsForDisplay([...matchingLocal, ...taggedLoaded]);
     }
-    return dedupeChannelsByStreamUrl(matchingLocal);
+    return dedupeChannelsForDisplay(matchingLocal);
   }, [activePill, loadedChannels, publicBaseChannels, selectedPlaylist, selectedCountryCode, selectedCountryName]);
 
   const filteredChannels = useMemo(() => {
@@ -367,14 +368,18 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   );
 
   const groupedDisplayedChannels = useMemo(() => {
-    const groups = new Map<string, Channel[]>();
+    const groups = new Map<string, { country: string; category: string; channels: Channel[] }>();
     for (const channel of displayedChannels) {
       const country = getCanonicalChannelCountryName(channel);
-      const current = groups.get(country) || [];
-      current.push(channel);
-      groups.set(country, current);
+      const category = getCanonicalChannelCategory(channel.group);
+      const key = `${country}::${category}`;
+      const current = groups.get(key) || { country, category, channels: [] };
+      current.channels.push(channel);
+      groups.set(key, current);
     }
-    return Array.from(groups.entries()).sort(([left], [right]) => left.localeCompare(right, 'es'));
+    return Array.from(groups.values())
+      .map((group) => ({ ...group, channels: [...group.channels].sort((a, b) => a.name.localeCompare(b.name, 'es')) }))
+      .sort((a, b) => a.country.localeCompare(b.country, 'es') || a.category.localeCompare(b.category, 'es'));
   }, [displayedChannels]);
 
   // When a country is selected, keep the player scoped strictly to that country's channels.
@@ -646,11 +651,18 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       ) : (
         <>
           <div className="space-y-5">
-            {groupedDisplayedChannels.map(([country, channels]) => (
-              <section key={country} className="space-y-3">
+            {groupedDisplayedChannels.map(({ country, category, channels }, groupIndex) => (
+              <section key={`${country}::${category}`} className="space-y-3">
                 {selectedCountryCode === 'ALL' && (
-                  <h2 className="border-b border-[var(--border-neon)]/60 pb-2 text-sm font-bold text-white">{country}</h2>
+                  <h2 className="border-b border-[var(--border-neon)]/60 pb-2 text-sm font-bold text-white">
+                    {country}
+                  </h2>
                 )}
+                <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--accent-cyan)]">
+                  <span className="h-px flex-1 bg-[var(--border-neon)]/40" />
+                  {category}
+                  <span className="text-[10px] font-medium normal-case tracking-normal text-[var(--text-secondary)]">{channels.length} señales</span>
+                </h3>
                 <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
                   {channels.map((ch) => (
                     <LiveChannelCard
