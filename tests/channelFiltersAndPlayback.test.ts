@@ -408,7 +408,7 @@ test('aborting one playlist subscriber does not cancel the shared request for an
       '#EXTM3U',
       '#EXTINF:-1 group-title="Noticias",Canal Argentina',
       'https://cdn.example.com/ar/news.m3u8',
-    ].join('\\n'), { status: 200 }));
+    ].join('\n'), { status: 200 }));
 
     const result = await activeSubscriber;
     assert.equal(result.status, 'ok');
