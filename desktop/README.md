@@ -20,7 +20,7 @@ El proceso principal carga de forma opcional un archivo `.env` desde la carpeta 
 
 ## Actualizaciones
 
-La aplicación consulta GitHub Releases mediante `electron-updater`. Las versiones firmadas se descargan en segundo plano y se instalan al reiniciar o al cerrar la aplicación verificando la firma digital Authenticode y los hashes SHA-512 del manifiesto oficial de `PLAYFORJA/MILTVPLUS`.
+La aplicación consulta GitHub Releases mediante `electron-updater` al iniciar y cada seis horas. Desde Ajustes, el usuario puede comprobar manualmente, iniciar la descarga y elegir cuándo reiniciar para instalar. La descarga automática y la instalación al cerrar están desactivadas para evitar reinicios o cambios inesperados. `electron-updater` verifica la firma digital Authenticode y los hashes SHA-512 del manifiesto oficial de `PLAYFORJA/MILTVPLUS` antes de aplicar el paquete.
 
 ## Datos y desinstalación
 
