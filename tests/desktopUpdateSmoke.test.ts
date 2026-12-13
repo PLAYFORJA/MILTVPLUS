@@ -41,3 +41,20 @@ test('upgrade smoke verifies app data, playback preferences and notification pre
   assert.ok(source.includes('notification-preferences-mismatch'));
   assert.ok(source.includes("mainWindow.webContents.once('did-finish-load', probe)"));
 });
+
+
+test('desktop updater exposes only explicit check, download and install actions through an isolated preload', () => {
+  const main = readFileSync(new URL('../desktop/main.cjs', import.meta.url), 'utf8');
+  const preload = readFileSync(new URL('../desktop/preload.cjs', import.meta.url), 'utf8');
+  const packageJson = JSON.parse(readFileSync(new URL('../desktop/package.json', import.meta.url), 'utf8'));
+  assert.ok(main.includes("ipcMain.handle('miltvplus:updates:check'"));
+  assert.ok(main.includes("ipcMain.handle('miltvplus:updates:download'"));
+  assert.ok(main.includes("ipcMain.handle('miltvplus:updates:install'"));
+  assert.ok(main.includes('assertTrustedUpdateSender(event)'));
+  assert.ok(main.includes('autoUpdater.autoDownload = false'));
+  assert.ok(main.includes('autoUpdater.autoInstallOnAppQuit = false'));
+  assert.ok(main.includes("preload: path.join(__dirname, 'preload.cjs')"));
+  assert.ok(preload.includes("contextBridge.exposeInMainWorld('miltvplusDesktopUpdates'"));
+  assert.ok(preload.includes("ipcRenderer.invoke('miltvplus:updates:install')"));
+  assert.ok(packageJson.build.files.includes('preload.cjs'));
+});

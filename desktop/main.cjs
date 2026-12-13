@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, shell } = require('electron');
+const { app, BrowserWindow, dialog, shell, ipcMain } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
@@ -6,6 +6,20 @@ const path = require('node:path');
 
 let mainWindow = null;
 let splashWindow = null;
+let desktopUpdateStatus = { supported: process.platform === 'win32', state: 'idle', version: app.getVersion(), message: 'Actualizador listo.' };
+
+function publishDesktopUpdateStatus(patch) {
+  desktopUpdateStatus = { ...desktopUpdateStatus, ...patch, checkedAt: new Date().toISOString() };
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+    mainWindow.webContents.send('miltvplus:updates:status', desktopUpdateStatus);
+  }
+}
+
+function assertTrustedUpdateSender(event) {
+  if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) {
+    throw new Error('Solicitud de actualización no autorizada.');
+  }
+}
 const STARTUP_SPLASH_HTML = [
   '<!doctype html>',
   '<html lang="es">',
@@ -315,7 +329,8 @@ function createMainWindow(origin, onReady = () => {}, onLoadFailure = () => {}) 
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      webSecurity: true
+      webSecurity: true,
+      preload: path.join(__dirname, 'preload.cjs')
     }
   });
 
@@ -365,33 +380,71 @@ function createMainWindow(origin, onReady = () => {}, onLoadFailure = () => {}) 
 function configureAutomaticUpdates() {
   if (!app.isPackaged || process.platform !== 'win32') return;
 
-  autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.allowPrerelease = false;
 
-  autoUpdater.on('error', (error) => writeRuntimeLog('Actualizador automático', error));
-  autoUpdater.on('update-downloaded', async (info) => {
-    if (!mainWindow) return;
-    const result = await dialog.showMessageBox(mainWindow, {
-      type: 'info',
-      title: 'Actualización lista',
-      message: `MILTVPLUS ${info.version} ya está descargada.`,
-      detail: 'Podés reiniciar ahora para aplicar la actualización o cerrar la aplicación más tarde; se instalará al salir.',
-      buttons: ['Reiniciar ahora', 'Más tarde'],
-      defaultId: 0,
-      cancelId: 1,
-      noLink: true
-    });
-    if (result.response === 0) autoUpdater.quitAndInstall();
+  autoUpdater.on('checking-for-update', () => publishDesktopUpdateStatus({
+    state: 'checking', message: 'Comprobando si hay una versión estable publicada…'
+  }));
+  autoUpdater.on('update-available', (info) => publishDesktopUpdateStatus({
+    state: 'available', version: info.version, message: `Hay una actualización disponible: v${info.version}.`
+  }));
+  autoUpdater.on('update-not-available', (info) => publishDesktopUpdateStatus({
+    state: 'current', version: info.version || app.getVersion(), message: 'Ya tenés instalada la última versión estable.'
+  }));
+  autoUpdater.on('download-progress', (progress) => publishDesktopUpdateStatus({
+    state: 'downloading', percent: Math.max(0, Math.min(100, Math.round(progress.percent || 0))),
+    message: `Descargando actualización: ${Math.round(progress.percent || 0)}%.`
+  }));
+  autoUpdater.on('update-downloaded', (info) => publishDesktopUpdateStatus({
+    state: 'downloaded', version: info.version, percent: 100,
+    message: `La versión ${info.version} está descargada y lista para instalar.`
+  }));
+  autoUpdater.on('error', (error) => {
+    writeRuntimeLog('Actualizador automático', error);
+    publishDesktopUpdateStatus({ state: 'error', message: error instanceof Error ? error.message : 'Error del actualizador.' });
   });
 
-  const checkForUpdates = () => {
+  ipcMain.handle('miltvplus:updates:get-status', (event) => {
+    assertTrustedUpdateSender(event);
+    return desktopUpdateStatus;
+  });
+  ipcMain.handle('miltvplus:updates:check', async (event) => {
+    assertTrustedUpdateSender(event);
+    if (desktopUpdateStatus.state === 'checking') return desktopUpdateStatus;
+    try {
+      await autoUpdater.checkForUpdates();
+      return desktopUpdateStatus;
+    } catch (error) {
+      publishDesktopUpdateStatus({ state: 'error', message: error instanceof Error ? error.message : 'No se pudo comprobar.' });
+      throw error;
+    }
+  });
+  ipcMain.handle('miltvplus:updates:download', async (event) => {
+    assertTrustedUpdateSender(event);
+    if (desktopUpdateStatus.state !== 'available') throw new Error('No hay una actualización disponible para descargar.');
+    publishDesktopUpdateStatus({ state: 'downloading', percent: 0, message: 'Iniciando descarga segura…' });
+    await autoUpdater.downloadUpdate();
+    return desktopUpdateStatus;
+  });
+  ipcMain.handle('miltvplus:updates:install', (event) => {
+    assertTrustedUpdateSender(event);
+    if (desktopUpdateStatus.state !== 'downloaded') throw new Error('La actualización todavía no está descargada.');
+    publishDesktopUpdateStatus({ state: 'installing', message: 'Reiniciando para instalar la actualización…' });
+    setImmediate(() => autoUpdater.quitAndInstall(false, true));
+    return { ...desktopUpdateStatus };
+  });
+
+  void autoUpdater.checkForUpdates().catch((error) => {
+    writeRuntimeLog('Comprobación inicial de actualizaciones', error);
+    publishDesktopUpdateStatus({ state: 'error', message: error instanceof Error ? error.message : 'No se pudo comprobar.' });
+  });
+  const updateTimer = setInterval(() => {
     void autoUpdater.checkForUpdates().catch((error) => {
-      writeRuntimeLog('Comprobación de actualizaciones', error);
+      writeRuntimeLog('Comprobación programada de actualizaciones', error);
     });
-  };
-  checkForUpdates();
-  const updateTimer = setInterval(checkForUpdates, 6 * 60 * 60 * 1000);
+  }, 6 * 60 * 60 * 1000);
   updateTimer.unref();
 }
 
