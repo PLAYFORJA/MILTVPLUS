@@ -295,7 +295,7 @@ test('stream availability probe checks the HLS initialization map before declari
         headers: { 'content-type': 'application/vnd.apple.mpegurl' },
       });
     }
-    if (url.endsWith('/init.mp4')) {
+    if (url.endsWith('/init.mp4') || url.endsWith('/segment.m4s')) {
       return new Response(new Uint8Array([0, 0, 0, 1]), {
         status: 206,
         headers: { 'content-type': 'video/mp4' },
