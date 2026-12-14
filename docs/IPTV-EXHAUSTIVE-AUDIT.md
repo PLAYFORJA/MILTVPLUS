@@ -41,3 +41,15 @@ El comprobador ahora puede truncar de forma explícita la respuesta del primer s
 
 
 La ejecución completa se activa cuando el título del commit comienza con `audit: full IPTV audit`; esto también funciona con commits squash que agregan un cuerpo al mensaje.
+
+## Canales destacados y decodificación real — 14/12/2026
+
+La prueba FFmpeg de cinco segundos sobre las 29 fuentes aportadas encontró 16 señales que decodificaron video y 13 que no superaron la prueba. Para evitar presentar fuentes no verificadas como canales activos:
+
+- `FEATURED_PUBLIC_CHANNELS` conserva únicamente las 16 señales que decodificaron video en esa ejecución.
+- Las otras 13 se conservan en `UNVERIFIED_PUBLIC_CHANNELS` para volver a probarlas; no se ofrecen en la lista activa.
+- Un 404/410, manifiesto inválido o error definitivo de datos hace fallar el control de reproducción.
+- 401/403/407/451 se informa como bloqueo del proveedor o región; timeout, DNS, TLS y errores transitorios quedan como inconclusos. Ninguno se presenta como reproducción comprobada.
+- La validación periódica vuelve a probar las señales activas; una aprobación exige al menos una decodificación correcta y cero errores definitivos.
+
+La ejecución original es una observación puntual desde el runner de CI, no una garantía de disponibilidad mundial ni una prueba de derechos de retransmisión. Las fuentes pendientes deben revalidarse desde las regiones y dispositivos correspondientes antes de volver a destacarlas.
