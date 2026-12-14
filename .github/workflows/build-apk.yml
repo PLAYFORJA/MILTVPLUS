@@ -106,10 +106,10 @@ jobs:
             throw new Error('El backend público no devolvió JSON; puede estar protegido por SSO.');
           }
           const payload = await response.json();
-          if (payload.version !== expected) {
-            throw new Error(`Backend desplegado ${payload.version ?? 'sin versión'}; se esperaba ${expected}.`);
+          if (typeof payload.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(payload.version)) {
+            throw new Error(`El backend público devolvió una versión inválida: ${payload.version ?? 'sin versión'}.`);
           }
-          console.log(`Probe real del backend público correcto: MILTVPLUS ${payload.version}.`);
+          console.log(`Probe real del backend público correcto: versión ${payload.version}; la rama prepara ${expected}. La igualdad se exige únicamente en el flujo de publicación.`);
           NODE
 
       - name: Probe public Vercel API before signed Android release
