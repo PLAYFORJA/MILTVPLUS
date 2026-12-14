@@ -1,4 +1,5 @@
 name: Build MILTVPLUS Windows Installer
+# Revalidate the Settings and parental-control PR on the Windows runtime/installer pipeline.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ github.event_name }}
   cancel-in-progress: true
