@@ -20,7 +20,7 @@ import {
 import { Channel } from '../types/tv';
 import { DEFAULT_PLAYBACK_PREFERENCES, loadPlaybackPreferencesSupabase, PlaybackPreferences, savePlaybackPreferencesSupabase } from '../lib/supabase';
 import { applyNativeAudioTrackPreference, audioLanguagePreferenceFromTrack, resolvePreferredAudioTrackIndex, resolvePreferredSubtitleTrackIndex, setNativeAudioTrackIndex } from '../utils/playbackTrackPreferences';
-import { playbackQualityFromHeight } from '../utils/playbackPreferences';
+import { effectivePlaybackRate, playbackQualityFromHeight } from '../utils/playbackPreferences';
 import { classifyStreamUrl } from '../utils/streamClassification';
 import { detectDeviceProfile, DeviceProfile, getPlaybackEngineProfile } from '../utils/deviceProfile';
 
@@ -222,7 +222,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     };
     const nativeAudioTrackList = videoEl ? getNativeAudioTrackList(videoEl) : null;
     if (videoEl) {
-      videoEl.playbackRate = playbackPreferences.playbackSpeed;
+      videoEl.playbackRate = effectivePlaybackRate(isLive, playbackPreferences.playbackSpeed);
       syncNativeSubtitleTracks();
       syncNativeAudioTracks();
       videoEl.addEventListener('loadedmetadata', syncNativeSubtitleTracks);
@@ -256,7 +256,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
         nativeAudioTrackList?.removeEventListener?.('change', refreshNativeAudioTrackState);
       }
     };
-  }, [engineProfile.maxHeight, playbackPreferences]);
+  }, [engineProfile.maxHeight, isLive, playbackPreferences]);
 
   useEffect(() => {
     if (!isPlaying || typeof navigator === 'undefined') return;
