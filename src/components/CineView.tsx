@@ -355,6 +355,7 @@ export const CineView: React.FC<CineViewProps> = ({
             : 'No se pudo conectar con The Movie Database (TMDB).');
         }
       } finally {
+        window.clearTimeout(requestTimeout);
         if (!controller.signal.aborted || timedOut) {
           setIsLoadingTmdb(false);
         }
