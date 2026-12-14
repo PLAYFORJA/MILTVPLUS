@@ -25,30 +25,34 @@ Este diagnóstico es una lectura del código y la documentación actual; no es u
 
 ## Bloqueos operativos confirmados — 14 de diciembre de 2026
 
-La revisión de la configuración conectada de Vercel y Supabase confirmó estos puntos. No son supuestos ni deben confundirse con funcionalidades completadas:
+La revisión actual del repositorio y de Supabase confirma estos puntos. **Vercel queda fuera de la ruta de trabajo y no es un requisito del producto.** No se iniciarán despliegues, pruebas ni configuraciones en ese servicio. La plataforma de hosting/dominio público se decidirá por separado cuando PLAYFORJA disponga de una opción adecuada.
 
 ### Dominio y recuperación de cuenta
-- El proyecto Vercel `miltvplus-preview` solo tiene asociado `miltvplus-preview.vercel.app`; no hay un dominio personalizado asociado.
-- La variable `VITE_AUTH_REDIRECT_URL` está configurada actualmente con ese alias `vercel.app`. La utilidad `src/utils/authRedirect.ts` rechaza correctamente los alias Vercel porque los previews pueden requerir SSO.
-- Por tanto, registro/confirmación y recuperación por correo no deben anunciarse como operativos hasta conectar un dominio HTTPS propio, quitar el alias Preview de la configuración, configurar el mismo origen en Supabase Auth (Site URL y allow list) y verificar el flujo completo desde otro dispositivo.
-- No se debe reemplazar el valor por un dominio inventado ni permitir comodines de redirección.
+- No hay un origen público HTTPS propio confirmado como destino de los enlaces de autenticación.
+- `src/utils/authRedirect.ts` bloquea correctamente hosts locales, IP privadas y alias de Preview que no son destinos válidos para correos de confirmación o recuperación.
+- El flujo de recuperación de contraseña está implementado en el cliente, pero no debe anunciarse como operativo hasta disponer de un origen HTTPS controlado por PLAYFORJA, registrarlo en Supabase Auth (Site URL y Redirect URLs) y completar una prueba desde otro dispositivo.
+- No se debe inventar un dominio ni habilitar comodines de redirección.
 
 ### Web Push y Android nativo
-- `VITE_WEB_PUSH_PUBLIC_KEY` está vacío en Vercel para Production, Preview y Development. No se debe activar el botón ni declarar Push listo hasta configurar la clave pública correcta y comprobar que coincide con `VAPID_PUBLIC_KEY` en la Edge Function.
-- `send-push` aparece activa en Supabase con `verify_jwt=true`. La existencia de la función no demuestra que los secretos VAPID sean correctos ni que un dispositivo reciba la notificación.
-- La configuración de Vercel incluye variables sensibles de servidor en Production; su presencia no permite afirmar que los valores sean válidos. Nunca se deben leer, copiar o exponer en frontend ni en artefactos.
-- Android no tiene todavía integración nativa Capacitor Push Notifications/FCM ni permiso nativo `POST_NOTIFICATIONS`; Web Push compartido no sustituye a FCM en Android.
+- La Edge Function `send-push` está activa en Supabase (versión 4, `verify_jwt=true`). Exige autorización de servicio y las variables VAPID del servidor; si falta alguna, devuelve 503.
+- La consulta de base de datos del 14/12/2026 encontró **0 filas en `push_subscriptions` y 0 en `notification_preferences`**. Por lo tanto, no hay actualmente dispositivos Web Push registrados ni preferencias de notificación persistidas para probar una entrega real.
+- RLS está activado en ambas tablas y sus políticas restringen la gestión al usuario autenticado con el nivel MFA requerido.
+- La función activa no demuestra que las claves VAPID estén configuradas correctamente ni que una notificación llegue al dispositivo. La recepción sigue sin verificarse.
+- Android no tiene todavía integración nativa Capacitor Push Notifications/FCM ni permiso nativo `POST_NOTIFICATIONS`; Web Push no sustituye a FCM en Android.
 
 ### Seguridad de cuentas
-- La protección de contraseñas filtradas de Supabase Auth figura como deshabilitada en la revisión anterior. Activarla antes de abrir el registro público.
-- No se observaron factores TOTP verificados ni suscripciones/dispositivos Push registrados en la revisión anterior. Repetir la comprobación y ejecutar pruebas con cuenta temporal después de habilitar el dominio.
+- El control de Supabase Auth sigue informando que la protección de contraseñas filtradas está deshabilitada. Activarla antes de abrir el registro público.
+- La revisión de código confirma enrolamiento/verificación TOTP real mediante Supabase Auth y bloqueo de sincronización privada hasta AAL2 cuando hay un factor verificado. Aun así, faltan pruebas de inicio de sesión y segundo factor con una cuenta temporal real.
+- La recuperación por correo y la recuperación del PIN no se consideran probadas hasta completar el recorrido con una cuenta real y el origen HTTPS configurado.
 
 ### Acciones de desbloqueo
-1. Elegir y conectar un dominio que PLAYFORJA controle; verificar DNS y HTTPS.
-2. Configurar Supabase Auth Site URL/redirect allow list y Vercel `VITE_AUTH_REDIRECT_URL` con el mismo origen exacto.
-3. Configurar la clave pública VAPID en el cliente y validar coincidencia con la clave pública del emisor, sin exponer la privada.
-4. Probar registro, confirmación, recuperación y TOTP con una cuenta temporal real.
-5. Registrar un navegador compatible, enviar Push desde el servidor y comprobar recepción física; implementar FCM nativo por separado para Android.
+1. Elegir una plataforma de hosting y un dominio HTTPS bajo control de PLAYFORJA; no tiene que ser Vercel.
+2. Configurar el origen exacto en Supabase Auth y en la compilación de la aplicación.
+3. Configurar y verificar las claves VAPID del servidor y la clave pública del cliente sin exponer la privada.
+4. Registrar un navegador compatible y comprobar recepción real de Web Push.
+5. Crear el proyecto/configuración Firebase y completar FCM nativo para Android, incluida la solicitud de permiso en Android 13+.
+6. Probar registro, confirmación, recuperación, inicio de sesión, TOTP y persistencia con una cuenta temporal real.
+7. Activar la protección de contraseñas filtradas en Supabase Auth.
 
 Hasta completar estos pasos, los flujos dependientes deben permanecer bloqueados de forma explícita y no deben figurar como listos para clientes.
 
