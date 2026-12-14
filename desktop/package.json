@@ -49,7 +49,7 @@
       ],
       "artifactName": "MILTVPLUS-Setup-${version}-x64.${ext}",
       "forceCodeSigning": false,
-      "icon": "icon.ico"
+      "icon": "../public/pwa-512x512.png"
     },
     "nsis": {
       "oneClick": false,
