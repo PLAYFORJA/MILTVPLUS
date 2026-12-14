@@ -22,6 +22,36 @@ Construir MILTVPLUS como software multiplataforma de PLAYFORJA que pueda:
 
 Este diagnóstico es una lectura del código y la documentación actual; no es una auditoría legal ni una prueba de despliegue.
 
+
+## Bloqueos operativos confirmados — 14 de diciembre de 2026
+
+La revisión de la configuración conectada de Vercel y Supabase confirmó estos puntos. No son supuestos ni deben confundirse con funcionalidades completadas:
+
+### Dominio y recuperación de cuenta
+- El proyecto Vercel `miltvplus-preview` solo tiene asociado `miltvplus-preview.vercel.app`; no hay un dominio personalizado asociado.
+- La variable `VITE_AUTH_REDIRECT_URL` está configurada actualmente con ese alias `vercel.app`. La utilidad `src/utils/authRedirect.ts` rechaza correctamente los alias Vercel porque los previews pueden requerir SSO.
+- Por tanto, registro/confirmación y recuperación por correo no deben anunciarse como operativos hasta conectar un dominio HTTPS propio, quitar el alias Preview de la configuración, configurar el mismo origen en Supabase Auth (Site URL y allow list) y verificar el flujo completo desde otro dispositivo.
+- No se debe reemplazar el valor por un dominio inventado ni permitir comodines de redirección.
+
+### Web Push y Android nativo
+- `VITE_WEB_PUSH_PUBLIC_KEY` está vacío en Vercel para Production, Preview y Development. No se debe activar el botón ni declarar Push listo hasta configurar la clave pública correcta y comprobar que coincide con `VAPID_PUBLIC_KEY` en la Edge Function.
+- `send-push` aparece activa en Supabase con `verify_jwt=true`. La existencia de la función no demuestra que los secretos VAPID sean correctos ni que un dispositivo reciba la notificación.
+- La configuración de Vercel incluye variables sensibles de servidor en Production; su presencia no permite afirmar que los valores sean válidos. Nunca se deben leer, copiar o exponer en frontend ni en artefactos.
+- Android no tiene todavía integración nativa Capacitor Push Notifications/FCM ni permiso nativo `POST_NOTIFICATIONS`; Web Push compartido no sustituye a FCM en Android.
+
+### Seguridad de cuentas
+- La protección de contraseñas filtradas de Supabase Auth figura como deshabilitada en la revisión anterior. Activarla antes de abrir el registro público.
+- No se observaron factores TOTP verificados ni suscripciones/dispositivos Push registrados en la revisión anterior. Repetir la comprobación y ejecutar pruebas con cuenta temporal después de habilitar el dominio.
+
+### Acciones de desbloqueo
+1. Elegir y conectar un dominio que PLAYFORJA controle; verificar DNS y HTTPS.
+2. Configurar Supabase Auth Site URL/redirect allow list y Vercel `VITE_AUTH_REDIRECT_URL` con el mismo origen exacto.
+3. Configurar la clave pública VAPID en el cliente y validar coincidencia con la clave pública del emisor, sin exponer la privada.
+4. Probar registro, confirmación, recuperación y TOTP con una cuenta temporal real.
+5. Registrar un navegador compatible, enviar Push desde el servidor y comprobar recepción física; implementar FCM nativo por separado para Android.
+
+Hasta completar estos pasos, los flujos dependientes deben permanecer bloqueados de forma explícita y no deben figurar como listos para clientes.
+
 ## Modelo recomendado para la primera oferta
 
 Empezar con **licencias por cliente e instalación controlada**, no con una plataforma SaaS multi-tenant compleja desde el primer día:
