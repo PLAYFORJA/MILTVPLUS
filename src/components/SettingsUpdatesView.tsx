@@ -52,6 +52,7 @@ function compareVersions(left: string, right: string): number {
 }
 
 export const SettingsUpdatesView: React.FC = () => {
+  const isElectron = typeof navigator !== 'undefined' && navigator.userAgent.includes('Electron');
   const [release, setRelease] = useState<ReleaseInfo | null>(null);
   const [checking, setChecking] = useState(false);
   const [installing, setInstalling] = useState(false);
@@ -198,13 +199,10 @@ export const SettingsUpdatesView: React.FC = () => {
     }
   };
 
-  useEffect(() => {
-    void checkForUpdates();
-  }, [checkForUpdates]);
-
   return (
     <div className="space-y-5">
-      <div className="miltv-card rounded-2xl border border-[var(--border-neon)]/70 p-5 space-y-4">
+      {!isElectron && (
+            <div className="miltv-card rounded-2xl border border-[var(--border-neon)]/70 p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#071a42] text-[var(--accent-cyan)]">
@@ -279,7 +277,9 @@ export const SettingsUpdatesView: React.FC = () => {
         )}
       </div>
 
-      {typeof navigator !== 'undefined' && navigator.userAgent.includes('Electron') && (
+      )}
+
+      {isElectron && (
         <div className="miltv-card rounded-2xl border border-[var(--border-neon)]/70 p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -309,6 +309,22 @@ export const SettingsUpdatesView: React.FC = () => {
               </div>
             )}
           </div>
+          {(desktopUpdate?.state === 'checking' || desktopUpdate?.state === 'downloading') && (
+            <div className="space-y-2" role="status" aria-live="polite">
+              <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                <span>{desktopUpdate.state === 'checking' ? 'Buscando una versión estable…' : 'Descarga en curso'}</span>
+                {desktopUpdate.state === 'downloading' && <span className="font-mono tabular-nums">{desktopUpdate.percent ?? 0}%</span>}
+              </div>
+              <div className="h-2.5 overflow-hidden rounded-full bg-slate-800" role="progressbar"
+                aria-label={desktopUpdate.state === 'checking' ? 'Comprobando actualizaciones' : 'Descargando actualización'}
+                aria-valuemin={0} aria-valuemax={100}
+                aria-valuenow={desktopUpdate.state === 'downloading' ? (desktopUpdate.percent ?? 0) : undefined}>
+                {desktopUpdate.state === 'checking'
+                  ? <div className="h-full w-1/3 rounded-full bg-cyan-400 animate-pulse" />
+                  : <div className="h-full rounded-full bg-cyan-400 transition-all duration-300" style={{ width: `${desktopUpdate.percent ?? 0}%` }} />}
+              </div>
+            </div>
+          )}
           {desktopUpdate?.state === 'available' && (
             <button type="button" onClick={() => void runDesktopUpdateAction('download')} disabled={desktopBusy}
               className="tv-focus inline-flex w-full items-center justify-center gap-2 rounded-xl miltv-active-btn px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
@@ -322,7 +338,7 @@ export const SettingsUpdatesView: React.FC = () => {
             </button>
           )}
           <p className="text-[11px] text-[var(--text-secondary)]">
-            Las comprobaciones automáticas se realizan al iniciar y cada 6 horas. La descarga y el reinicio se controlan desde esta pantalla; el instalador oficial verifica la firma y los hashes del manifiesto de publicación.
+            La comprobación se inicia únicamente cuando pulsás «Buscar versión». La descarga y el reinicio se controlan desde esta pantalla; el instalador oficial verifica la firma y los hashes del manifiesto de publicación.
           </p>
         </div>
       )}
