@@ -237,8 +237,10 @@ test('removed UI blocks stay absent and playback speed is available in settings'
   assert.equal(liveTv.includes('Canales públicos destacados'), false);
   assert.equal(homeView.includes('Volvé a tus canales'), false);
   assert.equal(homeView.includes('Más señales disponibles'), false);
-  assert.equal(player.includes('Velocidad de reproducción'), false);
+  assert.equal(player.includes('aria-label="Velocidad de reproducción"'), true);
   assert.equal(settingsExt.includes('Velocidad de reproducción'), true);
+  assert.equal(player.includes('videoRef.current.playbackRate = nextSpeed;'), true);
+  assert.equal(player.includes('savePlaybackPreferencesSupabase(nextPreferences)'), true);
   assert.equal(player.includes('videoEl.playbackRate = playbackPreferences.playbackSpeed;'), true);
   assert.equal(player.includes('resolvePreferredAudioTrackIndex('), true);
 });
