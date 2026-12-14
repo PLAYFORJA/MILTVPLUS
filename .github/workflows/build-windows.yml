@@ -413,10 +413,29 @@ jobs:
           "MILTVPLUS_RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           npm pkg set version=$version --prefix desktop
 
+      - name: Validate public release origins and Web Push configuration
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+          VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL }}
+          VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
+        run: |
+          function Assert-PublicHttpsOrigin([string]$value, [string]$label) {
+            if ([string]::IsNullOrWhiteSpace($value)) { throw "Falta $label." }
+            $uri = [Uri]$value
+            if ($uri.Scheme -ne "https" -or $uri.UserInfo -or $uri.Query -or $uri.Fragment -or $uri.AbsolutePath -ne "/" -or $uri.Host -eq "vercel.app" -or $uri.Host.EndsWith(".vercel.app") -or $uri.Host -eq "localhost" -or $uri.Host.EndsWith(".localhost")) {
+              throw "$label debe ser un origen HTTPS público, sin SSO ni alias Preview."
+            }
+          }
+          Assert-PublicHttpsOrigin $env:VITE_API_BASE_URL "VITE_API_BASE_URL"
+          Assert-PublicHttpsOrigin $env:VITE_AUTH_REDIRECT_URL "VITE_AUTH_REDIRECT_URL"
+          if ([string]::IsNullOrWhiteSpace($env:VITE_WEB_PUSH_PUBLIC_KEY)) { throw "Falta VITE_WEB_PUSH_PUBLIC_KEY; no se publicará una versión con Web Push sin configurar." }
+
       - name: Probe public Vercel API before signed Windows release
         shell: pwsh
         env:
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://miltvplus-preview.vercel.app' }}
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
         run: |
           $base = $env:VITE_API_BASE_URL.TrimEnd('/')
           $response = Invoke-WebRequest -Uri "$base/api/app/version" -Headers @{ Accept = "application/json" } -TimeoutSec 20
@@ -435,7 +454,7 @@ jobs:
           VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
           VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
           VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://miltvplus-preview.vercel.app' }}
-          VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL || 'https://miltvplus-preview.vercel.app' }}
+          VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL }}
           VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
         run: npm run build
 
