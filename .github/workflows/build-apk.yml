@@ -117,7 +117,7 @@ jobs:
           }
           NODE
 
-      - name: Probe public Vercel API before signed Android release
+      - name: Probe configured public API before signed Android release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
