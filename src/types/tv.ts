@@ -129,7 +129,7 @@ export interface CineItem {
   categories: string[];
   duration: string;
   ageRating: string;
-  qualityBadge: '4K' | 'HD' | 'TMDB' | 'APPLE TV' | 'TVMAZE';
+  qualityBadge: '4K' | 'HD' | 'TMDB' | 'APPLE TV' | 'TVMAZE' | 'CLÁSICO';
   techTags: string[];
   rating?: number;
   cast: string[];
