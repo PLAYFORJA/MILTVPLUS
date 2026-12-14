@@ -1,16 +1,15 @@
 name: Build MILTVPLUS Windows Installer
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  # Keep push and pull_request runs isolated so one event cannot cancel the other.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 on:
   push:
+    # Feature branches are validated by pull_request; avoid duplicate push builds.
     branches:
       - main
-      - fix/secure-parental-pin
-      - 'fix/**'
-      - feat/windows-desktop-installer-updates
-      - 'feat/**'
+      - master
     tags:
       - 'v*'
   pull_request:
@@ -522,11 +521,15 @@ jobs:
           $blockmaps = @(Get-ChildItem -Path "desktop/release" -Filter "*.blockmap" -File | ForEach-Object { $_.FullName })
           if (-not $installer -or -not (Test-Path $manifest)) { throw "No se puede publicar: faltan el instalador o latest.yml verificados." }
           $assets = @($installer.FullName, (Resolve-Path $manifest).Path) + $blockmaps
-          gh release view $env:GITHUB_REF_NAME *> $null
-          if ($LASTEXITCODE -eq 0) {
+          $existingDraft = gh release view $env:GITHUB_REF_NAME --json isDraft --jq ".isDraft" 2>$null
+          $viewExitCode = $LASTEXITCODE
+          if ($viewExitCode -eq 0) {
+            if ($existingDraft.Trim() -ne "true") {
+              throw "La release de esta etiqueta ya es pública. Se cancela para no modificar una versión publicada."
+            }
             gh release upload $env:GITHUB_REF_NAME @assets --clobber
           } else {
-            gh release create $env:GITHUB_REF_NAME @assets --verify-tag --generate-notes
+            gh release create $env:GITHUB_REF_NAME @assets --draft --verify-tag --generate-notes
           }
-          if ($LASTEXITCODE -ne 0) { throw "GitHub no pudo publicar los artefactos verificados de Windows." }
+          if ($LASTEXITCODE -ne 0) { throw "GitHub no pudo guardar los artefactos verificados en el borrador de Windows." }
 
