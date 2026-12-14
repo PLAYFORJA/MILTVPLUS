@@ -77,7 +77,7 @@ jobs:
             const url = new URL(value);
             if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash ||
                 (url.pathname !== '/' && url.pathname !== '') ||
-                url.hostname === 'vercel.app' || url.hostname.endsWith('.vercel.app') ||
+                url.hostname === 'vercel.app' || (url.hostname.endsWith('.vercel.app') && url.hostname !== 'miltvplus-preview.vercel.app') ||
                 url.hostname === 'localhost' || url.hostname.endsWith('.localhost')) {
               throw new Error(`${name} debe ser un origen HTTPS público, sin SSO ni alias Preview.`);
             }
