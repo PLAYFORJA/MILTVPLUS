@@ -333,7 +333,7 @@ export const SettingsUpdatesView: React.FC = () => {
             </button>
           )}
           <p className="text-[11px] text-[var(--text-secondary)]">
-            La comprobación se inicia únicamente cuando pulsás «Buscar versión». La descarga y el reinicio se controlan desde esta pantalla; el instalador oficial verifica la firma y los hashes del manifiesto de publicación.
+            MILTVPLUS busca versiones nuevas en segundo plano y descarga las actualizaciones compatibles automáticamente. Para no interrumpir una reproducción, la instalación se aplica al cerrar la aplicación. También podés comprobar manualmente; cada paquete debe superar la verificación de firma y hashes antes de instalarse.
           </p>
         </div>
       )}

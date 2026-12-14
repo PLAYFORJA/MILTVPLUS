@@ -7,6 +7,9 @@ const path = require('node:path');
 let mainWindow = null;
 let splashWindow = null;
 let desktopUpdateStatus = { supported: process.platform === 'win32', state: 'idle', version: app.getVersion(), message: 'Actualizador listo.' };
+let updateCheckTimeout = null;
+let updateCheckInterval = null;
+let updateCheckInFlight = false;
 
 function publishDesktopUpdateStatus(patch) {
   desktopUpdateStatus = { ...desktopUpdateStatus, ...patch, checkedAt: new Date().toISOString() };
@@ -382,15 +385,17 @@ function createMainWindow(origin, onReady = () => {}, onLoadFailure = () => {}) 
 function configureAutomaticUpdates() {
   if (!app.isPackaged || process.platform !== 'win32') return;
 
-  autoUpdater.autoDownload = false;
-  autoUpdater.autoInstallOnAppQuit = false;
+  // Descarga en segundo plano; la instalación se aplica al cerrar la aplicación,
+  // evitando reinicios inesperados durante una reproducción o una sesión activa.
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.allowPrerelease = false;
 
   autoUpdater.on('checking-for-update', () => publishDesktopUpdateStatus({
     state: 'checking', message: 'Comprobando si hay una versión estable publicada…'
   }));
   autoUpdater.on('update-available', (info) => publishDesktopUpdateStatus({
-    state: 'available', version: info.version, message: `Hay una actualización disponible: v${info.version}.`
+    state: 'downloading', version: info.version, percent: 0, message: `Nueva versión v${info.version} encontrada. Descargando en segundo plano…`
   }));
   autoUpdater.on('update-not-available', (info) => publishDesktopUpdateStatus({
     state: 'current', version: info.version || app.getVersion(), message: 'Ya tenés instalada la última versión estable.'
@@ -401,7 +406,7 @@ function configureAutomaticUpdates() {
   }));
   autoUpdater.on('update-downloaded', (info) => publishDesktopUpdateStatus({
     state: 'downloaded', version: info.version, percent: 100,
-    message: `La versión ${info.version} está descargada y lista para instalar.`
+    message: `La versión ${info.version} está descargada. Se instalará al cerrar MILTVPLUS.`
   }));
   autoUpdater.on('error', (error) => {
     writeRuntimeLog('Actualizador automático', error);
@@ -412,16 +417,27 @@ function configureAutomaticUpdates() {
     assertTrustedUpdateSender(event);
     return desktopUpdateStatus;
   });
-  ipcMain.handle('miltvplus:updates:check', async (event) => {
-    assertTrustedUpdateSender(event);
-    if (desktopUpdateStatus.state === 'checking') return desktopUpdateStatus;
+  const checkForDesktopUpdates = async () => {
+    if (updateCheckInFlight || !app.isReady()) return desktopUpdateStatus;
+    updateCheckInFlight = true;
     try {
       await autoUpdater.checkForUpdates();
       return desktopUpdateStatus;
     } catch (error) {
-      publishDesktopUpdateStatus({ state: 'error', message: error instanceof Error ? error.message : 'No se pudo comprobar.' });
-      throw error;
+      writeRuntimeLog('Comprobación automática de actualizaciones', error);
+      publishDesktopUpdateStatus({
+        state: 'error',
+        message: 'No se pudo comprobar si hay una actualización. Se volverá a intentar más tarde.'
+      });
+      return desktopUpdateStatus;
+    } finally {
+      updateCheckInFlight = false;
     }
+  };
+
+  ipcMain.handle('miltvplus:updates:check', async (event) => {
+    assertTrustedUpdateSender(event);
+    return checkForDesktopUpdates();
   });
   ipcMain.handle('miltvplus:updates:download', async (event) => {
     assertTrustedUpdateSender(event);
@@ -438,7 +454,14 @@ function configureAutomaticUpdates() {
     return { ...desktopUpdateStatus };
   });
 
-  // La búsqueda se inicia desde el botón de Ajustes; no se ejecutan sondeos silenciosos.
+  // Primera comprobación tras el inicio y reintentos espaciados durante el uso.
+  // Nunca se instala mientras la aplicación está abierta: se aplica al salir.
+  updateCheckTimeout = setTimeout(() => {
+    void checkForDesktopUpdates();
+  }, 25000);
+  updateCheckInterval = setInterval(() => {
+    void checkForDesktopUpdates();
+  }, 6 * 60 * 60 * 1000);
 }
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
@@ -499,6 +522,8 @@ if (!hasSingleInstanceLock) {
 
   app.on('before-quit', () => {
     closeSplashWindow();
+    if (updateCheckTimeout) clearTimeout(updateCheckTimeout);
+    if (updateCheckInterval) clearInterval(updateCheckInterval);
     if (upgradeSmokeShutdownTimer) clearInterval(upgradeSmokeShutdownTimer);
     if (backendServer) {
       backendServer.close();
