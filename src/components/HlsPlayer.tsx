@@ -1053,7 +1053,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                     const hlsTracks = hls?.audioTracks ?? [];
                     const nativeTracks = videoRef.current ? getNativeAudioTracks(videoRef.current) : [];
                     const candidates = hlsTracks.length > 0
-                      ? hlsTracks.map((track) => ({ language: track.lang, isDefault: track.default }))
+                      ? hlsTracks.map((track) => ({ language: track.lang, label: track.name, isDefault: track.default }))
                       : nativeTracks.map((track) => ({
                           language: track.language,
                           label: track.label,
