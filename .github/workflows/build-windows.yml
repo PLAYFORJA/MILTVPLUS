@@ -528,8 +528,11 @@ jobs:
               throw "La release de esta etiqueta ya es pública. Se cancela para no modificar una versión publicada."
             }
             gh release upload $env:GITHUB_REF_NAME @assets --clobber
+            if ($LASTEXITCODE -ne 0) { throw "GitHub no pudo cargar los artefactos verificados en el borrador." }
+            gh release edit $env:GITHUB_REF_NAME --draft=false
+            if ($LASTEXITCODE -ne 0) { throw "GitHub no pudo publicar la release estable ya verificada." }
           } else {
-            gh release create $env:GITHUB_REF_NAME @assets --draft --verify-tag --generate-notes
+            gh release create $env:GITHUB_REF_NAME @assets --verify-tag --generate-notes
+            if ($LASTEXITCODE -ne 0) { throw "GitHub no pudo crear la release estable con los artefactos verificados." }
           }
-          if ($LASTEXITCODE -ne 0) { throw "GitHub no pudo guardar los artefactos verificados en el borrador de Windows." }
 
