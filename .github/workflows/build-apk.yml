@@ -63,22 +63,36 @@ jobs:
           fi
           echo "MILTVPLUS_RELEASE_VERSION=$version" >> "$GITHUB_ENV"
 
-      - name: Validate public API endpoint for Android release
+      - name: Validate public API, auth and Web Push configuration for Android release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://miltvplus-preview.vercel.app' }}
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+          VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL }}
+          VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
         shell: bash
         run: |
-          if [ -z "${VITE_API_BASE_URL}" ]; then
-            echo "Falta VITE_API_BASE_URL. Android necesita un backend HTTPS público y sin SSO para TMDB, actualizaciones y notificaciones."
-            exit 1
-          fi
-          node -e "const u = new URL(process.env.VITE_API_BASE_URL); if (u.protocol !== 'https:' || u.username || u.password) process.exit(1);"
+          node --input-type=module <<'NODE'
+          function requirePublicOrigin(value, name) {
+            if (!value) throw new Error(`Falta ${name}; Android requiere un dominio HTTPS público sin SSO.`);
+            const url = new URL(value);
+            if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash ||
+                (url.pathname !== '/' && url.pathname !== '') ||
+                url.hostname === 'vercel.app' || url.hostname.endsWith('.vercel.app') ||
+                url.hostname === 'localhost' || url.hostname.endsWith('.localhost')) {
+              throw new Error(`${name} debe ser un origen HTTPS público, sin SSO ni alias Preview.`);
+            }
+          }
+          requirePublicOrigin(process.env.VITE_API_BASE_URL, 'VITE_API_BASE_URL');
+          requirePublicOrigin(process.env.VITE_AUTH_REDIRECT_URL, 'VITE_AUTH_REDIRECT_URL');
+          if (!process.env.VITE_WEB_PUSH_PUBLIC_KEY) {
+            throw new Error('Falta VITE_WEB_PUSH_PUBLIC_KEY; no se publicará Android con Web Push sin configurar.');
+          }
+          NODE
 
       - name: Probe currently deployed public Vercel backend on pull requests
         if: github.event_name == 'pull_request'
         env:
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://miltvplus-preview.vercel.app' }}
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
         shell: bash
         run: |
           node --input-type=module <<'NODE'
