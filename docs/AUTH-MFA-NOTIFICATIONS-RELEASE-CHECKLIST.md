@@ -7,10 +7,10 @@ Este documento separa lo que ya está implementado de los requisitos que depende
 - El cliente usa Supabase Auth para registro, inicio de sesión, confirmación de correo y recuperación de contraseña.
 - El trigger `on_auth_user_created_miltv` crea los registros iniciales de usuario, perfil y preferencias en una transacción.
 - `VITE_AUTH_REDIRECT_URL` debe apuntar a un dominio web público y sin SSO; no fijar el instalador a un alias Preview de Vercel.
-- El proyecto Vercel conectado tiene SSO habilitado para todos los dominios `vercel.app` y no tiene un dominio público personalizado asociado. `miltvplus-preview.vercel.app` requiere SSO y no sirve como destino de correos de recuperación para usuarios normales.
+- El proyecto Vercel conectado no tiene un dominio personalizado, pero `miltvplus-preview.vercel.app` está asignado al despliegue `production` de `main` y la protección SSO está limitada a `preview`. El cliente permite únicamente ese alias exacto de producción; los alias de ramas y previews continúan bloqueados.
 - Los builds Android no fijan `VITE_API_BASE_URL` al preview privado; mantenerla vacía hasta configurar un backend público sin SSO. Sin ese backend, las funciones que dependen del API Express (por ejemplo TMDB y el proveedor Cine) no estarán disponibles en el APK nativo.
-- Los flujos de correo requieren `VITE_AUTH_REDIRECT_URL` con un origen HTTPS público accesible desde cualquier dispositivo que abra el enlace. El cliente bloquea todos los alias `*.vercel.app`, incluido `miltvplus-preview.vercel.app`, porque el proyecto está protegido por SSO y no sirve como destino público de recuperación. Los workflows Android y Windows no deben introducir un fallback de Preview: si la variable no está configurada, el cliente debe bloquear los correos de confirmación/recuperación hasta que exista un dominio público.
-- Los logs de Auth de una prueba anterior registraron `redirect_to=http://localhost:3000` y el enlace se abrió desde un cliente de correo móvil. Ese destino no puede volver al navegador local del PC. El dominio público todavía no está conectado: al incorporarlo, configurar el mismo origen como Site URL de Supabase, añadirlo a la allow list de Auth y establecer `VITE_AUTH_REDIRECT_URL` en Vercel y en los builds de escritorio/Android. No usar el preview protegido por SSO ni permitir comodines amplios.
+- Los flujos de correo requieren `VITE_AUTH_REDIRECT_URL` con un origen HTTPS público accesible desde cualquier dispositivo. En el entorno conectado ya está configurado `https://miltvplus-preview.vercel.app`, alias exacto del despliegue Production. El cliente permite ese origen y bloquea los alias Preview de ramas. Confirmar que el mismo origen figure en Site URL y Redirect URLs permitidas de Supabase Auth antes de probar recuperación real. Los workflows de release no deben usar fallbacks a previews protegidos.
+- Los logs de Auth de una prueba anterior registraron `redirect_to=http://localhost:3000` y el enlace se abrió desde un cliente de correo móvil. Ese destino no puede volver al navegador local del PC. Ahora existe un alias de producción público estable; verificar Site URL y Redirect URLs de Supabase con ese origen y repetir el flujo con una cuenta temporal. No usar aliases de preview protegidos ni permitir comodines amplios.
 - Revisar las plantillas de confirmación y recuperación: si usan un destino explícito, debe respetar `{{ .RedirectTo }}` cuando corresponda.
 - Probar registro con confirmación habilitada y deshabilitada, inicio de sesión, enlace vencido, enlace reutilizado y cambio de contraseña con una cuenta temporal.
 
@@ -58,7 +58,7 @@ En los secretos de la Edge Function `send-push`, configurar:
 - `VAPID_PUBLIC_KEY`.
 - `VAPID_PRIVATE_KEY`.
 - `VAPID_SUBJECT`: identificador de contacto válido, normalmente `mailto:...`.
-- `ALLOWED_ORIGINS`: orígenes web autorizados separados por comas; para producción incluir únicamente el dominio público personalizado que no requiera SSO; no usar alias `vercel.app` protegidos.
+- `ALLOWED_ORIGINS`: orígenes web autorizados separados por comas; para producción incluir únicamente `https://miltvplus-preview.vercel.app` (alias Production verificado) o un dominio personalizado público; no incluir alias Preview protegidos.
 
 La función `send-push` debe permanecer con verificación JWT activada y solo aceptar llamadas con token de rol `service_role`. La función está desplegada actualmente con `verify_jwt=true`; la entrega real depende de que existan los secretos VAPID y un emisor de confianza del lado servidor.
 

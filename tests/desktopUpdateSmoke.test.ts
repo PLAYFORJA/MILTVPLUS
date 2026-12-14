@@ -43,7 +43,7 @@ test('upgrade smoke verifies app data, playback preferences and notification pre
 });
 
 
-test('desktop updater exposes only explicit check, download and install actions through an isolated preload', () => {
+test('desktop updater checks and downloads automatically, then installs safely on app exit', () => {
   const main = readFileSync(new URL('../desktop/main.cjs', import.meta.url), 'utf8');
   const preload = readFileSync(new URL('../desktop/preload.cjs', import.meta.url), 'utf8');
   const packageJson = JSON.parse(readFileSync(new URL('../desktop/package.json', import.meta.url), 'utf8'));
@@ -51,8 +51,14 @@ test('desktop updater exposes only explicit check, download and install actions 
   assert.ok(main.includes("ipcMain.handle('miltvplus:updates:download'"));
   assert.ok(main.includes("ipcMain.handle('miltvplus:updates:install'"));
   assert.ok(main.includes('assertTrustedUpdateSender(event)'));
-  assert.ok(main.includes('autoUpdater.autoDownload = false'));
-  assert.ok(main.includes('autoUpdater.autoInstallOnAppQuit = false'));
+  assert.ok(main.includes('autoUpdater.autoDownload = true'));
+  assert.ok(main.includes('autoUpdater.autoInstallOnAppQuit = true'));
+  assert.ok(main.includes('setTimeout(() => {'));
+  assert.ok(main.includes('}, 25000);'));
+  assert.ok(main.includes('}, 6 * 60 * 60 * 1000);'));
+  assert.ok(main.includes('if (updateCheckTimeout) clearTimeout(updateCheckTimeout);'));
+  assert.ok(main.includes('if (updateCheckInterval) clearInterval(updateCheckInterval);'));
+  assert.ok(main.includes('Se instalará al cerrar MILTVPLUS.'));
   assert.ok(main.includes("preload: path.join(__dirname, 'preload.cjs')"));
   assert.ok(preload.includes("contextBridge.exposeInMainWorld('miltvplusDesktopUpdates'"));
   assert.ok(preload.includes("ipcRenderer.invoke('miltvplus:updates:install')"));

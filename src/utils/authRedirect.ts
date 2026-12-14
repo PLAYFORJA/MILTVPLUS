@@ -1,3 +1,5 @@
+const VERIFIED_PUBLIC_VERCEL_HOST = 'miltvplus-preview.vercel.app';
+
 const AUTH_REDIRECT_DOMAIN_REQUIRED =
   'AUTH_REDIRECT_DOMAIN_REQUIRED: configurá un origen público HTTPS permitido y VITE_AUTH_REDIRECT_URL antes de enviar enlaces de confirmación o recuperación.';
 
@@ -11,7 +13,7 @@ function isUnsafeAuthRedirectHost(hostname: string): boolean {
     host.endsWith('.local') ||
     host.endsWith('.internal') ||
     host === 'vercel.app' ||
-    host.endsWith('.vercel.app')
+    (host.endsWith('.vercel.app') && host !== VERIFIED_PUBLIC_VERCEL_HOST)
   );
 }
 
@@ -23,7 +25,7 @@ function resolveSafeCurrentOrigin(currentOrigin: string): string {
   return fallback.origin;
 }
 
-/** Resolve a public HTTPS redirect target for Supabase email flows. */
+/** Resolve a public HTTPS redirect target. Only the exact Vercel production alias is trusted; branch previews remain blocked. */
 export function resolveAuthRedirectUrl(
   configuredUrl: string | undefined,
   currentOrigin: string,

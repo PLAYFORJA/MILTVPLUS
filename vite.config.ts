@@ -5,7 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 const miltvplusVersion = process.env.MILTVPLUS_RELEASE_VERSION?.trim()
   || process.env.npm_package_version
-  || '2.6.0';
+  || '2.6.1';
 
 /** The VAPID public key is designed to be exposed to browsers; the private key stays in Supabase Edge Function secrets. */
 const webPushPublicKey = process.env.VITE_WEB_PUSH_PUBLIC_KEY?.trim()

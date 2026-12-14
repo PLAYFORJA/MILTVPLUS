@@ -125,6 +125,27 @@ export function resetLocalPersistedState(): void {
   playbackPrefsInFlight = null;
 }
 
+function friendlyAuthenticationError(error: { message?: string; code?: string; status?: number } | null | undefined): string {
+  const code = (error?.code || '').toLowerCase();
+  const message = (error?.message || '').toLowerCase();
+  if (code === 'invalid_credentials' || message.includes('invalid login credentials') || message.includes('invalid email or password')) {
+    return 'El correo o la contraseña no son correctos. Revisá los datos e intentá nuevamente.';
+  }
+  if (code === 'email_not_confirmed' || message.includes('email not confirmed')) {
+    return 'Tu correo todavía no está confirmado. Revisá tu bandeja de entrada y la carpeta de correo no deseado.';
+  }
+  if (code === 'user_already_exists' || message.includes('user already registered')) {
+    return 'Ya existe una cuenta con ese correo. Iniciá sesión o recuperá tu contraseña.';
+  }
+  if (error?.status === 429 || message.includes('rate limit') || message.includes('too many requests')) {
+    return 'Se realizaron demasiados intentos. Esperá unos minutos y volvé a intentarlo.';
+  }
+  if (message.includes('network') || message.includes('fetch failed') || message.includes('timeout')) {
+    return 'No pudimos conectar con el servicio de cuentas. Comprobá tu conexión e intentá nuevamente.';
+  }
+  return 'No pudimos completar la operación. Revisá los datos e intentá nuevamente.';
+}
+
 function reportSupabaseSyncError(operation: string, error: { message?: string } | null | undefined): void {
   if (error) console.error(`[MILTVPLUS] ${operation}:`, error.message || 'Error desconocido de Supabase');
 }
@@ -135,11 +156,11 @@ export async function signInWithSupabase(
 ): Promise<{ userId?: string; email?: string; error?: string }> {
   if (!supabase) {
     return {
-      error: 'Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en .env para iniciar sesión en la nube.',
+      error: 'La conexión de cuentas no está disponible en esta instalación. Podés seguir usando el modo local.',
     };
   }
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) return { error: error.message };
+  if (error) return { error: friendlyAuthenticationError(error) };
   return { userId: data.user?.id, email: data.user?.email };
 }
 
@@ -152,7 +173,7 @@ export async function signUpWithSupabase(
   if (passwordError) return { error: passwordError };
   if (!supabase) {
     return {
-      error: 'Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en .env para registrar usuarios.',
+      error: 'La creación de cuentas no está disponible en esta instalación. Podés seguir usando el modo local.',
     };
   }
   const { data, error } = await supabase.auth.signUp({
@@ -160,7 +181,7 @@ export async function signUpWithSupabase(
     password,
     options: { data: { username }, emailRedirectTo: getAuthRedirectUrl() },
   });
-  if (error) return { error: error.message };
+  if (error) return { error: friendlyAuthenticationError(error) };
 
   // Database trigger on_auth_user_created_miltv creates the user row,
   // profile and default settings atomically. Do not duplicate those writes

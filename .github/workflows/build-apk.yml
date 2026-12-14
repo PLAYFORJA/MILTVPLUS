@@ -1,17 +1,15 @@
 name: Build MILTVPLUS Android APK
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  # Keep push and pull_request runs isolated so one event cannot cancel the other.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 on:
   push:
+    # Feature branches are validated by pull_request; avoid duplicate push builds.
     branches:
       - main
       - master
-      - fix/secure-parental-pin
-      - 'fix/**'
-      - feat/real-update-center
-      - 'feat/**'
     tags:
       - 'v*'
   pull_request:
@@ -63,22 +61,36 @@ jobs:
           fi
           echo "MILTVPLUS_RELEASE_VERSION=$version" >> "$GITHUB_ENV"
 
-      - name: Validate public API endpoint for Android release
+      - name: Validate public API, auth and Web Push configuration for Android release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://miltvplus-preview.vercel.app' }}
+          VITE_API_BASE_URL: https://miltvplus-preview.vercel.app
+          VITE_AUTH_REDIRECT_URL: https://miltvplus-preview.vercel.app
+          VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
         shell: bash
         run: |
-          if [ -z "${VITE_API_BASE_URL}" ]; then
-            echo "Falta VITE_API_BASE_URL. Android necesita un backend HTTPS público y sin SSO para TMDB, actualizaciones y notificaciones."
-            exit 1
-          fi
-          node -e "const u = new URL(process.env.VITE_API_BASE_URL); if (u.protocol !== 'https:' || u.username || u.password) process.exit(1);"
+          node --input-type=module <<'NODE'
+          function requirePublicOrigin(value, name) {
+            if (!value) throw new Error(`Falta ${name}; Android requiere un dominio HTTPS público sin SSO.`);
+            const url = new URL(value);
+            if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash ||
+                (url.pathname !== '/' && url.pathname !== '') ||
+                url.hostname === 'vercel.app' || (url.hostname.endsWith('.vercel.app') && url.hostname !== 'miltvplus-preview.vercel.app') ||
+                url.hostname === 'localhost' || url.hostname.endsWith('.localhost')) {
+              throw new Error(`${name} debe ser un origen HTTPS público, sin SSO ni alias Preview.`);
+            }
+          }
+          requirePublicOrigin(process.env.VITE_API_BASE_URL, 'VITE_API_BASE_URL');
+          requirePublicOrigin(process.env.VITE_AUTH_REDIRECT_URL, 'VITE_AUTH_REDIRECT_URL');
+          if (!process.env.VITE_WEB_PUSH_PUBLIC_KEY) {
+            throw new Error('Falta VITE_WEB_PUSH_PUBLIC_KEY; no se publicará Android con Web Push sin configurar.');
+          }
+          NODE
 
       - name: Probe currently deployed public Vercel backend on pull requests
         if: github.event_name == 'pull_request'
         env:
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://miltvplus-preview.vercel.app' }}
+          VITE_API_BASE_URL: https://miltvplus-preview.vercel.app
         shell: bash
         run: |
           node --input-type=module <<'NODE'
@@ -94,16 +106,16 @@ jobs:
             throw new Error('El backend público no devolvió JSON; puede estar protegido por SSO.');
           }
           const payload = await response.json();
-          if (payload.version !== expected) {
-            throw new Error(`Backend desplegado ${payload.version ?? 'sin versión'}; se esperaba ${expected}.`);
+          if (typeof payload.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(payload.version)) {
+            throw new Error(`El backend público devolvió una versión inválida: ${payload.version ?? 'sin versión'}.`);
           }
-          console.log(`Probe real del backend público correcto: MILTVPLUS ${payload.version}.`);
+          console.log(`Probe real del backend público correcto: versión ${payload.version}; la rama prepara ${expected}. La igualdad se exige únicamente en el flujo de publicación.`);
           NODE
 
       - name: Probe public Vercel API before signed Android release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://miltvplus-preview.vercel.app' }}
+          VITE_API_BASE_URL: https://miltvplus-preview.vercel.app
         shell: bash
         run: |
           node --input-type=module <<'NODE'
@@ -165,8 +177,8 @@ jobs:
           VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
           VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
           VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://miltvplus-preview.vercel.app' }}
-          VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL }}
+          VITE_API_BASE_URL: https://miltvplus-preview.vercel.app
+          VITE_AUTH_REDIRECT_URL: https://miltvplus-preview.vercel.app
         run: npm run build
 
       - name: Sync Capacitor Android

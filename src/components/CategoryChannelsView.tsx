@@ -126,7 +126,7 @@ const CategoryChannelCard = React.memo<{
         {healthStatus === 'ready'
           ? 'Accesible en este navegador'
           : healthStatus === 'unavailable'
-            ? 'No accesible'
+            ? 'No disponible'
             : healthStatus === 'inconclusive'
               ? 'No se pudo verificar (CORS/red)'
               : healthStatus === 'checking'

@@ -4,15 +4,15 @@ import { resolveAuthRedirectUrl } from '../src/utils/authRedirect.ts';
 
 test('uses the configured public HTTPS app origin for password recovery', () => {
   assert.equal(
-    resolveAuthRedirectUrl('https://miltvplus.com/auth/recovery', 'http://127.0.0.1:4173'),
-    'https://miltvplus.com',
+    resolveAuthRedirectUrl('https://miltvplus-preview.vercel.app/auth/recovery', 'http://127.0.0.1:4173'),
+    'https://miltvplus-preview.vercel.app',
   );
 });
 
 test('uses the current public HTTPS origin when no explicit redirect is configured', () => {
   assert.equal(
-    resolveAuthRedirectUrl(undefined, 'https://miltvplus.com'),
-    'https://miltvplus.com',
+    resolveAuthRedirectUrl(undefined, 'https://miltvplus-preview.vercel.app'),
+    'https://miltvplus-preview.vercel.app',
   );
 });
 
@@ -27,21 +27,28 @@ test('blocks auth email flows from loopback origins when no public redirect is c
   );
 });
 
-test('blocks every Vercel alias from auth email flows because preview deployments may require SSO', () => {
-  assert.throws(
-    () => resolveAuthRedirectUrl(undefined, 'https://miltvplus-preview.vercel.app'),
-    /AUTH_REDIRECT_DOMAIN_REQUIRED/,
+test('allows the exact verified Vercel production alias for auth email flows', () => {
+  assert.equal(
+    resolveAuthRedirectUrl(undefined, 'https://miltvplus-preview.vercel.app'),
+    'https://miltvplus-preview.vercel.app',
   );
-  assert.throws(
-    () => resolveAuthRedirectUrl('https://miltvplus-preview.vercel.app/auth/recovery', 'http://127.0.0.1:4173'),
-    /AUTH_REDIRECT_DOMAIN_REQUIRED/,
+  assert.equal(
+    resolveAuthRedirectUrl('https://miltvplus-preview.vercel.app/auth/recovery', 'http://127.0.0.1:4173'),
+    'https://miltvplus-preview.vercel.app',
   );
+});
+
+test('blocks branch and arbitrary Vercel preview aliases from auth email flows', () => {
   assert.throws(
     () => resolveAuthRedirectUrl(undefined, 'https://miltvplus-preview-git-feature.vercel.app'),
     /AUTH_REDIRECT_DOMAIN_REQUIRED/,
   );
   assert.throws(
-    () => resolveAuthRedirectUrl('https://miltvplus-preview-git-feature.vercel.app/auth/recovery', 'https://miltvplus.com'),
+    () => resolveAuthRedirectUrl('https://miltvplus-preview-git-feature.vercel.app/auth/recovery', 'https://miltvplus-preview.vercel.app'),
+    /AUTH_REDIRECT_DOMAIN_REQUIRED/,
+  );
+  assert.throws(
+    () => resolveAuthRedirectUrl('https://other-project.vercel.app/auth/recovery', 'https://miltvplus-preview.vercel.app'),
     /AUTH_REDIRECT_DOMAIN_REQUIRED/,
   );
 });

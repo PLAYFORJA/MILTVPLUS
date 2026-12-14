@@ -1,6 +1,6 @@
 {
   "name": "miltvplus-desktop",
-  "version": "2.6.0",
+  "version": "2.6.1",
   "private": true,
   "description": "MILTVPLUS para Windows",
   "main": "main.cjs",
@@ -39,6 +39,7 @@
       }
     ],
     "win": {
+      "icon": "assets/icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -60,14 +61,17 @@
       "shortcutName": "MILTVPLUS",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
-      "differentialPackage": false
+      "differentialPackage": false,
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico"
     },
     "publish": [
       {
         "provider": "github",
         "owner": "PLAYFORJA",
         "repo": "MILTVPLUS",
-        "releaseType": "draft"
+        "releaseType": "release"
       }
     ]
   },

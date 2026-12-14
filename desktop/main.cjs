@@ -7,6 +7,9 @@ const path = require('node:path');
 let mainWindow = null;
 let splashWindow = null;
 let desktopUpdateStatus = { supported: process.platform === 'win32', state: 'idle', version: app.getVersion(), message: 'Actualizador listo.' };
+let updateCheckTimeout = null;
+let updateCheckInterval = null;
+let updateCheckInFlight = false;
 
 function publishDesktopUpdateStatus(patch) {
   desktopUpdateStatus = { ...desktopUpdateStatus, ...patch, checkedAt: new Date().toISOString() };
@@ -31,7 +34,13 @@ const STARTUP_SPLASH_HTML = [
   ':root{color-scheme:dark;font-family:Segoe UI,Arial,sans-serif;background:#040b1a;color:#f8fbff}',
   '*{box-sizing:border-box}',
   'body{margin:0;min-height:100vh;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 15% 5%,rgba(0,195,255,.22),transparent 42%),radial-gradient(circle at 95% 100%,rgba(92,54,220,.24),transparent 45%),#040b1a}',
-  'main{width:100%;padding:34px 38px;text-align:center}',
+  '.ambient{position:absolute;inset:-20%;background:conic-gradient(from 0deg,transparent,rgba(0,163,255,.12),transparent,rgba(139,92,246,.12),transparent);filter:blur(42px);animation:orbit 18s linear infinite}',
+  '@keyframes orbit{to{transform:rotate(360deg)}}',
+  'main{position:relative;z-index:1;width:min(900px,92vw);padding:38px;text-align:center}',
+  '.features{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:28px auto;max-width:760px}',
+  '.feature{padding:20px 12px;border:1px solid rgba(255,255,255,.1);border-radius:18px;background:linear-gradient(145deg,rgba(0,163,255,.12),rgba(7,21,45,.88));color:#dcecff;font-size:12px;font-weight:700}',
+  '@media(max-width:640px){.features{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:24px 18px}.logo{width:64px;height:64px}}',
+  'main{width:min(900px,92vw);padding:38px;text-align:center}',
   '.logo{width:76px;height:76px;margin:0 auto 20px;display:grid;place-items:center;border:1px solid rgba(0,212,255,.5);border-radius:22px;background:linear-gradient(145deg,#0a2d68,#06183b 65%,#130d3c);box-shadow:0 0 34px rgba(0,180,255,.2);font-size:19px;font-weight:900;font-style:italic;letter-spacing:-1px}',
   '.logo span{color:#38dcff}',
   '.kicker{color:#56dcff;font-size:10px;font-weight:800;letter-spacing:3px;text-transform:uppercase}',
@@ -44,11 +53,13 @@ const STARTUP_SPLASH_HTML = [
   '</style>',
   '</head>',
   '<body>',
+  '<div class="ambient" aria-hidden="true"></div>',
   '<main>',
   '<div class="logo">MILTV<span>PLUS</span></div>',
   '<div class="kicker">Inicio de Windows · MILTVPLUS</div>',
   '<h1>Preparando tu experiencia</h1>',
   '<p id="status">Preparando el entorno de la aplicación…</p>',
+  '<div class="features"><div class="feature">▣ &nbsp; TV EN VIVO</div><div class="feature">✦ &nbsp; CINE</div><div class="feature">▶ &nbsp; SERIES</div><div class="feature">♫ &nbsp; RADIO</div></div>',
   '<div class="track" role="progressbar" aria-label="Progreso de inicio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="fill" class="fill"></div></div>',
   '<div class="meta"><span>El progreso avanza al completar tareas reales</span><strong id="percent">0%</strong></div>',
   '</main>',
@@ -58,13 +69,7 @@ const STARTUP_SPLASH_HTML = [
 
 async function createSplashWindow() {
   const window = new BrowserWindow({
-    width: 520,
-    height: 360,
-    minWidth: 520,
-    minHeight: 360,
-    maxWidth: 520,
-    maxHeight: 360,
-    center: true,
+    fullscreen: true,
     frame: false,
     resizable: false,
     movable: true,
@@ -380,15 +385,17 @@ function createMainWindow(origin, onReady = () => {}, onLoadFailure = () => {}) 
 function configureAutomaticUpdates() {
   if (!app.isPackaged || process.platform !== 'win32') return;
 
-  autoUpdater.autoDownload = false;
-  autoUpdater.autoInstallOnAppQuit = false;
+  // Descarga en segundo plano; la instalación se aplica al cerrar la aplicación,
+  // evitando reinicios inesperados durante una reproducción o una sesión activa.
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.allowPrerelease = false;
 
   autoUpdater.on('checking-for-update', () => publishDesktopUpdateStatus({
     state: 'checking', message: 'Comprobando si hay una versión estable publicada…'
   }));
   autoUpdater.on('update-available', (info) => publishDesktopUpdateStatus({
-    state: 'available', version: info.version, message: `Hay una actualización disponible: v${info.version}.`
+    state: 'downloading', version: info.version, percent: 0, message: `Nueva versión v${info.version} encontrada. Descargando en segundo plano…`
   }));
   autoUpdater.on('update-not-available', (info) => publishDesktopUpdateStatus({
     state: 'current', version: info.version || app.getVersion(), message: 'Ya tenés instalada la última versión estable.'
@@ -399,7 +406,7 @@ function configureAutomaticUpdates() {
   }));
   autoUpdater.on('update-downloaded', (info) => publishDesktopUpdateStatus({
     state: 'downloaded', version: info.version, percent: 100,
-    message: `La versión ${info.version} está descargada y lista para instalar.`
+    message: `La versión ${info.version} está descargada. Se instalará al cerrar MILTVPLUS.`
   }));
   autoUpdater.on('error', (error) => {
     writeRuntimeLog('Actualizador automático', error);
@@ -410,16 +417,27 @@ function configureAutomaticUpdates() {
     assertTrustedUpdateSender(event);
     return desktopUpdateStatus;
   });
-  ipcMain.handle('miltvplus:updates:check', async (event) => {
-    assertTrustedUpdateSender(event);
-    if (desktopUpdateStatus.state === 'checking') return desktopUpdateStatus;
+  const checkForDesktopUpdates = async () => {
+    if (updateCheckInFlight || !app.isReady()) return desktopUpdateStatus;
+    updateCheckInFlight = true;
     try {
       await autoUpdater.checkForUpdates();
       return desktopUpdateStatus;
     } catch (error) {
-      publishDesktopUpdateStatus({ state: 'error', message: error instanceof Error ? error.message : 'No se pudo comprobar.' });
-      throw error;
+      writeRuntimeLog('Comprobación automática de actualizaciones', error);
+      publishDesktopUpdateStatus({
+        state: 'error',
+        message: 'No se pudo comprobar si hay una actualización. Se volverá a intentar más tarde.'
+      });
+      return desktopUpdateStatus;
+    } finally {
+      updateCheckInFlight = false;
     }
+  };
+
+  ipcMain.handle('miltvplus:updates:check', async (event) => {
+    assertTrustedUpdateSender(event);
+    return checkForDesktopUpdates();
   });
   ipcMain.handle('miltvplus:updates:download', async (event) => {
     assertTrustedUpdateSender(event);
@@ -436,16 +454,14 @@ function configureAutomaticUpdates() {
     return { ...desktopUpdateStatus };
   });
 
-  void autoUpdater.checkForUpdates().catch((error) => {
-    writeRuntimeLog('Comprobación inicial de actualizaciones', error);
-    publishDesktopUpdateStatus({ state: 'error', message: error instanceof Error ? error.message : 'No se pudo comprobar.' });
-  });
-  const updateTimer = setInterval(() => {
-    void autoUpdater.checkForUpdates().catch((error) => {
-      writeRuntimeLog('Comprobación programada de actualizaciones', error);
-    });
+  // Primera comprobación tras el inicio y reintentos espaciados durante el uso.
+  // Nunca se instala mientras la aplicación está abierta: se aplica al salir.
+  updateCheckTimeout = setTimeout(() => {
+    void checkForDesktopUpdates();
+  }, 25000);
+  updateCheckInterval = setInterval(() => {
+    void checkForDesktopUpdates();
   }, 6 * 60 * 60 * 1000);
-  updateTimer.unref();
 }
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
@@ -506,6 +522,8 @@ if (!hasSingleInstanceLock) {
 
   app.on('before-quit', () => {
     closeSplashWindow();
+    if (updateCheckTimeout) clearTimeout(updateCheckTimeout);
+    if (updateCheckInterval) clearInterval(updateCheckInterval);
     if (upgradeSmokeShutdownTimer) clearInterval(upgradeSmokeShutdownTimer);
     if (backendServer) {
       backendServer.close();

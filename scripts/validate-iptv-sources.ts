@@ -30,11 +30,18 @@ for (const source of sources) {
 const featuredIds = new Set<string>();
 const featuredUrls = new Set<string>();
 for (const channel of FEATURED_PUBLIC_CHANNELS) {
-  assert.ok(channel.id.startsWith('featured-'), `ID destacado inválido: ${channel.id}`);
+  assert.ok(
+    channel.id.startsWith('featured-') || channel.id.startsWith('user-'),
+    `ID de canal inválido: ${channel.id}`
+  );
   assert.ok(channel.name.trim(), `Canal sin nombre: ${channel.id}`);
   assert.ok(channel.group.trim(), `Canal sin categoría: ${channel.id}`);
   assert.ok(typeof channel.country === 'string' && channel.country.trim(), `Canal sin país: ${channel.id}`);
-  assert.equal(new URL(channel.streamUrl).protocol, 'https:', `Canal inseguro: ${channel.name}`);
+  const streamProtocol = new URL(channel.streamUrl).protocol;
+  assert.ok(
+    streamProtocol === 'https:' || (streamProtocol === 'http:' && channel.id.startsWith('user-')),
+    `Protocolo de stream no admitido: ${channel.name}`
+  );
   assert.ok(!featuredIds.has(channel.id), `ID destacado duplicado: ${channel.id}`);
   assert.ok(!featuredUrls.has(channel.streamUrl), `URL destacada duplicada: ${channel.name}`);
   featuredIds.add(channel.id);

@@ -177,14 +177,14 @@ export function App() {
   useEffect(() => {
     let cancelled = false;
     const startApplication = async () => {
-      setStartupStatus('Detectando el dispositivo y sus capacidades…');
+      setStartupStatus('Analizando el dispositivo y ajustando el rendimiento…');
       const detected = detectDeviceProfile();
       if (cancelled) return;
       setDeviceProfile(detected);
       document.documentElement.dataset.performanceMode = detected.performanceMode;
-      setStartupProgress(18);
+      setStartupProgress(12);
 
-      setStartupStatus('Cargando preferencias guardadas en este dispositivo…');
+      setStartupStatus('Restaurando preferencias y datos guardados…');
       let localState = DEFAULT_PERSISTED_STATE;
       try {
         localState = await loadPersistedState(DEFAULT_PERSISTED_STATE, { includeCloud: false });
@@ -196,18 +196,26 @@ export function App() {
       stateRef.current = localState;
       setState(localState);
       setHydrated(true);
-      setStartupProgress(42);
+      setStartupProgress(38);
 
-      setStartupStatus('Preparando las pantallas esenciales…');
-      const preloadResults = await Promise.allSettled([import('./components/HomeView')]);
+      setStartupStatus('Preparando Inicio, TV en Vivo y Modo Cine…');
+      const preloadResults = await Promise.allSettled([
+        import('./components/HomeView'),
+        import('./components/LiveTvView'),
+        import('./components/CineView'),
+      ]);
       const failedPreloads = preloadResults.some((result) => result.status === 'rejected');
       if (cancelled) return;
-      setStartupProgress(88);
-      setStartupStatus(failedPreloads ? 'Preparando acceso local; algunas pantallas se cargarán al abrirlas…' : 'Verificando navegación y controles…');
-      await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+      setStartupProgress(82);
+
+      setStartupStatus(failedPreloads ? 'Preparando las secciones restantes…' : 'Ajustando tipografía, pantalla y controles…');
+      if (document.fonts?.ready) await document.fonts.ready.catch(() => undefined);
+      await new Promise<void>((resolve) => window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => resolve());
+      }));
       if (cancelled) return;
       setStartupProgress(100);
-      setStartupStatus(navigator.onLine ? 'MILTVPLUS está lista' : 'Lista en modo local; sincronizará al reconectar');
+      setStartupStatus(navigator.onLine ? 'MILTVPLUS está lista' : 'Lista para usar sin conexión');
       setStartupComplete(true);
       if (supabase && !cloudSyncInFlightRef.current) {
         const startupAuthEpoch = authEpochRef.current;

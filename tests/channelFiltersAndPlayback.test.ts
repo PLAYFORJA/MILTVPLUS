@@ -168,29 +168,41 @@ test('getPlaybackEngineProfile tailors buffer and resolution limits per platform
   assert.equal(desktopEngine.maxHeight, 1080);
 });
 
-test('FEATURED_PUBLIC_CHANNELS keep official logos and normalized countryCodes', async () => {
-  const { FEATURED_PUBLIC_CHANNELS } = await import('../src/data/playlists.ts');
-  assert.equal(FEATURED_PUBLIC_CHANNELS.length, 4);
+test('FEATURED_PUBLIC_CHANNELS preserve legacy logos and include regional user sources', async () => {
+  const { FEATURED_PUBLIC_CHANNELS, UNVERIFIED_PUBLIC_CHANNELS } = await import('../src/data/playlists.ts');
+  const legacyFeatured = FEATURED_PUBLIC_CHANNELS.filter((channel) => channel.id.startsWith('featured-'));
+  assert.equal(legacyFeatured.length, 4);
+  assert.equal(FEATURED_PUBLIC_CHANNELS.length, 16);
+  assert.equal(UNVERIFIED_PUBLIC_CHANNELS.length, 13);
 
   const byId = new Map(FEATURED_PUBLIC_CHANNELS.map((ch) => [ch.id, ch]));
+  const unverifiedById = new Map(UNVERIFIED_PUBLIC_CHANNELS.map((ch) => [ch.id, ch]));
   assert.equal(byId.get('featured-dw-es')?.countryCode, 'DE');
   assert.equal(byId.get('featured-cna')?.countryCode, 'SG');
   assert.equal(byId.get('featured-canal-26')?.countryCode, 'AR');
   assert.equal(byId.get('featured-canal-50-morteros')?.countryCode, 'AR');
+  assert.ok(unverifiedById.has('user-aunar'));
+  assert.ok(unverifiedById.has('user-cinear'));
+  assert.ok(unverifiedById.has('user-kanali-7'));
+  assert.ok(unverifiedById.has('user-deportv'));
+  assert.ok(unverifiedById.has('user-telefe'));
+  assert.ok(unverifiedById.has('user-report-tv'));
+  assert.ok([...byId.values()].every((channel) => !unverifiedById.has(channel.id)));
 
+  for (const channel of legacyFeatured) {
+    assert.ok(channel.logoUrl?.startsWith('https://'), `${channel.name} debe conservar su logotipo HTTPS oficial`);
+  }
   for (const channel of FEATURED_PUBLIC_CHANNELS) {
-    assert.ok(channel.logoUrl?.startsWith('https://'), `${channel.name} debe tener logotipo HTTPS oficial`);
     assert.ok(channel.countryCode && channel.countryCode.length === 2, `${channel.name} debe tener countryCode ISO`);
   }
 
   const arChannels = filterChannelsStrictlyByCountry(FEATURED_PUBLIC_CHANNELS, 'ar', 'Argentina');
-  assert.deepEqual(
-    arChannels.map((c) => c.id),
-    ['featured-canal-26', 'featured-canal-50-morteros']
-  );
+  assert.ok(arChannels.some((channel) => channel.id === 'featured-canal-26'));
+  assert.ok(arChannels.some((channel) => channel.id === 'user-america'));
+  assert.equal(arChannels.some((channel) => channel.id === 'user-aunar'), false);
 
   const deChannels = filterChannelsStrictlyByCountry(FEATURED_PUBLIC_CHANNELS, 'de', 'Alemania');
-  assert.deepEqual(deChannels.map((c) => c.id), ['featured-dw-es']);
+  assert.deepEqual(deChannels.map((channel) => channel.id), ['featured-dw-es']);
 });
 
 test('resolveCountryCode and parseM3uPlaylist isolate untagged and foreign channels strictly', async () => {
@@ -225,7 +237,7 @@ test('resolveCountryCode and parseM3uPlaylist isolate untagged and foreign chann
   assert.deepEqual(onlyAr.map((c) => c.name), ['TN']);
 });
 
-test('removed UI blocks stay absent and playback speed is available in settings', async () => {
+test('removed UI blocks stay absent and playback speed is available in settings and VOD player', async () => {
   const { readFileSync } = await import('node:fs');
   const { resolve } = await import('node:path');
 
@@ -237,7 +249,10 @@ test('removed UI blocks stay absent and playback speed is available in settings'
   assert.equal(liveTv.includes('Canales públicos destacados'), false);
   assert.equal(homeView.includes('Volvé a tus canales'), false);
   assert.equal(homeView.includes('Más señales disponibles'), false);
-  assert.equal(player.includes('Velocidad de reproducción'), false);
+  assert.equal(player.includes('Velocidad de reproducción'), true);
+  assert.match(player, /\{!isLive && \([\s\S]*?aria-label="Velocidad de reproducción"/);
+  assert.equal(player.includes('value={playbackPreferences.playbackSpeed}'), true);
+  assert.equal(player.includes('if (videoRef.current) videoRef.current.playbackRate = speed;'), true);
   assert.equal(settingsExt.includes('Velocidad de reproducción'), true);
   assert.equal(player.includes('videoEl.playbackRate = playbackPreferences.playbackSpeed;'), true);
   assert.equal(player.includes('resolvePreferredAudioTrackIndex('), true);

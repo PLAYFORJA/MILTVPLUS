@@ -240,7 +240,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
       hls.currentLevel = selectedLevel;
       setCurrentLevel(selectedLevel);
       if (hls.audioTracks.length > 0) {
-        const selectedIndex = resolvePreferredAudioTrackIndex(hls.audioTracks.map((track) => ({ language: track.lang, isDefault: track.default })), playbackPreferences.audioLanguage);
+        const selectedIndex = resolvePreferredAudioTrackIndex(hls.audioTracks.map((track) => ({ language: track.lang, label: track.name, isDefault: track.default })), playbackPreferences.audioLanguage);
         if (selectedIndex >= 0) { hls.audioTrack = selectedIndex; setCurrentAudioTrack(selectedIndex); }
       }
       const selectedSubtitleIndex = resolvePreferredSubtitleTrackIndex(hls.subtitleTracks.map((track) => ({ language: track.lang, label: track.name, isDefault: track.default })), playbackPreferences.subtitleLanguage);
@@ -441,7 +441,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
         const preference = playbackPreferencesRef.current;
         if (availableAudioTracks.length > 0) {
           const selectedTrack = resolvePreferredAudioTrackIndex(
-            hls.audioTracks.map((track) => ({ language: track.lang, isDefault: track.default })),
+            hls.audioTracks.map((track) => ({ language: track.lang, label: track.name, isDefault: track.default })),
             preference.audioLanguage,
           );
           if (selectedTrack >= 0) {
@@ -1013,6 +1013,35 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                 </span>
               )}
 
+              {!isLive && (
+                <select
+                  aria-label="Velocidad de reproducción"
+                  title="Velocidad de reproducción"
+                  value={playbackPreferences.playbackSpeed}
+                  onChange={(event) => {
+                    const speed = Number(event.target.value) as PlaybackPreferences['playbackSpeed'];
+                    const nextPreferences: PlaybackPreferences = {
+                      ...playbackPreferencesRef.current,
+                      playbackSpeed: speed,
+                    };
+                    playbackPreferencesRef.current = nextPreferences;
+                    setPlaybackPreferences(nextPreferences);
+                    if (videoRef.current) videoRef.current.playbackRate = speed;
+                    void savePlaybackPreferencesSupabase(nextPreferences).catch((error) => {
+                      console.warn('[MILTVPLUS] No se pudo guardar la velocidad de reproducción:', error);
+                    });
+                  }}
+                  className="tv-focus rounded-md border border-white/25 bg-[#071430]/90 px-2 py-1 font-mono text-[11px] font-semibold text-white"
+                >
+                  <option value={0.5}>0,5x</option>
+                  <option value={0.75}>0,75x</option>
+                  <option value={1}>1x</option>
+                  <option value={1.25}>1,25x</option>
+                  <option value={1.5}>1,5x</option>
+                  <option value={2}>2x</option>
+                </select>
+              )}
+
               {audioTracks.length > 0 && (
                 <select
                   aria-label="Idioma de audio"
@@ -1024,7 +1053,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                     const hlsTracks = hls?.audioTracks ?? [];
                     const nativeTracks = videoRef.current ? getNativeAudioTracks(videoRef.current) : [];
                     const candidates = hlsTracks.length > 0
-                      ? hlsTracks.map((track) => ({ language: track.lang, isDefault: track.default }))
+                      ? hlsTracks.map((track) => ({ language: track.lang, label: track.name, isDefault: track.default }))
                       : nativeTracks.map((track) => ({
                           language: track.language,
                           label: track.label,
@@ -1042,9 +1071,12 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                     const selectedLanguage = hlsTracks.length > 0
                       ? hlsTracks[selectedIndex]?.lang
                       : nativeTracks[selectedIndex]?.language;
+                    const selectedLabel = hlsTracks.length > 0
+                      ? hlsTracks[selectedIndex]?.name
+                      : nativeTracks[selectedIndex]?.label;
                     const nextPreferences: PlaybackPreferences = {
                       ...playbackPreferencesRef.current,
-                      audioLanguage: audioLanguagePreferenceFromTrack(selectedLanguage),
+                      audioLanguage: audioLanguagePreferenceFromTrack(selectedLanguage, selectedLabel),
                     };
                     playbackPreferencesRef.current = nextPreferences;
                     setPlaybackPreferences(nextPreferences);

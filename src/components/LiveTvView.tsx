@@ -146,7 +146,7 @@ const LiveChannelCard = React.memo<LiveChannelCardProps>(({
         {healthStatus === 'ready'
           ? 'Accesible en este navegador'
           : healthStatus === 'unavailable'
-            ? 'No accesible desde este navegador'
+            ? 'No disponible'
             : healthStatus === 'inconclusive'
               ? 'No se pudo verificar (CORS/red)'
               : healthStatus === 'checking'
