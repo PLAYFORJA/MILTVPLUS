@@ -52,6 +52,7 @@ function itemToChannel(item: CineItem): Channel {
 // Isolated rotating banner so 7s interval never re-renders the poster grid.
 const CineHeroBanner = React.memo<{
   featuredSlides: CineItem[];
+  sourceLabel: string;
   favoriteSet: Set<string>;
   failedImages: Record<string, boolean>;
   onImageError: (key: string) => void;
@@ -61,6 +62,7 @@ const CineHeroBanner = React.memo<{
   onFeaturedIdChange: (featuredId: string | null) => void;
 }>(({
   featuredSlides,
+  sourceLabel,
   favoriteSet,
   failedImages,
   onImageError,
@@ -123,7 +125,7 @@ const CineHeroBanner = React.memo<{
       <div className="relative z-10 flex flex-col justify-between p-6 sm:p-8 lg:min-h-[275px]">
         <div className="max-w-2xl space-y-3">
           <span className="inline-block rounded-md bg-[#0077E6]/90 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white shadow-[0_0_16px_rgba(0,163,255,0.45)]">
-            ESTRENO DESTACADO · TMDB
+            {sourceLabel}
           </span>
 
           <h2 className="font-display text-2xl font-extrabold uppercase tracking-tight text-white sm:text-3xl lg:text-4xl">
@@ -309,6 +311,7 @@ export const CineView: React.FC<CineViewProps> = ({
   const [fullscreenItem, setFullscreenItem] = useState<Channel | null>(null);
 
   const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
+  const usingLocalFallback = tmdbItems.length > 0 && tmdbItems.every((item) => item.id.startsWith('classic-'));
 
   useEffect(() => {
     if (initialCategory) {
@@ -333,6 +336,8 @@ export const CineView: React.FC<CineViewProps> = ({
             setTmdbError('TMDB_API_READ_TOKEN no está configurado en el servidor.');
           } else if (data.error) {
             setTmdbError(data.error);
+          } else if (page === 1 && data.items.length === 0) {
+            setTmdbError('TMDB no devolvió títulos; se muestra el catálogo editorial local de respaldo.');
           }
         }
       } catch {
@@ -442,6 +447,7 @@ export const CineView: React.FC<CineViewProps> = ({
 
       <CineHeroBanner
         featuredSlides={featuredSlides}
+        sourceLabel={usingLocalFallback ? 'CINE CLÁSICO · CATÁLOGO LOCAL' : 'ESTRENO DESTACADO · TMDB'}
         favoriteSet={favoriteSet}
         failedImages={failedImages}
         onImageError={handleImageError}
@@ -523,7 +529,7 @@ export const CineView: React.FC<CineViewProps> = ({
         <div className="miltv-panel flex flex-col items-center justify-center rounded-2xl p-12 text-center">
           <Film className="mb-3 h-8 w-8 text-[var(--accent-cyan)]" />
           <p className="font-display text-base font-bold text-white">
-            TMDB no devolvió títulos para esta búsqueda
+            {usingLocalFallback ? 'No hay títulos clásicos locales en esta categoría' : 'TMDB no devolvió títulos para esta búsqueda'}
           </p>
           <button
             type="button"
@@ -578,9 +584,11 @@ export const CineView: React.FC<CineViewProps> = ({
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-[11px] text-[var(--text-secondary)]/80">
         <span>
-          {tmdbConfigured
-            ? `Catálogo conectado en tiempo real a TMDB API v3 (${tmdbItems.length} títulos).`
-            : 'TMDB API pendiente de configuración en el servidor.'}
+          {usingLocalFallback
+            ? `Catálogo editorial local de respaldo (${tmdbItems.length} fichas). La conexión con TMDB no está entregando títulos.`
+            : tmdbConfigured
+              ? `Catálogo conectado en tiempo real a TMDB API v3 (${tmdbItems.length} títulos).`
+              : 'TMDB API pendiente de configuración en el servidor.'}
         </span>
         <span>
           Este producto utiliza la API de{' '}
