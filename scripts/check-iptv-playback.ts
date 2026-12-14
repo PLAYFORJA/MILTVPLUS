@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { FEATURED_PUBLIC_CHANNELS } from '../src/data/playlists.ts';
 import { redactAuditUrl, redactUrlsInText } from './iptv-audit-redaction.ts';
+import { classifyIptvPlaybackFailure, type IptvPlaybackFailureStatus } from '../src/utils/iptvPlaybackClassification.ts';
 
 const execFileAsync = promisify(execFile);
 const DECODE_SECONDS = 5;
@@ -13,6 +14,7 @@ type PlaybackResult = {
   country: string;
   streamUrl: string;
   ok: boolean;
+  status: 'passed' | IptvPlaybackFailureStatus;
   detail: string;
 };
 
@@ -44,19 +46,22 @@ async function probeChannel(channel: (typeof FEATURED_PUBLIC_CHANNELS)[number]):
       country: channel.country || 'Global',
       streamUrl: channel.streamUrl,
       ok: true,
+      status: 'passed',
       detail: DECODE_SECONDS + ' seconds of video decoded successfully',
     };
   } catch (error) {
     const details = error as { message?: string; stderr?: string; killed?: boolean; signal?: string };
     const stderr = typeof details.stderr === 'string' ? details.stderr.trim() : '';
+    const detail = details.killed
+      ? 'Decoder timed out after ' + TIMEOUT_MS + ' ms'
+      : (stderr || details.message || 'FFmpeg could not decode this stream').slice(-1200);
     return {
       name: channel.name,
       country: channel.country || 'Global',
       streamUrl: channel.streamUrl,
       ok: false,
-      detail: details.killed
-        ? 'Decoder timed out after ' + TIMEOUT_MS + ' ms'
-        : (stderr || details.message || 'FFmpeg could not decode this stream').slice(-1200),
+      status: classifyIptvPlaybackFailure(detail, details.message),
+      detail,
     };
   }
 }
@@ -88,8 +93,10 @@ const report = {
   checkedAt: new Date().toISOString(),
   decodeSecondsPerChannel: DECODE_SECONDS,
   channelsChecked: safeResults.length,
-  passed: safeResults.filter((item) => item.ok).length,
-  failed: safeResults.filter((item) => !item.ok).length,
+  passed: safeResults.filter((item) => item.status === 'passed').length,
+  blocked: safeResults.filter((item) => item.status === 'blocked').length,
+  inconclusive: safeResults.filter((item) => item.status === 'inconclusive').length,
+  failed: safeResults.filter((item) => item.status === 'failed').length,
   urlRedaction: 'origin-only; path, query, credentials and fragment removed',
   results: safeResults,
 };
@@ -97,7 +104,12 @@ const report = {
 await writeFile('iptv-playback-report.json', JSON.stringify(report, null, 2));
 console.log(JSON.stringify(report, null, 2));
 
-if (report.passed === 0) {
+if (report.failed > 0) {
+  console.error(`${report.failed} featured IPTV source(s) returned a definitive missing/invalid-stream error.`);
+  process.exitCode = 1;
+} else if (report.passed === 0) {
   console.error('No featured IPTV channel could be decoded by FFmpeg.');
   process.exitCode = 1;
+} else if (report.blocked > 0 || report.inconclusive > 0) {
+  console.warn(`${report.blocked} blocked and ${report.inconclusive} inconclusive IPTV source(s) require regional/manual verification.`);
 }
