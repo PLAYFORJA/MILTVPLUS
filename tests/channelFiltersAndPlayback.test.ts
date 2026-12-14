@@ -169,19 +169,25 @@ test('getPlaybackEngineProfile tailors buffer and resolution limits per platform
 });
 
 test('FEATURED_PUBLIC_CHANNELS preserve legacy logos and include regional user sources', async () => {
-  const { FEATURED_PUBLIC_CHANNELS } = await import('../src/data/playlists.ts');
+  const { FEATURED_PUBLIC_CHANNELS, UNVERIFIED_PUBLIC_CHANNELS } = await import('../src/data/playlists.ts');
   const legacyFeatured = FEATURED_PUBLIC_CHANNELS.filter((channel) => channel.id.startsWith('featured-'));
   assert.equal(legacyFeatured.length, 4);
-  assert.ok(FEATURED_PUBLIC_CHANNELS.length >= 25);
+  assert.equal(FEATURED_PUBLIC_CHANNELS.length, 16);
+  assert.equal(UNVERIFIED_PUBLIC_CHANNELS.length, 13);
 
   const byId = new Map(FEATURED_PUBLIC_CHANNELS.map((ch) => [ch.id, ch]));
+  const unverifiedById = new Map(UNVERIFIED_PUBLIC_CHANNELS.map((ch) => [ch.id, ch]));
   assert.equal(byId.get('featured-dw-es')?.countryCode, 'DE');
   assert.equal(byId.get('featured-cna')?.countryCode, 'SG');
   assert.equal(byId.get('featured-canal-26')?.countryCode, 'AR');
   assert.equal(byId.get('featured-canal-50-morteros')?.countryCode, 'AR');
-  assert.ok(byId.has('user-aunar'));
-  assert.ok(byId.has('user-cinear'));
-  assert.ok(byId.has('user-kanali-7'));
+  assert.ok(unverifiedById.has('user-aunar'));
+  assert.ok(unverifiedById.has('user-cinear'));
+  assert.ok(unverifiedById.has('user-kanali-7'));
+  assert.ok(unverifiedById.has('user-deportv'));
+  assert.ok(unverifiedById.has('user-telefe'));
+  assert.ok(unverifiedById.has('user-report-tv'));
+  assert.ok([...byId.values()].every((channel) => !unverifiedById.has(channel.id)));
 
   for (const channel of legacyFeatured) {
     assert.ok(channel.logoUrl?.startsWith('https://'), `${channel.name} debe conservar su logotipo HTTPS oficial`);
@@ -192,7 +198,8 @@ test('FEATURED_PUBLIC_CHANNELS preserve legacy logos and include regional user s
 
   const arChannels = filterChannelsStrictlyByCountry(FEATURED_PUBLIC_CHANNELS, 'ar', 'Argentina');
   assert.ok(arChannels.some((channel) => channel.id === 'featured-canal-26'));
-  assert.ok(arChannels.some((channel) => channel.id === 'user-aunar'));
+  assert.ok(arChannels.some((channel) => channel.id === 'user-america'));
+  assert.equal(arChannels.some((channel) => channel.id === 'user-aunar'), false);
 
   const deChannels = filterChannelsStrictlyByCountry(FEATURED_PUBLIC_CHANNELS, 'de', 'Alemania');
   assert.deepEqual(deChannels.map((channel) => channel.id), ['featured-dw-es']);
