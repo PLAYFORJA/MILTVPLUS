@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { FEATURED_PUBLIC_CHANNELS } from '../src/data/playlists.ts';
+import { FEATURED_PUBLIC_CHANNELS, UNVERIFIED_PUBLIC_CHANNELS } from '../src/data/playlists.ts';
 import { redactAuditUrl, redactUrlsInText } from './iptv-audit-redaction.ts';
 import { classifyIptvPlaybackFailure, type IptvPlaybackFailureStatus } from '../src/utils/iptvPlaybackClassification.ts';
 
@@ -84,7 +84,13 @@ async function mapWithConcurrency<T, R>(
 }
 
 const results = await mapWithConcurrency(FEATURED_PUBLIC_CHANNELS, 2, probeChannel);
+const candidateResults = await mapWithConcurrency(UNVERIFIED_PUBLIC_CHANNELS, 2, probeChannel);
 const safeResults = results.map((item) => ({
+  ...item,
+  streamUrl: redactAuditUrl(item.streamUrl),
+  detail: redactUrlsInText(item.detail),
+}));
+const safeCandidateResults = candidateResults.map((item) => ({
   ...item,
   streamUrl: redactAuditUrl(item.streamUrl),
   detail: redactUrlsInText(item.detail),
@@ -99,10 +105,20 @@ const report = {
   failed: safeResults.filter((item) => item.status === 'failed').length,
   urlRedaction: 'origin-only; path, query, credentials and fragment removed',
   results: safeResults,
+  candidateRevalidation: {
+    channelsChecked: safeCandidateResults.length,
+    passed: safeCandidateResults.filter((item) => item.status === 'passed').length,
+    blocked: safeCandidateResults.filter((item) => item.status === 'blocked').length,
+    inconclusive: safeCandidateResults.filter((item) => item.status === 'inconclusive').length,
+    failed: safeCandidateResults.filter((item) => item.status === 'failed').length,
+    note: 'Candidates remain excluded from the active catalog until they are reviewed and promoted manually.',
+    results: safeCandidateResults,
+  },
 };
 
 await writeFile('iptv-playback-report.json', JSON.stringify(report, null, 2));
 console.log(JSON.stringify(report, null, 2));
+console.log(`Candidate revalidation: ${report.candidateRevalidation.passed}/${report.candidateRevalidation.channelsChecked} decoded; candidates are not promoted automatically.`);
 
 if (report.failed > 0) {
   console.error(`${report.failed} featured IPTV source(s) returned a definitive missing/invalid-stream error.`);
