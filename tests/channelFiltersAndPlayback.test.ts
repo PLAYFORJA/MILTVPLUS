@@ -168,29 +168,34 @@ test('getPlaybackEngineProfile tailors buffer and resolution limits per platform
   assert.equal(desktopEngine.maxHeight, 1080);
 });
 
-test('FEATURED_PUBLIC_CHANNELS keep official logos and normalized countryCodes', async () => {
+test('FEATURED_PUBLIC_CHANNELS preserve legacy logos and include regional user sources', async () => {
   const { FEATURED_PUBLIC_CHANNELS } = await import('../src/data/playlists.ts');
-  assert.equal(FEATURED_PUBLIC_CHANNELS.length, 4);
+  const legacyFeatured = FEATURED_PUBLIC_CHANNELS.filter((channel) => channel.id.startsWith('featured-'));
+  assert.equal(legacyFeatured.length, 4);
+  assert.ok(FEATURED_PUBLIC_CHANNELS.length >= 25);
 
   const byId = new Map(FEATURED_PUBLIC_CHANNELS.map((ch) => [ch.id, ch]));
   assert.equal(byId.get('featured-dw-es')?.countryCode, 'DE');
   assert.equal(byId.get('featured-cna')?.countryCode, 'SG');
   assert.equal(byId.get('featured-canal-26')?.countryCode, 'AR');
   assert.equal(byId.get('featured-canal-50-morteros')?.countryCode, 'AR');
+  assert.ok(byId.has('user-aunar'));
+  assert.ok(byId.has('user-cinear'));
+  assert.ok(byId.has('user-kanali-7'));
 
+  for (const channel of legacyFeatured) {
+    assert.ok(channel.logoUrl?.startsWith('https://'), `${channel.name} debe conservar su logotipo HTTPS oficial`);
+  }
   for (const channel of FEATURED_PUBLIC_CHANNELS) {
-    assert.ok(channel.logoUrl?.startsWith('https://'), `${channel.name} debe tener logotipo HTTPS oficial`);
     assert.ok(channel.countryCode && channel.countryCode.length === 2, `${channel.name} debe tener countryCode ISO`);
   }
 
   const arChannels = filterChannelsStrictlyByCountry(FEATURED_PUBLIC_CHANNELS, 'ar', 'Argentina');
-  assert.deepEqual(
-    arChannels.map((c) => c.id),
-    ['featured-canal-26', 'featured-canal-50-morteros']
-  );
+  assert.ok(arChannels.some((channel) => channel.id === 'featured-canal-26'));
+  assert.ok(arChannels.some((channel) => channel.id === 'user-aunar'));
 
   const deChannels = filterChannelsStrictlyByCountry(FEATURED_PUBLIC_CHANNELS, 'de', 'Alemania');
-  assert.deepEqual(deChannels.map((c) => c.id), ['featured-dw-es']);
+  assert.deepEqual(deChannels.map((channel) => channel.id), ['featured-dw-es']);
 });
 
 test('resolveCountryCode and parseM3uPlaylist isolate untagged and foreign channels strictly', async () => {
