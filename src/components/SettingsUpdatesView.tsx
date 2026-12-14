@@ -328,7 +328,7 @@ export const SettingsUpdatesView: React.FC = () => {
           {desktopUpdate?.state === 'available' && (
             <button type="button" onClick={() => void runDesktopUpdateAction('download')} disabled={desktopBusy}
               className="tv-focus inline-flex w-full items-center justify-center gap-2 rounded-xl miltv-active-btn px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
-              <Download className="h-4 w-4" />Descargar versión {desktopUpdate.version}
+              <Download className="h-4 w-4" />Actualizar ahora · v{desktopUpdate.version}
             </button>
           )}
           {desktopUpdate?.state === 'downloaded' && (
