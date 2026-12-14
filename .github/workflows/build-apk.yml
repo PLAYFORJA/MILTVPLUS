@@ -63,47 +63,64 @@ jobs:
           fi
           echo "MILTVPLUS_RELEASE_VERSION=$version" >> "$GITHUB_ENV"
 
-      - name: Validate public API endpoint for Android release
+      - name: Validate public API and auth redirect for Android release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://miltvplus-preview.vercel.app' }}
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+          VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL }}
         shell: bash
         run: |
-          if [ -z "${VITE_API_BASE_URL}" ]; then
-            echo "Falta VITE_API_BASE_URL. Android necesita un backend HTTPS público y sin SSO para TMDB, actualizaciones y notificaciones."
-            exit 1
-          fi
-          node -e "const u = new URL(process.env.VITE_API_BASE_URL); if (u.protocol !== 'https:' || u.username || u.password) process.exit(1);"
+          node --input-type=module <<'NODE'
+          for (const [name, value] of Object.entries({
+            VITE_API_BASE_URL: process.env.VITE_API_BASE_URL,
+            VITE_AUTH_REDIRECT_URL: process.env.VITE_AUTH_REDIRECT_URL,
+          })) {
+            if (!value) throw new Error(`Falta ${name}; no se permite usar un Preview como destino público.`);
+            const url = new URL(value);
+            if (url.protocol !== 'https:' || url.username || url.password || url.hostname.endsWith('.vercel.app')) {
+              throw new Error(`${name} debe ser una URL HTTPS pública con dominio propio, sin SSO de Preview.`);
+            }
+          }
+          NODE
 
-      - name: Probe currently deployed public Vercel backend on pull requests
+      - name: Probe configured public backend on pull requests
         if: github.event_name == 'pull_request'
         env:
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://miltvplus-preview.vercel.app' }}
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
         shell: bash
         run: |
           node --input-type=module <<'NODE'
           import { readFileSync } from 'node:fs';
-          const expected = JSON.parse(readFileSync('package.json', 'utf8')).version;
-          const base = process.env.VITE_API_BASE_URL.replace(/\/+$/, '');
-          const response = await fetch(`${base}/api/app/version`, {
-            headers: { Accept: 'application/json' },
-            signal: AbortSignal.timeout(20000),
-          });
-          if (!response.ok) throw new Error(`Backend público respondió HTTP ${response.status}.`);
-          if (!response.headers.get('content-type')?.includes('application/json')) {
-            throw new Error('El backend público no devolvió JSON; puede estar protegido por SSO.');
+          const configured = process.env.VITE_API_BASE_URL;
+          if (!configured) {
+            console.log('Probe externo omitido: VITE_API_BASE_URL aún no está configurada; no se usará un Preview privado como fallback.');
+          } else {
+            const url = new URL(configured);
+            if (url.protocol !== 'https:' || url.hostname.endsWith('.vercel.app')) {
+              throw new Error('VITE_API_BASE_URL debe ser HTTPS y usar un dominio público propio.');
+            }
+            const expected = JSON.parse(readFileSync('package.json', 'utf8')).version;
+            const base = configured.replace(/\/+$/, '');
+            const response = await fetch(`${base}/api/app/version`, {
+              headers: { Accept: 'application/json' },
+              signal: AbortSignal.timeout(20000),
+            });
+            if (!response.ok) throw new Error(`Backend público respondió HTTP ${response.status}.`);
+            if (!response.headers.get('content-type')?.includes('application/json')) {
+              throw new Error('El backend público no devolvió JSON.');
+            }
+            const payload = await response.json();
+            if (payload.version !== expected) {
+              throw new Error(`Backend desplegado ${payload.version ?? 'sin versión'}; se esperaba ${expected}.`);
+            }
+            console.log(`Probe real del backend público correcto: MILTVPLUS ${payload.version}.`);
           }
-          const payload = await response.json();
-          if (payload.version !== expected) {
-            throw new Error(`Backend desplegado ${payload.version ?? 'sin versión'}; se esperaba ${expected}.`);
-          }
-          console.log(`Probe real del backend público correcto: MILTVPLUS ${payload.version}.`);
           NODE
 
       - name: Probe public Vercel API before signed Android release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://miltvplus-preview.vercel.app' }}
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
         shell: bash
         run: |
           node --input-type=module <<'NODE'
@@ -165,7 +182,7 @@ jobs:
           VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
           VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
           VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://miltvplus-preview.vercel.app' }}
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
           VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL }}
         run: npm run build
 
