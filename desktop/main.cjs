@@ -31,7 +31,7 @@ const STARTUP_SPLASH_HTML = [
   ':root{color-scheme:dark;font-family:Segoe UI,Arial,sans-serif;background:#040b1a;color:#f8fbff}',
   '*{box-sizing:border-box}',
   'body{margin:0;min-height:100vh;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 15% 5%,rgba(0,195,255,.22),transparent 42%),radial-gradient(circle at 95% 100%,rgba(92,54,220,.24),transparent 45%),#040b1a}',\n  '.ambient{position:absolute;inset:-20%;background:conic-gradient(from 0deg,transparent,rgba(0,163,255,.12),transparent,rgba(139,92,246,.12),transparent);filter:blur(42px);animation:orbit 18s linear infinite}',\n  '@keyframes orbit{to{transform:rotate(360deg)}}',\n  'main{position:relative;z-index:1;width:min(900px,92vw);padding:38px;text-align:center}',\n  '.features{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:28px auto;max-width:760px}',\n  '.feature{padding:20px 12px;border:1px solid rgba(255,255,255,.1);border-radius:18px;background:linear-gradient(145deg,rgba(0,163,255,.12),rgba(7,21,45,.88));color:#dcecff;font-size:12px;font-weight:700}',\n  '@media(max-width:640px){.features{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:24px 18px}.logo{width:64px;height:64px}}',
-  'main{width:100%;padding:34px 38px;text-align:center}',
+  'main{width:min(900px,92vw);padding:38px;text-align:center}',
   '.logo{width:76px;height:76px;margin:0 auto 20px;display:grid;place-items:center;border:1px solid rgba(0,212,255,.5);border-radius:22px;background:linear-gradient(145deg,#0a2d68,#06183b 65%,#130d3c);box-shadow:0 0 34px rgba(0,180,255,.2);font-size:19px;font-weight:900;font-style:italic;letter-spacing:-1px}',
   '.logo span{color:#38dcff}',
   '.kicker{color:#56dcff;font-size:10px;font-weight:800;letter-spacing:3px;text-transform:uppercase}',
@@ -58,13 +58,7 @@ const STARTUP_SPLASH_HTML = [
 
 async function createSplashWindow() {
   const window = new BrowserWindow({
-    width: 520,
-    height: 360,
-    minWidth: 520,
-    minHeight: 360,
-    maxWidth: 520,
-    maxHeight: 360,
-    center: true,
+    fullscreen: true,
     frame: false,
     resizable: false,
     movable: true,
