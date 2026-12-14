@@ -125,6 +125,27 @@ export function resetLocalPersistedState(): void {
   playbackPrefsInFlight = null;
 }
 
+function friendlyAuthenticationError(error: { message?: string; code?: string; status?: number } | null | undefined): string {
+  const code = (error?.code || '').toLowerCase();
+  const message = (error?.message || '').toLowerCase();
+  if (code === 'invalid_credentials' || message.includes('invalid login credentials') || message.includes('invalid email or password')) {
+    return 'El correo o la contraseña no son correctos. Revisá los datos e intentá nuevamente.';
+  }
+  if (code === 'email_not_confirmed' || message.includes('email not confirmed')) {
+    return 'Tu correo todavía no está confirmado. Revisá tu bandeja de entrada y la carpeta de correo no deseado.';
+  }
+  if (code === 'user_already_exists' || message.includes('user already registered')) {
+    return 'Ya existe una cuenta con ese correo. Iniciá sesión o recuperá tu contraseña.';
+  }
+  if (error?.status === 429 || message.includes('rate limit') || message.includes('too many requests')) {
+    return 'Se realizaron demasiados intentos. Esperá unos minutos y volvé a intentarlo.';
+  }
+  if (message.includes('network') || message.includes('fetch failed') || message.includes('timeout')) {
+    return 'No pudimos conectar con el servicio de cuentas. Comprobá tu conexión e intentá nuevamente.';
+  }
+  return 'No pudimos completar la operación. Revisá los datos e intentá nuevamente.';
+}
+
 function reportSupabaseSyncError(operation: string, error: { message?: string } | null | undefined): void {
   if (error) console.error(`[MILTVPLUS] ${operation}:`, error.message || 'Error desconocido de Supabase');
 }

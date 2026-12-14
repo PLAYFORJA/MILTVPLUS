@@ -444,7 +444,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             const selectedFactor = verifiedFactors[0];
             const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: selectedFactor.id });
             if (challengeError || !challenge?.id) {
-              setAuthMessage(challengeError?.message || 'Supabase no devolvió un desafío MFA válido.');
+              setAuthMessage(challengeError?.message || 'No se pudo iniciar la verificación en dos pasos.');
               return;
             }
             setLoginMfaChallenge({ factorId: selectedFactor.id, challengeId: challenge.id });
@@ -455,7 +455,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             return;
           }
         }
-        setAuthMessage('Sesión iniciada y sincronizada con Supabase.');
+        setAuthMessage('Sesión iniciada correctamente. Tu cuenta está lista.');
         setShowAuthForm(false);
         setAuthPassword('');
         setLoginMfaChallenge(null);
@@ -473,7 +473,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         if (res.needsConfirmation) {
           setAuthMessage('Cuenta creada. Revisa tu correo para confirmar y luego inicia sesión.');
         } else {
-          setAuthMessage('Registro completado y conectado con Supabase.');
+          setAuthMessage('Registro completado correctamente.');
           setShowAuthForm(false);
           onAuthSessionChanged();
         }
@@ -536,7 +536,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setAuthMessage(null);
     try {
       const { data, error } = await supabase.auth.mfa.challenge({ factorId: selectedFactor.id });
-      if (error || !data?.id) throw error || new Error('Supabase no devolvió un desafío MFA válido.');
+      if (error || !data?.id) throw error || new Error('No se pudo iniciar la verificación en dos pasos.');
       setLoginMfaChallenge({ factorId: selectedFactor.id, challengeId: data.id });
       setLoginMfaCode('');
       setAuthMessage(`Autenticador seleccionado: ${selectedFactor.label}. Ingresá su código actual de seis dígitos.`);
@@ -552,7 +552,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setAuthMessage(null);
     try {
       const result = await sendPasswordRecoverySupabase(authEmail);
-      setAuthMessage(result.error || 'Si el correo está registrado, Supabase enviará un enlace para recuperar la contraseña. Revisá también la carpeta de spam.');
+      setAuthMessage(result.error || 'Si el correo está registrado, te enviaremos un enlace para recuperar la contraseña. Revisá también la carpeta de correo no deseado.');
     } catch (error) {
       setAuthMessage(error instanceof Error
         ? error.message
@@ -831,21 +831,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           <div className="space-y-3">
-            {/* Cuenta en la Nube (Supabase Auth) */}
+            {/* Cuenta y sincronización */}
             <div className="miltv-card rounded-2xl">
               <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                 <div className="flex items-center gap-3.5">
                   <Database className="h-5 w-5 text-[var(--accent-cyan)]" />
                   <div>
                     <div className="text-sm font-semibold text-[var(--text-primary)]">
-                      Sincronización en la Nube (Supabase)
+                      Cuenta y sincronización
                     </div>
                     <div className="text-xs text-[var(--text-secondary)]">
                       {account.authUserId
                         ? `Conectado como ${account.email}`
                         : isSupabaseConfigured
-                          ? 'Inicia sesión o regístrate para sincronizar favoritos, historial y PIN.'
-                          : 'Modo local activo (configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en .env para activar la nube).'}
+                          ? 'Conectá tu cuenta para mantener favoritos, historial y preferencias disponibles en tus dispositivos. Es opcional: podés seguir usando MILTVPLUS sin iniciar sesión.'
+                          : 'Tus datos se guardan en este dispositivo. La sincronización de cuenta no está disponible en esta instalación.'}
                     </div>
                   </div>
                 </div>
@@ -939,8 +939,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       {authLoading
                         ? 'Procesando...'
                         : authMode === 'login'
-                          ? 'Entrar con Supabase'
-                          : 'Registrarme en Supabase'}
+                          ? 'Iniciar sesión'
+                          : 'Crear cuenta'}
                     </button>
                     {authMode === 'login' && (
                       <button type="button" disabled={authLoading || !authEmail.trim()} onClick={() => void handlePasswordRecovery()} className="rounded-xl border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] disabled:opacity-50">
@@ -1128,7 +1128,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     setAuthMode('login');
                     setShowAuthForm(true);
                   } else {
-                    setAuthMessage('Configura Supabase para iniciar sesión.');
+                    setAuthMessage('La conexión de cuentas no está disponible en esta instalación.');
                   }
                 }
               }}
@@ -1142,7 +1142,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </span>
                   {!account.signedIn && (
                     <p className="text-[11px] text-amber-300">
-                      Sesión cerrada. Pulsa para reactivar tu perfil o conectarte con Supabase.
+                      Tu sesión está cerrada. Podés seguir usando el modo local o volver a conectar tu cuenta.
                     </p>
                   )}
                 </div>
