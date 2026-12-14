@@ -303,11 +303,6 @@ export const SettingsUpdatesView: React.FC = () => {
                 : <Info className="h-4 w-4 shrink-0 text-[var(--accent-cyan)]" />}
               <span>{desktopError || desktopUpdate?.message || 'Consultando el estado del actualizador de Windows…'}</span>
             </div>
-            {typeof desktopUpdate?.percent === 'number' && desktopUpdate.state === 'downloading' && (
-              <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-800">
-                <div className="h-full rounded-full bg-cyan-400 transition-all" style={{ width: `${desktopUpdate.percent}%` }} />
-              </div>
-            )}
           </div>
           {(desktopUpdate?.state === 'checking' || desktopUpdate?.state === 'downloading') && (
             <div className="space-y-2" role="status" aria-live="polite">
