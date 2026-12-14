@@ -105,7 +105,7 @@ export const FEATURED_PUBLIC_CHANNELS: Channel[] = [
     country: 'Albania',
     countryCode: 'AL',
     tier: 'public',
-    streamUrl: 'https://fe.tring.al/delta/105/out/u/1200_1.m3u',
+    streamUrl: 'https://fe.tring.al/delta/105/out/u/1200_1.m3u8',
     description: 'Albania · URL aportada por PLAYFORJA',
   },
   {
