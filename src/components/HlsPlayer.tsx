@@ -441,7 +441,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
         const preference = playbackPreferencesRef.current;
         if (availableAudioTracks.length > 0) {
           const selectedTrack = resolvePreferredAudioTrackIndex(
-            hls.audioTracks.map((track) => ({ language: track.lang, isDefault: track.default })),
+            hls.audioTracks.map((track) => ({ language: track.lang, label: track.name, isDefault: track.default })),
             preference.audioLanguage,
           );
           if (selectedTrack >= 0) {
