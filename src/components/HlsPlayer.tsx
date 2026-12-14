@@ -240,7 +240,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
       hls.currentLevel = selectedLevel;
       setCurrentLevel(selectedLevel);
       if (hls.audioTracks.length > 0) {
-        const selectedIndex = resolvePreferredAudioTrackIndex(hls.audioTracks.map((track) => ({ language: track.lang, isDefault: track.default })), playbackPreferences.audioLanguage);
+        const selectedIndex = resolvePreferredAudioTrackIndex(hls.audioTracks.map((track) => ({ language: track.lang, label: track.name, isDefault: track.default })), playbackPreferences.audioLanguage);
         if (selectedIndex >= 0) { hls.audioTrack = selectedIndex; setCurrentAudioTrack(selectedIndex); }
       }
       const selectedSubtitleIndex = resolvePreferredSubtitleTrackIndex(hls.subtitleTracks.map((track) => ({ language: track.lang, label: track.name, isDefault: track.default })), playbackPreferences.subtitleLanguage);
@@ -1071,9 +1071,12 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                     const selectedLanguage = hlsTracks.length > 0
                       ? hlsTracks[selectedIndex]?.lang
                       : nativeTracks[selectedIndex]?.language;
+                    const selectedLabel = hlsTracks.length > 0
+                      ? hlsTracks[selectedIndex]?.name
+                      : nativeTracks[selectedIndex]?.label;
                     const nextPreferences: PlaybackPreferences = {
                       ...playbackPreferencesRef.current,
-                      audioLanguage: audioLanguagePreferenceFromTrack(selectedLanguage),
+                      audioLanguage: audioLanguagePreferenceFromTrack(selectedLanguage, selectedLabel),
                     };
                     playbackPreferencesRef.current = nextPreferences;
                     setPlaybackPreferences(nextPreferences);

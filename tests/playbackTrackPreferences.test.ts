@@ -19,6 +19,17 @@ test('selects the preferred language when the stream provides it', () => {
   assert.equal(resolvePreferredAudioTrackIndex(tracks, 'Português'), 2);
 });
 
+test('uses track labels when audio language metadata is missing', () => {
+  const tracks = [
+    { language: '', label: 'English Stereo', isDefault: true },
+    { language: '', label: 'Español latino' },
+    { language: '', label: 'Português (Brasil)' },
+  ];
+  assert.equal(resolvePreferredAudioTrackIndex(tracks, 'Español'), 1);
+  assert.equal(resolvePreferredAudioTrackIndex(tracks, 'English'), 0);
+  assert.equal(resolvePreferredAudioTrackIndex(tracks, 'Português'), 2);
+});
+
 test('falls back to the stream default and then its first track', () => {
   assert.equal(resolvePreferredAudioTrackIndex([
     { language: 'fr', isDefault: false },
@@ -31,10 +42,13 @@ test('falls back to the stream default and then its first track', () => {
   assert.equal(resolvePreferredAudioTrackIndex([], 'Original'), -1);
 });
 
-test('maps manually selected track languages to supported saved preferences', () => {
+test('maps manually selected track languages and labels to supported saved preferences', () => {
   assert.equal(audioLanguagePreferenceFromTrack('es-419'), 'Español');
   assert.equal(audioLanguagePreferenceFromTrack('en-US'), 'English');
   assert.equal(audioLanguagePreferenceFromTrack('pt-BR'), 'Português');
+  assert.equal(audioLanguagePreferenceFromTrack('', 'Español latino'), 'Español');
+  assert.equal(audioLanguagePreferenceFromTrack('', 'English Stereo'), 'English');
+  assert.equal(audioLanguagePreferenceFromTrack('', 'Português (Brasil)'), 'Português');
   assert.equal(audioLanguagePreferenceFromTrack('fr'), 'Original');
   assert.equal(audioLanguagePreferenceFromTrack(undefined), 'Original');
 });

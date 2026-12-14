@@ -19,10 +19,18 @@ export function resolvePreferredAudioTrackIndex(
       : preference === 'Português'
         ? 'pt'
         : '';
+  const labelAliases: Record<Exclude<PlaybackAudioLanguage, 'Original'>, string[]> = {
+    Español: ['español', 'spanish'],
+    English: ['english'],
+    Português: ['português', 'portugues', 'portuguese'],
+  };
   if (languagePrefix) {
-    const preferredIndex = tracks.findIndex((track) =>
-      (track.language || '').trim().toLowerCase().startsWith(languagePrefix)
-    );
+    const preferredIndex = tracks.findIndex((track) => {
+      const language = (track.language || '').trim().toLowerCase().replace(/_/g, '-');
+      const label = (track.label || '').trim().toLowerCase();
+      return language.startsWith(languagePrefix)
+        || labelAliases[preference as Exclude<PlaybackAudioLanguage, 'Original'>].some((alias) => label.includes(alias));
+    });
     if (preferredIndex >= 0) return preferredIndex;
   }
   const defaultIndex = tracks.findIndex((track) => track.isDefault === true);
@@ -30,11 +38,19 @@ export function resolvePreferredAudioTrackIndex(
 }
 
 /** Convert the selected stream track back into the closest persisted language preference. */
-export function audioLanguagePreferenceFromTrack(language: string | null | undefined): PlaybackAudioLanguage {
+export function audioLanguagePreferenceFromTrack(
+  language: string | null | undefined,
+  label?: string | null,
+): PlaybackAudioLanguage {
   const normalized = (language || '').trim().toLowerCase();
   if (normalized.startsWith('es')) return 'Español';
   if (normalized.startsWith('en')) return 'English';
   if (normalized.startsWith('pt')) return 'Português';
+
+  const normalizedLabel = (label || '').trim().toLowerCase();
+  if (normalizedLabel.includes('español') || normalizedLabel.includes('spanish')) return 'Español';
+  if (normalizedLabel.includes('english')) return 'English';
+  if (normalizedLabel.includes('português') || normalizedLabel.includes('portugues') || normalizedLabel.includes('portuguese')) return 'Português';
   return 'Original';
 }
 
