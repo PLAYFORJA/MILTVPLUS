@@ -371,19 +371,26 @@ export const CineView: React.FC<CineViewProps> = ({
 
   const countryItems = useMemo(() => {
     const hasRegionalMetadata = tmdbItems.some((item) => item.availableCountryCode || item.originCountryCode);
-    const source = hasRegionalMetadata
-      ? (countryCode
-        ? tmdbItems.filter((item) => item.availableCountryCode === countryCode || item.originCountryCode === countryCode)
-        : tmdbItems.filter((item) => Boolean(item.originCountryCode)))
-      : tmdbItems;
+    const regionMatches = countryCode
+      ? tmdbItems.filter((item) => item.availableCountryCode === countryCode || item.originCountryCode === countryCode)
+      : tmdbItems.filter((item) => Boolean(item.originCountryCode));
+    // Some catalog sources do not expose region metadata. Never turn a populated catalog
+    // into an empty screen just because a provider omitted that optional field.
+    const source = !hasRegionalMetadata || regionMatches.length === 0 ? tmdbItems : regionMatches;
     const query = searchQuery.trim().toLocaleLowerCase('es');
     return source.filter((item) => {
       const matchesSearch = !query || [item.title, item.genre, item.synopsis, ...item.categories]
         .join(' ').toLocaleLowerCase('es').includes(query);
+      const isSeries = item.kind === 'Serie';
       const matchesCategory = activeFilter === 'Todo' || activeFilter === 'Más populares' ||
         (activeFilter === 'Mejor valoradas' ? (item.rating || 0) >= 7 :
           activeFilter === 'Estrenos' ? Number(item.year) >= new Date().getFullYear() - 2 :
-          activeFilter === 'Series' ? item.kind === 'Serie' :
+          activeFilter === 'En cartelera' ? item.kind === 'Película' && Number(item.year) >= new Date().getFullYear() - 1 :
+          activeFilter === 'Próximamente' ? item.kind === 'Película' && Number(item.year) >= new Date().getFullYear() :
+          activeFilter === 'Series' ? isSeries :
+          activeFilter === 'Series mejor valoradas' ? isSeries && (item.rating || 0) >= 7 :
+          activeFilter === 'Series en emisión' ? isSeries && item.categories.some((category) => /emisi[oó]n|ongoing|returning/i.test(category)) :
+          activeFilter === 'Series estrenadas hoy' ? isSeries && item.categories.some((category) => /hoy|today/i.test(category)) :
           item.categories.some((category) => category.toLocaleLowerCase('es') === activeFilter.toLocaleLowerCase('es')) ||
           item.genre.toLocaleLowerCase('es').includes(activeFilter.toLocaleLowerCase('es')));
       return matchesSearch && matchesCategory;
@@ -496,7 +503,7 @@ export const CineView: React.FC<CineViewProps> = ({
         <button
           type="button"
           onClick={() => setShowSearch((v) => !v)}
-          aria-label="Buscar películas o series en TMDB"
+          aria-label="Buscar películas o series"
           className={`tv-focus flex h-9 w-9 items-center justify-center rounded-full border transition ${
             showSearch
               ? 'border-[var(--accent-cyan)] bg-[var(--accent)] text-white'
@@ -523,7 +530,7 @@ export const CineView: React.FC<CineViewProps> = ({
             type="search"
             value={searchQuery}
             onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
-            placeholder="Buscar películas o series reales en TMDB..."
+            placeholder="Buscar películas o series..."
             autoFocus
             className="flex-1 bg-transparent text-sm text-white placeholder:text-slate-400 focus:outline-none"
           />
@@ -533,13 +540,13 @@ export const CineView: React.FC<CineViewProps> = ({
       {isLoadingTmdb && page === 1 ? (
         <div className="miltv-panel flex items-center justify-center gap-3 rounded-2xl p-12 text-sm text-white">
           <Loader2 className="h-5 w-5 animate-spin text-[var(--accent-cyan)]" />
-          <span>Cargando catálogo real desde The Movie Database (TMDB)...</span>
+          <span>Preparando películas y series...</span>
         </div>
       ) : gridItems.length === 0 ? (
         <div className="miltv-panel flex flex-col items-center justify-center rounded-2xl p-12 text-center">
           <Film className="mb-3 h-8 w-8 text-[var(--accent-cyan)]" />
           <p className="font-display text-base font-bold text-white">
-            {usingLocalFallback ? 'No hay títulos clásicos locales en esta categoría' : 'TMDB no devolvió títulos para esta búsqueda'}
+            {usingLocalFallback ? 'No hay títulos disponibles en esta categoría' : 'No encontramos títulos para esta búsqueda'}
           </p>
           <button
             type="button"
@@ -549,7 +556,7 @@ export const CineView: React.FC<CineViewProps> = ({
             }}
             className="mt-4 rounded-full miltv-active-btn px-5 py-2 text-xs font-semibold text-white"
           >
-            Ver tendencias de TMDB
+            Explorar catálogo
           </button>
         </div>
       ) : (
@@ -595,10 +602,10 @@ export const CineView: React.FC<CineViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-[11px] text-[var(--text-secondary)]/80">
         <span>
           {usingLocalFallback
-            ? `Catálogo editorial local de respaldo (${tmdbItems.length} fichas). La conexión con TMDB no está entregando títulos.`
+            ? `Biblioteca editorial (${tmdbItems.length} fichas). La reproducción se habilita únicamente cuando existe una fuente disponible.`
             : tmdbConfigured
-              ? `Catálogo conectado en tiempo real a TMDB API v3 (${tmdbItems.length} títulos).`
-              : 'TMDB API pendiente de configuración en el servidor.'}
+              ? `${tmdbItems.length} títulos en el catálogo.`
+              : 'Catálogo temporalmente limitado; conservamos las fichas disponibles.'}
         </span>
         <span>
           Este producto utiliza la API de{' '}

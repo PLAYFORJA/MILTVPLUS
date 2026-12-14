@@ -11,7 +11,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ progress, status, 
   const value = Math.max(0, Math.min(100, Math.round(progress)));
   const completed = value >= 100;
   return (
-    <main className="relative isolate flex min-h-[100svh] w-full items-center justify-center overflow-hidden bg-[#020817] px-4 py-8 text-white sm:px-8">
+    <main className="fixed inset-0 z-[100] isolate flex min-h-dvh h-dvh w-screen items-center justify-center overflow-y-auto bg-[#020817] px-4 py-5 text-white sm:px-8 sm:py-7">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="startup-orb startup-orb-one" />
         <div className="startup-orb startup-orb-two" />

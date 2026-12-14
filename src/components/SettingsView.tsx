@@ -196,6 +196,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     return () => { cancelled = true; };
   }, []);
 
+function getFriendlyAccountMessage(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error ?? '');
+  const message = raw.toLowerCase();
+  if (message.includes('invalid login credentials') || message.includes('invalid_credentials')) return 'El correo o la contraseña no coinciden. Revisá los datos e intentá nuevamente.';
+  if (message.includes('email not confirmed')) return 'Tu correo todavía no está confirmado. Revisá tu bandeja de entrada.';
+  if (message.includes('user already registered') || message.includes('already been registered')) return 'Ya existe una cuenta con ese correo. Iniciá sesión o recuperá tu contraseña.';
+  if (message.includes('rate limit') || message.includes('too many requests')) return 'Se realizaron demasiados intentos. Esperá unos minutos y volvé a probar.';
+  if (message.includes('network') || message.includes('fetch')) return 'No pudimos conectar con el servicio de cuentas. Comprobá tu conexión.';
+  if (message.includes('mfa') || message.includes('factor') || message.includes('challenge')) return 'No pudimos verificar el segundo factor. Revisá el código e intentá nuevamente.';
+  return 'No pudimos completar la operación. Revisá los datos e intentá nuevamente.';
+}
+
   // Supabase Auth form states
   const [showAuthForm, setShowAuthForm] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
@@ -258,7 +270,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       } catch (error) {
         if (!cancelled) {
           setShowAuthForm(true);
-          setAuthMessage(error instanceof Error ? error.message : 'No se pudo reanudar la verificación MFA de la sesión guardada.');
+          setAuthMessage(getFriendlyAccountMessage(error));
         }
       }
     };
@@ -420,7 +432,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       if (authMode === 'login') {
         const res = await signInWithSupabase(authEmail.trim(), authPassword);
         if (res.error) {
-          setAuthMessage(res.error);
+          setAuthMessage(getFriendlyAccountMessage(res.error));
           return;
         }
         if (supabase) {
@@ -444,7 +456,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             const selectedFactor = verifiedFactors[0];
             const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: selectedFactor.id });
             if (challengeError || !challenge?.id) {
-              setAuthMessage(challengeError?.message || 'No se pudo iniciar la verificación en dos pasos.');
+              setAuthMessage(getFriendlyAccountMessage(challengeError || 'No se pudo iniciar la verificación en dos pasos.'));
               return;
             }
             setLoginMfaChallenge({ factorId: selectedFactor.id, challengeId: challenge.id });
@@ -467,7 +479,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           authUsername.trim() || authEmail.split('@')[0]
         );
         if (res.error) {
-          setAuthMessage(res.error);
+          setAuthMessage(getFriendlyAccountMessage(res.error));
           return;
         }
         if (res.needsConfirmation) {
@@ -480,9 +492,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         setAuthPassword('');
       }
     } catch (error) {
-      setAuthMessage(error instanceof Error
-        ? error.message
-        : 'No se pudo completar la autenticación. Comprobá tu conexión e intentá nuevamente.');
+      setAuthMessage(getFriendlyAccountMessage(error));
     } finally {
       setAuthLoading(false);
     }
@@ -503,7 +513,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         code: loginMfaCode,
       });
       if (error) {
-        setAuthMessage(error.message);
+        setAuthMessage(getFriendlyAccountMessage(error));
         return;
       }
       const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -519,9 +529,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setAuthPassword('');
       onAuthSessionChanged();
     } catch (error) {
-      setAuthMessage(error instanceof Error
-        ? error.message
-        : 'No se pudo completar la verificación MFA. Intentá nuevamente.');
+      setAuthMessage(getFriendlyAccountMessage(error));
     } finally {
       setLoginMfaLoading(false);
     }
@@ -541,7 +549,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setLoginMfaCode('');
       setAuthMessage(`Autenticador seleccionado: ${selectedFactor.label}. Ingresá su código actual de seis dígitos.`);
     } catch (error) {
-      setAuthMessage(error instanceof Error ? error.message : 'No se pudo iniciar el desafío del autenticador seleccionado.');
+      setAuthMessage(getFriendlyAccountMessage(error));
     } finally {
       setLoginMfaLoading(false);
     }
@@ -552,11 +560,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setAuthMessage(null);
     try {
       const result = await sendPasswordRecoverySupabase(authEmail);
-      setAuthMessage(result.error || 'Si el correo está registrado, te enviaremos un enlace para recuperar la contraseña. Revisá también la carpeta de correo no deseado.');
+      setAuthMessage(result.error ? getFriendlyAccountMessage(result.error) : 'Si el correo está registrado, te enviaremos un enlace para recuperar la contraseña. Revisá también la carpeta de correo no deseado.');
     } catch (error) {
-      setAuthMessage(error instanceof Error
-        ? error.message
-        : 'No se pudo solicitar la recuperación. Comprobá la conexión e intentá nuevamente.');
+      setAuthMessage(getFriendlyAccountMessage(error));
     } finally {
       setAuthLoading(false);
     }
