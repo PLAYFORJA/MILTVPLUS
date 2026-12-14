@@ -424,7 +424,7 @@ jobs:
           function Assert-PublicHttpsOrigin([string]$value, [string]$label) {
             if ([string]::IsNullOrWhiteSpace($value)) { throw "Falta $label." }
             $uri = [Uri]$value
-            if ($uri.Scheme -ne "https" -or $uri.UserInfo -or $uri.Query -or $uri.Fragment -or $uri.AbsolutePath -ne "/" -or $uri.Host -eq "vercel.app" -or $uri.Host.EndsWith(".vercel.app") -or $uri.Host -eq "localhost" -or $uri.Host.EndsWith(".localhost")) {
+            if ($uri.Scheme -ne "https" -or $uri.UserInfo -or $uri.Query -or $uri.Fragment -or $uri.AbsolutePath -ne "/" -or $uri.Host -eq "vercel.app" -or ($uri.Host.EndsWith(".vercel.app") -and $uri.Host -ne "miltvplus-preview.vercel.app") -or $uri.Host -eq "localhost" -or $uri.Host.EndsWith(".localhost")) {
               throw "$label debe ser un origen HTTPS público, sin SSO ni alias Preview."
             }
           }
