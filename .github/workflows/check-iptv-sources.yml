@@ -23,6 +23,19 @@ on:
       - 'scripts/check-iptv-playback.ts'
       - 'package.json'
       - '.github/workflows/check-iptv-sources.yml'
+  pull_request:
+    branches:
+      - main
+      - master
+    paths:
+      - 'src/data/playlists.ts'
+      - 'src/data/countries.ts'
+      - 'src/utils/m3uParser.ts'
+      - 'src/utils/iptvHealthStatus.ts'
+      - 'tests/iptvHealthStatus.test.ts'
+      - 'scripts/check-iptv-streams.ts'
+      - 'scripts/check-iptv-playback.ts'
+      - '.github/workflows/check-iptv-sources.yml'
   schedule:
     - cron: '17 */6 * * *'
   workflow_dispatch:
