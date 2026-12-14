@@ -517,13 +517,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $installer = Get-ChildItem -Path "desktop/release" -Filter "MILTVPLUS-Setup-*.exe" -File | Where-Object { $_.Name -notmatch '\.__uninstaller\.exe
- } | Select-Object -First 1
+          $installer = Get-ChildItem -Path "desktop/release" -Filter "MILTVPLUS-Setup-*.exe" -File | Where-Object { $_.Name -notlike '*.__uninstaller.exe' } | Select-Object -First 1
           $manifest = "desktop/release/latest.yml"
           $blockmaps = @(Get-ChildItem -Path "desktop/release" -Filter "*.blockmap" -File | ForEach-Object { $_.FullName })
           if (-not $installer -or -not (Test-Path $manifest)) { throw "No se puede publicar: faltan el instalador o latest.yml verificados." }
           $assets = @($installer.FullName, (Resolve-Path $manifest).Path) + $blockmaps
-          $env:GH_TOKEN = $env:GH_TOKEN
           gh release view $env:GITHUB_REF_NAME *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $env:GITHUB_REF_NAME @assets --clobber
