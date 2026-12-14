@@ -1,5 +1,5 @@
 import { writeFile } from 'node:fs/promises';
-import { redactAuditUrl, redactUrlsInText } from './iptv-audit-redaction.ts';
+import { redactAuditUrl, redactUrlsInText, sanitizeAuditLabel } from './iptv-audit-redaction.ts';
 import {
   CATEGORY_PLAYLISTS,
   COUNTRY_PLAYLISTS,
@@ -270,6 +270,7 @@ let directoryChannelsParsed = 0;
 let liveChannelsParsed = 0;
 let vodChannelsParsed = 0;
 let countryAssignmentMismatches = 0;
+const countryAssignmentMismatchSamples: Array<Record<string, string>> = [];
 let uniqueDirectoryStreamsProbed = 0;
 
 const featuredChecks = await mapWithConcurrency(FEATURED_PUBLIC_CHANNELS, CONCURRENCY, async (channel) => {
@@ -299,6 +300,17 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
       ? channels.filter((channel) => channel.countryCode && channel.countryCode.toUpperCase() !== source.id.slice(0, 2).toUpperCase())
       : [];
     countryAssignmentMismatches += mismatches.length;
+    const remainingMismatchSamples = Math.max(0, 100 - countryAssignmentMismatchSamples.length);
+    if (remainingMismatchSamples > 0) {
+      const expectedCountry = source.id.slice(0, 2).toUpperCase();
+      countryAssignmentMismatchSamples.push(...mismatches.slice(0, remainingMismatchSamples).map((channel) => ({
+        channelName: sanitizeAuditLabel(channel.name),
+        playlistId: source.id,
+        source: source.label,
+        expectedCountry,
+        actualCountry: channel.countryCode.toUpperCase(),
+      })));
+    }
     // Deduplicate stream probes within each catalog type, but preserve each list's
     // independent result and its country/category provenance in the report.
     const unseenChannels = channels.filter((channel) => !checkedStreamUrls.has(`${source.catalogType}|${channel.streamUrl}`));
@@ -332,6 +344,7 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
         catalogType: source.catalogType,
         playlistId: source.id,
         source: source.label,
+        channelName: sanitizeAuditLabel(channel.name),
         expectedCountry: source.scope === 'country' ? source.id.slice(0, 2).toUpperCase() : null,
         country: channel.country || null,
         countryCode: channel.countryCode || null,
@@ -393,6 +406,7 @@ const report = {
   liveChannelsParsed,
   vodChannelsParsed,
   countryAssignmentMismatches,
+  countryAssignmentMismatchSamples,
   uniqueDirectoryStreamsProbed,
   totalStreamsChecked: results.filter((item) => item.type !== 'directory').length,
   featuredChecked: FEATURED_PUBLIC_CHANNELS.length,
