@@ -71,7 +71,7 @@
         "provider": "github",
         "owner": "PLAYFORJA",
         "repo": "MILTVPLUS",
-        "releaseType": "draft"
+        "releaseType": "release"
       }
     ]
   },
