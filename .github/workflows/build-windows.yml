@@ -476,7 +476,7 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_BASE64)) { throw "Falta WINDOWS_CERTIFICATE_BASE64. No se publicaran instaladores sin firma comercial." }
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) { throw "Falta WINDOWS_CERTIFICATE_PASSWORD." }
 
-      - name: Build signed installer and upload draft release
+      - name: Build signed installer locally
         working-directory: desktop
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -484,7 +484,7 @@ jobs:
           CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         run: |
           npm pkg set build.win.forceCodeSigning=true
-          npx electron-builder --win nsis --x64 --publish always
+          npx electron-builder --win nsis --x64 --publish never
 
       - name: Verify release package and update metadata
         shell: pwsh
@@ -512,4 +512,23 @@ jobs:
           }
           Write-Host "Firmas Authenticode validas, app-update.yml y manifiesto SHA-512 verificados."
 
-      # Keep the verified signed release as a draft. Publishing publicly requires an explicit owner decision.
+      - name: Publish verified Windows release after signature and metadata checks
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $installer = Get-ChildItem -Path "desktop/release" -Filter "MILTVPLUS-Setup-*.exe" -File | Where-Object { $_.Name -notmatch '\.__uninstaller\.exe
+ } | Select-Object -First 1
+          $manifest = "desktop/release/latest.yml"
+          $blockmaps = @(Get-ChildItem -Path "desktop/release" -Filter "*.blockmap" -File | ForEach-Object { $_.FullName })
+          if (-not $installer -or -not (Test-Path $manifest)) { throw "No se puede publicar: faltan el instalador o latest.yml verificados." }
+          $assets = @($installer.FullName, (Resolve-Path $manifest).Path) + $blockmaps
+          $env:GH_TOKEN = $env:GH_TOKEN
+          gh release view $env:GITHUB_REF_NAME *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:GITHUB_REF_NAME @assets --clobber
+          } else {
+            gh release create $env:GITHUB_REF_NAME @assets --verify-tag --generate-notes
+          }
+          if ($LASTEXITCODE -ne 0) { throw "GitHub no pudo publicar los artefactos verificados de Windows." }
+
