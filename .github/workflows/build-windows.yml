@@ -413,6 +413,7 @@ jobs:
           "MILTVPLUS_RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           npm pkg set version=$version --prefix desktop
 
+      # A private Vercel Preview is never a valid customer-facing API or auth callback.
       - name: Validate public API and auth redirect before signed Windows release
         shell: pwsh
         env:
