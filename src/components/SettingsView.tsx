@@ -1491,7 +1491,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       },
       {
         id: 'oscuro',
-        label: 'Oscuro',
+        label: 'Obsidiana Premium',
         previewBg: 'linear-gradient(135deg, #07090e 0%, #451a03 100%)',
         previewAccent: '#F59E0B',
       },
