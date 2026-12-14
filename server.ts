@@ -27,7 +27,7 @@ try {
 
 const MILTVPLUS_VERSION = process.env.MILTVPLUS_RELEASE_VERSION?.trim()
   || process.env.npm_package_version
-  || '2.6.0';
+  || '2.6.1';
 const GENERATED_BUILD_DATE: string = String(BUILD_DATE);
 const MILTVPLUS_BUILD_DATE = process.env.MILTVPLUS_BUILD_DATE?.trim()
   || (GENERATED_BUILD_DATE !== 'development'

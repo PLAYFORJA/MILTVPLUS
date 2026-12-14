@@ -3,7 +3,7 @@ import { PWAInstallButton } from './PWAInstallButton';
 import { AlertCircle, CheckCircle2, Download, Info, RefreshCw, ShieldCheck, Smartphone, Wifi } from 'lucide-react';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 
-const INSTALLED_APP_VERSION = import.meta.env.VITE_APP_VERSION || '2.6.0';
+const INSTALLED_APP_VERSION = import.meta.env.VITE_APP_VERSION || '2.6.1';
 
 interface DesktopUpdateStatus {
   supported: boolean;

@@ -1,6 +1,6 @@
 {
   "name": "miltvplus-desktop",
-  "version": "2.6.0",
+  "version": "2.6.1",
   "private": true,
   "description": "MILTVPLUS para Windows",
   "main": "main.cjs",
