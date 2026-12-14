@@ -436,16 +436,7 @@ function configureAutomaticUpdates() {
     return { ...desktopUpdateStatus };
   });
 
-  void autoUpdater.checkForUpdates().catch((error) => {
-    writeRuntimeLog('Comprobación inicial de actualizaciones', error);
-    publishDesktopUpdateStatus({ state: 'error', message: error instanceof Error ? error.message : 'No se pudo comprobar.' });
-  });
-  const updateTimer = setInterval(() => {
-    void autoUpdater.checkForUpdates().catch((error) => {
-      writeRuntimeLog('Comprobación programada de actualizaciones', error);
-    });
-  }, 6 * 60 * 60 * 1000);
-  updateTimer.unref();
+  // La búsqueda se inicia desde el botón de Ajustes; no se ejecutan sondeos silenciosos.
 }
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
