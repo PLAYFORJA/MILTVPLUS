@@ -67,7 +67,7 @@ jobs:
           VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
           VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
           VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
-          VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL }}
+          VITE_AUTH_REDIRECT_URL: https://miltvplus-preview.vercel.app
         run: npm run build
 
       - name: Bundle local Express API for desktop
@@ -417,8 +417,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         env:
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
-          VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL }}
+          VITE_API_BASE_URL: https://miltvplus-preview.vercel.app
+          VITE_AUTH_REDIRECT_URL: https://miltvplus-preview.vercel.app
           VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
         run: |
           function Assert-PublicHttpsOrigin([string]$value, [string]$label) {
@@ -435,7 +435,7 @@ jobs:
       - name: Probe public Vercel API before signed Windows release
         shell: pwsh
         env:
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+          VITE_API_BASE_URL: https://miltvplus-preview.vercel.app
         run: |
           $base = $env:VITE_API_BASE_URL.TrimEnd('/')
           $response = Invoke-WebRequest -Uri "$base/api/app/version" -Headers @{ Accept = "application/json" } -TimeoutSec 20
@@ -453,8 +453,8 @@ jobs:
         env:
           VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
           VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
-          VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL }}
+          VITE_API_BASE_URL: https://miltvplus-preview.vercel.app
+          VITE_AUTH_REDIRECT_URL: https://miltvplus-preview.vercel.app
           VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
         run: npm run build
 
