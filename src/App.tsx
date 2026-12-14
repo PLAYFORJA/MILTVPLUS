@@ -59,7 +59,7 @@ const DEFAULT_PERSISTED_STATE: PersistedAppState = {
     cookiesAccepted: false,
   },
   appearance: {
-    theme: 'azul-neon',
+    theme: 'oscuro',
     screenMode: 'dark',
     fontSize: 'normal',
     visualEffects: true,
