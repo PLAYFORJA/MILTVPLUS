@@ -308,7 +308,7 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
         playlistId: source.id,
         source: source.label,
         expectedCountry,
-        actualCountry: channel.countryCode.toUpperCase(),
+        actualCountry: (channel.countryCode || '').toUpperCase(),
       })));
     }
     // Deduplicate stream probes within each catalog type, but preserve each list's
