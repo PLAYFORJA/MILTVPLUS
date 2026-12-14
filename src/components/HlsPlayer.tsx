@@ -993,6 +993,34 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {!isLive && (
+                <select
+                  aria-label="Velocidad de reproducción"
+                  title="Cambiar y guardar la velocidad de reproducción"
+                  value={playbackPreferences.playbackSpeed}
+                  onChange={(event) => {
+                    const nextSpeed = Number(event.target.value) as PlaybackPreferences['playbackSpeed'];
+                    const nextPreferences: PlaybackPreferences = {
+                      ...playbackPreferencesRef.current,
+                      playbackSpeed: nextSpeed,
+                    };
+                    if (videoRef.current) videoRef.current.playbackRate = nextSpeed;
+                    playbackPreferencesRef.current = nextPreferences;
+                    setPlaybackPreferences(nextPreferences);
+                    void savePlaybackPreferencesSupabase(nextPreferences).catch((error) => {
+                      console.warn('[MILTVPLUS] No se pudo guardar la velocidad de reproducción:', error);
+                    });
+                  }}
+                  className="tv-focus rounded-md border border-white/25 bg-[#071430]/90 px-2 py-1 font-mono text-xs font-semibold text-white"
+                >
+                  <option value={0.5}>0.5×</option>
+                  <option value={0.75}>0.75×</option>
+                  <option value={1}>1×</option>
+                  <option value={1.25}>1.25×</option>
+                  <option value={1.5}>1.5×</option>
+                  <option value={2}>2×</option>
+                </select>
+              )}
               {levels.length > 0 ? (
                 <select
                   aria-label="Calidad HLS"
