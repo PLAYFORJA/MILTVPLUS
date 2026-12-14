@@ -156,11 +156,11 @@ export async function signInWithSupabase(
 ): Promise<{ userId?: string; email?: string; error?: string }> {
   if (!supabase) {
     return {
-      error: 'Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en .env para iniciar sesión en la nube.',
+      error: 'La conexión de cuentas no está disponible en esta instalación. Podés seguir usando el modo local.',
     };
   }
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) return { error: error.message };
+  if (error) return { error: friendlyAuthenticationError(error) };
   return { userId: data.user?.id, email: data.user?.email };
 }
 
@@ -173,7 +173,7 @@ export async function signUpWithSupabase(
   if (passwordError) return { error: passwordError };
   if (!supabase) {
     return {
-      error: 'Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en .env para registrar usuarios.',
+      error: 'La creación de cuentas no está disponible en esta instalación. Podés seguir usando el modo local.',
     };
   }
   const { data, error } = await supabase.auth.signUp({
@@ -181,7 +181,7 @@ export async function signUpWithSupabase(
     password,
     options: { data: { username }, emailRedirectTo: getAuthRedirectUrl() },
   });
-  if (error) return { error: error.message };
+  if (error) return { error: friendlyAuthenticationError(error) };
 
   // Database trigger on_auth_user_created_miltv creates the user row,
   // profile and default settings atomically. Do not duplicate those writes
