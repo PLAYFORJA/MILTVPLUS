@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Film, Info, Loader2, Play, RefreshCw, Search, Star } from 'lucide-react';
+import { Film, Info, Loader2, Play, RefreshCw, Search, Star } from 'lucide-react';
 import { fetchTmdbCatalog } from '../services/tmdbService';
 import { CINE_CATALOG } from '../data/playlists';
 import { Channel, CineItem } from '../types/tv';
