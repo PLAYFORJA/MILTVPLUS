@@ -3,7 +3,7 @@ export interface CountryOption {
   name: string;
 }
 
-const COUNTRY_CODES = ["af","al","de","ad","ao","ai","ag","aq","sa","dz","ar","am","aw","au","at","az","bs","bd","bb","bh","bz","bj","bm","by","bo","ba","bw","br","bn","bg","bf","bi","bt","be","cv","kh","cm","ca","bq","qa","td","cz","cl","cn","cy","va","co","km","cg","kp","kr","cr","hr","cu","cw","ci","dk","dm","ec","eg","sv","ae","er","sk","si","es","us","ee","sz","et","ph","fi","fj","fr","ga","gm","ge","gh","gi","gd","gr","gl","gp","gu","gt","gf","gg","gn","gq","gw","gy","ht","hn","hu","in","id","iq","ie","ir","bv","nf","im","cx","is","ax","ky","cc","ck","fo","gs","hm","fk","mp","mh","pn","sb","tc","vg","vi","um","il","it","jm","jp","je","jo","kz","ke","kg","ki","kw","la","ls","lv","lr","ly","li","lt","lu","lb","mk","mg","my","mw","mv","ml","mt","ma","mq","mu","mr","yt","fm","md","mn","me","ms","mz","mm","mx","mc","na","nr","np","ni","ng","nu","no","nc","nz","ne","om","pk","pw","pa","pg","py","nl","pe","pf","pl","pt","pr","hk","mo","gb","cf","cd","do","re","rw","ro","ru","ws","as","bl","kn","sm","mf","pm","vc","sh","lc","st","sn","rs","sc","sl","sg","sx","sy","so","lk","za","sd","ss","se","ch","sr","sj","eh","th","tw","tz","tj","io","tf","ps","tl","tg","tk","to","tt","tm","tr","tv","tn","ua","ug","uy","uz","vu","ve","vn","wf","ye","dj","zm","zw"];
+const COUNTRY_CODES = ["af","al","xk","de","ad","ao","ai","ag","aq","sa","dz","ar","am","aw","au","at","az","bs","bd","bb","bh","bz","bj","bm","by","bo","ba","bw","br","bn","bg","bf","bi","bt","be","cv","kh","cm","ca","bq","qa","td","cz","cl","cn","cy","va","co","km","cg","kp","kr","cr","hr","cu","cw","ci","dk","dm","ec","eg","sv","ae","er","sk","si","es","us","ee","sz","et","ph","fi","fj","fr","ga","gm","ge","gh","gi","gd","gr","gl","gp","gu","gt","gf","gg","gn","gq","gw","gy","ht","hn","hu","in","id","iq","ie","ir","bv","nf","im","cx","is","ax","ky","cc","ck","fo","gs","hm","fk","mp","mh","pn","sb","tc","vg","vi","um","il","it","jm","jp","je","jo","kz","ke","kg","ki","kw","la","ls","lv","lr","ly","li","lt","lu","lb","mk","mg","my","mw","mv","ml","mt","ma","mq","mu","mr","yt","fm","md","mn","me","ms","mz","mm","mx","mc","na","nr","np","ni","ng","nu","no","nc","nz","ne","om","pk","pw","pa","pg","py","nl","pe","pf","pl","pt","pr","hk","mo","gb","cf","cd","do","re","rw","ro","ru","ws","as","bl","kn","sm","mf","pm","vc","sh","lc","st","sn","rs","sc","sl","sg","sx","sy","so","lk","za","sd","ss","se","ch","sr","sj","eh","th","tw","tz","tj","io","tf","ps","tl","tg","tk","to","tt","tm","tr","tv","tn","ua","ug","uy","uz","vu","ve","vn","wf","ye","dj","zm","zw"];
 
 const displayNamesEs = (() => {
   try {
@@ -37,6 +37,7 @@ function normalizeCountryKey(value: string): string {
 }
 
 const COUNTRY_BY_CODE = new Map(COUNTRIES.map((country) => [country.code.toUpperCase(), country.name]));
+COUNTRY_BY_CODE.set('XK', 'Kosovo');
 const CODE_BY_NORMALIZED_NAME = new Map<string, string>();
 
 for (const country of COUNTRIES) {
@@ -75,6 +76,18 @@ const EXTRA_COUNTRY_ALIASES: Record<string, string> = {
   turquia: 'TR',
   czechia: 'CZ',
   chequia: 'CZ',
+  kosovo: 'XK',
+  'hong kong': 'HK',
+  macau: 'MO',
+  'north korea': 'KP',
+  korea: 'KR',
+  trinidad: 'TT',
+  chad: 'TD',
+  'faroe islands': 'FO',
+  greenland: 'GL',
+  'north macedonia': 'MK',
+  '日本 / japan': 'JP',
+  '日本': 'JP',
 };
 
 for (const [alias, code] of Object.entries(EXTRA_COUNTRY_ALIASES)) {
@@ -98,15 +111,24 @@ export function resolveCountryCode(value: string | undefined): string | undefine
   const cleaned = value?.trim();
   if (!cleaned) return undefined;
   const firstValue = cleaned.split(/[;,]/)[0].trim();
-  const normalized = normalizeCountryKey(firstValue);
-  if (UNKNOWN_COUNTRY_TOKENS.has(normalized)) return undefined;
+  const candidates = firstValue.split(/\s*\/\s*/).map((part) => part.trim()).filter(Boolean);
 
-  if (normalized === 'uk') return 'GB';
-  if (/^[a-z]{2}$/i.test(firstValue)) {
-    const upper = firstValue.toUpperCase();
-    return COUNTRY_BY_CODE.has(upper) ? upper : undefined;
+  for (const candidate of candidates) {
+    const normalized = normalizeCountryKey(candidate);
+    if (UNKNOWN_COUNTRY_TOKENS.has(normalized)) continue;
+
+    if (normalized === 'uk') return 'GB';
+    if (/^[a-z]{2}$/i.test(candidate)) {
+      const upper = candidate.toUpperCase();
+      if (COUNTRY_BY_CODE.has(upper)) return upper;
+      continue;
+    }
+
+    const code = CODE_BY_NORMALIZED_NAME.get(normalized);
+    if (code) return code;
   }
-  return CODE_BY_NORMALIZED_NAME.get(normalized);
+
+  return undefined;
 }
 
 export function getCountryName(value: string | undefined, fallback = 'Sin país'): string {

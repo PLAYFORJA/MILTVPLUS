@@ -175,7 +175,12 @@ export function filterChannelsForCountryScope(
 export function dedupeChannelsByStreamUrl(channels: Channel[]): Channel[] {
   const seen = new Set<string>();
   return channels.filter((channel) => {
-    const key = channel.streamUrl.trim() || `id:${channel.id}`;
+    const streamKey = channel.streamUrl.trim() || `id:${channel.id}`;
+    // The same public stream may legitimately be listed under two territories.
+    // Keep those as separate country entries instead of assigning one country's
+    // metadata to the other. Duplicates within the same country still collapse.
+    const countryCode = getCanonicalChannelCountryCode(channel) || 'unknown';
+    const key = `${streamKey}|${countryCode}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

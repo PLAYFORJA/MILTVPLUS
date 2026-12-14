@@ -112,3 +112,57 @@ test('parseM3uPlaylist suppresses only the local stream with repeated 404 and pr
     [...regionallyUnverifiedUrls, 'https://cdn.example.com/live/available.m3u8'],
   );
 });
+
+
+test('parseM3uPlaylist infers country from Free-TV country group-title values', () => {
+  const sample = [
+    '#EXTM3U',
+    '#EXTINF:-1 group-title="Argentina",Canal argentino',
+    'https://cdn.example.com/ar/live.m3u8',
+    '#EXTINF:-1 group-title="UK",Canal británico',
+    'https://cdn.example.com/gb/live.m3u8',
+    '#EXTINF:-1 group-title="日本 / Japan",Canal japonés',
+    'https://cdn.example.com/jp/live.m3u8',
+    '#EXTINF:-1 group-title="Japan / 日本",Canal japonés alternativo',
+    'https://cdn.example.com/jp/alternate.m3u8',
+    '#EXTINF:-1 group-title="News (ES)",Noticias internacionales',
+    'https://cdn.example.com/news/live.m3u8',
+  ].join('\n');
+  const parsed = parseM3uPlaylist(sample);
+  assert.equal(parsed[0]?.countryCode, 'AR');
+  assert.equal(parsed[1]?.countryCode, 'GB');
+  assert.equal(parsed[2]?.countryCode, 'JP');
+  assert.equal(parsed[3]?.countryCode, 'JP');
+  assert.equal(parsed[4]?.countryCode, undefined);
+});
+
+
+test('country-scoped playlist provenance fills missing or unknown country metadata without overriding explicit country codes', () => {
+  const sample = [
+    '#EXTM3U',
+    '#EXTINF:-1 group-title="Noticias",Canal sin país',
+    'https://cdn.example.com/ar/news.m3u8',
+    '#EXTINF:-1 tvg-country="Unknown" group-title="General",Canal con país desconocido',
+    'https://cdn.example.com/ar/general.m3u8',
+    '#EXTINF:-1 tvg-country="BR" group-title="Noticias",Canal brasileño en lista argentina',
+    'https://cdn.example.com/br/news.m3u8',
+  ].join('\n');
+  const parsed = parseM3uPlaylist(sample, 'General', 'Argentina');
+  assert.equal(parsed[0]?.countryCode, 'AR');
+  assert.equal(parsed[0]?.country, 'Argentina');
+  assert.equal(parsed[1]?.countryCode, 'AR');
+  assert.equal(parsed[1]?.country, 'Argentina');
+  assert.equal(parsed[2]?.countryCode, 'BR');
+  assert.equal(parsed[2]?.country, 'Brasil');
+});
+
+test('global and category playlists do not inherit a country from a fallback label', () => {
+  const sample = [
+    '#EXTM3U',
+    '#EXTINF:-1 group-title="Noticias",Canal global',
+    'https://cdn.example.com/global/news.m3u8',
+  ].join('\n');
+  const parsed = parseM3uPlaylist(sample, 'Noticias', 'Sin país');
+  assert.equal(parsed[0]?.countryCode, undefined);
+  assert.equal(parsed[0]?.country, 'Sin país');
+});

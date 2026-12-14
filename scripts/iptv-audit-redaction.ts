@@ -16,3 +16,12 @@ export function redactUrlsInText(value: string): string {
     return redactAuditUrl(candidate) + trailing;
   });
 }
+
+
+export function sanitizeAuditLabel(value: string): string {
+  const normalized = value
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return redactUrlsInText(normalized).slice(0, 120) || 'Canal sin nombre';
+}

@@ -328,3 +328,148 @@ test('stream availability probe leaves cross-origin HLS segments inconclusive', 
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test('playlist cache merges supplemental Free-TV feeds, deduplicates streams, and keeps stable country metadata', async () => {
+  const { fetchPlaylistChannelsCached, clearPlaylistCache } = await import('../src/services/playlistCache.ts');
+  clearPlaylistCache();
+  const originalFetch = globalThis.fetch;
+  let requests = 0;
+  const firstList = [
+    '#EXTM3U',
+    '#EXTINF:-1 group-title="Noticias",Canal A',
+    'https://cdn.example.com/shared/live.m3u8',
+  ].join('\n');
+  const secondList = [
+    '#EXTM3U',
+    '#EXTINF:-1 group-title="Noticias",Canal A duplicado',
+    'https://cdn.example.com/shared/live.m3u8#alternate',
+    '#EXTINF:-1 group-title="Noticias",Canal B',
+    'https://cdn.example.com/ar/second/live.m3u8',
+  ].join('\n');
+  globalThis.fetch = (async (input) => {
+    requests += 1;
+    const requestUrl = new URL(String(input), 'https://miltvplus.test');
+    const upstreamUrl = requestUrl.searchParams.get('url') || requestUrl.href;
+    return new Response(upstreamUrl.includes('first.m3u')
+      ? firstList
+      : secondList, { status: 200 });
+  }) as typeof fetch;
+
+  try {
+    const source = {
+      id: 'ar-test',
+      label: 'Argentina',
+      url: 'https://feeds.example.com/first.m3u',
+      additionalUrls: ['https://feeds.example.com/second.m3u'],
+      scope: 'country' as const,
+    };
+    const result = await fetchPlaylistChannelsCached(source);
+    assert.equal(result.status, 'ok');
+    assert.equal(result.channels.length, 2);
+    assert.ok(result.channels.every((channel) => channel.countryCode === 'AR'));
+    assert.notEqual(result.channels[0]?.id, result.channels[1]?.id);
+    const cached = await fetchPlaylistChannelsCached(source);
+    assert.equal(cached.fromCache, true);
+    assert.equal(requests, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+    clearPlaylistCache();
+  }
+});
+
+
+test('aborting one playlist subscriber does not cancel the shared request for another subscriber', async () => {
+  const { fetchPlaylistChannelsCached, clearPlaylistCache } = await import('../src/services/playlistCache.ts');
+  clearPlaylistCache();
+  const originalFetch = globalThis.fetch;
+  let releaseResponse: ((response: Response) => void) | undefined;
+  const responseGate = new Promise<Response>((resolve) => { releaseResponse = resolve; });
+  globalThis.fetch = (async () => responseGate) as typeof fetch;
+
+  const source = {
+    id: 'ar-cancel-test',
+    label: 'Argentina',
+    url: 'https://feeds.example.com/ar/cancel-test.m3u',
+    scope: 'country' as const,
+  };
+  const controller = new AbortController();
+
+  try {
+    const cancelledSubscriber = fetchPlaylistChannelsCached(source, controller.signal);
+    const activeSubscriber = fetchPlaylistChannelsCached(source);
+    controller.abort();
+    await assert.rejects(
+      cancelledSubscriber,
+      (error: unknown) => error instanceof DOMException && error.name === 'AbortError'
+    );
+
+    releaseResponse?.(new Response([
+      '#EXTM3U',
+      '#EXTINF:-1 group-title="Noticias",Canal Argentina',
+      'https://cdn.example.com/ar/news.m3u8',
+    ].join('\n'), { status: 200 }));
+
+    const result = await activeSubscriber;
+    assert.equal(result.status, 'ok');
+    assert.equal(result.channels.length, 1);
+    assert.equal(result.channels[0]?.countryCode, 'AR');
+    assert.equal(result.channels[0]?.country, 'Argentina');
+  } finally {
+    globalThis.fetch = originalFetch;
+    clearPlaylistCache();
+  }
+});
+
+
+test('all-country catalog keeps shared stream URLs in their own country instead of mixing territories', () => {
+  const sharedUrl = 'https://cdn.example.com/shared/live.m3u8';
+  const channels = [
+    { id: 'ar-1', name: 'Canal compartido', streamUrl: sharedUrl, country: 'Argentina', countryCode: 'AR', group: 'Noticias', isAdult: false },
+    { id: 'br-1', name: 'Canal compartido', streamUrl: sharedUrl, country: 'Brasil', countryCode: 'BR', group: 'Noticias', isAdult: false },
+    { id: 'ar-duplicate', name: 'Canal compartido duplicado', streamUrl: sharedUrl, country: 'Argentina', countryCode: 'AR', group: 'Noticias', isAdult: false },
+  ] as Channel[];
+
+  const allCountries = filterChannelsForCountryScope(channels, 'ALL');
+  assert.deepEqual(allCountries.map((channel) => channel.countryCode).sort(), ['AR', 'BR']);
+  assert.equal(filterChannelsStrictlyByCountry(channels, 'AR').length, 1);
+  assert.equal(filterChannelsStrictlyByCountry(channels, 'BR').length, 1);
+});
+
+
+test('fetchPlaylistChannelsForSources loads country feeds with bounded concurrency and country provenance', async () => {
+  const { fetchPlaylistChannelsForSources, clearPlaylistCache } = await import('../src/services/playlistCache.ts');
+  clearPlaylistCache();
+  const originalFetch = globalThis.fetch;
+  let activeRequests = 0;
+  let maximumConcurrentRequests = 0;
+
+  globalThis.fetch = (async (input) => {
+    activeRequests += 1;
+    maximumConcurrentRequests = Math.max(maximumConcurrentRequests, activeRequests);
+    const requestUrl = new URL(String(input), 'https://miltvplus.test');
+    const upstreamUrl = requestUrl.searchParams.get('url') || requestUrl.href;
+    await Promise.resolve();
+    activeRequests -= 1;
+    const isArgentina = upstreamUrl.includes('/ar/');
+    const name = isArgentina ? 'Canal Argentina' : 'Canal Brasil';
+    return new Response([
+      '#EXTM3U',
+      `#EXTINF:-1 group-title="Noticias",${name}`,
+      `https://cdn.example.com/${isArgentina ? 'ar' : 'br'}/live.m3u8`,
+    ].join('\n'), { status: 200 });
+  }) as typeof fetch;
+
+  try {
+    const channels = await fetchPlaylistChannelsForSources([
+      { id: 'ar', label: 'Argentina', url: 'https://feeds.example.com/ar/list.m3u', scope: 'country' },
+      { id: 'br', label: 'Brasil', url: 'https://feeds.example.com/br/list.m3u', scope: 'country' },
+    ], undefined, 1);
+
+    assert.equal(maximumConcurrentRequests, 1);
+    assert.deepEqual(channels.map((channel) => channel.countryCode).sort(), ['AR', 'BR']);
+  } finally {
+    globalThis.fetch = originalFetch;
+    clearPlaylistCache();
+  }
+});

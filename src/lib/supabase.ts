@@ -16,7 +16,7 @@ import { getNewPasswordPolicyError } from '../utils/passwordPolicy';
 import { resolveAuthRedirectUrl } from '../utils/authRedirect';
 import { hasVerifiedTotpFactor, shouldDeferPrivateAccountData } from '../utils/mfaSessionGuard';
 import { canReuseCachedUserData, getUserScopedStorageKey } from '../utils/userScopedStorage';
-import { DEFAULT_PLAYBACK_PREFERENCES, normalizePlaybackPreferences, type PlaybackPreferences } from '../utils/playbackPreferences';
+import { DEFAULT_PLAYBACK_PREFERENCES, normalizePlaybackPreferences, PLAYBACK_PREFERENCES_CHANGED_EVENT, type PlaybackPreferences } from '../utils/playbackPreferences';
 export { DEFAULT_PLAYBACK_PREFERENCES } from '../utils/playbackPreferences';
 export type { PlaybackPreferences } from '../utils/playbackPreferences';
 
@@ -801,6 +801,9 @@ export async function savePlaybackPreferencesSupabase(
   const storageKey = getUserScopedStorageKey(PLAYBACK_STORAGE_KEY, userId);
   writeLocalPreferences(storageKey, normalized);
   playbackPrefsCache = { userId, expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: normalized };
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent<PlaybackPreferences>(PLAYBACK_PREFERENCES_CHANGED_EVENT, { detail: normalized }));
+  }
   if (!supabase || !userId) return { synced: false };
 
   const { error } = await supabase.from('app_settings').upsert({
