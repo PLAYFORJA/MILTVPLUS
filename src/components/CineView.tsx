@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Film, Info, Loader2, Play, RefreshCw, Search, Star } from 'lucide-react';
 import { fetchTmdbCatalog } from '../services/tmdbService';
+import { CINE_CATALOG } from '../data/playlists';
 import { Channel, CineItem } from '../types/tv';
 import type { DeviceProfile } from '../utils/deviceProfile';
 import { CineArtwork } from './CineArtwork';
@@ -295,7 +296,7 @@ export const CineView: React.FC<CineViewProps> = ({
   const [activeFilter, setActiveFilter] = useState<string>(initialCategory || 'Todo');
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearch, setShowSearch] = useState(false);
-  const [tmdbItems, setTmdbItems] = useState<CineItem[]>([]);
+  const [tmdbItems, setTmdbItems] = useState<CineItem[]>(CINE_CATALOG);
   const [tmdbConfigured, setTmdbConfigured] = useState(true);
   const [tmdbError, setTmdbError] = useState<string | null>(null);
   const [isLoadingTmdb, setIsLoadingTmdb] = useState(true);
@@ -325,8 +326,8 @@ export const CineView: React.FC<CineViewProps> = ({
         if (!controller.signal.aborted) {
           setTmdbConfigured(data.configured);
           setTmdbItems((previous) => (page === 1
-            ? data.items
-            : [...previous, ...data.items.filter((item) => !previous.some((existing) => existing.id === item.id))]));
+            ? (data.items.length > 0 ? data.items : CINE_CATALOG)
+            : [...previous.filter((item) => Boolean(item.tmdbId)), ...data.items.filter((item) => !previous.some((existing) => existing.id === item.id))]));
           setHasMore(Boolean(data.hasMore));
           if (!data.configured) {
             setTmdbError('TMDB_API_READ_TOKEN no está configurado en el servidor.');
@@ -336,7 +337,7 @@ export const CineView: React.FC<CineViewProps> = ({
         }
       } catch {
         if (!controller.signal.aborted) {
-          if (page === 1) setTmdbItems([]);
+          if (page === 1) setTmdbItems(CINE_CATALOG);
           setHasMore(false);
           setTmdbError('No se pudo conectar con The Movie Database (TMDB).');
         }
@@ -353,9 +354,26 @@ export const CineView: React.FC<CineViewProps> = ({
     };
   }, [activeFilter, searchQuery, page, reloadNonce, countryCode]);
 
-  const countryItems = useMemo(() => countryCode
-    ? tmdbItems.filter((item) => item.availableCountryCode === countryCode || item.originCountryCode === countryCode)
-    : tmdbItems.filter((item) => Boolean(item.originCountryCode)), [countryCode, tmdbItems]);
+  const countryItems = useMemo(() => {
+    const hasRegionalMetadata = tmdbItems.some((item) => item.availableCountryCode || item.originCountryCode);
+    const source = hasRegionalMetadata
+      ? (countryCode
+        ? tmdbItems.filter((item) => item.availableCountryCode === countryCode || item.originCountryCode === countryCode)
+        : tmdbItems.filter((item) => Boolean(item.originCountryCode)))
+      : tmdbItems;
+    const query = searchQuery.trim().toLocaleLowerCase('es');
+    return source.filter((item) => {
+      const matchesSearch = !query || [item.title, item.genre, item.synopsis, ...item.categories]
+        .join(' ').toLocaleLowerCase('es').includes(query);
+      const matchesCategory = activeFilter === 'Todo' || activeFilter === 'Más populares' ||
+        (activeFilter === 'Mejor valoradas' ? (item.rating || 0) >= 7 :
+          activeFilter === 'Estrenos' ? Number(item.year) >= new Date().getFullYear() - 2 :
+          activeFilter === 'Series' ? item.kind === 'Serie' :
+          item.categories.some((category) => category.toLocaleLowerCase('es') === activeFilter.toLocaleLowerCase('es')) ||
+          item.genre.toLocaleLowerCase('es').includes(activeFilter.toLocaleLowerCase('es')));
+      return matchesSearch && matchesCategory;
+    });
+  }, [activeFilter, countryCode, searchQuery, tmdbItems]);
 
   const featuredSlides = useMemo(() => {
     const featured = countryItems.filter((item) => item.isFeatured);
@@ -473,6 +491,15 @@ export const CineView: React.FC<CineViewProps> = ({
         </button>
       </div>
 
+      {tmdbError && !isLoadingTmdb && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-950/20 px-4 py-3 text-xs text-amber-100">
+          <span>{tmdbError} Se muestra el catálogo local de respaldo; la reproducción solo se habilita cuando existe una fuente autorizada.</span>
+          <button type="button" onClick={() => setReloadNonce((n) => n + 1)} className="inline-flex items-center gap-2 font-semibold text-amber-200 underline">
+            <RefreshCw className="h-3.5 w-3.5" /> Reintentar
+          </button>
+        </div>
+      )}
+
       {showSearch && (
         <div className="miltv-card flex items-center gap-3 rounded-2xl px-4 py-3">
           <Search className="h-4 w-4 text-[var(--accent-cyan)]" />
@@ -491,19 +518,6 @@ export const CineView: React.FC<CineViewProps> = ({
         <div className="miltv-panel flex items-center justify-center gap-3 rounded-2xl p-12 text-sm text-white">
           <Loader2 className="h-5 w-5 animate-spin text-[var(--accent-cyan)]" />
           <span>Cargando catálogo real desde The Movie Database (TMDB)...</span>
-        </div>
-      ) : tmdbError ? (
-        <div className="miltv-panel flex flex-col items-center justify-center rounded-2xl p-12 text-center">
-          <AlertTriangle className="mb-3 h-8 w-8 text-amber-400" />
-          <p className="font-display text-base font-bold text-white">{tmdbError}</p>
-          <button
-            type="button"
-            onClick={() => setReloadNonce((n) => n + 1)}
-            className="mt-4 inline-flex items-center gap-2 rounded-full miltv-active-btn px-5 py-2 text-xs font-semibold text-white"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>Reintentar conexión TMDB</span>
-          </button>
         </div>
       ) : gridItems.length === 0 ? (
         <div className="miltv-panel flex flex-col items-center justify-center rounded-2xl p-12 text-center">
