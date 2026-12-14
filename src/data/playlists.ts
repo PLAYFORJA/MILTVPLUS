@@ -57,7 +57,73 @@ export const FEATURED_PUBLIC_CHANNELS: Channel[] = [
   },
 ];
 
-export const CINE_CATALOG: CineItem[] = [];
+// Catálogo editorial de respaldo: fichas y arte local, sin enlaces de reproducción inventados.
+export const CINE_CATALOG: CineItem[] = [
+  {
+    id: 'classic-metropolis-1927', title: 'Metrópolis', kind: 'Película', year: '1927',
+    genre: 'Ciencia ficción', categories: ['Ciencia Ficción', 'Clásicos', 'Drama'],
+    duration: '2 h 33 min', ageRating: 'ATP', qualityBadge: 'TMDB',
+    techTags: ['CINE CLÁSICO', 'CIENCIA FICCIÓN'], cast: ['Brigitte Helm', 'Alfred Abel', 'Gustav Fröhlich'],
+    synopsis: 'En una ciudad futurista dividida entre quienes gobiernan y quienes trabajan bajo tierra, el hijo del poderoso dirigente descubre la dura realidad de los obreros y busca unir ambos mundos.',
+    streamUrl: '', trailerUrl: '', gradient: 'from-slate-950 via-blue-950 to-cyan-900', artTheme: 'future', isFeatured: true,
+  },
+  {
+    id: 'classic-nosferatu-1922', title: 'Nosferatu', kind: 'Película', year: '1922',
+    genre: 'Terror', categories: ['Terror', 'Clásicos', 'Suspenso'],
+    duration: '1 h 34 min', ageRating: '13+', qualityBadge: 'TMDB',
+    techTags: ['CINE CLÁSICO', 'TERROR'], cast: ['Max Schreck', 'Greta Schröder', 'Gustav von Wangenheim'],
+    synopsis: 'Un agente inmobiliario viaja a un castillo remoto para cerrar un negocio con un misterioso conde. Su llegada anuncia una amenaza que se extiende hasta la ciudad.',
+    streamUrl: '', trailerUrl: '', gradient: 'from-black via-slate-900 to-red-950', artTheme: 'eclipse', isFeatured: true,
+  },
+  {
+    id: 'classic-general-1926', title: 'El maquinista de La General', kind: 'Película', year: '1926',
+    genre: 'Comedia', categories: ['Comedia', 'Acción', 'Clásicos'],
+    duration: '1 h 18 min', ageRating: 'ATP', qualityBadge: 'TMDB',
+    techTags: ['CINE CLÁSICO', 'COMEDIA'], cast: ['Buster Keaton', 'Marion Mack', 'Glen Cavender'],
+    synopsis: 'Un maquinista se ve envuelto en una persecución ferroviaria durante la Guerra de Secesión, en una comedia de acción basada en ingenio, precisión y acrobacias.',
+    streamUrl: '', trailerUrl: '', gradient: 'from-amber-950 via-stone-900 to-slate-950', artTheme: 'action',
+  },
+  {
+    id: 'classic-caligari-1920', title: 'El gabinete del Dr. Caligari', kind: 'Película', year: '1920',
+    genre: 'Terror psicológico', categories: ['Terror', 'Clásicos', 'Suspenso'],
+    duration: '1 h 17 min', ageRating: '13+', qualityBadge: 'TMDB',
+    techTags: ['CINE CLÁSICO', 'EXPRESIONISMO'], cast: ['Werner Krauss', 'Conrad Veidt', 'Friedrich Feher'],
+    synopsis: 'En una feria ambulante, un hipnotizador presenta a un sonámbulo capaz de predecir el futuro. Una serie de sucesos inquietantes pone en duda la realidad de los testigos.',
+    streamUrl: '', trailerUrl: '', gradient: 'from-violet-950 via-indigo-950 to-black', artTheme: 'cyber',
+  },
+  {
+    id: 'classic-kid-1921', title: 'El chico', kind: 'Película', year: '1921',
+    genre: 'Comedia dramática', categories: ['Comedia', 'Drama', 'Clásicos'],
+    duration: '1 h 8 min', ageRating: 'ATP', qualityBadge: 'TMDB',
+    techTags: ['CINE CLÁSICO', 'FAMILIAR'], cast: ['Charles Chaplin', 'Jackie Coogan', 'Edna Purviance'],
+    synopsis: 'Un vagabundo encuentra a un niño abandonado y juntos forman una familia improvisada, enfrentando con humor y ternura las dificultades de la vida.',
+    streamUrl: '', trailerUrl: '', gradient: 'from-stone-900 via-amber-950 to-black', artTheme: 'comedy',
+  },
+  {
+    id: 'classic-sherlock-jr-1924', title: 'Sherlock Jr.', kind: 'Película', year: '1924',
+    genre: 'Comedia', categories: ['Comedia', 'Acción', 'Clásicos'],
+    duration: '45 min', ageRating: 'ATP', qualityBadge: 'TMDB',
+    techTags: ['CINE CLÁSICO', 'COMEDIA'], cast: ['Buster Keaton', 'Kathryn McGuire', 'Joe Keaton'],
+    synopsis: 'Un proyeccionista de cine sueña con convertirse en detective y termina viviendo una aventura en la que la pantalla y la realidad parecen mezclarse.',
+    streamUrl: '', trailerUrl: '', gradient: 'from-cyan-950 via-slate-900 to-black', artTheme: 'action',
+  },
+  {
+    id: 'classic-moon-1902', title: 'Viaje a la Luna', kind: 'Película', year: '1902',
+    genre: 'Aventura fantástica', categories: ['Ciencia Ficción', 'Aventura', 'Clásicos'],
+    duration: '14 min', ageRating: 'ATP', qualityBadge: 'TMDB',
+    techTags: ['CINE CLÁSICO', 'FANTASÍA'], cast: ['Georges Méliès', 'Bleuette Bernon', 'François Lallement'],
+    synopsis: 'Un grupo de científicos emprende una expedición extraordinaria hacia la Luna en una de las obras pioneras de la fantasía cinematográfica.',
+    streamUrl: '', trailerUrl: '', gradient: 'from-indigo-950 via-blue-900 to-black', artTheme: 'space', isFeatured: true,
+  },
+  {
+    id: 'classic-safety-last-1923', title: 'El hombre mosca', kind: 'Película', year: '1923',
+    genre: 'Comedia', categories: ['Comedia', 'Acción', 'Clásicos'],
+    duration: '1 h 14 min', ageRating: 'ATP', qualityBadge: 'TMDB',
+    techTags: ['CINE CLÁSICO', 'ACCIÓN'], cast: ['Harold Lloyd', 'Mildred Davis', 'Bill Strother'],
+    synopsis: 'Un joven llega a la gran ciudad para abrirse camino y termina protagonizando una de las secuencias de riesgo más recordadas del cine mudo.',
+    streamUrl: '', trailerUrl: '', gradient: 'from-orange-950 via-stone-900 to-black', artTheme: 'action',
+  },
+];
 
 export const GLOBAL_PLAYLISTS: PlaylistSource[] = [
   { id: 'free-tv', label: 'Free-TV (Alta Calidad)', url: 'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8', scope: 'global' },
