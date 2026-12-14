@@ -55,6 +55,14 @@ export function normalizePlaybackPreferences(
   };
 }
 
+/** Live streams always remain at normal speed; the saved speed applies to on-demand playback. */
+export function effectivePlaybackRate(
+  isLive: boolean,
+  savedSpeed: PlaybackPreferences['playbackSpeed'],
+): PlaybackPreferences['playbackSpeed'] {
+  return isLive ? 1 : savedSpeed;
+}
+
 export function playbackQualityFromHeight(height: number): PlaybackPreferences['playbackQuality'] {
   if (!Number.isFinite(height) || height <= 0) return 'auto';
   if (height >= 1080) return '1080p';
