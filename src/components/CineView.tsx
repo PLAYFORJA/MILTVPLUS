@@ -321,6 +321,11 @@ export const CineView: React.FC<CineViewProps> = ({
 
   useEffect(() => {
     const controller = new AbortController();
+    let timedOut = false;
+    const requestTimeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 15000);
     const timer = window.setTimeout(async () => {
       setIsLoadingTmdb(true);
       setTmdbError(null);
@@ -341,13 +346,16 @@ export const CineView: React.FC<CineViewProps> = ({
           }
         }
       } catch {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted || timedOut) {
           if (page === 1) setTmdbItems(CINE_CATALOG);
+          setTmdbConfigured(false);
           setHasMore(false);
-          setTmdbError('No se pudo conectar con The Movie Database (TMDB).');
+          setTmdbError(timedOut
+            ? 'TMDB tardó más de 15 segundos en responder; se muestra el catálogo editorial local de respaldo.'
+            : 'No se pudo conectar con The Movie Database (TMDB).');
         }
       } finally {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted || timedOut) {
           setIsLoadingTmdb(false);
         }
       }
@@ -356,6 +364,7 @@ export const CineView: React.FC<CineViewProps> = ({
     return () => {
       controller.abort();
       window.clearTimeout(timer);
+      window.clearTimeout(requestTimeout);
     };
   }, [activeFilter, searchQuery, page, reloadNonce, countryCode]);
 
