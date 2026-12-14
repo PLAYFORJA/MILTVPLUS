@@ -4,6 +4,7 @@ import {
   DEFAULT_PLAYBACK_PREFERENCES,
   normalizePlaybackPreferences,
   playbackQualityFromHeight,
+  effectivePlaybackRate,
 } from '../src/utils/playbackPreferences.ts';
 
 test('normalizes all supported playback preferences without changing valid values', () => {
@@ -66,4 +67,11 @@ test('maps selected HLS heights to persisted playback quality preferences', () =
   assert.equal(playbackQualityFromHeight(720), '720p');
   assert.equal(playbackQualityFromHeight(480), '480p');
   assert.equal(playbackQualityFromHeight(Number.NaN), 'auto');
+});
+
+test('keeps live streams at normal speed while preserving saved VOD speed', () => {
+  assert.equal(effectivePlaybackRate(true, 2), 1);
+  assert.equal(effectivePlaybackRate(true, 0.5), 1);
+  assert.equal(effectivePlaybackRate(false, 2), 2);
+  assert.equal(effectivePlaybackRate(false, 0.75), 0.75);
 });
