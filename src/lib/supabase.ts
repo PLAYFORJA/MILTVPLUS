@@ -310,7 +310,7 @@ export async function loadPersistedState(
 ): Promise<PersistedAppState> {
   let currentSessionUser: User | null = null;
   let sessionReadError: unknown = null;
-  if (supabase) {
+  if (supabase && options.includeCloud !== false) {
     try {
       currentSessionUser = await getPrivateSessionUserOrThrow();
     } catch (error) {
@@ -508,6 +508,14 @@ export async function loadPersistedState(
 }
 
 export async function savePersistedState(state: PersistedAppState, syncCloud = true): Promise<void> {
+  try {
+    window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota errors
+  }
+
+  if (!supabase || !syncCloud) return;
+
   let user: User | null = null;
   try {
     user = await getPrivateSessionUserOrThrow();
@@ -517,13 +525,7 @@ export async function savePersistedState(state: PersistedAppState, syncCloud = t
     return;
   }
 
-  try {
-    window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // Ignore storage quota errors
-  }
-
-  if (!supabase || !syncCloud || !user) return;
+  if (!user) return;
   const userId = user.id;
 
   try {
@@ -739,8 +741,7 @@ let playbackPrefsInFlight: { userId: string | null; promise: Promise<PlaybackPre
 const PREFS_CACHE_TTL_MS = 60 * 1000;
 
 export async function loadPlaybackPreferencesSupabase(): Promise<PlaybackPreferences> {
-  const user = await getPrivateSessionUserOrThrow();
-  const userId = user?.id ?? null;
+  const userId: string | null = null;
   const storageKey = getUserScopedStorageKey(PLAYBACK_STORAGE_KEY, userId);
   const local = normalizePlaybackPreferences(
     readLocalPreferences(storageKey, DEFAULT_PLAYBACK_PREFERENCES),
@@ -796,8 +797,7 @@ export async function savePlaybackPreferencesSupabase(
   preferences: PlaybackPreferences
 ): Promise<{ synced: boolean }> {
   const normalized = normalizePlaybackPreferences(preferences);
-  const user = await getPrivateSessionUserOrThrow();
-  const userId = user?.id ?? null;
+  const userId: string | null = null;
   const storageKey = getUserScopedStorageKey(PLAYBACK_STORAGE_KEY, userId);
   writeLocalPreferences(storageKey, normalized);
   playbackPrefsCache = { userId, expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: normalized };
@@ -817,8 +817,7 @@ export async function savePlaybackPreferencesSupabase(
 }
 
 export async function loadNotificationPreferencesSupabase(): Promise<NotificationPreferences> {
-  const user = await getPrivateSessionUserOrThrow();
-  const userId = user?.id ?? null;
+  const userId: string | null = null;
   const storageKey = getUserScopedStorageKey(NOTIFICATION_STORAGE_KEY, userId);
   const local = readLocalPreferences(storageKey, DEFAULT_NOTIFICATION_PREFERENCES);
   if (!supabase || !userId) return local;
@@ -851,8 +850,7 @@ export async function loadNotificationPreferencesSupabase(): Promise<Notificatio
 export async function saveNotificationPreferencesSupabase(
   preferences: NotificationPreferences
 ): Promise<{ synced: boolean }> {
-  const user = await getPrivateSessionUserOrThrow();
-  const userId = user?.id ?? null;
+  const userId: string | null = null;
   const storageKey = getUserScopedStorageKey(NOTIFICATION_STORAGE_KEY, userId);
   writeLocalPreferences(storageKey, preferences);
   if (!supabase || !userId) return { synced: false };
