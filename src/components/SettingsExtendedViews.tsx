@@ -21,7 +21,7 @@ import {
   loadPlaybackPreferencesSupabase,
   saveNotificationPreferencesSupabase,
   savePlaybackPreferencesSupabase,
-} from '../lib/supabase';
+} from '../lib/localPersistence';
  
 type ExtendedSettingsView = Extract<SettingsSubView, 'reproduccion' | 'notificaciones' | 'dispositivos'>;
 
