@@ -15,10 +15,8 @@ import {
   Info,
   KeyRound,
   Lock,
-  LogOut,
   Monitor,
   Moon,
-  Pencil,
   RefreshCw,
   Search,
   Volume2,
@@ -29,7 +27,6 @@ import {
   Star,
   Sun,
   Tv,
-  User,
   Users,
 } from 'lucide-react';
 import {
@@ -335,7 +332,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       },
       {
         id: 'dispositivos',
-        title: 'Dispositivos y Almacenamiento',
+        title: 'Almacenamiento y Copias',
         desc: 'Equipos registrados y espacio',
         icon: <MonitorSmartphone className="h-9 w-9" />,
       },
@@ -1020,7 +1017,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {
         title: "Favoritos",
         icon: <Star className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "Los favoritos permiten conservar accesos rápidos a canales y elementos del catálogo. La selección se identifica por el elemento guardado y se puede quitar desde la tarjeta o desde la sección Favoritos. Cuando el usuario inicia sesión y la sincronización está disponible, la aplicación puede mantener esos datos asociados a su cuenta.\n\nUn favorito guarda una referencia al elemento, no una copia del video ni una garantía de que su fuente seguirá activa. Si el proveedor cambia la dirección o retira la emisión, el elemento guardado puede requerir actualización.",
+        body: "Los favoritos permiten conservar accesos rápidos a canales y elementos del catálogo en el almacenamiento local del dispositivo. La selección se identifica por el elemento guardado y se puede quitar desde la tarjeta o desde la sección Favoritos.\n\nUn favorito guarda una referencia al elemento, no una copia del video ni una garantía de que su fuente seguirá activa. Si el proveedor cambia la dirección o retira la emisión, el elemento guardado puede requerir actualización.",
       },
       {
         title: "Historial de reproducción",
@@ -1045,7 +1042,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {
         title: "PIN y protección parental",
         icon: <KeyRound className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "El PIN parental se configura y verifica mediante operaciones protegidas del servidor. La aplicación no debe revelar, imprimir ni almacenar el PIN en texto claro. Los intentos incorrectos pueden activar un período de bloqueo para reducir intentos repetidos.\n\nPara desactivar la protección se solicita el PIN actual y se valida la operación en el servidor. Si la cuenta no tiene la sesión necesaria o el servicio no responde, el cambio debe rechazarse y la protección debe permanecer activa.",
+        body: "El PIN parental se deriva mediante PBKDF2 con SHA-256 y una sal aleatoria; solo se conserva el hash en el almacenamiento local. El PIN no se guarda en texto claro. Para cambiarlo se solicita el PIN actual.",
       },
       {
         title: "Experiencia local",
