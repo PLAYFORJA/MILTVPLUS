@@ -80,6 +80,13 @@ El backend incluye `POST /api/notifications/push-test`: valida el token Supabase
 - La protección contra contraseñas filtradas de Supabase Auth aparece deshabilitada. Activarla en Authentication > Settings > Security antes de habilitar registros públicos.
 - El proyecto tiene un usuario confirmado registrado, pero no hay factores TOTP verificados. No se ha completado una prueba integral de enrolamiento, login MFA y recuperación con una cuenta temporal controlada.
 
+### Verificación operativa — 15/12/2026
+
+- La Edge Function `send-push` fue desplegada nuevamente desde `main` como versión 6 y conserva `verify_jwt=true`. El código activo ya no responde `NOTIFICATIONS_RETIRED`.
+- Esta corrección restaura el endpoint del servidor, pero **no confirma una entrega**: la tabla `push_subscriptions` estaba vacía al auditar el proyecto. La recepción necesita una suscripción real, una clave pública VAPID coincidente en el cliente y las claves privadas VAPID en el servidor.
+- Android todavía no tiene un flujo nativo FCM/FCM credentials (`@capacitor/push-notifications`, Firebase config y permiso Android `POST_NOTIFICATIONS)); Web Push del service worker no demuestra notificaciones nativas Android.
+- Supabase mantiene una alerta de seguridad porque la protección de contraseñas filtradas está desactivada. Debe habilitarse en Authentication > Settings > Security antes de abrir el registro público.
+
 ## Distribución firmada
 
 ### Windows
