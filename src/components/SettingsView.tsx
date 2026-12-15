@@ -1745,7 +1745,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {
         title: "Navegación principal",
         icon: <Tv className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "La navegación principal divide la experiencia en Inicio, TV en Vivo, Modo Cine, Favoritos, Zona Privada y Configuración. Inicio funciona como acceso rápido a secciones y elementos destacados; TV en Vivo se centra en señales lineales; Modo Cine organiza fichas de películas y series; Favoritos reúne elementos guardados.\n\nLa Zona Privada tiene un acceso separado y protegido por control parental. Configuración concentra la cuenta, privacidad, apariencia, controles, preferencias regionales, reproducción, notificaciones, dispositivos, actualizaciones e información del producto.",
+        body: "La navegación principal divide la experiencia en Inicio, TV en Vivo, Modo Cine, Favoritos, Zona Privada y Configuración. Inicio funciona como acceso rápido a secciones y elementos destacados; TV en Vivo se centra en señales lineales; Modo Cine organiza fichas de películas y series; Favoritos reúne elementos guardados.\n\nLa Zona Privada tiene un acceso separado y protegido por control parental. Configuración concentra la cuenta, privacidad, apariencia, controles, preferencias regionales, reproducción y dispositivos, actualizaciones e información del producto.",
       },
       {
         title: "Directorio de televisión pública",
