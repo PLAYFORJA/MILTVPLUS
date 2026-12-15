@@ -46,20 +46,20 @@ const HERO_SLIDES: HeroSlide[] = [
       'linear-gradient(125deg, rgba(6, 22, 62, 0.94) 0%, rgba(18, 42, 112, 0.86) 48%, rgba(88, 28, 135, 0.74) 100%)',
   },
   {
-    title: 'CONTROL TOTAL',
-    subtitlePrefix: 'Tu centro privado con',
-    subtitleHighlight: 'sincronización real',
+    title: 'TU ESPACIO',
+    subtitlePrefix: 'Una experiencia',
+    subtitleHighlight: 'a tu manera',
     description:
-      'Cuando iniciás sesión y la sincronización está disponible, podés guardar favoritos, historial y preferencias en tu cuenta. El PIN parental se valida mediante el servicio configurado.',
+      'Favoritos, preferencias y controles de privacidad guardados en este dispositivo, listos para acompañarte cada vez que abrís MILTVPLUS.',
     accentGradient:
       'linear-gradient(125deg, rgba(4, 24, 68, 0.94) 0%, rgba(0, 112, 204, 0.76) 55%, rgba(14, 116, 144, 0.78) 100%)',
   },
   {
-    title: 'NAVEGACIÓN CON CONTROL',
-    subtitlePrefix: 'Controles preparados para',
-    subtitleHighlight: 'teclado y mando',
+    title: 'DISEÑADO PARA DISFRUTAR',
+    subtitlePrefix: 'Una interfaz cuidada en cada detalle,',
+    subtitleHighlight: 'en cada pantalla',
     description:
-      'Recorré las secciones con flechas del teclado o controles compatibles. La compatibilidad de cada televisor se valida por plataforma.',
+      'Explorá tus secciones con una navegación clara, accesos directos y controles preparados para teclado y mando compatible.',
     accentGradient:
       'linear-gradient(125deg, rgba(24, 10, 56, 0.94) 0%, rgba(107, 33, 168, 0.78) 55%, rgba(30, 58, 138, 0.82) 100%)',
   },
@@ -85,30 +85,30 @@ const HomeHeroBanner = React.memo<{
     <section
       aria-label="Destacado principal"
       style={{ background: `${currentSlide.accentGradient}, url(${cinemaBackdrop}) center / cover no-repeat` }}
-      className="miltv-panel relative min-h-[250px] overflow-hidden rounded-2xl p-6 shadow-[0_0_24px_rgba(0,163,255,0.16)] sm:min-h-[275px] sm:p-8 lg:p-9"
+      className="miltv-panel group/hero relative min-h-[300px] overflow-hidden rounded-[28px] border-white/15 p-6 shadow-[0_24px_80px_rgba(0,0,0,0.32)] sm:min-h-[320px] sm:p-9 lg:min-h-[340px] lg:p-11"
     >
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#030817]/95 via-[#06132c]/75 to-[#08091d]/25"
       />
 
-      <div className="relative z-10 max-w-xl">
-        <h1 className="font-display text-4xl font-extrabold italic tracking-tight text-white sm:text-5xl">
+      <div className="relative z-10 max-w-2xl">\n        <span className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/30 px-3.5 py-1.5 text-[9px] font-extrabold uppercase tracking-[0.24em] text-cyan-100 shadow-lg backdrop-blur-md"><Sparkles className="h-3.5 w-3.5 text-[var(--accent-cyan)]" /> Experiencia premium</span>
+        <h1 className="font-display text-4xl font-black tracking-[-0.055em] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.45)] sm:text-6xl lg:text-7xl">
           {currentSlide.title}
         </h1>
 
-        <p className="mt-2 font-display text-xl font-bold italic text-white sm:text-2xl">
+        <p className="mt-3 font-display text-lg font-semibold tracking-tight text-white/90 sm:text-2xl">
           {currentSlide.subtitlePrefix}{' '}
           <span style={{ color: 'var(--accent-cyan)' }}>{currentSlide.subtitleHighlight}</span>
         </p>
 
-        <p className="mt-2.5 max-w-md text-sm text-slate-200/90">{currentSlide.description}</p>
+        <p className="mt-4 max-w-xl text-sm leading-7 text-slate-200/90 sm:text-[15px]">{currentSlide.description}</p>
 
-        <div className="mt-6 flex flex-wrap items-center gap-3.5">
+        <div className="mt-7 flex flex-wrap items-center gap-3.5">
           <button
             type="button"
             onClick={onStartWatching}
-            className="tv-focus inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-sm font-semibold text-white miltv-active-btn transition hover:scale-[1.02]"
+            className="tv-focus inline-flex items-center gap-2.5 rounded-full px-7 py-3 text-sm font-bold text-white miltv-active-btn shadow-[0_12px_32px_rgba(0,163,255,0.25)] transition duration-300 hover:-translate-y-0.5 hover:scale-[1.02]"
           >
             <Play className="h-4 w-4 fill-white" />
             <span>Empezar a ver</span>
@@ -117,7 +117,7 @@ const HomeHeroBanner = React.memo<{
           <button
             type="button"
             onClick={onMoreInfo}
-            className="tv-focus inline-flex items-center gap-2 rounded-full border border-white/45 bg-white/5 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-white/15"
+            className="tv-focus inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/[0.07] px-5 py-3 text-sm font-semibold text-white/95 shadow-lg backdrop-blur-md transition duration-300 hover:-translate-y-0.5 hover:border-white/50 hover:bg-white/[0.13]"
           >
             <Info className="h-4 w-4" />
             <span>Más información</span>
@@ -125,7 +125,7 @@ const HomeHeroBanner = React.memo<{
         </div>
       </div>
 
-      <div className="relative z-10 mt-6 flex items-center justify-end gap-2 lg:mt-0">
+      <div className="relative z-10 mt-7 flex items-center justify-end gap-2 lg:absolute lg:bottom-8 lg:right-9 lg:mt-0">
         {HERO_SLIDES.map((slide, idx) => (
           <button
             key={slide.title}
@@ -164,17 +164,17 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
   onLockAdultSession,
 }) => {
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
+    <div className="space-y-8 pb-20 md:space-y-9 md:pb-8">
       <HomeHeroBanner onStartWatching={onStartWatching} onMoreInfo={onMoreInfo} />
 
       {/* Primary entertainment shortcuts: every tile keeps a real destination and a distinct visual identity. */}
-      <section aria-label="Explorá el entretenimiento" className="space-y-3">
+      <section aria-label="Explorá el entretenimiento" className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[var(--accent-cyan)]">Tu entretenimiento</p>
-            <h2 className="font-display text-xl font-extrabold text-white sm:text-2xl">¿Qué querés disfrutar hoy?</h2>
+            <p className="mb-1 text-[9px] font-extrabold uppercase tracking-[0.28em] text-[var(--accent-cyan)]">Universo MILTVPLUS</p>
+            <h2 className="font-display text-2xl font-extrabold tracking-tight text-white sm:text-[28px]">¿Qué querés disfrutar hoy?</h2>
           </div>
-          <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[10px] font-semibold text-slate-300">Elegí una sección para empezar</span>
+          <span className="rounded-full border border-white/10 bg-white/[0.045] px-3.5 py-1.5 text-[10px] font-semibold tracking-wide text-slate-300">Elegí una sección para empezar</span>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
           {[
@@ -253,7 +253,7 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
                 type="button"
                 onClick={item.action}
                 aria-label={`${item.label}: ${item.detail}`}
-                className={`tv-focus group relative isolate flex min-h-[178px] flex-col justify-between overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br ${item.tone} p-4 text-left shadow-lg transition duration-200 hover:-translate-y-1 hover:border-white/40 hover:shadow-xl ${item.glow} sm:min-h-[190px]`}
+                className={`tv-focus group relative isolate flex min-h-[190px] flex-col justify-between overflow-hidden rounded-[22px] border border-white/[0.13] bg-gradient-to-br ${item.tone} p-4.5 text-left shadow-[0_12px_34px_rgba(0,0,0,0.2)] transition duration-300 hover:-translate-y-1.5 hover:border-white/35 hover:shadow-2xl ${item.glow} sm:min-h-[205px]`}
               >
                 {backgroundImage && (
                   <span
@@ -265,15 +265,15 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
                 <span aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-br from-black/45 via-black/35 to-black/80" />
                 <span aria-hidden="true" className={`pointer-events-none absolute -right-5 -top-6 h-28 w-28 rounded-full border border-white/10 bg-white/5 blur-[1px] ${item.accent}`} />
                 <span className="flex items-start justify-between gap-3">
-                  <span className={`flex h-12 w-12 items-center justify-center rounded-2xl border border-white/20 bg-black/30 shadow-inner backdrop-blur-sm ${item.accent}`}>
-                    <Icon className="h-7 w-7 drop-shadow-[0_0_10px_currentColor]" aria-hidden="true" />
+                  <span className={`flex h-[54px] w-[54px] items-center justify-center rounded-[18px] border border-white/20 bg-gradient-to-br from-white/15 to-black/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_8px_22px_rgba(0,0,0,0.24)] backdrop-blur-md ${item.accent}`}>
+                    <Icon className="h-6 w-6 drop-shadow-[0_0_12px_currentColor] transition-transform duration-300 group-hover:scale-110" strokeWidth={1.8} aria-hidden="true" />
                   </span>
-                  <span className="rounded-full border border-white/20 bg-black/35 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-white/90">Explorar</span>
+                  <span className="rounded-full border border-white/15 bg-black/35 px-3 py-1.5 text-[8px] font-extrabold uppercase tracking-[0.18em] text-white/90 backdrop-blur-md">Explorar</span>
                 </span>
                 <span className="mt-5 block">
-                  <strong className="block font-display text-base font-extrabold tracking-wide text-white">{item.label}</strong>
-                  <span className="mt-1 block min-h-8 text-[11px] leading-relaxed text-slate-200">{item.detail}</span>
-                  <span className={`mt-3 inline-flex items-center gap-1.5 text-[11px] font-bold ${item.accent}`}>
+                  <strong className="block font-display text-[15px] font-extrabold tracking-[0.08em] text-white">{item.label}</strong>
+                  <span className="mt-1.5 block min-h-8 text-[11px] leading-relaxed text-slate-200/90">{item.detail}</span>
+                  <span className={`mt-3.5 inline-flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.12em] ${item.accent}`}>
                     {item.actionLabel}<span aria-hidden="true">→</span>
                   </span>
                 </span>
@@ -306,8 +306,8 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
         </section>
       )}
 
-      {/* Quick account and library actions */}
-      <section aria-label="Accesos de cuenta" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {/* Personal library and device privacy shortcuts */}
+      <section aria-label="Accesos personales y privacidad" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <button type="button" onClick={onOpenFavorites} className="tv-focus miltv-card flex items-center gap-3 rounded-xl p-3 text-left">
           <Star className="h-5 w-5 text-amber-300" />
           <span><strong className="block text-sm text-white">Tus Favoritos</strong><span className="text-xs text-[var(--text-secondary)] tabular-nums">{favoritesCount} señales guardadas</span></span>
@@ -318,7 +318,7 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
         </button>
       </section>
 
-      {/* Tarjeta destacada Acceso Restringido +18 con PIN conectado a Supabase */}
+      {/* Acceso restringido protegido por PIN local del dispositivo */}
       <section aria-label="Acceso restringido mayores de 18">
         <TarjetaAccesoRestringido
           parentalLockEnabled={parentalLockEnabled}
