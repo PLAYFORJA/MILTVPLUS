@@ -26,4 +26,4 @@ Comandos de verificación:
 - **Android / Android TV (`android/`)**: Capacitor + soporte Leanback y control remoto. Las releases firmadas exigen `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` y `VITE_API_BASE_URL` con un backend HTTPS público sin SSO.
 - **Samsung Tizen / LG webOS**: trabajo pausado por alcance actual. Se conservan archivos históricos, pero no se generan ni validan paquetes en los flujos activos.
 
-Ver detalles completos de certificados, claves VAPID y pruebas físicas requeridas en [`docs/RELEASE-SIGNING.md`](./docs/RELEASE-SIGNING.md).
+Ver detalles completos de certificados y pruebas físicas requeridas en [`docs/RELEASE-SIGNING.md`](./docs/RELEASE-SIGNING.md).
