@@ -679,6 +679,117 @@ export async function deleteWatchHistoryForChannelSupabase(channelId: string): P
   }
 }
 
+export interface RegisteredDevice {
+  id: string;
+  deviceKey: string;
+  deviceName: string;
+  deviceType: 'desktop' | 'mobile' | 'tablet' | 'tv' | 'unknown';
+  platform: string;
+  lastSeenAt: string;
+  createdAt: string;
+  isCurrentDevice: boolean;
+}
+
+const PLAYBACK_STORAGE_KEY = 'miltvplus_playback_preferences_v1';
+const DEVICE_STORAGE_KEY = 'miltvplus_device_key_v1';
+
+function readLocalPreferences<T>(key: string, defaults: T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? { ...defaults, ...(JSON.parse(raw) as Partial<T>) } : defaults;
+  } catch {
+    return defaults;
+  }
+}
+
+function writeLocalPreferences<T>(key: string, value: T): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Local storage may be unavailable or full; cloud persistence is still attempted.
+  }
+}
+
+let playbackPrefsCache: { userId: string | null; expiresAt: number; data: PlaybackPreferences } | null = null;
+let playbackPrefsInFlight: { userId: string | null; promise: Promise<PlaybackPreferences> } | null = null;
+const PREFS_CACHE_TTL_MS = 60 * 1000;
+
+export async function loadPlaybackPreferencesSupabase(): Promise<PlaybackPreferences> {
+  const user = await getPrivateSessionUserOrThrow();
+  const userId = user?.id ?? null;
+  const storageKey = getUserScopedStorageKey(PLAYBACK_STORAGE_KEY, userId);
+  const local = normalizePlaybackPreferences(
+    readLocalPreferences(storageKey, DEFAULT_PLAYBACK_PREFERENCES),
+  );
+
+  if (playbackPrefsCache && playbackPrefsCache.userId === userId && playbackPrefsCache.expiresAt > Date.now()) {
+    return playbackPrefsCache.data;
+  }
+  if (playbackPrefsInFlight?.userId === userId) return playbackPrefsInFlight.promise;
+
+  const promise = (async () => {
+    if (!supabase || !userId) {
+      playbackPrefsCache = { userId, expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: local };
+      return local;
+    }
+
+    const { data, error } = await supabase
+      .from('app_settings')
+      .select('playback_quality,subtitles_enabled,audio_language,playback_speed,subtitle_language')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) {
+      reportSupabaseSyncError('Cargar preferencias de reproducción', error);
+      playbackPrefsCache = { userId, expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: local };
+      return local;
+    }
+
+    const preferences = data
+      ? normalizePlaybackPreferences({
+          playbackQuality: data.playback_quality,
+          subtitlesEnabled: data.subtitles_enabled,
+          audioLanguage: data.audio_language,
+          subtitleLanguage: data.subtitle_language,
+          playbackSpeed: data.playback_speed,
+        }, DEFAULT_PLAYBACK_PREFERENCES)
+      : local;
+    writeLocalPreferences(storageKey, preferences);
+    playbackPrefsCache = { userId, expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: preferences };
+    return preferences;
+  })();
+
+  playbackPrefsInFlight = { userId, promise };
+  try {
+    return await promise;
+  } finally {
+    if (playbackPrefsInFlight?.promise === promise) playbackPrefsInFlight = null;
+  }
+}
+
+export async function savePlaybackPreferencesSupabase(
+  preferences: PlaybackPreferences
+): Promise<{ synced: boolean }> {
+  const normalized = normalizePlaybackPreferences(preferences);
+  const user = await getPrivateSessionUserOrThrow();
+  const userId = user?.id ?? null;
+  const storageKey = getUserScopedStorageKey(PLAYBACK_STORAGE_KEY, userId);
+  writeLocalPreferences(storageKey, normalized);
+  playbackPrefsCache = { userId, expiresAt: Date.now() + PREFS_CACHE_TTL_MS, data: normalized };
+  if (!supabase || !userId) return { synced: false };
+
+  const { error } = await supabase.from('app_settings').upsert({
+    user_id: userId,
+    playback_quality: normalized.playbackQuality,
+    subtitles_enabled: normalized.subtitlesEnabled,
+    audio_language: normalized.audioLanguage,
+    subtitle_language: normalized.subtitleLanguage,
+    playback_speed: normalized.playbackSpeed,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'user_id' });
+  if (error) throw error;
+  return { synced: true };
+}
+
 function getCurrentDeviceIdentity(): {
   deviceKey: string;
   deviceName: string;
