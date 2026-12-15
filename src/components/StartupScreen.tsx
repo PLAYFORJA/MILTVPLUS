@@ -1,5 +1,12 @@
 import React from 'react';
-import { CheckCircle2, Cpu, Loader2, ShieldCheck, Wifi } from 'lucide-react';
+import {
+  CheckCircle2,
+  Cpu,
+  Loader2,
+  PanelsTopLeft,
+  ShieldCheck,
+  SlidersHorizontal,
+} from 'lucide-react';
 
 interface StartupScreenProps {
   progress: number;
@@ -7,53 +14,113 @@ interface StartupScreenProps {
   deviceLabel: string;
 }
 
+const STARTUP_STAGES = [
+  { threshold: 18, label: 'Dispositivo', detail: 'Capacidades del equipo', Icon: Cpu },
+  { threshold: 42, label: 'Preferencias', detail: 'Configuración local', Icon: SlidersHorizontal },
+  { threshold: 88, label: 'Interfaz', detail: 'Pantallas y navegación', Icon: PanelsTopLeft },
+];
+
 export const StartupScreen: React.FC<StartupScreenProps> = ({ progress, status, deviceLabel }) => {
-  const completed = progress >= 100;
+  const safeProgress = Math.max(0, Math.min(100, Math.round(progress)));
+  const completed = safeProgress >= 100;
+
   return (
-    <main className="miltv-bg flex min-h-screen items-center justify-center px-5 py-10 text-white">
-      <section className="miltv-panel w-full max-w-xl rounded-3xl p-7 shadow-[var(--glow-active)] sm:p-9" aria-live="polite">
-        <div className="mb-7 flex flex-col items-center text-center">
-          <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-2xl border border-[var(--border-neon)] bg-[#06183b] shadow-[var(--glow-active)]">
-            <span className="font-display text-2xl font-black italic tracking-tight">MILTV<span className="text-[var(--accent-cyan)]">PLUS</span></span>
+    <main className="miltv-bg relative isolate flex min-h-[100svh] items-center justify-center overflow-hidden px-4 py-8 text-[var(--text-primary)] sm:px-6">
+      <div aria-hidden="true" className="pointer-events-none absolute -left-32 -top-32 h-80 w-80 rounded-full bg-[var(--accent-bright)] opacity-[0.08]" />
+      <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 -right-24 h-96 w-96 rounded-full bg-[var(--accent-cyan)] opacity-[0.07]" />
+
+      <section
+        className="miltv-panel relative w-full max-w-2xl overflow-hidden rounded-[2rem] p-6 shadow-[var(--glow-active)] sm:p-9"
+        aria-live="polite"
+        aria-busy={!completed}
+      >
+        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent-cyan)] to-transparent opacity-80" />
+
+        <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border-neon)] bg-[var(--bg-panel-solid)] shadow-[var(--glow-active)]">
+              <span className="font-display text-[11px] font-black tracking-tight">M<span className="text-[var(--accent-cyan)]">+</span></span>
+            </div>
+            <div>
+              <p className="font-display text-sm font-extrabold tracking-[0.12em]">MILTV<span className="text-[var(--accent-cyan)]">PLUS</span></p>
+              <p className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.24em] text-[var(--text-secondary)]">Experiencia de entretenimiento</p>
+            </div>
           </div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-[var(--accent-cyan)]">Motor de arranque</p>
-          <h1 className="mt-2 font-display text-2xl font-extrabold sm:text-3xl">Preparando tu experiencia</h1>
-          <p className="mt-2 max-w-md text-sm text-slate-300">MILTVPLUS está comprobando el dispositivo y preparando tus preferencias antes de abrir la aplicación.</p>
+          <div className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-[var(--accent-cyan)]">
+            Acceso directo · Local
+          </div>
+        </header>
+
+        <div className="mb-8 text-center sm:mb-9">
+          <p className="mb-3 text-[10px] font-extrabold uppercase tracking-[0.32em] text-[var(--accent-cyan)]">Motor de arranque</p>
+          <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Preparando tu experiencia</h1>
+          <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-[var(--text-secondary)]">
+            Estamos verificando el dispositivo, recuperando tus preferencias guardadas y preparando la interfaz.
+          </p>
         </div>
 
-        <div className="mb-3 flex items-end justify-between gap-4">
-          <span className="text-sm font-semibold text-white">{status}</span>
-          <strong className="font-mono text-2xl tabular-nums text-[var(--accent-cyan)]">{Math.max(0, Math.min(100, Math.round(progress)))}%</strong>
-        </div>
-        <div
-          className="h-3 overflow-hidden rounded-full border border-[var(--border-subtle)] bg-[#020817]"
-          role="progressbar"
-          aria-label="Progreso real de inicio"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.max(0, Math.min(100, Math.round(progress)))}
-        >
-          <div className="h-full rounded-full bg-gradient-to-r from-blue-600 via-cyan-400 to-violet-500 shadow-[0_0_16px_rgba(0,212,255,0.65)] transition-[width] duration-300" style={{ width: `${Math.max(0, Math.min(100, progress))}%` }} />
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 sm:p-5">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[var(--text-secondary)]">Estado del sistema</p>
+              <p className="mt-1 text-sm font-semibold text-[var(--text-primary)]" role="status">{status}</p>
+            </div>
+            <strong className="font-mono text-3xl font-bold tabular-nums tracking-tight text-[var(--accent-cyan)]">{safeProgress}%</strong>
+          </div>
+          <div
+            className="h-2.5 overflow-hidden rounded-full border border-[var(--border-subtle)] bg-black/30"
+            role="progressbar"
+            aria-label="Progreso real de inicio"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={safeProgress}
+          >
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[var(--accent)] via-[var(--accent-bright)] to-[var(--accent-cyan)] shadow-[var(--glow-active)] transition-[width] duration-500 ease-out motion-reduce:transition-none"
+              style={{ width: `${safeProgress}%` }}
+            />
+          </div>
+          <div className="mt-3 flex items-center justify-between text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
+            <span>Inicialización</span>
+            <span>{completed ? 'Completado' : 'En ejecución'}</span>
+          </div>
         </div>
 
-        <div className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-white/10 bg-[#06132b]/75 p-3">
-            <Cpu className="mb-2 h-4 w-4 text-[var(--accent-cyan)]" />
-            <p className="text-[10px] uppercase tracking-wide text-slate-400">Dispositivo</p>
-            <p className="mt-1 text-xs font-semibold text-white">{deviceLabel}</p>
-          </div>
-          <div className="rounded-xl border border-white/10 bg-[#06132b]/75 p-3">
-            <Wifi className="mb-2 h-4 w-4 text-[var(--accent-cyan)]" />
-            <p className="text-[10px] uppercase tracking-wide text-slate-400">Preparación</p>
-            <p className="mt-1 text-xs font-semibold text-white">Preferencias y sesión</p>
-          </div>
-          <div className="rounded-xl border border-white/10 bg-[#06132b]/75 p-3">
-            {completed ? <CheckCircle2 className="mb-2 h-4 w-4 text-emerald-400" /> : <Loader2 className="mb-2 h-4 w-4 animate-spin text-[var(--accent-cyan)]" />}
-            <p className="text-[10px] uppercase tracking-wide text-slate-400">Estado</p>
-            <p className="mt-1 text-xs font-semibold text-white">{completed ? 'Listo para entrar' : 'En proceso'}</p>
-          </div>
+        <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {STARTUP_STAGES.map(({ threshold, label, detail, Icon }, index) => {
+            const stageComplete = safeProgress >= threshold;
+            const previousThreshold = index === 0 ? 0 : STARTUP_STAGES[index - 1].threshold;
+            const stageActive = !stageComplete && safeProgress >= previousThreshold;
+
+            return (
+              <div
+                key={label}
+                className={`rounded-2xl border p-3 transition-colors motion-reduce:transition-none ${stageComplete ? 'border-[var(--border-neon)] bg-[var(--bg-card)]' : 'border-[var(--border-subtle)] bg-[var(--bg-panel-solid)]/50'}`}
+              >
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <Icon className={`h-4 w-4 ${stageComplete || stageActive ? 'text-[var(--accent-cyan)]' : 'text-[var(--text-secondary)]'}`} />
+                  {stageComplete ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" aria-label="Completado" />
+                  ) : stageActive ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-cyan)] motion-reduce:animate-none" aria-label="En curso" />
+                  ) : (
+                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--text-secondary)] opacity-50" />
+                  )}
+                </div>
+                <p className="text-xs font-bold text-[var(--text-primary)]">{label}</p>
+                <p className="mt-1 text-[10px] leading-4 text-[var(--text-secondary)]">{detail}</p>
+              </div>
+            );
+          })}
         </div>
-        <p className="mt-5 flex items-center justify-center gap-2 text-[10px] text-slate-400"><ShieldCheck className="h-3.5 w-3.5" /> El porcentaje avanza al completar tareas de inicio.</p>
+
+        <footer className="mt-6 flex flex-col items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-5 text-center sm:flex-row sm:text-left">
+          <div className="flex items-center gap-2 text-[10px] text-[var(--text-secondary)]">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--accent-cyan)]" />
+            <span>Sin registro ni inicio de sesión. Tus preferencias se guardan localmente.</span>
+          </div>
+          <p className="text-[10px] font-semibold text-[var(--text-secondary)]">{deviceLabel}</p>
+        </footer>
       </section>
     </main>
   );
