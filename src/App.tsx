@@ -32,12 +32,10 @@ import {
   saveCustomChannelsSupabase,
   savePersistedState,
   syncFavoriteSupabase,
-  hasParentalPinSupabase,
-  setParentalPinSupabase,
-  verifyParentalPinSupabase,
 } from './lib/supabase';
 import { Channel, NavTab, SettingsSubView } from './types/tv';
 import { shouldRecordSharedWatchHistory } from './utils/watchHistoryPrivacy';
+import { hasLocalParentalPin, setLocalParentalPin, verifyLocalParentalPin } from './utils/localParentalPin';
 
 const DEFAULT_PERSISTED_STATE: PersistedAppState = {
   account: {
@@ -94,7 +92,6 @@ export function App() {
   const [startupProgress, setStartupProgress] = useState(0);
   const [startupStatus, setStartupStatus] = useState('Iniciando motor de arranque…');
   const [startupComplete, setStartupComplete] = useState(false);
-  const [cloudReady, setCloudReady] = useState(true);
   const stateRef = useRef(state);
   const prevActiveTabRef = useRef<NavTab>(activeTab);
 
@@ -123,10 +120,10 @@ export function App() {
     };
   }, []);
 
-  const handleCheckParentalPin = useCallback(() => hasParentalPinSupabase(), []);
-  const handleCreateParentalPin = useCallback((pin: string) => setParentalPinSupabase(pin), []);
+  const handleCheckParentalPin = useCallback(() => hasLocalParentalPin(), []);
+  const handleCreateParentalPin = useCallback((pin: string) => setLocalParentalPin(pin), []);
   const handleVerifyParentalPin = useCallback(
-    (pin: string) => verifyParentalPinSupabase(pin),
+    (pin: string) => verifyLocalParentalPin(pin),
     []
   );
 
@@ -135,7 +132,6 @@ export function App() {
     loaded.account = DEFAULT_PERSISTED_STATE.account;
     stateRef.current = loaded;
     setState(loaded);
-    setCloudReady(true);
     setHydrated(true);
   }, []);
 
@@ -244,7 +240,7 @@ export function App() {
       if (!skipUpgradeSmokeFlush) savePersistedState(state, false);
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [cloudReady, hydrated, state]);
+  }, [hydrated, state]);
 
   useEffect(() => {
     const flushState = () => {
@@ -254,7 +250,7 @@ export function App() {
     };
     window.addEventListener('pagehide', flushState);
     return () => window.removeEventListener('pagehide', flushState);
-  }, [cloudReady, hydrated]);
+  }, [hydrated]);
 
   // Apply appearance settings and keep automatic mode in sync with OS theme changes.
   useEffect(() => {
@@ -509,14 +505,8 @@ export function App() {
             setSettingsSubView('menu');
           }
         }}
-        username={state.account.username}
         remoteNavigationHints={state.controls.remoteNavigationHints}
         pageTitle={pageTitle}
-        onOpenAccount={() => {
-          setIsAdultUnlocked(false);
-          setActiveTab('config');
-          setSettingsSubView('menu');
-        }}
       >
         {(activeTab === 'inicio' || (activeTab === 'zona-privada' && !canEnterZonaPrivada)) && (
           <HomeView
@@ -663,7 +653,6 @@ export function App() {
             onChangeSubView={setSettingsSubView}
             account={state.account}
             onUpdateAccount={(account) => setState((prev) => ({ ...prev, account }))}
-            onAuthSessionChanged={hydrateFromStorageAndCloud}
             privacy={state.privacy}
             onUpdatePrivacy={(privacy) => setState((prev) => ({ ...prev, privacy }))}
             appearance={state.appearance}
@@ -727,12 +716,6 @@ export function App() {
             action();
           }}
           onCancel={() => setPendingAdultAction(null)}
-          onRequireAccount={() => {
-            setPendingAdultAction(null);
-            setIsAdultUnlocked(false);
-            setActiveTab('config');
-            setSettingsSubView('cuentas');
-          }}
         />
       )}
 
