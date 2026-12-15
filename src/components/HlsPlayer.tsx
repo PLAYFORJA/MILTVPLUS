@@ -1014,8 +1014,8 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
               )}
 
               <select
-                aria-label="Velocidad de reproducción"
-                title="Cambiar velocidad de reproducción"
+                aria-label="Ritmo"
+                title="Cambiar ritmo"
                 value={playbackPreferences.playbackSpeed}
                 onChange={(event) => {
                   const speed = Number(event.target.value) as PlaybackPreferences['playbackSpeed'];
