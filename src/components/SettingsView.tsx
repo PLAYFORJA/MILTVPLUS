@@ -1745,11 +1745,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-sm text-white"
               >
                 <option value="Español">Español</option>
-                <option value="English" disabled>English — traducción pendiente</option>
-                <option value="Português" disabled>Português — tradução pendiente</option>
               </select>
-              <p className="mt-2 text-[11px] leading-relaxed text-amber-200">
-                La interfaz completa de esta versión está disponible en español. English y Português aparecen como próximos idiomas, pero todavía no se aplican a todas las pantallas.
+              <p className="mt-2 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                Idioma disponible actualmente en toda la aplicación. No mostramos traducciones incompletas como opciones activas.
               </p>
             </div>
 
