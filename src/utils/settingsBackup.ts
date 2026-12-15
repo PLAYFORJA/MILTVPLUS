@@ -1,5 +1,4 @@
 import type { AccountState, AppearanceState, ControlsRegionState, PrivacyState } from '../types/tv';
-import type { NotificationPreferences } from '../lib/supabase';
 import type { PlaybackPreferences } from './playbackPreferences';
 import { resolveCountryCode } from '../data/countries';
 
@@ -9,12 +8,11 @@ export interface SettingsBackupData {
   appearance: AppearanceState;
   controls: ControlsRegionState;
   playback?: PlaybackPreferences;
-  notifications?: NotificationPreferences;
 }
 
 interface SettingsBackupEnvelope {
   product: 'MILTVPLUS';
-  schemaVersion: 1 | 2;
+  schemaVersion: 1 | 2 | 3;
   exportedAt: string;
   settings: unknown;
 }
@@ -98,18 +96,6 @@ function parsePlaybackPreferences(value: unknown): PlaybackPreferences {
   };
 }
 
-function parseNotificationPreferences(value: unknown): NotificationPreferences {
-  const item = asRecord(value, 'preferencias de notificaciones');
-  return {
-    newReleases: requiredBoolean(item.newReleases, 'estrenos'),
-    newMovies: requiredBoolean(item.newMovies, 'películas nuevas'),
-    newSeries: requiredBoolean(item.newSeries, 'series nuevas'),
-    reminders: requiredBoolean(item.reminders, 'recordatorios'),
-    appUpdates: requiredBoolean(item.appUpdates, 'actualizaciones de la aplicación'),
-    accountActivity: requiredBoolean(item.accountActivity, 'actividad de la cuenta'),
-  };
-}
-
 /** Parse a portable settings backup while discarding every field outside the allow-list. */
 export function parseSettingsBackup(value: unknown): SettingsBackupData {
   const envelope = asRecord(value, 'principal') as unknown as Partial<SettingsBackupEnvelope>;
@@ -150,8 +136,8 @@ export function parseSettingsBackup(value: unknown): SettingsBackupData {
   }
   if (!isValidTimeZone(timezone)) throw new Error('La zona horaria de la copia no está admitida.');
 
-  if (envelope.schemaVersion === 2 && (settings.playback === undefined || settings.notifications === undefined)) {
-    throw new Error('La copia versión 2 debe incluir reproducción y notificaciones.');
+  if ((envelope.schemaVersion === 2 || envelope.schemaVersion === 3) && settings.playback === undefined) {
+    throw new Error('La copia debe incluir las preferencias de reproducción.');
   }
 
   return {
@@ -174,6 +160,5 @@ export function parseSettingsBackup(value: unknown): SettingsBackupData {
       timezone,
     },
     ...(settings.playback === undefined ? {} : { playback: parsePlaybackPreferences(settings.playback) }),
-    ...(settings.notifications === undefined ? {} : { notifications: parseNotificationPreferences(settings.notifications) }),
   };
 }
