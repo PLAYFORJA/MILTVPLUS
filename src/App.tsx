@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Layout } from './components/Layout';
-import { StartupScreen, createStartupActivities, type StartupActivity } from './components/StartupScreen';
+import { StartupScreen } from './components/StartupScreen';
+import { createStartupActivities, type StartupActivity } from './utils/startupActivities';
 import { detectDeviceProfile, type DeviceProfile } from './utils/deviceProfile';
 
 const CategoryChannelsView = lazy(() => import('./components/CategoryChannelsView').then((module) => ({ default: module.CategoryChannelsView })));

@@ -1,8 +1,7 @@
 import React from 'react';
+import type { StartupActivity } from '../utils/startupActivities';
 import { Activity, CheckCircle2, Circle, Cpu, Database, HardDrive, Layers3, Loader2, MonitorSmartphone, ShieldCheck, Wifi, WifiOff, Zap } from 'lucide-react';
 
-export type StartupActivityStatus = 'pending' | 'running' | 'done' | 'warning';
-export interface StartupActivity { id: string; label: string; detail: string; status: StartupActivityStatus; }
 interface StartupScreenProps {
   activities: StartupActivity[];
   status: string;
@@ -14,16 +13,6 @@ const activityIcons: Record<string, React.ElementType> = {
   runtime: Activity, device: MonitorSmartphone, performance: Cpu, storage: HardDrive,
   preferences: Database, screens: Layers3, connectivity: Wifi, ready: Zap,
 };
-export const createStartupActivities = (): StartupActivity[] => [
-  { id: 'runtime', label: 'Motor de aplicación', detail: 'Comprobando APIs del navegador y entorno de ejecución', status: 'pending' },
-  { id: 'device', label: 'Identificación del dispositivo', detail: 'Detectando plataforma, pantalla, entrada táctil y mando', status: 'pending' },
-  { id: 'performance', label: 'Perfil de rendimiento', detail: 'Evaluando memoria, procesador y modo de ahorro', status: 'pending' },
-  { id: 'storage', label: 'Almacenamiento local', detail: 'Verificando disponibilidad de almacenamiento del dispositivo', status: 'pending' },
-  { id: 'preferences', label: 'Preferencias y configuración', detail: 'Leyendo ajustes guardados en este dispositivo', status: 'pending' },
-  { id: 'screens', label: 'Módulos de navegación', detail: 'Preparando las pantallas necesarias para entrar', status: 'pending' },
-  { id: 'connectivity', label: 'Conectividad', detail: 'Consultando el estado de conexión del dispositivo', status: 'pending' },
-  { id: 'ready', label: 'Inicio de MILTVPLUS', detail: 'Comprobando que la interfaz pueda mostrarse', status: 'pending' },
-];
 export const StartupScreen: React.FC<StartupScreenProps> = ({ activities, status, deviceLabel, performanceLabel, connectionLabel }) => {
   const settled = activities.filter((item) => item.status === 'done' || item.status === 'warning').length;
   const progress = activities.length ? Math.round((settled / activities.length) * 100) : 0;

@@ -1,14 +1,39 @@
 # Estado de MILTVPLUS
 
-**Auditoría inicial:** 15 de diciembre de 2026  
-**Commit de referencia de la auditoría:** 37fc98a352fb2814b21f5bc167c1bc8711369712
+**Última auditoría completa de archivos:** 15 de diciembre de 2026  
+**Commit validado:** 723412aad9138889b2a9388d8f6bbc994d9f9c7a
 
-Este documento distingue lo que el código implementa de lo que todavía exige credenciales, proveedores o pruebas en equipos físicos. No debe usarse una compilación como sustituto de una prueba funcional.
+El árbol auditado contiene 158 archivos: 135 archivos de texto (código, configuración, workflows, pruebas y documentación) y 23 imágenes/recursos gráficos. Las imágenes se han inventariado por ruta y tamaño; la revisión visual por dispositivo sigue siendo una validación separada.
+
+## Última tanda de CI: commit 723412a
+
+Las tres ejecuciones terminaron en éxito y no quedaron ejecuciones activas ni canceladas:
+
+| Plataforma | Run | Resultado | Evidencia |
+|---|---:|---|---|
+| Web PWA | 49670440736 | Éxito | TypeScript, ESLint sin errores, 101 tests, build PWA, verificación de archivos y smoke test de API Express v2.6.0. |
+| Android | 49670440723 | Éxito | 101 tests y APK Debug compilado/subido. Release APK/AAB omitido porque no se ejecutó una etiqueta de release. |
+| Windows x64 | 49670440678 | Éxito | Tests, instalador NSIS, smoke test de API, actualización 2.5.9 → 2.6.0, persistencia del perfil de Chromium/origen local y desinstalación. |
+
+Artefactos generados:
+- `MILTVPLUS-web-PWA`: 5.125.088 bytes.
+- `MILTVPLUS-web-preview`: 5.165.996 bytes.
+- `MILTVPLUS-debug.apk`: 9.306.413 bytes. **Es Debug, no release firmada.**
+- `MILTVPLUS-Windows-x64-Installer`: 99.594.849 bytes. Firma Authenticode: **NotSigned**; es un artefacto de validación, no un instalador de distribución firmado.
+
+La validación IPTV informó 273 listas configuradas, 4 canales destacados y pruebas de parser. Eso no equivale a la auditoría exhaustiva de todas las señales. El test runner ejecutó 19 archivos activos y 101 pruebas; el paquete de tests de Samsung Tizen/LG webOS permanece pausado junto con esas plataformas.
+
+El build todavía informa un warning de ESLint en `StartupScreen.tsx` por exportar una función auxiliar junto al componente y avisos de tamaño de chunk de Vite. La siguiente tanda separa la lógica de inicialización para eliminar el warning de Fast Refresh.
+
+Enlaces de ejecución:
+- [Web PWA](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49670440736)
+- [Android APK](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49670440723)
+- [Windows x64](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49670440678)
 
 ## Estado de alcance
 
 - **Web / PWA:** pipeline de CI valida tipos, lint, tests, build, salida PWA y smoke test de la API Express.
-- **Windows x64:** Electron + servidor local + instalador NSIS. El pipeline incluye pruebas de instalación, actualización entre dos versiones de fixture, persistencia de datos locales, arranque y desinstalación. La fixture de actualización estaba desalineada con la eliminación de cuentas/notificaciones; esa prueba se corrige en el lote actual. La validación CI es sin firma Authenticode comercial.
+- **Windows x64:** Electron + servidor local + instalador NSIS. La prueba de actualización de CI usa una fixture 2.5.9 generada desde el código; no sustituye una actualización desde una release histórica real en la PC del usuario. La validación CI es sin firma Authenticode comercial.
 - **Android / Android TV / TV Box:** proyecto Capacitor con launcher Leanback y navegación por control remoto. El pipeline normal genera un APK Debug, no un paquete para distribución. La publicación de APK/AAB de release requiere un keystore persistente y sus secretos.
 - **Samsung Tizen / LG webOS:** pausados y fuera del alcance activo.
 - **Modo Cine:** catálogo informativo con metadatos. La reproducción requiere un proveedor de video independiente y autorizado, configurado aparte; se mantiene como etapa posterior.
@@ -23,9 +48,7 @@ La configuración de idioma no implica una traducción integral: la interfaz dis
 ## Pendientes reales por orden de trabajo
 
 ### 1. CI y Windows
-- Cerrar la prueba de actualización Windows con la fixture antigua adaptada a la limpieza real de cuentas/notificaciones.
-- Confirmar que el workflow Windows se dispara para cada commit de código que lo debe activar; no marcar un lote completo cuando falta esa ejecución.
-- Revisar artefacto del instalador, logs de todos los pasos y prueba de actualización 2.5.9 → 2.6.0 en CI.
+- Corregir la advertencia de Fast Refresh en el componente de inicio (incluida en el lote actual).
 - En una PC física: instalación limpia, actualización desde un instalador anterior real, conservación de preferencias/datos locales y desinstalación.
 - Para distribución: certificado Authenticode válido y release firmada. No distribuir el instalador de CI sin firma.
 
