@@ -46,6 +46,7 @@ const validBackupV2 = () => {
         subtitleLanguage: 'en',
         playbackSpeed: 1.5,
       },
+      notifications: { newReleases: true },
     },
   };
 };
@@ -123,7 +124,7 @@ test('parseSettingsBackup accepts legacy version 2 backups and ignores retired n
 test('parseSettingsBackup keeps legacy version 1 backups compatible without overwriting new preference groups', () => {
   const parsed = parseSettingsBackup(validBackup());
   assert.equal(parsed.playback, undefined);
-  assert.equal(parsed.notifications, undefined);
+  assert.equal('notifications' in parsed, false);
 });
 
 test('parseSettingsBackup rejects version 2 backups missing playback preferences', () => {
@@ -137,6 +138,4 @@ test('parseSettingsBackup rejects invalid playback preference values', () => {
   badSpeed.settings.playback.playbackSpeed = 3;
   assert.throws(() => parseSettingsBackup(badSpeed), /velocidad/);
 
-});
-  assert.throws(() => parseSettingsBackup(badNotification), /películas nuevas/);
 });
