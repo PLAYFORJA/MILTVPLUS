@@ -254,31 +254,31 @@ export const ZonaPrivadaView: React.FC<ZonaPrivadaViewProps> = ({
         </div>
 
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-          {privateChannels.map((ch) => {
+          {privateChannels.map((ch, index) => {
             const isActive = activeChannel?.id === ch.id;
             return (
               <div
                 key={ch.id}
-                className={`private-zone__channel group relative flex items-center justify-between gap-3 rounded-2xl border p-4 transition ${
-                  isActive
-                    ? 'border-rose-400 bg-rose-950/55 shadow-[0_0_24px_rgba(244,63,94,0.4)]'
-                    : 'border-rose-500/35 bg-[#16050e]/85 hover:border-rose-400/80'
-                }`}
+                data-private-index={index % 6}
+                className={`private-zone__channel group relative flex items-center justify-between gap-3 rounded-2xl border p-4 transition ${isActive ? 'is-active' : ''}`}
               >
                 <button
                   type="button"
                   onClick={() => handleSelectChannel(ch)}
-                  className="tv-focus flex min-w-0 flex-1 items-center gap-3 text-left"
+                  className="private-zone__channel-select tv-focus flex min-w-0 flex-1 items-center gap-3 text-left"
                 >
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-rose-500/40 bg-rose-950/70 text-rose-300">
-                    {isActive ? <Play className="h-4 w-4 fill-rose-400 text-rose-400" /> : <Tv className="h-4 w-4" />}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-display text-sm font-bold text-white">{ch.name}</p>
-                    <p className="mt-0.5 truncate text-[11px] text-rose-200/70">
+                  <span className="private-zone__channel-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-rose-200/25 bg-black/35 text-rose-200 shadow-lg">
+                    {isActive ? <Play className="h-4 w-4 fill-current" /> : <Tv className="h-5 w-5" />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="private-zone__channel-kicker block text-[9px] font-extrabold uppercase tracking-[0.22em] text-rose-200/80">
+                      {isActive ? 'Reproduciendo ahora' : 'Colección privada'}
+                    </span>
+                    <strong className="mt-1 block truncate font-display text-sm font-extrabold text-white">{ch.name}</strong>
+                    <span className="mt-1 block truncate text-[11px] text-rose-100/75">
                       {ch.description || '+18 Privado'}
-                    </p>
-                  </div>
+                    </span>
+                  </span>
                 </button>
 
                 {ch.isCustom && (
@@ -286,7 +286,7 @@ export const ZonaPrivadaView: React.FC<ZonaPrivadaViewProps> = ({
                     type="button"
                     onClick={() => onDeletePrivateChannel(ch.id)}
                     aria-label={`Eliminar ${ch.name}`}
-                    className="tv-focus shrink-0 rounded-lg border border-rose-500/35 p-2 text-rose-300 hover:bg-rose-600/30 hover:text-white"
+                    className="private-zone__channel-delete tv-focus relative z-10 shrink-0 rounded-xl border border-rose-200/25 bg-black/30 p-2.5 text-rose-200 transition hover:border-rose-300/70 hover:bg-rose-600/40 hover:text-white"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
