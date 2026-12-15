@@ -318,7 +318,7 @@ export async function loadPersistedState(
       currentSessionUser = null;
       sessionReadError = error;
       reportSupabaseSyncError('Comprobar la identidad antes de restaurar datos locales', error as { message?: string });
-      if (options.includeCloud !== false && options.strictCloud) throw error;
+      if (options.strictCloud) throw error;
     }
   }
 
