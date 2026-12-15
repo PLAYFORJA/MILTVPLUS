@@ -26,7 +26,6 @@ import {
   Star,
   Sun,
   Tv,
-  Users,
 } from 'lucide-react';
 import {
   AppearanceState,
@@ -185,11 +184,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           autoPlayOnSelect: controls.autoPlayOnSelect,
         },
         watchHistory: history,
-        excludedForSecurity: [
-          'Contraseñas y tokens de sesión',
-          'Secretos de autenticación en dos pasos',
-          'PIN parental',
-        ],
+        excludedForSecurity: ['PIN parental'],
       };
       const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -421,7 +416,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </button>
                   </div>
                   {privacyExportMessage && <p className="text-xs text-[var(--accent-cyan)]" role="status">{privacyExportMessage}</p>}
-                  <p className="text-[11px] text-[var(--text-secondary)]">Por seguridad, el archivo excluye contraseñas, tokens de sesión, secretos autenticación de terceros y PIN parental. MILTVPLUS no utiliza configuración ni registro. Los datos de esta sección permanecen en este dispositivo.</p>
+                  <p className="text-[11px] text-[var(--text-secondary)]">El archivo excluye únicamente el PIN parental. Las preferencias y el historial exportados proceden de este dispositivo.</p>
                 </div>
               )}
             </div>
@@ -1003,7 +998,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {
         title: "Zona Privada +18",
         icon: <Lock className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "Zona Privada es un espacio separado de la navegación general para contenido destinado exclusivamente a personas adultas. La entrada se controla mediante un PIN parental y la sesión de acceso se bloquea al cerrar sesión o cambiar de usuario.\n\nLa protección de MILTVPLUS es un control interno de la aplicación. No reemplaza los controles parentales del dispositivo, la supervisión de responsables ni las obligaciones legales sobre clasificación por edades. El catálogo +18 también necesita fuentes legítimas y autorizadas; la puerta de acceso no crea contenido.",
+        body: "Zona Privada es un espacio separado de la navegación general para contenido destinado exclusivamente a personas adultas. La entrada se controla mediante un PIN parental y se bloquea automáticamente al salir de la sección o cuando la aplicación pasa a segundo plano.\n\nLa protección de MILTVPLUS es un control interno de la aplicación. No reemplaza los controles parentales del dispositivo, la supervisión de responsables ni las obligaciones legales sobre clasificación por edades. El catálogo +18 también necesita fuentes legítimas y autorizadas; la puerta de acceso no crea contenido.",
       },
       {
         title: "PIN y protección parental",
@@ -1011,14 +1006,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         body: "El PIN parental se deriva mediante PBKDF2 con SHA-256 y una sal aleatoria; solo se conserva el hash en el almacenamiento local. El PIN no se guarda en texto claro. Para cambiarlo se solicita el PIN actual.",
       },
       {
-        title: "Experiencia local",
-        icon: <Users className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "MILTVPLUS funciona sin registro ni inicio de sesión. Los favoritos, preferencias, historial y datos de uso se conservan localmente en este dispositivo y no se sincronizan entre equipos.",
-      },
-      {
         title: "Privacidad y datos locales",
         icon: <Eye className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "Privacidad reúne opciones relacionadas con la actividad reciente, el control de acceso a contenido y los datos almacenados en el dispositivo. El usuario puede borrar el historial y limpiar las cachés de la aplicación desde las opciones correspondientes.\n\nLa limpieza de caché no debe confundirse con la eliminación de una configuración, la revocación de sesiones remotas ni la supresión de datos que un proveedor externo conserva. Cada acción debe explicar qué datos afecta y qué datos quedan fuera de su alcance.",
+        body: "Privacidad reúne opciones relacionadas con la actividad reciente, el control de acceso a contenido y los datos almacenados en el dispositivo. El usuario puede borrar el historial y limpiar las cachés de la aplicación desde las opciones correspondientes.\n\nLa limpieza de caché borra recursos temporales; no elimina las preferencias guardadas por separado ni los datos que un proveedor externo conserva. Cada acción debe explicar qué datos afecta y qué datos quedan fuera de su alcance.",
       },
       {
         title: "Apariencia y accesibilidad",
