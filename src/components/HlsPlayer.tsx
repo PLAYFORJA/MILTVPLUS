@@ -18,7 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { Channel } from '../types/tv';
-import { DEFAULT_PLAYBACK_PREFERENCES, loadPlaybackPreferencesSupabase, PlaybackPreferences, savePlaybackPreferencesSupabase } from '../lib/supabase';
+import { DEFAULT_PLAYBACK_PREFERENCES, loadPlaybackPreferencesSupabase, PlaybackPreferences, savePlaybackPreferencesSupabase } from '../lib/localPersistence';
 import { applyNativeAudioTrackPreference, audioLanguagePreferenceFromTrack, resolvePreferredAudioTrackIndex, resolvePreferredSubtitleTrackIndex, setNativeAudioTrackIndex } from '../utils/playbackTrackPreferences';
 import { playbackQualityFromHeight } from '../utils/playbackPreferences';
 import { classifyStreamUrl } from '../utils/streamClassification';
