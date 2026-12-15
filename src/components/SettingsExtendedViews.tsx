@@ -1,19 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ArrowLeft,
   Bell,
   Download,
   HardDrive,
-  Laptop,
-  Loader2,
-  MonitorSmartphone,
   PlayCircle,
   RefreshCw,
   ShieldCheck,
-  Smartphone,
-  Tablet,
   Trash2,
-  Tv,
   Upload,
   Volume2,
 } from 'lucide-react';
@@ -24,28 +17,17 @@ import {
   DEFAULT_PLAYBACK_PREFERENCES,
   NotificationPreferences,
   PlaybackPreferences,
-  RegisteredDevice,
-  loadAndRegisterCurrentDeviceSupabase,
   loadNotificationPreferencesSupabase,
   loadPlaybackPreferencesSupabase,
-  removeRegisteredDeviceSupabase,
-  revokeOtherSessionsSupabase,
   saveNotificationPreferencesSupabase,
   savePlaybackPreferencesSupabase,
-  registerWebPushSubscriptionSupabase,
-  isCurrentWebPushSubscriptionRegisteredSupabase,
-  removeWebPushSubscriptionSupabase,
-  supabase,
 } from '../lib/supabase';
-import { hasPublicApiBackend, resolveApiUrl } from '../utils/apiConfig';
-import { formatDateTimeInTimeZone } from '../utils/dateTime';
-
+ 
 type ExtendedSettingsView = Extract<SettingsSubView, 'reproduccion' | 'notificaciones' | 'dispositivos'>;
 
 interface SettingsExtendedViewsProps {
   view: ExtendedSettingsView;
-  isSignedIn: boolean;
-  account: AccountState;
+   account: AccountState;
   privacy: PrivacyState;
   appearance: AppearanceState;
   controls: ControlsRegionState;
@@ -81,25 +63,14 @@ const Switch: React.FC<{
   </button>
 );
 
-const DEVICE_ICON = {
-  desktop: Laptop,
-  mobile: Smartphone,
-  tablet: Tablet,
-  tv: Tv,
-  unknown: MonitorSmartphone,
-} as const;
-
-function settingsLoadErrorMessage(error: unknown, fallback: string): string {
-  const message = error instanceof Error ? error.message : '';
-  if (message.includes('MFA_REQUIRED')) return 'Completá la verificación en dos pasos para acceder a la configuración privada de tu cuenta.';
-  if (message.includes('SESSION_REQUIRED')) return 'Esta opción requiere una sesión de cuenta que no está disponible en el modo local.';
-  return fallback;
+ function settingsLoadErrorMessage(error: unknown, fallback: string): string {
+  void error;
+   return fallback;
 }
 
 export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
   view,
-  isSignedIn,
-  account,
+   account,
   privacy,
   appearance,
   controls,
@@ -113,22 +84,16 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
 }) => {
   const [playback, setPlayback] = useState<PlaybackPreferences>(DEFAULT_PLAYBACK_PREFERENCES);
   const [notifications, setNotifications] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES);
-  const [devices, setDevices] = useState<RegisteredDevice[]>([]);
-  const [loading, setLoading] = useState(false);
+   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [removingDeviceId, setRemovingDeviceId] = useState<string | null>(null);
-  const [revokingOtherSessions, setRevokingOtherSessions] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [storageUsage, setStorageUsage] = useState<{ used: number; quota: number; percent: number } | null>(null);
   const [storagePersisted, setStoragePersisted] = useState<boolean | null>(null);
   const [isRequestingPersistence, setIsRequestingPersistence] = useState(false);
   const [showCacheConfirmation, setShowCacheConfirmation] = useState(false);
   const [isClearingCache, setIsClearingCache] = useState(false);
-  const [pushEnabled, setPushEnabled] = useState(false);
-  const [pushBusy, setPushBusy] = useState(false);
-  const [pushMessage, setPushMessage] = useState<string | null>(null);
-  const backup = useMemo(() => ({
+   const backup = useMemo(() => ({
     product: 'MILTVPLUS',
     schemaVersion: 2,
     exportedAt: new Date().toISOString(),
@@ -148,11 +113,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
       notifications,
     },
   }), [account, privacy, appearance, controls, playback, notifications]);
-  const pushPublicKey = import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY as string | undefined;
-  const hasRemotePushApi = hasPublicApiBackend();
-  const canSendPushTest = Boolean(pushPublicKey) && hasRemotePushApi;
-
-  const refreshStorageUsage = useCallback(async () => {
+   const refreshStorageUsage = useCallback(async () => {
     try {
       if (!navigator.storage?.estimate) {
         setStorageUsage(null);
@@ -197,148 +158,12 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
         .finally(() => { if (!cancelled) setLoading(false); });
     } else if (view === 'dispositivos') {
       void refreshStorageUsage();
-      if (isSignedIn) {
-        setLoading(true);
-        void loadAndRegisterCurrentDeviceSupabase()
-          .then((value) => { if (!cancelled) setDevices(value); })
-          .catch((error) => { if (!cancelled) setErrorMessage(settingsLoadErrorMessage(error, 'No se pudieron consultar los dispositivos registrados de esta cuenta.')); })
-          .finally(() => { if (!cancelled) setLoading(false); });
-      } else {
-        setDevices([]);
-      }
     }
 
     return () => { cancelled = true; };
-  }, [view, isSignedIn, refreshStorageUsage]);
+  }, [view, refreshStorageUsage]);
 
-  useEffect(() => {
-    let cancelled = false;
-    if (view === 'notificaciones' && isSignedIn) {
-      void isCurrentWebPushSubscriptionRegisteredSupabase()
-        .then((registered) => { if (!cancelled) setPushEnabled(registered); })
-        .catch((error) => {
-          if (!cancelled) {
-            setPushEnabled(false);
-            setErrorMessage(error instanceof Error
-              ? error.message
-              : 'No se pudo comprobar la suscripción push de esta cuenta.');
-          }
-        });
-    }
-    if (view === 'notificaciones' && !isSignedIn) setPushEnabled(false);
-    return () => { cancelled = true; };
-  }, [view, isSignedIn]);
-
-  const handleEnablePush = async () => {
-    if (!isSignedIn) {
-      setErrorMessage('Iniciá sesión para vincular las notificaciones a tu cuenta.');
-      return;
-    }
-    if (!pushPublicKey) {
-      setErrorMessage('La clave pública VAPID todavía no está configurada en el entorno de publicación.');
-      return;
-    }
-    if (!hasRemotePushApi) {
-      setErrorMessage('Las notificaciones push requieren un backend público configurado. No se activará una suscripción que el servidor no pueda enviar.');
-      return;
-    }
-    if (!('Notification' in window)) {
-      setErrorMessage('Este navegador no admite notificaciones web.');
-      return;
-    }
-    setPushBusy(true);
-    setErrorMessage(null);
-    setStatusMessage(null);
-    setPushMessage(null);
-    try {
-      const permission = await Notification.requestPermission();
-      if (permission !== 'granted') throw new Error(permission === 'denied'
-        ? 'Bloqueaste las notificaciones para este sitio. Habilitalas desde los permisos del navegador.'
-        : 'No se concedió permiso para mostrar notificaciones.');
-      await registerWebPushSubscriptionSupabase(pushPublicKey);
-      setPushEnabled(true);
-      setPushMessage('Este dispositivo quedó suscripto y vinculado a tu cuenta. Si el servidor está configurado, ya podés enviar una notificación de prueba.');
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'No se pudo activar la suscripción push.');
-    } finally {
-      setPushBusy(false);
-    }
-  };
-
-  const handleSendPushTest = async () => {
-    if (!supabase) {
-      setErrorMessage('Supabase no está configurado en esta instancia.');
-      return;
-    }
-    setPushBusy(true);
-    setErrorMessage(null);
-    setPushMessage(null);
-    try {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) throw sessionError;
-      const accessToken = sessionData.session?.access_token;
-      if (!accessToken) throw new Error('La sesión venció. Volvé a iniciar sesión para enviar la prueba.');
-
-      const response = await fetch(resolveApiUrl('/api/notifications/push-test'), {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-      });
-      const result = await response.json().catch(() => ({})) as {
-        sent?: number;
-        expired?: number;
-        failed?: number;
-        error?: string;
-      };
-      if (!response.ok) {
-        throw new Error(result.error || 'El servidor no pudo procesar la notificación de prueba.');
-      }
-      const accepted = Number.isFinite(result.sent) ? Math.max(0, Number(result.sent)) : 0;
-      const failed = Number.isFinite(result.failed) ? Math.max(0, Number(result.failed)) : 0;
-      const expired = Number.isFinite(result.expired) ? Math.max(0, Number(result.expired)) : 0;
-      if (accepted === 0) {
-        throw new Error(expired > 0
-          ? 'La suscripción push venció. Desactivá y volvé a activar las notificaciones.'
-          : 'El servicio push no aceptó ningún envío para esta cuenta.');
-      }
-      const confirmation = `El servicio push aceptó el envío a ${accepted} suscripción(es). Comprobá si llegó el aviso a este dispositivo; la aceptación del proveedor no confirma su recepción.`;
-      if (failed > 0) {
-        setErrorMessage(`${confirmation} ${failed} envío(s) fallaron.`);
-      } else {
-        setPushMessage(confirmation);
-      }
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'No se pudo enviar la notificación de prueba.');
-    } finally {
-      setPushBusy(false);
-    }
-  };
-
-  const handleDisablePush = async () => {
-    setPushBusy(true);
-    setErrorMessage(null);
-    setPushMessage(null);
-    try {
-      await removeWebPushSubscriptionSupabase();
-      setPushEnabled(false);
-      setPushMessage('La suscripción push de este navegador fue cancelada.');
-    } catch (error) {
-      try {
-        const registration = await navigator.serviceWorker.getRegistration();
-        const remaining = await registration?.pushManager.getSubscription();
-        setPushEnabled(Boolean(remaining));
-      } catch {
-        // Keep the last known state if the browser cannot query its push subscription.
-      }
-      setErrorMessage(error instanceof Error ? error.message : 'No se pudo cancelar la suscripción push.');
-    } finally {
-      setPushBusy(false);
-    }
-  };
-
-  const handleRequestPersistentStorage = async () => {
+   const handleRequestPersistentStorage = async () => {
     if (!navigator.storage?.persist) {
       setErrorMessage('Este navegador no permite solicitar almacenamiento persistente.');
       return;
@@ -477,7 +302,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
         ? 'Preferencias guardadas en este dispositivo.'
         : 'Preferencias guardadas en este dispositivo. No se sincronizan entre equipos.');
     } catch {
-      setErrorMessage('No se pudo sincronizar la configuración con Supabase. Los cambios locales se conservaron.');
+      setErrorMessage('No se pudieron guardar las preferencias locales. Los cambios anteriores se conservaron.');
     } finally {
       setSaving(false);
     }
@@ -497,40 +322,6 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
       setErrorMessage('No se pudieron guardar las preferencias locales.');
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleRemoveDevice = async (device: RegisteredDevice) => {
-    setRemovingDeviceId(device.id);
-    setErrorMessage(null);
-    setStatusMessage(null);
-    try {
-      await removeRegisteredDeviceSupabase(device.id);
-      setDevices((current) => current.filter((item) => item.id !== device.id));
-      setStatusMessage('Registro eliminado. Esta acción no cierra la sesión ni revoca el acceso remoto de ese dispositivo.');
-    } catch {
-      setErrorMessage('No se pudo eliminar el registro del dispositivo.');
-    } finally {
-      setRemovingDeviceId(null);
-    }
-  };
-
-  const handleRevokeOtherSessions = async () => {
-    setRevokingOtherSessions(true);
-    setErrorMessage(null);
-    setStatusMessage(null);
-    try {
-      const result = await revokeOtherSessionsSupabase();
-      if (result.error) {
-        setErrorMessage(result.error);
-        return;
-      }
-      setDevices((current) => current.filter((item) => item.isCurrentDevice));
-      setStatusMessage('Se cerraron las demás sesiones activas de tu cuenta en Supabase Auth y se conservó únicamente este dispositivo.');
-    } catch {
-      setErrorMessage('No se pudieron cerrar las otras sesiones en este momento.');
-    } finally {
-      setRevokingOtherSessions(false);
     }
   };
 
@@ -712,26 +503,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
                 Restablecer notificaciones
               </button>
             </div>
-            {isSignedIn && <div className="miltv-card space-y-3 rounded-2xl p-5">
-              <div>
-                <div className="text-sm font-bold text-[var(--text-primary)]">Notificaciones push en este dispositivo</div>
-                <p className="text-xs text-[var(--text-secondary)]">Solicita permiso y registra la suscripción solo cuando hay un backend público disponible para enviar los avisos.</p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={pushBusy || pushEnabled || !isSignedIn || !canSendPushTest} onClick={() => void handleEnablePush()} className="tv-focus rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
-                  {pushBusy ? 'Procesando…' : pushEnabled ? 'Suscripción activa en este dispositivo' : 'Activar notificaciones push'}
-                </button>
-                {pushEnabled && canSendPushTest && <button type="button" disabled={pushBusy} onClick={() => void handleSendPushTest()} className="tv-focus rounded-xl border border-[var(--border-neon)] px-4 py-2 text-xs font-semibold text-[var(--accent-cyan)] disabled:opacity-50">{pushBusy ? 'Enviando prueba…' : 'Enviar notificación de prueba'}</button>}
-                {pushEnabled && <button type="button" disabled={pushBusy} onClick={() => void handleDisablePush()} className="tv-focus rounded-xl border border-rose-400/40 px-4 py-2 text-xs font-semibold text-rose-200 disabled:opacity-50">Desactivar en este dispositivo</button>}
-              </div>
-              {pushMessage && <p className="text-xs text-emerald-200">{pushMessage}</p>}
-              {pushEnabled && canSendPushTest && <p className="text-[11px] text-[var(--text-secondary)]">La prueba envía un aviso fijo únicamente a tu cuenta. Requiere que el backend tenga configurada la clave privada de servicio y las claves VAPID.</p>}
-              {!pushPublicKey && <p className="text-[11px] text-amber-200">Push no disponible: falta configurar `VITE_WEB_PUSH_PUBLIC_KEY`.</p>}
-              {pushPublicKey && !hasRemotePushApi && <p className="text-[11px] text-amber-200">Push no disponible: esta versión no tiene un backend público configurado. No se registrará una suscripción que no pueda recibir avisos.</p>}
-              <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
-                Permiso del navegador: {typeof Notification === 'undefined' ? 'no compatible' : Notification.permission}. {pushEnabled ? 'La suscripción se guardó en Supabase.' : 'La suscripción aún no está activa.'}
-              </p>
-            </div>}
+
 
           </div>
         )}
@@ -798,74 +570,14 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
                 </button>
               ) : (
                 <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-400/5 p-3">
-                  <span className="mr-auto text-xs text-amber-200">Se borrarán solo las cachés PWA de MILTVPLUS; no se eliminarán tu cuenta ni tus preferencias.</span>
+                  <span className="mr-auto text-xs text-amber-200">Se borrarán solo las cachés PWA de MILTVPLUS; tus preferencias locales no se modificarán.</span>
                   <button type="button" onClick={() => void handleClearAppCache()} disabled={isClearingCache} className="tv-focus rounded-lg miltv-active-btn px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{isClearingCache ? 'Limpiando…' : 'Confirmar'}</button>
                   <button type="button" onClick={() => setShowCacheConfirmation(false)} disabled={isClearingCache} className="tv-focus rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">Cancelar</button>
                 </div>
               )}
             </div>
 
-            {isSignedIn && <div className="miltv-card rounded-2xl p-5">
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-sm font-bold text-[var(--text-primary)]">Dispositivos registrados</div>
-                  <div className="text-xs text-[var(--text-secondary)]">Equipos que iniciaron sesión en esta cuenta desde MILTVPLUS.</div>
-                </div>
-                <span className="rounded-full border border-[var(--border-neon)] px-3 py-1 text-xs font-semibold text-[var(--accent-cyan)]">{devices.length}</span>
-              </div>
-              {!isSignedIn ? (
-                <p className="rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-xs text-amber-200">Iniciá sesión para registrar y administrar tus dispositivos.</p>
-              ) : devices.length === 0 && !loading ? (
-                <p className="text-xs text-[var(--text-secondary)]">Todavía no hay dispositivos registrados.</p>
-              ) : (
-                <div className="space-y-2.5">
-                  {devices.map((device) => {
-                    const Icon = DEVICE_ICON[device.deviceType];
-                    return (
-                      <div key={device.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[#040B1A]/70 px-4 py-3">
-                        <div className="flex min-w-0 items-center gap-3">
-                          <Icon className="h-5 w-5 shrink-0 text-[var(--accent-cyan)]" />
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <div className="truncate text-sm font-semibold text-[var(--text-primary)]">{device.deviceName}</div>
-                              {device.isCurrentDevice && <span className="rounded-full border border-[var(--border-neon)] px-2 py-0.5 text-[9px] font-bold text-[var(--accent-cyan)]">Este dispositivo</span>}
-                            </div>
-                            <div className="truncate text-[11px] text-[var(--text-secondary)]">{device.platform}</div>
-                            <div className="text-[10px] text-[var(--text-secondary)]">Última actividad: {formatDateTimeInTimeZone(device.lastSeenAt, controls.timezone)}</div>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={device.isCurrentDevice || removingDeviceId === device.id}
-                          onClick={() => void handleRemoveDevice(device)}
-                          title={device.isCurrentDevice ? 'Este equipo está en uso' : 'Quitar el registro de este dispositivo'}
-                          className="tv-focus inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 px-3 py-1.5 text-[11px] font-semibold text-rose-300 disabled:opacity-50"
-                        >
-                          {removingDeviceId === device.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                          Quitar registro
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-              {isSignedIn && (
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-400/5 p-3">
-                  <p className="text-xs text-amber-100">
-                    Para revocar el acceso real de otros navegadores o equipos, cerrá todas las demás sesiones activas de Supabase Auth.
-                  </p>
-                  <button
-                    type="button"
-                    disabled={revokingOtherSessions}
-                    onClick={() => void handleRevokeOtherSessions()}
-                    className="tv-focus shrink-0 rounded-xl border border-rose-400/50 bg-rose-950/60 px-3.5 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-600/30 disabled:opacity-50"
-                  >
-                    {revokingOtherSessions ? 'Cerrando sesiones…' : 'Cerrar otras sesiones'}
-                  </button>
-                </div>
-              )}
-              <p className="mt-3 text-[11px] text-[var(--text-secondary)]">Quitar un registro solo borra su entrada informativa. Para desconectar otros equipos usá «Cerrar otras sesiones».</p>
-            </div>}
+
           </div>
         )}
       </div>
