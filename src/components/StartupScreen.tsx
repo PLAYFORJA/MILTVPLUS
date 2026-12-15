@@ -12,7 +12,7 @@ interface StartupScreenProps {
 }
 const activityIcons: Record<string, React.ElementType> = {
   runtime: Activity, device: MonitorSmartphone, performance: Cpu, storage: HardDrive,
-  preferences: Database, screens: Layers3, connectivity: Wifi, session: ShieldCheck, ready: Zap,
+  preferences: Database, screens: Layers3, connectivity: Wifi, ready: Zap,
 };
 export const createStartupActivities = (): StartupActivity[] => [
   { id: 'runtime', label: 'Motor de aplicación', detail: 'Comprobando APIs del navegador y entorno de ejecución', status: 'pending' },
@@ -22,7 +22,6 @@ export const createStartupActivities = (): StartupActivity[] => [
   { id: 'preferences', label: 'Preferencias y configuración', detail: 'Leyendo ajustes guardados en este dispositivo', status: 'pending' },
   { id: 'screens', label: 'Módulos de navegación', detail: 'Preparando las pantallas necesarias para entrar', status: 'pending' },
   { id: 'connectivity', label: 'Conectividad', detail: 'Consultando el estado de conexión del dispositivo', status: 'pending' },
-  { id: 'session', label: 'Servicios de cuenta', detail: 'La verificación de sesión y sincronización continúa en segundo plano', status: 'pending' },
   { id: 'ready', label: 'Inicio de MILTVPLUS', detail: 'Comprobando que la interfaz pueda mostrarse', status: 'pending' },
 ];
 export const StartupScreen: React.FC<StartupScreenProps> = ({ activities, status, deviceLabel, performanceLabel, connectionLabel }) => {
