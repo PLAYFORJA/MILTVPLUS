@@ -416,7 +416,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setErrorMessage(null);
-      setStatusMessage('Copia completa descargada: perfiles, privacidad, apariencia, región, reproducción y notificaciones. No incluye credenciales ni sesiones.');
+      setStatusMessage('Copia de preferencias descargada: privacidad, apariencia, región, reproducción y notificaciones. No incluye cuentas ni credenciales.');
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'No se pudo generar la copia de ajustes.');
     }
@@ -459,8 +459,8 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
       ]);
       const syncFailed = syncResults.some((result) => result.status === 'rejected');
       setStatusMessage(syncFailed
-        ? 'Ajustes importados. Algunas preferencias quedaron aplicadas localmente, pero no se pudieron sincronizar con la cuenta; revisá la conexión y volvé a guardarlas.'
-        : 'Ajustes importados. Se conservaron la sesión, el PIN parental y la verificación MFA actuales por seguridad.');
+        ? 'Ajustes importados. Algunas preferencias no pudieron guardarse; revisá el almacenamiento del dispositivo.'
+        : 'Ajustes importados y aplicados localmente. El PIN parental del dispositivo no se modificó.');
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'No se pudo importar la copia de ajustes.');
     }
@@ -474,8 +474,8 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
     try {
       const result = await savePlaybackPreferencesSupabase(next);
       setStatusMessage(result.synced
-        ? 'Preferencias guardadas y sincronizadas con tu cuenta.'
-        : 'Preferencias guardadas en este dispositivo. Iniciá sesión para sincronizarlas entre dispositivos.');
+        ? 'Preferencias guardadas en este dispositivo.'
+        : 'Preferencias guardadas en este dispositivo. No se sincronizan entre equipos.');
     } catch {
       setErrorMessage('No se pudo sincronizar la configuración con Supabase. Los cambios locales se conservaron.');
     } finally {
@@ -491,7 +491,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
     try {
       const result = await saveNotificationPreferencesSupabase(next);
       setStatusMessage(result.synced
-        ? 'Preferencias guardadas en tu cuenta.'
+        ? 'Preferencias guardadas localmente.'
         : 'Preferencias guardadas en este dispositivo. Iniciá sesión para sincronizarlas.');
     } catch {
       setErrorMessage('No se pudieron sincronizar las preferencias. Los cambios locales se conservaron.');
@@ -542,8 +542,8 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
   const subtitle = view === 'reproduccion'
     ? 'Ajustá la calidad, subtítulos e idioma de audio'
     : view === 'notificaciones'
-      ? 'Configurá preferencias y probá la entrega push'
-      : 'Administrá los equipos registrados y revisá el espacio utilizado';
+      ? 'Administrá tus preferencias locales de avisos'
+      : 'Revisá las copias de ajustes y el espacio utilizado';
 
   const HeaderIcon = view === 'reproduccion'
     ? PlayCircle
@@ -684,7 +684,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
         {view === 'notificaciones' && (
           <div className="space-y-3">
             <p className="rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-xs leading-relaxed text-amber-100">
-              Estas preferencias se guardan en tu cuenta, pero los avisos automáticos por estrenos, películas, series, recordatorios y actividad todavía no están conectados a eventos del catálogo. La notificación de prueba verifica el envío del servidor; la recepción debe comprobarse en el dispositivo.
+              Estas preferencias se guardan únicamente en este dispositivo. No se envían avisos automáticos ni se sincronizan entre equipos.
             </p>
             {([
               ['newReleases', 'Nuevos estrenos', 'Avisos cuando se agreguen estrenos al catálogo.'],
@@ -692,7 +692,6 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
               ['newSeries', 'Nuevas series', 'Avisos de nuevas temporadas y series.'],
               ['reminders', 'Recordatorios', 'Recordatorios que la aplicación tenga habilitados.'],
               ['appUpdates', 'Actualizaciones', 'Avisos de nuevas versiones de MILTVPLUS.'],
-              ['accountActivity', 'Actividad de la cuenta', 'Avisos relacionados con cambios de cuenta.'],
             ] as const).map(([key, label, description]) => (
               <div key={key} className="miltv-card flex items-center justify-between gap-4 rounded-2xl px-5 py-4">
                 <div>
@@ -708,12 +707,12 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
               </div>
             ))}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] px-4 py-3">
-              <p className="text-xs text-[var(--text-secondary)]">Restablece las seis categorías de avisos a sus valores iniciales.</p>
+              <p className="text-xs text-[var(--text-secondary)]">Restablece las cinco categorías de avisos a sus valores iniciales.</p>
               <button type="button" disabled={saving || loading} onClick={() => void saveNotifications(DEFAULT_NOTIFICATION_PREFERENCES)} className="tv-focus rounded-lg border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-50">
                 Restablecer notificaciones
               </button>
             </div>
-            <div className="miltv-card space-y-3 rounded-2xl p-5">
+            {isSignedIn && <div className="miltv-card space-y-3 rounded-2xl p-5">
               <div>
                 <div className="text-sm font-bold text-[var(--text-primary)]">Notificaciones push en este dispositivo</div>
                 <p className="text-xs text-[var(--text-secondary)]">Solicita permiso y registra la suscripción solo cuando hay un backend público disponible para enviar los avisos.</p>
@@ -732,10 +731,8 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
               <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
                 Permiso del navegador: {typeof Notification === 'undefined' ? 'no compatible' : Notification.permission}. {pushEnabled ? 'La suscripción se guardó en Supabase.' : 'La suscripción aún no está activa.'}
               </p>
-            </div>
-            <p className="rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-xs text-amber-200">
-              El envío real requiere backend público, `SUPABASE_SERVICE_ROLE_KEY` solo en servidor, claves VAPID coincidentes y la Edge Function `send-push` desplegada. Si falta alguno, la activación permanece deshabilitada.
-            </p>
+            </div>}
+
           </div>
         )}
 
@@ -746,7 +743,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
                 <Download className="h-6 w-6 text-[var(--accent-cyan)]" />
                 <div>
                   <div className="text-sm font-bold text-[var(--text-primary)]">Copia de seguridad de ajustes</div>
-                  <p className="text-xs text-[var(--text-secondary)]">Guardá perfiles y preferencias para restaurarlos en otro dispositivo.</p>
+                  <p className="text-xs text-[var(--text-secondary)]">Guardá tus preferencias y configuración para restaurarlas en otro dispositivo.</p>
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -758,7 +755,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
                   <input type="file" accept="application/json,.json" className="sr-only" onChange={(event) => { void importSettingsBackup(event.target.files?.[0]); event.currentTarget.value = ''; }} />
                 </label>
               </div>
-              <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">Incluye perfiles, apariencia, región y privacidad no sensible. Excluye el correo de acceso, contraseñas, PIN parental, sesiones, tokens y configuración MFA.</p>
+              <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">Incluye apariencia, región, privacidad y preferencias locales. Excluye el correo de acceso, contraseñas, PIN parental, sesiones, tokens y configuración MFA.</p>
             </div>
             <div className="miltv-card rounded-2xl p-5">
               <div className="mb-3 flex items-center gap-3">
@@ -808,7 +805,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
               )}
             </div>
 
-            <div className="miltv-card rounded-2xl p-5">
+            {isSignedIn && <div className="miltv-card rounded-2xl p-5">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div>
                   <div className="text-sm font-bold text-[var(--text-primary)]">Dispositivos registrados</div>
@@ -868,7 +865,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
                 </div>
               )}
               <p className="mt-3 text-[11px] text-[var(--text-secondary)]">Quitar un registro solo borra su entrada informativa. Para desconectar otros equipos usá «Cerrar otras sesiones».</p>
-            </div>
+            </div>}
           </div>
         )}
       </div>
