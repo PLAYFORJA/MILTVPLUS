@@ -270,7 +270,7 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
 
   if (!isSignedIn) {
     return (
-      <div className="miltv-card rounded-2xl p-5">
+      <div className="miltv-card mfa-premium-panel rounded-2xl p-5">
         <div className="flex items-center gap-3">
           <ShieldCheck className="h-6 w-6 text-[var(--accent-cyan)]" />
           <div>
@@ -283,7 +283,7 @@ export const MfaSettingsPanel: React.FC<{ isSignedIn: boolean; onMfaVerified: ()
   }
 
   return (
-    <section className="miltv-card space-y-4 rounded-2xl p-5" aria-live="polite">
+    <section className="miltv-card mfa-premium-panel space-y-4 rounded-2xl p-5" aria-live="polite">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <ShieldCheck className="h-6 w-6 text-[var(--accent-cyan)]" />

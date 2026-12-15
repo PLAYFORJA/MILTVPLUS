@@ -754,14 +754,14 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   const progressGradient =
     variant === 'crimson'
       ? 'from-rose-600 to-pink-500 shadow-[0_0_12px_rgba(244,63,94,0.85)]'
-      : 'from-[#2589FF] to-[#00E5FF] shadow-[0_0_12px_rgba(0,229,255,0.85)]';
+      : 'from-[#9d793e] via-[#d7b56d] to-[#f0d99e] shadow-[0_0_14px_rgba(215,181,109,0.42)]';
 
   return (
     <div
       ref={containerRef}
       data-player-container
       tabIndex={0}
-      className={containerStyleClass}
+      className={`${containerStyleClass} miltv-player-premium`}
     >
       {/* Panoramic Video Stage */}
       <div

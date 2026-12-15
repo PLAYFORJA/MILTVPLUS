@@ -97,7 +97,7 @@ const CineHeroBanner = React.memo<{
   return (
     <section
       aria-label="Estreno destacado TMDB"
-      className="miltv-panel relative overflow-hidden rounded-2xl border-[1.5px] border-[var(--border-neon)] bg-[#06132d]"
+      className="miltv-panel relative overflow-hidden rounded-[26px] border-[1.5px] border-[#d7b56d]/35 bg-[#0b0e13]"
     >
       <div
         aria-hidden="true"
@@ -115,13 +115,13 @@ const CineHeroBanner = React.memo<{
         ) : (
           <CineArtwork theme={currentFeatured.artTheme} variant="banner" className="h-full w-full" />
         )}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#051028] via-[#051028]/85 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#080a0f] via-[#080a0f]/85 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#051028]/90 via-transparent to-transparent" />
       </div>
 
       <div className="relative z-10 flex flex-col justify-between p-6 sm:p-8 lg:min-h-[275px]">
         <div className="max-w-2xl space-y-3">
-          <span className="inline-block rounded-md bg-[#0077E6]/90 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white shadow-[0_0_16px_rgba(0,163,255,0.45)]">
+          <span className="inline-block rounded-md border border-[#e8cf98]/35 bg-[#d7b56d]/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-[#f1dfb8] shadow-[0_8px_24px_rgba(0,0,0,0.22)]">
             ESTRENO DESTACADO · TMDB
           </span>
 
@@ -227,7 +227,7 @@ const CinePosterCard = React.memo<{
   const showPosterImg = Boolean(item.posterUrl) && !failedImage;
 
   return (
-    <div className="miltv-grid-card group relative miltv-card flex flex-col overflow-hidden rounded-2xl border border-[var(--border-neon)]/60 bg-[#06132e]/85 p-2.5 text-center transition duration-150 hover:-translate-y-0.5 hover:border-[var(--accent-cyan)]">
+    <div className="miltv-grid-card group relative miltv-card flex flex-col overflow-hidden rounded-[18px] border border-[#d7b56d]/20 bg-[#11151d]/95 p-2.5 text-center transition duration-200 hover:-translate-y-1 hover:border-[#d7b56d]/65">
       <button
         type="button"
         onClick={() => onToggleFavorite(itemToChannel(item))}
@@ -246,7 +246,7 @@ const CinePosterCard = React.memo<{
         onClick={() => onOpenDetail(item)}
         className="tv-focus flex flex-col text-center"
       >
-        <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-[#040B1A]">
+        <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-[#080a0f]">
           {showPosterImg ? (
             <img
               src={item.posterUrl}

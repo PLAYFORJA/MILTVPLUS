@@ -43,7 +43,7 @@ const HERO_SLIDES: HeroSlide[] = [
     description:
       'Accedé directo a tus canales en vivo desde TV en Vivo, estrenos TMDB en Modo Cine, secciones temáticas y Favoritos.',
     accentGradient:
-      'linear-gradient(125deg, rgba(6, 22, 62, 0.94) 0%, rgba(18, 42, 112, 0.86) 48%, rgba(88, 28, 135, 0.74) 100%)',
+      'linear-gradient(125deg, rgba(8, 10, 14, 0.97) 0%, rgba(38, 31, 20, 0.9) 52%, rgba(10, 12, 17, 0.82) 100%)',
   },
   {
     title: 'CONTROL TOTAL',
@@ -52,7 +52,7 @@ const HERO_SLIDES: HeroSlide[] = [
     description:
       'Cuando iniciás sesión y la sincronización está disponible, podés guardar favoritos, historial y preferencias en tu cuenta. El PIN parental se valida mediante el servicio configurado.',
     accentGradient:
-      'linear-gradient(125deg, rgba(4, 24, 68, 0.94) 0%, rgba(0, 112, 204, 0.76) 55%, rgba(14, 116, 144, 0.78) 100%)',
+      'linear-gradient(125deg, rgba(8, 10, 14, 0.97) 0%, rgba(66, 49, 25, 0.88) 55%, rgba(13, 16, 22, 0.82) 100%)',
   },
   {
     title: 'NAVEGACIÓN CON CONTROL',
@@ -61,7 +61,7 @@ const HERO_SLIDES: HeroSlide[] = [
     description:
       'Recorré las secciones con flechas del teclado o controles compatibles. La compatibilidad de cada televisor se valida por plataforma.',
     accentGradient:
-      'linear-gradient(125deg, rgba(24, 10, 56, 0.94) 0%, rgba(107, 33, 168, 0.78) 55%, rgba(30, 58, 138, 0.82) 100%)',
+      'linear-gradient(125deg, rgba(8, 10, 14, 0.97) 0%, rgba(49, 43, 33, 0.9) 55%, rgba(13, 16, 22, 0.84) 100%)',
   },
 ];
 
@@ -85,7 +85,7 @@ const HomeHeroBanner = React.memo<{
     <section
       aria-label="Destacado principal"
       style={{ background: `${currentSlide.accentGradient}, url(${cinemaBackdrop}) center / cover no-repeat` }}
-      className="miltv-panel relative min-h-[250px] overflow-hidden rounded-2xl p-6 shadow-[0_0_24px_rgba(0,163,255,0.16)] sm:min-h-[275px] sm:p-8 lg:p-9"
+      className="miltv-panel relative min-h-[280px] overflow-hidden rounded-[26px] border-[#d7b56d]/35 p-6 shadow-[0_28px_72px_rgba(0,0,0,0.38)] sm:min-h-[320px] sm:p-8 lg:p-10"
     >
       <div
         aria-hidden="true"
@@ -99,7 +99,7 @@ const HomeHeroBanner = React.memo<{
 
         <p className="mt-2 font-display text-xl font-bold italic text-white sm:text-2xl">
           {currentSlide.subtitlePrefix}{' '}
-          <span style={{ color: 'var(--accent-cyan)' }}>{currentSlide.subtitleHighlight}</span>
+          <span style={{ color: '#e8cf98' }}>{currentSlide.subtitleHighlight}</span>
         </p>
 
         <p className="mt-2.5 max-w-md text-sm text-slate-200/90">{currentSlide.description}</p>
@@ -185,9 +185,9 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
               icon: Tv,
               action: onStartWatching,
               image: newsBackdrop,
-              tone: 'from-cyan-950/95 via-blue-950/85 to-slate-950/95',
-              accent: 'text-cyan-200',
-              glow: 'group-hover:shadow-cyan-500/20',
+              tone: 'from-[#282219]/95 via-[#17191e]/90 to-[#090b10]/98',
+              accent: 'text-[#e8cf98]',
+              glow: 'group-hover:shadow-amber-300/10',
             },
             {
               label: 'MODO CINE',
@@ -196,9 +196,9 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
               icon: Film,
               action: onOpenCine,
               image: cinemaBackdrop,
-              tone: 'from-violet-950/95 via-fuchsia-950/80 to-slate-950/95',
-              accent: 'text-violet-200',
-              glow: 'group-hover:shadow-violet-500/25',
+              tone: 'from-[#33291a]/95 via-[#191a20]/90 to-[#090b10]/98',
+              accent: 'text-[#e8cf98]',
+              glow: 'group-hover:shadow-amber-300/10',
             },
             {
               label: 'DEPORTES',
@@ -207,9 +207,9 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
               icon: Trophy,
               action: onOpenSports,
               image: sportsBackdrop,
-              tone: 'from-emerald-950/95 via-green-950/85 to-slate-950/95',
-              accent: 'text-emerald-200',
-              glow: 'group-hover:shadow-emerald-500/20',
+              tone: 'from-[#28261d]/95 via-[#171a1d]/90 to-[#090b10]/98',
+              accent: 'text-[#e8cf98]',
+              glow: 'group-hover:shadow-amber-300/10',
             },
             {
               label: 'INFANTIL',
@@ -218,9 +218,9 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
               icon: Baby,
               action: onOpenKids,
               image: null,
-              tone: 'from-amber-950/95 via-orange-950/85 to-rose-950/95',
-              accent: 'text-amber-200',
-              glow: 'group-hover:shadow-amber-500/20',
+              tone: 'from-[#302719]/95 via-[#1a1917]/90 to-[#090b10]/98',
+              accent: 'text-[#e8cf98]',
+              glow: 'group-hover:shadow-amber-300/10',
             },
             {
               label: 'MÚSICA',
@@ -229,9 +229,9 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
               icon: Music2,
               action: onOpenMusic,
               image: null,
-              tone: 'from-fuchsia-950/95 via-purple-950/85 to-indigo-950/95',
-              accent: 'text-fuchsia-200',
-              glow: 'group-hover:shadow-fuchsia-500/20',
+              tone: 'from-[#30271d]/95 via-[#1b191e]/90 to-[#090b10]/98',
+              accent: 'text-[#e8cf98]',
+              glow: 'group-hover:shadow-amber-300/10',
             },
             {
               label: 'RADIOS',
@@ -240,9 +240,9 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
               icon: AudioLines,
               action: onOpenRadio,
               image: null,
-              tone: 'from-indigo-950/95 via-blue-950/85 to-slate-950/95',
-              accent: 'text-indigo-200',
-              glow: 'group-hover:shadow-indigo-500/20',
+              tone: 'from-[#28251e]/95 via-[#17191e]/90 to-[#090b10]/98',
+              accent: 'text-[#e8cf98]',
+              glow: 'group-hover:shadow-amber-300/10',
             },
           ].map((item) => {
             const Icon = item.icon;
@@ -253,7 +253,7 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
                 type="button"
                 onClick={item.action}
                 aria-label={`${item.label}: ${item.detail}`}
-                className={`tv-focus group relative isolate flex min-h-[178px] flex-col justify-between overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br ${item.tone} p-4 text-left shadow-lg transition duration-200 hover:-translate-y-1 hover:border-white/40 hover:shadow-xl ${item.glow} sm:min-h-[190px]`}
+                className={`tv-focus group relative isolate flex min-h-[178px] flex-col justify-between overflow-hidden rounded-2xl border border-[#d7b56d]/25 bg-gradient-to-br ${item.tone} p-4 text-left shadow-lg transition duration-200 hover:-translate-y-1 hover:border-white/40 hover:shadow-xl ${item.glow} sm:min-h-[190px]`}
               >
                 {backgroundImage && (
                   <span

@@ -179,7 +179,7 @@ export const ZonaPrivadaView: React.FC<ZonaPrivadaViewProps> = ({
   };
 
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
+    <div className="private-premium-shell private-premium-ultra-shell space-y-6 pb-20 md:pb-6">\n      <div className="private-premium-atmosphere" aria-hidden="true" />
       {/* Header Crimson Isolated Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-rose-500/55 bg-gradient-to-r from-[#1f0511] via-[#2b0818] to-[#0f0716] p-5 shadow-[0_0_30px_rgba(244,63,94,0.28)]">
         <div className="flex items-center gap-3.5">

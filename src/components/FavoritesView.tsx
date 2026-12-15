@@ -31,9 +31,9 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
 
   return (
     <div className="space-y-6 pb-20 md:pb-6">
-      <div className="miltv-panel flex items-center justify-between gap-4 rounded-2xl p-5">
+      <div className="miltv-panel flex items-center justify-between gap-4 rounded-[22px] border-[#d7b56d]/25 p-5">
         <div className="flex items-center gap-3">
-          <Star className="h-6 w-6 fill-amber-400 text-amber-400" />
+          <Star className="h-6 w-6 fill-[#d7b56d] text-[#e8cf98]" />
           <div>
             <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
               Tus Favoritos
@@ -47,7 +47,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
 
       {publicFavorites.length === 0 ? (
         <div className="miltv-panel flex flex-col items-center justify-center rounded-2xl p-12 text-center">
-          <Star className="mb-3 h-9 w-9 text-[var(--accent-cyan)]" />
+          <Star className="mb-3 h-9 w-9 text-[#e8cf98]" />
           <p className="font-display text-lg font-bold text-white">
             Tu lista de favoritos está vacía
           </p>
@@ -67,7 +67,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
           {favoriteGroups.map(([country, groupedFavorites]) => (
             <section key={country || 'all-favorites'} className="space-y-3">
               {groupByCountry && (
-                <h2 className="font-display text-sm font-bold uppercase tracking-wide text-[var(--accent-cyan)]">
+                <h2 className="font-display text-sm font-bold uppercase tracking-wide text-[#e8cf98]">
                   {country}
                 </h2>
               )}
@@ -78,7 +78,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
             return (
               <div
                 key={ch.id}
-                className="miltv-card flex items-center justify-between gap-3 rounded-2xl p-4"
+                className="miltv-card flex items-center justify-between gap-3 rounded-[18px] border-[#d7b56d]/15 p-4"
               >
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                   {ch.logoUrl ? (
@@ -89,13 +89,13 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                       className="h-14 w-11 shrink-0 rounded-lg border border-white/15 object-cover"
                     />
                   ) : (
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--accent-cyan)]">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#d7b56d]/20 bg-[#11151d] text-[#e8cf98]">
                       {isCine ? <Film className="h-5 w-5" /> : isRadio ? <Radio className="h-5 w-5" /> : <Tv className="h-5 w-5" />}
                     </div>
                   )}
 
                   <div className="min-w-0 flex-1">
-                    <span className="inline-block rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-cyan)]">
+                    <span className="inline-block rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#e8cf98]">
                       {isCine ? 'Modo Cine · TMDB' : isRadio ? 'Radio en Vivo' : 'TV en Vivo'}
                     </span>
                     <p className="mt-1 truncate font-display text-sm font-bold text-[var(--text-primary)]">

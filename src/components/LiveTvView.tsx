@@ -93,8 +93,8 @@ const LiveChannelCard = React.memo<LiveChannelCardProps>(({
   <div
     className={`miltv-grid-card group relative flex flex-col items-center justify-between rounded-2xl border p-4 text-center transition duration-150 hover:-translate-y-0.5 ${
       isSelected
-        ? 'miltv-panel border-[var(--accent-cyan)] shadow-[0_0_24px_rgba(0,163,255,0.45)]'
-        : 'miltv-card border-[var(--border-neon)]/50 bg-[#06132e]/85'
+        ? 'miltv-panel border-[#d7b56d]/70 shadow-[0_0_26px_rgba(215,181,109,0.2)]'
+        : 'miltv-card border-[#d7b56d]/20 bg-[#11151d]/95'
     }`}
   >
     <button
@@ -115,7 +115,7 @@ const LiveChannelCard = React.memo<LiveChannelCardProps>(({
       onClick={() => onSelect(channel)}
       className="tv-focus flex w-full flex-1 flex-col items-center justify-center rounded-xl py-1"
     >
-      <div className="mb-2.5 flex h-12 w-full items-center justify-center rounded-xl bg-[#040B1A]/65 px-3 py-1">
+      <div className="mb-2.5 flex h-12 w-full items-center justify-center rounded-xl bg-[#080a0f]/85 px-3 py-1">
         <ChannelBrandMark
           channel={channel}
           failedLogo={failedLogo}

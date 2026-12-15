@@ -43,13 +43,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
       <aside
         data-sidebar
         aria-label="Menú principal"
-        className="hidden md:flex md:w-56 lg:w-60 shrink-0 flex-col justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-panel-solid)]/90 px-4 py-6 backdrop-blur-xl transition-colors"
+        className="hidden md:flex md:w-56 lg:w-60 shrink-0 flex-col justify-between border-r border-[#d7b56d]/20 bg-[#0b0e13]/95 px-4 py-6 shadow-[18px_0_48px_rgba(0,0,0,0.22)] transition-colors"
       >
         <div>
           <button
             type="button"
             onClick={() => onSelectTab('inicio')}
-            className="tv-focus mx-auto mb-8 block rounded-2xl p-2"
+            className="tv-focus mx-auto mb-8 block rounded-[22px] border border-[#d7b56d]/20 bg-gradient-to-br from-white/[0.07] to-white/[0.015] p-3 shadow-[0_16px_38px_rgba(0,0,0,0.28)]"
             aria-label="MILTVPLUS Inicio"
           >
             <BrandLogo />
@@ -72,7 +72,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
                   className={`tv-focus flex w-full items-center gap-3.5 rounded-xl px-4 py-3 text-left text-sm font-semibold transition-all duration-150 whitespace-nowrap ${
                     isActive
                       ? 'miltv-active-btn text-white'
-                      : 'text-[var(--text-secondary)] hover:bg-white/5 hover:text-[var(--text-primary)]'
+                      : 'border border-transparent text-[#aaa394] hover:border-white/[0.08] hover:bg-white/[0.045] hover:text-[#f5ead2]'
                   }`}
                 >
                   <Icon className="h-5 w-5 shrink-0" />
@@ -83,15 +83,19 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
           </nav>
         </div>
 
-        <div className="px-2 pt-6">
-          <p className="text-[11px] text-[var(--text-secondary)]/70">Control remoto: Flechas + Enter</p>
+        <div className="space-y-3 px-2 pt-6">
+          <div className="rounded-xl border border-[#d7b56d]/20 bg-gradient-to-r from-[#d7b56d]/[0.10] to-transparent px-3 py-2.5">
+            <p className="text-[9px] font-extrabold uppercase tracking-[0.22em] text-[#e5ca91]">Experiencia premium</p>
+            <p className="mt-1 text-[10px] text-[#a8a294]">Entretenimiento a tu manera</p>
+          </div>
+          <p className="text-[10px] text-[#918b80]">Control remoto: Flechas + Enter</p>
         </div>
       </aside>
 
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Navegación móvil"
-        className="fixed inset-x-0 bottom-0 z-40 flex md:hidden items-center justify-around border-t border-[var(--border-neon)] bg-[var(--bg-panel-solid)]/95 px-2 py-2 backdrop-blur-xl"
+        className="fixed inset-x-0 bottom-0 z-40 flex md:hidden items-center justify-around border-t border-[#d7b56d]/25 bg-[#0c0f15]/[0.97] px-2 py-2 shadow-[0_-14px_38px_rgba(0,0,0,0.32)] backdrop-blur-xl"
       >
         {MENU_ITEMS.map((item) => {
           const Icon = item.icon;

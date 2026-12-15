@@ -93,3 +93,15 @@ test('Android disables cleartext and mixed-content traffic and app-data backup',
   assert.match(capacitor, /cleartext: false/);
   assert.match(capacitor, /allowMixedContent: false/);
 });
+
+
+test('Android TV and Smart TV expose a high-contrast champagne focus state for remote users', () => {
+  const styles = readFileSync('src/index.css', 'utf8');
+  assert.match(styles, /\[data-device-kind="android-tv-box"\] \.tv-focus:focus-visible/);
+  assert.match(styles, /\[data-device-kind="smart-tv"\] button:focus-visible/);
+  assert.match(styles, /\.miltv-grid-card:has\(:focus-visible\)/);
+  assert.match(styles, /outline: 3px solid #f0d99e/);
+  assert.match(styles, /min-height: 56px/);
+  assert.match(styles, /data-performance-mode="lite".*miltv-grid-card/s);
+  assert.match(styles, /prefers-reduced-motion: no-preference/);
+});
