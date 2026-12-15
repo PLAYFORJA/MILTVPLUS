@@ -4,7 +4,7 @@ Los builds de ramas y PR son artefactos de validación. No se deben distribuir c
 
 ### Alcance de la prueba de actualización de Windows en CI
 
-El workflow de validación genera un instalador de prueba con versión `2.5.9` a partir del código Electron disponible en la propia rama y después instala `2.6.0` sobre el mismo perfil de usuario. Esto verifica el comportamiento de NSIS, la continuidad de `localStorage` de Chromium y la persistencia del origen local entre dos instalaciones versionadas. **No equivale a actualizar desde un instalador histórico distribuido a usuarios**, porque el instalador anterior es una fixture de CI y no una release publicada. Antes de declarar compatibilidad con una versión pública anterior, hay que repetir la prueba con su instalador oficial y en una PC Windows física. Actualmente no hay releases oficiales publicadas en GitHub.
+El workflow de validación genera un instalador de prueba con versión `2.5.9` a partir del código Electron disponible en la propia rama y después instala `2.6.0` sobre el mismo directorio de datos de Windows. Esto verifica el comportamiento de NSIS, la continuidad de `localStorage` de Chromium y la persistencia del origen local entre dos instalaciones versionadas. **No equivale a actualizar desde un instalador histórico distribuido a usuarios**, porque el instalador anterior es una fixture de CI y no una release publicada. Antes de declarar compatibilidad con una versión pública anterior, hay que repetir la prueba con su instalador oficial y en una PC Windows física. Actualmente no hay releases oficiales publicadas en GitHub.
 
 ## Android / Android TV / TV Box
 
