@@ -545,7 +545,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <div className="border-t border-[var(--border-subtle)] px-5 py-4 space-y-3">
                   <div className="rounded-xl border border-[var(--border-neon)]/50 bg-[#06183b]/50 p-3 text-xs leading-relaxed text-slate-200">
                     <p className="font-bold text-[var(--accent-cyan)]">Protección +18 siempre activa</p>
-                    <p className="mt-1">No se puede desactivar. Para entrar, cada cuenta debe crear su propio PIN de cuatro dígitos y confirmarlo; después se solicitará en cada nuevo acceso.</p>
+                    <p className="mt-1">No se puede desactivar. Para entrar, este dispositivo debe tener un PIN de cuatro dígitos configurado; se solicitará en cada nuevo acceso.</p>
                   </div>
                   <form onSubmit={handleSavePin} className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
@@ -644,7 +644,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {activePrivacyPanel === 'localData' && (
                 <div className="border-t border-[var(--border-subtle)] px-5 py-3.5 text-xs space-y-3">
                   <p className="text-[var(--text-secondary)]">
-                    Esta acción elimina la configuración y los datos de sesión guardados localmente por MILTVPLUS. No borra los datos de tu cuenta en la nube ni elimina las cachés técnicas del navegador.
+                    Esta acción elimina la configuración y los datos locales guardados por MILTVPLUS. No elimina las cachés técnicas del navegador.
                   </p>
                   {!showLocalResetConfirmation ? (
                     <button
@@ -656,7 +656,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </button>
                   ) : (
                     <div className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-3 space-y-2">
-                      <p className="text-amber-200">Se perderán las preferencias y datos que solo existan en este dispositivo. Si iniciás sesión, MILTVPLUS volverá a cargar los datos disponibles de tu cuenta.</p>
+                      <p className="text-amber-200">Se perderán las preferencias y datos que solo existan en este dispositivo.</p>
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
@@ -1048,9 +1048,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         body: "El PIN parental se configura y verifica mediante operaciones protegidas del servidor. La aplicación no debe revelar, imprimir ni almacenar el PIN en texto claro. Los intentos incorrectos pueden activar un período de bloqueo para reducir intentos repetidos.\n\nPara desactivar la protección se solicita el PIN actual y se valida la operación en el servidor. Si la cuenta no tiene la sesión necesaria o el servicio no responde, el cambio debe rechazarse y la protección debe permanecer activa.",
       },
       {
-        title: "Cuentas y perfiles",
+        title: "Experiencia local",
         icon: <Users className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "La sección Cuentas permite iniciar sesión o registrarse cuando la autenticación está configurada, actualizar datos básicos, cambiar la contraseña y administrar perfiles locales. Un perfil ayuda a organizar el uso dentro de la aplicación, pero no equivale automáticamente a una cuenta independiente con credenciales y permisos propios.\n\nLa sincronización entre dispositivos depende de iniciar sesión y de que el servicio de cuenta esté disponible. Los cambios locales pueden permanecer en el dispositivo cuando no existe una sesión autenticada, y no deben presentarse como sincronizados hasta recibir confirmación.",
+        body: "MILTVPLUS funciona sin registro ni inicio de sesión. Los favoritos, preferencias, historial y datos de uso se conservan localmente en este dispositivo y no se sincronizan entre equipos.",
       },
       {
         title: "Privacidad y datos locales",
@@ -1070,12 +1070,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {
         title: "Notificaciones",
         icon: <Bell className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "La sección Notificaciones guarda las preferencias sobre estrenos, películas, series, recordatorios, actualizaciones y actividad de cuenta. Esas opciones indican qué tipos de avisos desea recibir el usuario y pueden conservarse localmente o sincronizarse con su cuenta.\n\nGuardar preferencias no significa que el dispositivo vaya a recibir una notificación push. Para entregar avisos se necesita un servicio de envío, permisos del sistema, un registro válido del dispositivo y una tarea que genere cada aviso; si falta alguno de esos elementos, el envío no está activo.",
+        body: "La sección Notificaciones permite configurar preferencias locales de avisos. La recepción de notificaciones push depende de que exista un servicio de envío real, permisos del sistema y una suscripción válida.\n\nGuardar preferencias no significa que el dispositivo vaya a recibir una notificación push. Para entregar avisos se necesita un servicio de envío, permisos del sistema, un registro válido del dispositivo y una tarea que genere cada aviso; si falta alguno de esos elementos, el envío no está activo.",
       },
       {
         title: "Dispositivos registrados",
         icon: <MonitorSmartphone className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "La sección de dispositivos muestra los equipos que se registraron al iniciar sesión, su plataforma, última actividad y si corresponde al equipo actual. El usuario puede quitar un registro de la lista cuando la operación está disponible.\n\nQuitar un registro no cierra por sí solo la sesión que permanece abierta en otro dispositivo ni revoca tokens de acceso. La revocación remota requiere una operación específica de sesiones y debe confirmarse antes de anunciarse como disponible.",
+        body: "MILTVPLUS no registra dispositivos vinculados a cuentas. La sección de almacenamiento informa sobre el espacio local disponible cuando el navegador ofrece esa medición.",
       },
       {
         title: "Almacenamiento y caché",
