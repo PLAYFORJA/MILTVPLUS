@@ -26,7 +26,7 @@ import {
   loadPersistedState,
   PersistedAppState,
   savePersistedState,
-} from './lib/supabase';
+} from './lib/localPersistence';
 import { Channel, NavTab, SettingsSubView } from './types/tv';
 import { shouldRecordSharedWatchHistory } from './utils/watchHistoryPrivacy';
 import { hasLocalParentalPin, setLocalParentalPin, verifyLocalParentalPin } from './utils/localParentalPin';
