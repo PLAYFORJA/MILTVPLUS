@@ -300,10 +300,8 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
     setErrorMessage(null);
     setStatusMessage(null);
     try {
-      const result = await savePlaybackPreferencesSupabase(next);
-      setStatusMessage(result.synced
-        ? 'Preferencias guardadas en este dispositivo.'
-        : 'Preferencias guardadas en este dispositivo. No se sincronizan entre equipos.');
+      await savePlaybackPreferencesSupabase(next);
+      setStatusMessage('Preferencias guardadas en este dispositivo. No se sincronizan entre equipos.');
     } catch {
       setErrorMessage('No se pudieron guardar las preferencias locales. Los cambios anteriores se conservaron.');
     } finally {
@@ -317,10 +315,8 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
     setErrorMessage(null);
     setStatusMessage(null);
     try {
-      const result = await saveNotificationPreferencesSupabase(next);
-      setStatusMessage(result.synced
-        ? 'Preferencias guardadas localmente.'
-        : 'Preferencias guardadas en este dispositivo. No se sincronizan entre equipos.');
+      await saveNotificationPreferencesSupabase(next);
+      setStatusMessage('Preferencias guardadas en este dispositivo. No se sincronizan entre equipos.');
     } catch {
       setErrorMessage('No se pudieron guardar las preferencias locales.');
     } finally {
