@@ -221,8 +221,12 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
       setCurrentAudioTrack(nativeTracks.findIndex((track) => track.enabled));
     };
     const nativeAudioTrackList = videoEl ? getNativeAudioTrackList(videoEl) : null;
+    const syncPlaybackSpeed = () => {
+      if (videoEl) videoEl.playbackRate = playbackPreferences.playbackSpeed;
+    };
     if (videoEl) {
-      videoEl.playbackRate = playbackPreferences.playbackSpeed;
+      syncPlaybackSpeed();
+      videoEl.addEventListener('loadedmetadata', syncPlaybackSpeed);
       syncNativeSubtitleTracks();
       syncNativeAudioTracks();
       videoEl.addEventListener('loadedmetadata', syncNativeSubtitleTracks);
@@ -248,6 +252,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     }
     return () => {
       if (videoEl) {
+        videoEl.removeEventListener('loadedmetadata', syncPlaybackSpeed);
         videoEl.removeEventListener('loadedmetadata', syncNativeSubtitleTracks);
         videoEl.removeEventListener('loadedmetadata', syncNativeAudioTracks);
         videoEl.textTracks.removeEventListener('addtrack', syncNativeSubtitleTracks);
