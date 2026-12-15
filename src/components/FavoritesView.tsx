@@ -2,10 +2,12 @@ import React from 'react';
 import { Film, Play, Radio, Star, Trash2, Tv } from 'lucide-react';
 import { Channel } from '../types/tv';
 import { getCanonicalChannelCountryName } from '../utils/channelFilters';
+import { isCineFavoriteChannel } from '../utils/favoriteNavigation';
 
 interface FavoritesViewProps {
   channels: Channel[];
   onPlayChannel: (channel: Channel) => void;
+  onOpenCineFavorite: (channel: Channel) => void;
   onRemoveFavorite: (channel: Channel) => void;
   onExploreTv: () => void;
   groupByCountry?: boolean;
@@ -14,6 +16,7 @@ interface FavoritesViewProps {
 export const FavoritesView: React.FC<FavoritesViewProps> = ({
   channels,
   onPlayChannel,
+  onOpenCineFavorite,
   onRemoveFavorite,
   onExploreTv,
   groupByCountry = false,
@@ -39,7 +42,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
               Tus Favoritos
             </h1>
             <p className="text-xs text-[var(--text-secondary)]">
-              Canales de TV en Vivo, emisoras de radio y títulos de TMDB guardados en este dispositivo.
+              Canales de TV en Vivo, emisoras de radio y títulos de Modo Cine guardados en este dispositivo.
             </p>
           </div>
         </div>
@@ -73,7 +76,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
               )}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {groupedFavorites.map((ch) => {
-            const isCine = ch.id.startsWith('tmdb-') || ch.group.startsWith('Modo Cine');
+            const isCine = isCineFavoriteChannel(ch);
             const isRadio = ch.group.toLowerCase().includes('radio');
             return (
               <div
@@ -96,7 +99,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
 
                   <div className="min-w-0 flex-1">
                     <span className="inline-block rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#e8cf98]">
-                      {isCine ? 'Modo Cine · TMDB' : isRadio ? 'Radio en Vivo' : 'TV en Vivo'}
+                      {isCine ? 'Modo Cine' : isRadio ? 'Radio en Vivo' : 'TV en Vivo'}
                     </span>
                     <p className="mt-1 truncate font-display text-sm font-bold text-[var(--text-primary)]">
                       {ch.name}
@@ -110,11 +113,12 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={() => onPlayChannel(ch)}
+                    onClick={() => isCine ? onOpenCineFavorite(ch) : onPlayChannel(ch)}
+                    aria-label={isCine ? `Abrir ficha de ${ch.name}` : `${isRadio ? 'Escuchar' : 'Ver'} ${ch.name}`}
                     className="tv-focus inline-flex items-center gap-1.5 rounded-xl miltv-active-btn px-3.5 py-2 text-xs font-semibold text-white"
                   >
-                    <Play className="h-3.5 w-3.5 fill-white" />
-                    <span>{isRadio ? 'Escuchar' : 'Ver'}</span>
+                    {isCine ? <Film className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-white" />}
+                    <span>{isCine ? 'Abrir ficha' : isRadio ? 'Escuchar' : 'Ver'}</span>
                   </button>
                   <button
                     type="button"

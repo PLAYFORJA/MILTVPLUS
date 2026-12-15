@@ -8,7 +8,6 @@ const CategoryChannelsView = lazy(() => import('./components/CategoryChannelsVie
 const CineView = lazy(() => import('./components/CineView').then((module) => ({ default: module.CineView })));
 const FavoritesView = lazy(() => import('./components/FavoritesView').then((module) => ({ default: module.FavoritesView })));
 const HomeView = lazy(() => import('./components/HomeView').then((module) => ({ default: module.HomeView })));
-const HlsPlayer = lazy(() => import('./components/HlsPlayer').then((module) => ({ default: module.HlsPlayer })));
 const ImportM3uModal = lazy(() => import('./components/ImportM3uModal').then((module) => ({ default: module.ImportM3uModal })));
 const LiveTvView = lazy(() => import('./components/LiveTvView').then((module) => ({ default: module.LiveTvView })));
 const RadioView = lazy(() => import('./components/RadioView').then((module) => ({ default: module.RadioView })));
@@ -63,6 +62,7 @@ export function App() {
   const [settingsSubView, setSettingsSubView] = useState<SettingsSubView>('menu');
   const [tvInitialGroup, setTvInitialGroup] = useState<string | null>(null);
   const [cineInitialCategory, setCineInitialCategory] = useState<string | null>(null);
+  const [cineInitialFavorite, setCineInitialFavorite] = useState<Channel | null>(null);
   const [radioInitialStation, setRadioInitialStation] = useState<Channel | null>(null);
 
   const [state, setState] = useState<PersistedAppState>(DEFAULT_PERSISTED_STATE);
@@ -74,7 +74,6 @@ export function App() {
   const [isAdultUnlocked, setIsAdultUnlocked] = useState(false);
   const [pendingAdultAction, setPendingAdultAction] = useState<(() => void) | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
-  const [theaterFavoriteChannel, setTheaterFavoriteChannel] = useState<Channel | null>(null);
   const [deviceProfile, setDeviceProfile] = useState<DeviceProfile | null>(null);
   const [startupActivities, setStartupActivities] = useState<StartupActivity[]>(createStartupActivities());
   const [startupStatus, setStartupStatus] = useState('Iniciando comprobaciones del sistema…');
@@ -366,7 +365,6 @@ export function App() {
       },
     }));
     setActiveChannel(null);
-    setTheaterFavoriteChannel(null);
   }, []);
 
 
@@ -492,6 +490,12 @@ export function App() {
     setIsAdultUnlocked(false);
     setActiveTab('inicio');
   }, []);
+  const handleOpenCineFavorite = useCallback((channel: Channel) => {
+    setCineInitialFavorite(channel);
+    setCineInitialCategory('Todo');
+    setActiveTab('cine');
+  }, []);
+  const handleCineInitialFavoriteConsumed = useCallback(() => setCineInitialFavorite(null), []);
   const handleOpenSportsSection = useCallback(() => setActiveTab('deportes'), []);
   const handleOpenKidsSection = useCallback(() => setActiveTab('infantil'), []);
   const handleOpenMusicSection = useCallback(() => setActiveTab('musica'), []);
@@ -622,6 +626,8 @@ export function App() {
             countryCode={selectedCountryCode === 'ALL' ? undefined : selectedCountryCode}
             initialCategory={cineInitialCategory}
             deviceProfile={deviceProfile}
+            initialFavorite={cineInitialFavorite}
+            onInitialFavoriteConsumed={handleCineInitialFavoriteConsumed}
             onToggleFavorite={handleToggleFavorite}
             onWatchLog={handlePlayChannel}
           />
@@ -631,6 +637,7 @@ export function App() {
           <FavoritesView
             channels={filterChannelsForCountryScope(state.favorites, selectedCountryCode, selectedCountryName)}
             groupByCountry={selectedCountryCode === 'ALL'}
+            onOpenCineFavorite={handleOpenCineFavorite}
             onPlayChannel={(ch) => {
               const groupLower = ch.group.toLowerCase();
               if (groupLower.includes('radio')) {
@@ -639,10 +646,7 @@ export function App() {
                 return;
               }
               handlePlayChannel(ch);
-              const isCine = ch.id.startsWith('tmdb-') || ch.group.startsWith('Modo Cine');
-              if (isCine) {
-                setTheaterFavoriteChannel(ch);
-              } else if (groupLower.includes('deport') || groupLower.includes('sport') || groupLower.includes('auto')) {
+              if (groupLower.includes('deport') || groupLower.includes('sport') || groupLower.includes('auto')) {
                 setActiveTab('deportes');
               } else if (groupLower.includes('infantil') || groupLower.includes('niñ') || groupLower.includes('kid') || groupLower.includes('anim')) {
                 setActiveTab('infantil');
@@ -700,33 +704,6 @@ export function App() {
           />
         )}
       </Layout>
-
-      {theaterFavoriteChannel && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Reproduciendo ${theaterFavoriteChannel.name}`}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-3 sm:p-6"
-        >
-          <div className="w-full max-w-6xl">
-            <HlsPlayer
-              channel={theaterFavoriteChannel}
-              isFavorite={favoriteIds.includes(theaterFavoriteChannel.id)}
-              autoPlay={state.controls.autoPlayOnSelect}
-              isLive={false}
-              autoFullscreen
-              deviceProfile={deviceProfile}
-              onToggleFavorite={() => handleToggleFavorite(theaterFavoriteChannel)}
-              onClose={() => {
-                if (document.fullscreenElement) {
-                  void document.exitFullscreen().catch(() => {});
-                }
-                setTheaterFavoriteChannel(null);
-              }}
-            />
-          </div>
-        </div>
-      )}
 
       {pendingAdultAction && (
         <PinGateModal

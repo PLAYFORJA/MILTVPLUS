@@ -61,6 +61,8 @@ export interface Channel {
   isAdult?: boolean;
   isCustom?: boolean;
   description?: string;
+  /** Original catalog item used to reopen the correct Modo Cine detail view. */
+  cineItem?: CineItem;
 }
 
 export interface PlaylistSource {

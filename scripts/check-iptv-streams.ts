@@ -164,7 +164,10 @@ async function probeDirectMedia(rawUrl: string): Promise<ProbeResult> {
     const result = await safePublicHttpRequest(rawUrl, {
       requireHttps: true,
       timeoutMs: TIMEOUT_MS,
-      maxBytes: 256 * 1024,
+      // Some progressive-media servers ignore Range and stream the entire file.
+      // Read only a bounded prefix; this is an accessibility probe, not a decode test.
+      maxBytes: 2 * 1024,
+      truncateResponse: true,
       headers: {
         'User-Agent': USER_AGENT,
         Range: 'bytes=0-2047',
@@ -180,7 +183,7 @@ async function probeDirectMedia(rawUrl: string): Promise<ProbeResult> {
     if (result.body.byteLength === 0) {
       return { ok: false, stage: 'media', detail: 'Empty media response' };
     }
-    return { ok: true, stage: 'complete', detail: 'Progressive media response accessible' };
+    return { ok: true, stage: 'complete', detail: 'First progressive media bytes accessible; full playback is not decoded' };
   } catch (error) {
     if (error instanceof RequestTimeoutError) {
       return { ok: false, stage: 'timeout', detail: error.message };

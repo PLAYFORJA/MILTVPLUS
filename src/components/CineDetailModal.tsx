@@ -132,11 +132,20 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
     id: item.id,
     name: item.title,
     streamUrl: resolvedStreamUrl,
-    group: displayGenre,
-    country: item.year,
+    group: `Modo Cine · ${displayGenre}`,
+    country: item.availableCountryName || item.originCountry || 'Sin país',
+    countryCode: item.availableCountryCode || item.originCountryCode,
     description: displayDuration,
     logoUrl: item.posterUrl,
     isAdult: item.isAdult,
+    cineItem: {
+      ...item,
+      streamUrl: resolvedStreamUrl,
+      genre: displayGenre,
+      duration: displayDuration,
+      synopsis: displaySynopsis,
+      cast: displayCast,
+    },
   });
 
   const handleWatchTrailer = () => {

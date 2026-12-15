@@ -14,6 +14,8 @@ interface CineViewProps {
   deviceProfile?: DeviceProfile | null;
   onToggleFavorite: (channel: Channel) => void;
   onWatchLog: (item: Channel) => void;
+  initialFavorite?: Channel | null;
+  onInitialFavoriteConsumed?: () => void;
 }
 
 const CINE_FILTERS = [
@@ -39,12 +41,13 @@ function itemToChannel(item: CineItem): Channel {
     id: item.id,
     name: item.title,
     group: `Modo Cine · ${item.genre}`,
-    country: item.originCountry || item.availableCountryName || 'Sin país',
-    countryCode: item.originCountryCode || item.availableCountryCode,
+    country: item.availableCountryName || item.originCountry || 'Sin país',
+    countryCode: item.availableCountryCode || item.originCountryCode,
     description: `${item.kind} · ${item.duration}`,
     logoUrl: item.posterUrl,
     streamUrl: item.streamUrl,
     isAdult: Boolean(item.isAdult),
+    cineItem: item,
   };
 }
 
@@ -291,6 +294,8 @@ export const CineView: React.FC<CineViewProps> = ({
   deviceProfile,
   onToggleFavorite,
   onWatchLog,
+  initialFavorite,
+  onInitialFavoriteConsumed,
 }) => {
   const [activeFilter, setActiveFilter] = useState<string>(initialCategory || 'Todo');
   const [searchQuery, setSearchQuery] = useState('');
@@ -306,6 +311,8 @@ export const CineView: React.FC<CineViewProps> = ({
   const [activeFeaturedId, setActiveFeaturedId] = useState<string | null>(null);
   const [detailItem, setDetailItem] = useState<CineItem | null>(null);
   const [fullscreenItem, setFullscreenItem] = useState<Channel | null>(null);
+  const [searchCountryOverride, setSearchCountryOverride] = useState<string | undefined>();
+  const catalogCountryCode = searchCountryOverride || countryCode;
 
   const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
 
@@ -316,12 +323,27 @@ export const CineView: React.FC<CineViewProps> = ({
   }, [initialCategory]);
 
   useEffect(() => {
+    if (!initialFavorite) return;
+    if (initialFavorite.cineItem) {
+      setDetailItem(initialFavorite.cineItem);
+    } else {
+      const savedCountryCode = initialFavorite.countryCode?.toUpperCase();
+      setSearchCountryOverride(savedCountryCode && /^[A-Z]{2}$/.test(savedCountryCode) ? savedCountryCode : undefined);
+      setActiveFilter('Todo');
+      setSearchQuery(initialFavorite.name);
+      setShowSearch(true);
+      setPage(1);
+    }
+    onInitialFavoriteConsumed?.();
+  }, [initialFavorite, onInitialFavoriteConsumed]);
+
+  useEffect(() => {
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setIsLoadingTmdb(true);
       setTmdbError(null);
       try {
-        const data = await fetchTmdbCatalog(activeFilter, searchQuery, page, controller.signal, countryCode);
+        const data = await fetchTmdbCatalog(activeFilter, searchQuery, page, controller.signal, catalogCountryCode);
         if (!controller.signal.aborted) {
           setTmdbConfigured(data.configured);
           setTmdbItems((previous) => (page === 1
@@ -351,11 +373,11 @@ export const CineView: React.FC<CineViewProps> = ({
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [activeFilter, searchQuery, page, reloadNonce, countryCode]);
+  }, [activeFilter, searchQuery, page, reloadNonce, catalogCountryCode]);
 
-  const countryItems = useMemo(() => countryCode
-    ? tmdbItems.filter((item) => item.availableCountryCode === countryCode || item.originCountryCode === countryCode)
-    : tmdbItems.filter((item) => Boolean(item.originCountryCode)), [countryCode, tmdbItems]);
+  const countryItems = useMemo(() => catalogCountryCode
+    ? tmdbItems.filter((item) => item.availableCountryCode === catalogCountryCode || item.originCountryCode === catalogCountryCode)
+    : tmdbItems.filter((item) => Boolean(item.originCountryCode)), [catalogCountryCode, tmdbItems]);
 
   const featuredSlides = useMemo(() => {
     const featured = countryItems.filter((item) => item.isFeatured);
@@ -526,7 +548,7 @@ export const CineView: React.FC<CineViewProps> = ({
         <div className="space-y-5">
           {groupedGridItems.map(([country, items]) => (
             <section key={country} className="space-y-3">
-              {!countryCode && (
+              {!catalogCountryCode && (
                 <h2 className="border-b border-[var(--border-neon)]/60 pb-2 text-sm font-bold text-white">{country}</h2>
               )}
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">

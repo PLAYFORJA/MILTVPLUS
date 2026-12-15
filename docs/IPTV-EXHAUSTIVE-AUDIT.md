@@ -41,3 +41,8 @@ El comprobador ahora puede truncar de forma explícita la respuesta del primer s
 
 
 La ejecución completa se activa cuando el título del commit comienza con `audit: full IPTV audit`; esto también funciona con commits squash que agregan un cuerpo al mensaje.
+
+
+## Progressive media — respuesta acotada
+
+El control de archivos de video progresivo solicita `Range: bytes=0-2047` y conserva como máximo 2 KiB cuando el servidor ignora el rango. La respuesta confirma únicamente que los primeros bytes del archivo son accesibles; **no** confirma que el archivo completo se descargue, que su códec sea compatible ni que el reproductor lo pueda decodificar. La prueba de reproducción sigue siendo la decodificación FFmpeg de las señales destacadas y, para el resto, la prueba real en el dispositivo.

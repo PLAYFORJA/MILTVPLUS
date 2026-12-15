@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { classifyIptvAuditStatus, classifyIptvHealthStatus } from '../src/utils/iptvHealthStatus.ts';
 
 test('classifies accessible streams as passed', () => {
@@ -96,4 +97,16 @@ test('browser HTTP checks do not label authorization or server errors as offline
   for (const status of [401, 403, 408, 429, 500, 502, 503, 504]) {
     assert.equal(classifyBrowserHttpStatus(status), 'inconclusive', `HTTP ${status} is not proof of an offline stream`);
   }
+});
+
+test('progressive media audit truncates oversized bodies and does not claim full playback', () => {
+  const source = readFileSync(new URL('../scripts/check-iptv-streams.ts', import.meta.url), 'utf8');
+  const start = source.indexOf('async function probeDirectMedia');
+  const end = source.indexOf('async function probeStream', start);
+  assert.ok(start >= 0 && end > start, 'The direct-media probe must remain independently identifiable.');
+  const probe = source.slice(start, end);
+  assert.match(probe, /Range: 'bytes=0-2047'/);
+  assert.match(probe, /maxBytes: 2 \* 1024/);
+  assert.match(probe, /truncateResponse: true/);
+  assert.match(probe, /First progressive media bytes accessible; full playback is not decoded/);
 });
