@@ -23,11 +23,14 @@ test('desktop startup splash reports completed backend milestones and preserves 
 });
 
 
-test('upgrade smoke verifies app data, playback preferences and notification preferences across versions', () => {
+test('upgrade smoke removes legacy account and notification data while preserving supported local data', () => {
   const source = readFileSync(new URL('../desktop/main.cjs', import.meta.url), 'utf8');
   assert.ok(source.includes('miltvplus_app_state_v3'));
   assert.ok(source.includes('miltvplus_playback_preferences_v1'));
   assert.ok(source.includes('miltvplus_notification_preferences_v1'));
+  assert.ok(source.includes('legacyAccountRemoved:'));
+  assert.ok(source.includes('legacyTwoFactorRemoved:'));
+  assert.ok(source.includes('legacyNotificationsRemoved:'));
   assert.ok(source.includes('miltvplus_upgrade_smoke_initialized_v1'));
   assert.ok(source.includes('window.__MILTVPLUS_UPGRADE_SMOKE_SKIP_FLUSH__ = true'));
   const appSource = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
@@ -38,7 +41,11 @@ test('upgrade smoke verifies app data, playback preferences and notification pre
   assert.ok(source.includes('favorites?.[0]?.id'));
   assert.ok(source.includes('history?.[0]?.channelId'));
   assert.ok(source.includes('customChannels?.[0]?.id'));
-  assert.ok(source.includes('notification-preferences-mismatch'));
+  assert.ok(!source.includes('notification-preferences-mismatch'));
+  const localStateSource = readFileSync(new URL('../src/lib/localState.ts', import.meta.url), 'utf8');
+  assert.ok(localStateSource.includes('delete appState.account'));
+  assert.ok(localStateSource.includes('delete privacy.twoFactorEnabled'));
+  assert.ok(localStateSource.includes('window.localStorage.removeItem(key)'));
   assert.ok(source.includes("mainWindow.webContents.once('did-finish-load', probe)"));
 });
 

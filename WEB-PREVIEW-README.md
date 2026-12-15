@@ -4,7 +4,7 @@ Este paquete permite probar la interfaz web y las rutas del servidor Express en 
 
 ## Requisitos
 
-- Node.js 22.x
+- Node.js 24.x (la misma versión usada por los workflows de CI)
 - Conexión a Internet para descargar dependencias y listas IPTV
 
 ## Iniciar en Windows PowerShell
@@ -39,7 +39,7 @@ Para detener el servidor, presioná `Ctrl+C`.
 
 - Interfaz PWA y navegación adaptable.
 - API Express local.
-- Integración con Supabase usando la clave pública y las políticas RLS.
+- Datos y preferencias locales del dispositivo; esta versión no usa cuentas ni sincroniza datos entre equipos.
 - Catálogo TMDB cuando se configura el token privado.
 - Carga de listas M3U mediante el proxy local.
 

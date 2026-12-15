@@ -179,8 +179,8 @@ async function startLocalBackend(onProgress = () => {}) {
   const persistedPort = readPersistedBackendPort();
   await onProgress('Iniciando el servidor local seguro…', 60);
 
-  // localStorage and Supabase Auth are origin-scoped. Reuse the same loopback
-  // port across launches and app upgrades so the browser storage remains visible.
+  // Chromium browser storage is origin-scoped. Reuse the same loopback port
+  // across launches and app upgrades so the app can read its existing local data.
   backendServer = apiApp.listen(persistedPort ?? 0, '127.0.0.1');
   backendServer.on('error', (error) => writeRuntimeLog('Servidor local', error));
   await new Promise((resolve, reject) => {
@@ -254,7 +254,65 @@ function installUpgradeSmokeProbe() {
       await new Promise((resolve) => setTimeout(resolve, 1500));
       const marker = await mainWindow.webContents.executeJavaScript(`
         (async () => {
-          const expected = {"appState":{"account":{"authUserId":null,"username":"Invitado","email":"","profiles":[{"id":"main","name":"Invitado","email":""}],"activeProfileId":"main","signedIn":false},"privacy":{"twoFactorEnabled":false,"dataAnalyticsEnabled":false,"parentalLockEnabled":true,"cookiesAccepted":false},"appearance":{"theme":"oscuro","screenMode":"dark","fontSize":"large","visualEffects":false},"controls":{"remoteNavigationHints":false,"autoPlayOnSelect":false,"language":"Español","country":"Argentina","timezone":"America/Argentina/Buenos_Aires"},"favorites":[{"id":"upgrade-smoke-channel","name":"Canal de prueba","streamUrl":"https://example.com/live.m3u8","group":"Prueba","country":"Argentina","isAdult":false}],"history":[{"channelId":"upgrade-smoke-channel","channelName":"Canal de prueba","streamUrl":"https://example.com/live.m3u8","watchedAt":"2026-12-12T12:00:00.000Z"}],"customChannels":[{"id":"upgrade-smoke-custom","name":"Canal personalizado","streamUrl":"https://example.com/custom.m3u8","group":"Prueba","country":"Argentina","isAdult":false,"isCustom":true}]},"playbackPreferences":{"playbackQuality":"720p","subtitlesEnabled":false,"audioLanguage":"English","subtitleLanguage":"es","playbackSpeed":1.25},"notificationPreferences":{"newReleases":false,"newMovies":true,"newSeries":false,"reminders":true,"appUpdates":false,"accountActivity":true}};
+          const expected = {
+            appState: {
+              privacy: { dataAnalyticsEnabled: false, parentalLockEnabled: true, cookiesAccepted: false },
+              appearance: { theme: 'oscuro', screenMode: 'dark', fontSize: 'large', visualEffects: false },
+              controls: {
+                remoteNavigationHints: false,
+                autoPlayOnSelect: false,
+                language: 'Español',
+                country: 'Argentina',
+                timezone: 'America/Argentina/Buenos_Aires'
+              },
+              favorites: [{
+                id: 'upgrade-smoke-channel',
+                name: 'Canal de prueba',
+                streamUrl: 'https://example.com/live.m3u8',
+                group: 'Prueba',
+                country: 'Argentina',
+                isAdult: false
+              }],
+              history: [{
+                channelId: 'upgrade-smoke-channel',
+                channelName: 'Canal de prueba',
+                streamUrl: 'https://example.com/live.m3u8',
+                watchedAt: '2026-12-12T12:00:00.000Z'
+              }],
+              customChannels: [{
+                id: 'upgrade-smoke-custom',
+                name: 'Canal personalizado',
+                streamUrl: 'https://example.com/custom.m3u8',
+                group: 'Prueba',
+                country: 'Argentina',
+                isAdult: false,
+                isCustom: true
+              }]
+            },
+            legacyAccount: {
+              authUserId: null,
+              username: 'Invitado',
+              email: '',
+              profiles: [{ id: 'main', name: 'Invitado', email: '' }],
+              activeProfileId: 'main',
+              signedIn: false
+            },
+            playbackPreferences: {
+              playbackQuality: '720p',
+              subtitlesEnabled: false,
+              audioLanguage: 'English',
+              subtitleLanguage: 'es',
+              playbackSpeed: 1.25
+            },
+            notificationPreferences: {
+              newReleases: false,
+              newMovies: true,
+              newSeries: false,
+              reminders: true,
+              appUpdates: false,
+              accountActivity: true
+            }
+          };
           const appVersion = ${JSON.stringify(appVersion)};
           const appStateKey = 'miltvplus_app_state_v3';
           const playbackKey = 'miltvplus_playback_preferences_v1';
@@ -272,7 +330,12 @@ function installUpgradeSmokeProbe() {
             if (window.__MILTVPLUS_APP_HYDRATED__ !== true) return 'app-not-hydrated';
           }
           if (!initialized && appVersion === '2.5.9') {
-            localStorage.setItem(appStateKey, JSON.stringify(expected.appState));
+            const legacyAppState = {
+              ...expected.appState,
+              account: expected.legacyAccount,
+              privacy: { ...expected.appState.privacy, twoFactorEnabled: false }
+            };
+            localStorage.setItem(appStateKey, JSON.stringify(legacyAppState));
             localStorage.setItem(playbackKey, JSON.stringify(expected.playbackPreferences));
             localStorage.setItem(notificationKey, JSON.stringify(expected.notificationPreferences));
             localStorage.setItem(initializedKey, '1');
@@ -281,16 +344,18 @@ function installUpgradeSmokeProbe() {
           }
           const appState = readJson(appStateKey);
           const playback = readJson(playbackKey);
-          const notifications = readJson(notificationKey);
           const appStateChecks = {
-            username: appState?.account?.username === expected.appState.account.username,
-            activeProfileId: appState?.account?.activeProfileId === 'main',
+            legacyAccountRemoved: !Object.prototype.hasOwnProperty.call(appState || {}, 'account'),
+            legacyTwoFactorRemoved: !Object.prototype.hasOwnProperty.call(appState?.privacy || {}, 'twoFactorEnabled'),
+            legacyNotificationsRemoved: localStorage.getItem(notificationKey) === null,
+            parentalLockPreserved: appState?.privacy?.parentalLockEnabled === true,
             theme: appState?.appearance?.theme === expected.appState.appearance.theme,
             timezone: appState?.controls?.timezone === expected.appState.controls.timezone,
+            autoPlayPreference: appState?.controls?.autoPlayOnSelect === expected.appState.controls.autoPlayOnSelect,
             cookiesAccepted: appState?.privacy?.cookiesAccepted === false,
             favorite: appState?.favorites?.[0]?.id === expected.appState.favorites[0].id,
             history: appState?.history?.[0]?.channelId === expected.appState.history[0].channelId,
-            customChannel: appState?.customChannels?.[0]?.id === expected.appState.customChannels[0].id,
+            customChannel: appState?.customChannels?.[0]?.id === expected.appState.customChannels[0].id
           };
           const appStateFailures = Object.keys(appStateChecks).filter((key) => !appStateChecks[key]);
           const appStateOk = appStateFailures.length === 0;
@@ -299,13 +364,10 @@ function installUpgradeSmokeProbe() {
             && playback?.audioLanguage === expected.playbackPreferences.audioLanguage
             && playback?.subtitleLanguage === expected.playbackPreferences.subtitleLanguage
             && playback?.playbackSpeed === expected.playbackPreferences.playbackSpeed;
-          const notificationsOk = Object.entries(expected.notificationPreferences)
-            .every(([key, value]) => notifications?.[key] === value);
-          return appStateOk && playbackOk && notificationsOk
+          return appStateOk && playbackOk
             ? 'created-by-2.5.9'
             : !appStateOk ? 'app-state-mismatch:' + appStateFailures.join(',')
-              : !playbackOk ? 'playback-preferences-mismatch'
-                : 'notification-preferences-mismatch';
+              : 'playback-preferences-mismatch';
         })()
       `);
       writeRuntimeLog('Upgrade smoke localStorage', marker);

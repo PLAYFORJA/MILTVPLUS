@@ -39,7 +39,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
               Tus Favoritos
             </h1>
             <p className="text-xs text-[var(--text-secondary)]">
-              Canales de TV en Vivo, emisoras de radio y títulos de TMDB guardados en tu cuenta.
+              Canales de TV en Vivo, emisoras de radio y títulos de TMDB guardados en este dispositivo.
             </p>
           </div>
         </div>

@@ -48,7 +48,7 @@ const HERO_SLIDES: HeroSlide[] = [
   {
     title: 'CONTROL TOTAL',
     subtitlePrefix: 'Tu centro privado con',
-    subtitleHighlight: 'sincronización real',
+    subtitleHighlight: 'datos locales',
     description:
       'Tus favoritos, el historial y las preferencias se guardan en este dispositivo. El PIN parental se verifica localmente.',
     accentGradient:

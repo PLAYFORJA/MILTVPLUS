@@ -36,8 +36,10 @@ import {
   ScreenMode,
   SettingsSubView,
   WatchHistoryEntry,
+  Channel,
 } from '../types/tv';
 import { SettingsExtendedViews } from './SettingsExtendedViews';
+import { loadPlaybackPreferencesLocal } from '../lib/localState';
 import { hasLocalParentalPin, setLocalParentalPin, verifyLocalParentalPin } from '../utils/localParentalPin';
 import { SettingsUpdatesView } from './SettingsUpdatesView';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
@@ -86,6 +88,8 @@ interface SettingsViewProps {
   controls: ControlsRegionState;
   onUpdateControls: (next: ControlsRegionState) => void;
   history: WatchHistoryEntry[];
+  favorites: Channel[];
+  customChannels: Channel[];
   onClearHistory: () => void;
   onResetLocalData: () => void;
   isAdultUnlocked: boolean;
@@ -126,6 +130,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   controls,
   onUpdateControls,
   history,
+  favorites,
+  customChannels,
   onClearHistory,
   onResetLocalData,
   isAdultUnlocked,
@@ -169,20 +175,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [showLocalResetConfirmation, setShowLocalResetConfirmation] = useState(false);
   const [privacyExportMessage, setPrivacyExportMessage] = useState<string | null>(null);
 
-  const handleExportPrivacyData = () => {
+  const handleExportPrivacyData = async () => {
     try {
+      const playbackPreferences = await loadPlaybackPreferencesLocal();
       const exportData = {
         product: 'MILTVPLUS',
-        exportType: 'local-settings-and-activity',
+        schemaVersion: 1,
+        exportType: 'local-device-data',
         exportedAt: new Date().toISOString(),
-        privacy,
-        controls: {
-          language: controls.language,
-          country: controls.country,
-          timezone: controls.timezone,
-          remoteNavigationHints: controls.remoteNavigationHints,
-          autoPlayOnSelect: controls.autoPlayOnSelect,
+        preferences: {
+          privacy,
+          appearance,
+          controls,
+          playback: playbackPreferences,
         },
+        favorites,
+        customChannels,
         watchHistory: history,
         excludedForSecurity: ['PIN parental'],
       };
@@ -190,12 +198,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = `miltvplus-datos-personales-${new Date().toISOString().slice(0, 10)}.json`;
+      anchor.download = `miltvplus-datos-locales-${new Date().toISOString().slice(0, 10)}.json`;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setPrivacyExportMessage('Se descargaron las preferencias locales y el historial disponibles en este dispositivo. El PIN parental no se incluye.');
+      setPrivacyExportMessage('Se exportaron las preferencias, favoritos, canales importados y el historial de este dispositivo. El PIN parental no se incluye.');
     } catch {
       setPrivacyExportMessage('No se pudo exportar la información. Volvé a intentarlo.');
     }
@@ -304,14 +312,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       },
       {
         id: 'almacenamiento',
-        title: 'Almacenamiento y Copias',
-        desc: 'Equipos registrados y espacio',
+        title: 'Almacenamiento local',
+        desc: 'Espacio usado en este dispositivo',
         icon: <MonitorSmartphone className="h-9 w-9" />,
       },
       {
         id: 'actualizaciones',
         title: 'Actualizaciones',
-        desc: 'Versiones y sincronización',
+        desc: 'Versiones y cambios disponibles',
         icon: <RefreshCw className="h-9 w-9" />,
       },
       {
@@ -408,7 +416,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <div className="text-xs font-semibold text-[var(--text-primary)]">Exportación de datos personales</div>
-                      <p className="mt-1 text-[11px] text-[var(--text-secondary)]">Descarga tu preferencias locales, preferencias de privacidad y región, y el historial disponible en este dispositivo.</p>
+                      <p className="mt-1 text-[11px] text-[var(--text-secondary)]">Descarga las preferencias, favoritos, canales importados y el historial de este dispositivo. El PIN parental se conserva fuera del archivo.</p>
                     </div>
                     <button type="button" onClick={handleExportPrivacyData}
                       className="tv-focus inline-flex items-center gap-2 rounded-xl border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)]">
@@ -602,7 +610,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {activePrivacyPanel === 'localData' && (
                 <div className="border-t border-[var(--border-subtle)] px-5 py-3.5 text-xs space-y-3">
                   <p className="text-[var(--text-secondary)]">
-                    Esta acción elimina la configuración y los datos locales guardados por MILTVPLUS. No elimina las cachés técnicas del navegador.
+                    Esta acción restablece las preferencias, favoritos, canales importados e historial guardados por MILTVPLUS en este dispositivo. Por seguridad, el PIN parental se conserva. No elimina las cachés técnicas del navegador.
                   </p>
                   {!showLocalResetConfirmation ? (
                     <button
@@ -614,7 +622,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </button>
                   ) : (
                     <div className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-3 space-y-2">
-                      <p className="text-amber-200">Se perderán las preferencias y datos que solo existan en este dispositivo.</p>
+                      <p className="text-amber-200">Se restablecerán los datos locales de la aplicación. El PIN parental seguirá activo y deberá verificarse para cambiarlo.</p>
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
@@ -1008,7 +1016,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {
         title: "Privacidad y datos locales",
         icon: <Eye className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "Privacidad reúne opciones relacionadas con la actividad reciente, el control de acceso a contenido y los datos almacenados en el dispositivo. El usuario puede borrar el historial y limpiar las cachés de la aplicación desde las opciones correspondientes.\n\nLa limpieza de caché borra recursos temporales; no elimina las preferencias guardadas por separado ni los datos que un proveedor externo conserva. Cada acción debe explicar qué datos afecta y qué datos quedan fuera de su alcance.",
+        body: "Privacidad reúne opciones relacionadas con la actividad reciente, la protección obligatoria +18 y los datos locales del dispositivo. Desde aquí se puede borrar el historial o restablecer las preferencias, los favoritos y los canales importados.\n\nEl restablecimiento conserva el PIN parental para impedir que se eluda el control de acceso. Las cachés técnicas y los datos administrados por el navegador quedan fuera de esa acción.",
       },
       {
         title: "Apariencia y accesibilidad",
@@ -1028,7 +1036,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {
         title: "Almacenamiento y caché",
         icon: <Database className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "La aplicación puede consultar la cuota de almacenamiento del navegador cuando la plataforma ofrece esa API, solicitar almacenamiento persistente y borrar las cachés propias de la PWA. La medición es una estimación del navegador y puede incluir recursos compartidos o datos que no pertenecen exclusivamente a MILTVPLUS.\n\nLa limpieza de caché puede provocar que imágenes, listas y recursos se descarguen nuevamente. No debe eliminar las credenciales de la configuración ni datos ajenos a las cachés identificadas de la aplicación.",
+        body: "La pantalla Almacenamiento consulta la cuota y el uso estimado que informa el navegador cuando esa API está disponible. La cifra puede incluir recursos compartidos y no representa necesariamente datos exclusivos de MILTVPLUS.\n\nEsta pantalla no borra cachés ni solicita almacenamiento persistente. La limpieza de datos del sitio desde el navegador puede eliminar también preferencias, favoritos, canales importados y otros datos locales.",
       },
       {
         title: "Actualizaciones de la aplicación",

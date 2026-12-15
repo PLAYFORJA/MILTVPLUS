@@ -198,7 +198,7 @@ export function App() {
       await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
       if (cancelled) return;
       updateActivity('ready', 'done', 'El primer ciclo de renderizado terminó; MILTVPLUS puede abrirse.');
-      setStartupStatus(online ? 'MILTVPLUS está lista' : 'Lista en modo local; sincronizará al reconectar');
+      setStartupStatus(online ? 'MILTVPLUS está lista' : 'Lista en modo local; tus datos siguen en este dispositivo');
       setStartupComplete(true);
     };
     void startApplication();
@@ -685,6 +685,8 @@ export function App() {
             controls={state.controls}
             onUpdateControls={(controls) => setState((prev) => ({ ...prev, controls }))}
             history={state.history}
+            favorites={state.favorites}
+            customChannels={state.customChannels}
             onClearHistory={() => {
               setState((prev) => ({ ...prev, history: [] }));
             }}
