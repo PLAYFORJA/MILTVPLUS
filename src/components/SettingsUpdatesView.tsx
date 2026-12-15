@@ -252,14 +252,14 @@ export const SettingsUpdatesView: React.FC = () => {
         {updateAvailable && (
           <div className="space-y-3 rounded-xl border border-[var(--border-neon)]/70 bg-[#071a42]/40 p-4">
             <div className="flex items-center gap-2 text-sm font-bold text-white"><ShieldCheck className="h-4 w-4 text-[var(--accent-cyan)]" />Confirmación antes de instalar</div>
-            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">La actualización web está disponible. Para aplicarla, leé las condiciones y aceptalas expresamente. Se recargará la página; tus datos de cuenta y preferencias no deberían borrarse.</p>
+            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">La actualización web está disponible. Para aplicarla, leé las condiciones y aceptalas expresamente. Se recargará la página; tus preferencias locales no deberían borrarse.</p>
             <button type="button" onClick={() => setTermsExpanded((value) => !value)} className="text-xs font-semibold text-[var(--accent-cyan)] underline">
               {termsExpanded ? 'Ocultar términos y condiciones' : 'Leer términos y condiciones'}
             </button>
             {termsExpanded && (
               <div className="max-h-48 overflow-y-auto rounded-lg border border-[var(--border-subtle)] bg-black/30 p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
                 <p className="font-bold text-white">Condiciones de instalación · {release?.termsVersion}</p>
-                <p className="mt-2">Al aceptar, autorizás a MILTVPLUS a activar los archivos web de la versión indicada y recargar la aplicación. La actualización requiere conexión a internet y un navegador compatible. No se garantiza compatibilidad con dispositivos o navegadores modificados. La instalación puede tardar y no debe interrumpirse. Tus datos locales y de cuenta se conservan según el funcionamiento normal de la aplicación, pero siempre es recomendable mantener una conexión estable y no borrar los datos del navegador durante el proceso. Esta aceptación corresponde únicamente a la actualización web/PWA mostrada; no instala ni modifica una APK de Android.</p>
+                <p className="mt-2">Al aceptar, autorizás a MILTVPLUS a activar los archivos web de la versión indicada y recargar la aplicación. La actualización requiere conexión a internet y un navegador compatible. No se garantiza compatibilidad con dispositivos o navegadores modificados. La instalación puede tardar y no debe interrumpirse. Tus datos locales se conservan según el funcionamiento normal de la aplicación, pero siempre es recomendable mantener una conexión estable y no borrar los datos del navegador durante el proceso. Esta aceptación corresponde únicamente a la actualización web/PWA mostrada; no instala ni modifica una APK de Android.</p>
               </div>
             )}
             <label className="flex items-start gap-2 text-xs text-[var(--text-primary)]">
