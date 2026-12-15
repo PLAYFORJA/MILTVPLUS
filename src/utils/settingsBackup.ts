@@ -101,7 +101,7 @@ export function parseSettingsBackup(value: unknown): SettingsBackupData {
   const envelope = asRecord(value, 'principal') as unknown as Partial<SettingsBackupEnvelope>;
   if (
     envelope.product !== 'MILTVPLUS' ||
-    (envelope.schemaVersion !== 1 && envelope.schemaVersion !== 2) ||
+    (envelope.schemaVersion !== 1 && envelope.schemaVersion !== 2 && envelope.schemaVersion !== 3) ||
     typeof envelope.exportedAt !== 'string' ||
     !Number.isFinite(Date.parse(envelope.exportedAt))
   ) {
