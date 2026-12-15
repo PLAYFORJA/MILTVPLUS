@@ -7,15 +7,9 @@ const miltvplusVersion = process.env.MILTVPLUS_RELEASE_VERSION?.trim()
   || process.env.npm_package_version
   || '2.6.0';
 
-/** The VAPID public key is designed to be exposed to browsers; the private key stays in Supabase Edge Function secrets. */
-const webPushPublicKey = process.env.VITE_WEB_PUSH_PUBLIC_KEY?.trim()
-  || process.env.WEB_PUSH_PUBLIC_KEY?.trim()
-  || '';
-
 export default defineConfig({
   define: {
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(miltvplusVersion),
-    'import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY': JSON.stringify(webPushPublicKey),
   },
   plugins: [
     react(),
@@ -57,7 +51,6 @@ export default defineConfig({
         ],
       },
       workbox: {
-        importScripts: ['/push-sw.js'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
         runtimeCaching: [
