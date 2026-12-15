@@ -552,7 +552,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
       : MonitorSmartphone;
 
   return (
-    <div className="pb-20 md:pb-6">
+    <div className="settings-premium-shell pb-20 md:pb-6">
       <div className="miltv-panel space-y-5 rounded-3xl p-6 sm:p-8">
         <div className="mb-2 flex items-center gap-4">
           <button

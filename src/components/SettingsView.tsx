@@ -704,7 +704,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     ];
 
     return (
-      <div className="pb-20 md:pb-6">
+      <div className="settings-premium-shell pb-20 md:pb-6">
         <div className="miltv-panel rounded-3xl p-6 sm:p-8">
           <BackHeader
             icon={<Settings className="h-6 w-6" />}
@@ -761,7 +761,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   // 2. SUBSCREEN: CUENTAS
   if (subView === 'cuentas') {
     return (
-      <div className="pb-20 md:pb-6">
+      <div className="settings-premium-shell pb-20 md:pb-6">
         <div className="miltv-panel rounded-3xl p-6 sm:p-8">
           <BackHeader
             icon={<User className="h-6 w-6" />}
@@ -1158,7 +1158,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   // 3. SUBSCREEN: PRIVACIDAD Y SEGURIDAD
   if (subView === 'privacidad') {
     return (
-      <div className="pb-20 md:pb-6">
+      <div className="settings-premium-shell pb-20 md:pb-6">
         <div className="miltv-panel rounded-3xl p-6 sm:p-8">
           <BackHeader
             icon={<Shield className="h-6 w-6" />}
@@ -1510,7 +1510,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     ];
 
     return (
-      <div className="pb-20 md:pb-6">
+      <div className="settings-premium-shell pb-20 md:pb-6">
         <div className="miltv-panel rounded-3xl p-6 sm:p-8 space-y-6">
           <BackHeader
             icon={<Monitor className="h-6 w-6" />}
@@ -1651,7 +1651,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   // 5. SUBSCREEN: CONTROLES
   if (subView === 'controles') {
     return (
-      <div className="pb-20 md:pb-6">
+      <div className="settings-premium-shell pb-20 md:pb-6">
         <div className="miltv-panel rounded-3xl p-6 sm:p-8 space-y-4">
           <BackHeader
             icon={<Sliders className="h-6 w-6" />}
@@ -1687,7 +1687,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   // 6. SUBSCREEN: IDIOMA Y REGIÓN
   if (subView === 'idioma') {
     return (
-      <div className="pb-20 md:pb-6">
+      <div className="settings-premium-shell pb-20 md:pb-6">
         <div className="miltv-panel rounded-3xl p-6 sm:p-8 space-y-4">
           <BackHeader
             icon={<Globe className="h-6 w-6" />}
@@ -1882,7 +1882,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     ];
 
     return (
-      <div className="pb-20 md:pb-6">
+      <div className="settings-premium-shell pb-20 md:pb-6">
         <div className="miltv-panel rounded-3xl p-6 sm:p-8 space-y-5">
           <BackHeader
             icon={<Info className="h-6 w-6" />}
@@ -1957,7 +1957,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   // SUBSCREEN: ACTUALIZACIONES
   return (
-    <div className="pb-20 md:pb-6">
+    <div className="settings-premium-shell pb-20 md:pb-6">
       <div className="miltv-panel rounded-3xl p-6 sm:p-8 space-y-5">
         <BackHeader
           icon={<RefreshCw className="h-6 w-6" />}
