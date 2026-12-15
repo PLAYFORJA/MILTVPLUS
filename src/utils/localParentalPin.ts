@@ -53,11 +53,11 @@ export async function hasLocalParentalPin(): Promise<{ configured: boolean; erro
 }
 
 export async function setLocalParentalPin(pin: string, currentPin = ''): Promise<{ error?: string }> {
-  if (!/^\\d{4}$/.test(pin)) return { error: 'El PIN debe tener exactamente cuatro dígitos.' };
+  if (!/^\d{4}$/.test(pin)) return { error: 'El PIN debe tener exactamente cuatro dígitos.' };
   try {
     const existing = readRecord();
     if (existing) {
-      if (!/^\\d{4}$/.test(currentPin)) return { error: 'Ingresá el PIN actual para cambiarlo.' };
+      if (!/^\d{4}$/.test(currentPin)) return { error: 'Ingresá el PIN actual para cambiarlo.' };
       const currentHash = await derivePinHash(currentPin, fromBase64(existing.salt), existing.iterations);
       if (!equalBytes(currentHash, fromBase64(existing.hash))) return { error: 'El PIN actual es incorrecto.' };
     }
@@ -72,7 +72,7 @@ export async function setLocalParentalPin(pin: string, currentPin = ''): Promise
 }
 
 export async function verifyLocalParentalPin(pin: string): Promise<{ valid: boolean; error?: string }> {
-  if (!/^\\d{4}$/.test(pin)) return { valid: false, error: 'Ingresá un PIN de cuatro dígitos.' };
+  if (!/^\d{4}$/.test(pin)) return { valid: false, error: 'Ingresá un PIN de cuatro dígitos.' };
   try {
     const record = readRecord();
     if (!record) return { valid: false, error: 'Todavía no hay un PIN configurado en este dispositivo.' };
