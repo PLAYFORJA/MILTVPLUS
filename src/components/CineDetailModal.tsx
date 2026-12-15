@@ -202,9 +202,9 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="cine-detail-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-6 backdrop-blur-md overflow-y-auto"
+      className="cine-premium-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-6 backdrop-blur-md overflow-y-auto"
     >
-      <div className="miltv-panel relative my-auto w-full max-w-4xl overflow-hidden rounded-3xl bg-[#040B1A] shadow-[0_0_50px_rgba(0,163,255,0.35)] max-h-[92vh] overflow-y-auto">
+      <div className="cine-premium-dialog miltv-panel relative my-auto w-full max-w-4xl overflow-hidden rounded-3xl bg-[#040B1A] max-h-[92vh] overflow-y-auto">
         {/* Blurred Atmospheric Movie Backdrop */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
           {heroImageUrl && !backdropImgFailed ? (

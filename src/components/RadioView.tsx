@@ -151,7 +151,7 @@ export const RadioView: React.FC<RadioViewProps> = ({
   };
 
   return (
-    <div className="space-y-6 pb-28 md:pb-8">
+    <div className="radio-premium-shell space-y-6 pb-28 md:pb-8">
       <section className="miltv-panel relative overflow-hidden rounded-3xl border border-[var(--border-neon)] p-6 sm:p-8">
         <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-16 h-64 w-64 rounded-full bg-cyan-400/10 blur-3xl" />
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">

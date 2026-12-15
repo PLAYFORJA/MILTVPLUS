@@ -552,3 +552,123 @@ a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visib
   transform: none;
   transition: none;
 }
+
+
+/* Premium finish for secondary experiences and dialogs. */
+.radio-premium-shell .miltv-panel,
+.radio-premium-shell .miltv-card {
+  border-color: rgba(215,181,109,0.24);
+  background: linear-gradient(145deg, rgba(27,30,37,0.94), rgba(11,14,19,0.97));
+  box-shadow: 0 16px 38px rgba(0,0,0,0.24), inset 0 1px 0 rgba(255,255,255,0.035);
+}
+.radio-premium-shell h1,
+.radio-premium-shell h2,
+.radio-premium-shell h3 {
+  color: #f5ead2;
+}
+.radio-premium-shell button:not(:disabled):hover,
+.radio-premium-shell a:hover {
+  border-color: rgba(232,207,152,0.62);
+  box-shadow: 0 0 16px rgba(215,181,109,0.12);
+}
+.radio-premium-shell button:focus-visible,
+.radio-premium-shell input:focus-visible,
+.radio-premium-shell select:focus-visible {
+  outline: 2px solid #e8cf98;
+  outline-offset: 3px;
+}
+.m3u-premium-overlay,
+.cine-premium-overlay {
+  background: rgba(3,4,7,0.88);
+}
+.m3u-premium-dialog,
+.cine-premium-dialog {
+  border: 1px solid rgba(215,181,109,0.34);
+  background:
+    radial-gradient(ellipse at 92% 0%, rgba(215,181,109,0.085), transparent 38%),
+    linear-gradient(145deg, #191d25, #090c11 78%);
+  box-shadow: 0 32px 90px rgba(0,0,0,0.62), 0 0 34px rgba(215,181,109,0.10);
+}
+.m3u-premium-dialog h2,
+.m3u-premium-dialog h3,
+.cine-premium-dialog h1,
+.cine-premium-dialog h2,
+.cine-premium-dialog h3 {
+  color: #f5ead2;
+}
+.m3u-premium-dialog input:not([type="checkbox"]),
+.m3u-premium-dialog select,
+.m3u-premium-dialog textarea {
+  border-color: rgba(215,181,109,0.30);
+  background: #0c1016;
+  color: #f8f4eb;
+}
+.m3u-premium-dialog button:focus-visible,
+.m3u-premium-dialog input:focus-visible,
+.cine-premium-dialog button:focus-visible,
+.cine-premium-dialog a:focus-visible {
+  outline: 2px solid #e8cf98;
+  outline-offset: 3px;
+}
+.cine-premium-dialog .miltv-panel {
+  border-color: rgba(215,181,109,0.23);
+  box-shadow: 0 14px 34px rgba(0,0,0,0.28);
+}
+.cine-premium-dialog [class*="text-cyan"],
+.cine-premium-dialog [class*="text-sky"] {
+  color: #e8cf98;
+}
+.cine-premium-dialog [class*="border-cyan"],
+.cine-premium-dialog [class*="border-sky"] {
+  border-color: rgba(215,181,109,0.36);
+}
+.private-premium-shell > div:first-child {
+  border-color: rgba(215,181,109,0.42);
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(215,181,109,0.10), transparent 44%),
+    linear-gradient(120deg, #21151a, #171219 55%, #0c0d12);
+  box-shadow: 0 18px 42px rgba(0,0,0,0.30), inset 0 1px 0 rgba(255,255,255,0.04);
+}
+.private-premium-shell .miltv-card,
+.private-premium-shell .miltv-panel {
+  border-color: rgba(215,181,109,0.22);
+  background: linear-gradient(145deg, rgba(27,25,30,0.94), rgba(12,13,18,0.98));
+}
+.private-premium-shell h1,
+.private-premium-shell h2,
+.private-premium-shell h3 {
+  color: #f5ead2;
+}
+.private-premium-shell input:not([type="checkbox"]),
+.private-premium-shell select,
+.private-premium-shell textarea {
+  border-color: rgba(215,181,109,0.27);
+  background: #0d1016;
+  color: #f8f4eb;
+}
+.private-premium-shell button:focus-visible,
+.private-premium-shell input:focus-visible,
+.private-premium-shell select:focus-visible {
+  outline: 2px solid #e8cf98;
+  outline-offset: 3px;
+}
+.private-premium-shell button:not(:disabled):hover {
+  border-color: rgba(232,207,152,0.62);
+}
+@media (max-width: 640px) {
+  .m3u-premium-dialog { padding: 18px; border-radius: 20px; }
+  .cine-premium-dialog { border-radius: 20px; }
+}
+[data-performance-mode="lite"] .radio-premium-shell .miltv-panel,
+[data-performance-mode="lite"] .radio-premium-shell .miltv-card,
+[data-performance-mode="lite"] .m3u-premium-dialog,
+[data-performance-mode="lite"] .cine-premium-dialog,
+[data-performance-mode="lite"] .private-premium-shell > div:first-child {
+  box-shadow: none;
+}
+[data-effects="off"] .radio-premium-shell button,
+[data-effects="off"] .m3u-premium-dialog button,
+[data-effects="off"] .cine-premium-dialog button,
+[data-effects="off"] .private-premium-shell button {
+  transition: none;
+}

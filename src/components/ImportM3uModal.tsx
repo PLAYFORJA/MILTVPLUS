@@ -143,8 +143,8 @@ export const ImportM3uModal: React.FC<ImportM3uModalProps> = ({ onImportChannels
       event.stopPropagation();
       if (!isBusy) onClose();
     }
-  }} className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-      <div className="miltv-panel w-full max-w-lg rounded-2xl p-6">
+  }} className="m3u-premium-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+      <div className="m3u-premium-dialog miltv-panel w-full max-w-lg rounded-2xl p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id="import-m3u-title" className="font-display text-lg font-bold text-white">Cargar listas M3U / M3U8</h2>
