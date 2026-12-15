@@ -61,7 +61,7 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!ageConfirmed || isSubmitting || !['create', 'verify', 'reset'].includes(mode)) return;
-    if (!/^\\d{4}$/.test(pin)) {
+    if (!/^\d{4}$/.test(pin)) {
       setError('El PIN debe tener exactamente cuatro dígitos.');
       return;
     }
@@ -102,7 +102,7 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
   };
 
   const updateDigits = (value: string, setter: (next: string) => void) => {
-    setter(value.replace(/\\D/g, '').slice(0, 4));
+    setter(value.replace(/\D/g, '').slice(0, 4));
     setError(null);
   };
 
