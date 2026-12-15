@@ -252,31 +252,108 @@ textarea:focus-visible {
 @keyframes private-zone-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
 
-/* Category-specific visual signatures for tiles without photographic artwork */
+/* Individual visual signatures for every home destination. */
+.home-category-card {
+  min-height: 204px;
+  isolation: isolate;
+  background-color: #080d1b;
+}
 .home-category-card::before {
-  content: ""; position: absolute; z-index: -5; inset: 0; opacity: .9; pointer-events: none;
-  background-size: cover; background-position: center; transition: transform .55s ease,opacity .3s ease;
-}
-.home-category-card:hover::before { transform: scale(1.06); opacity: 1; }
-.home-category-card[data-category="infantil"]::before {
-  background-image: radial-gradient(circle at 78% 24%,rgba(253,224,71,.42),transparent 16%),
-    radial-gradient(circle at 24% 78%,rgba(251,146,60,.35),transparent 25%),
-    linear-gradient(135deg,rgba(120,53,15,.4),rgba(67,20,7,.15));
-}
-.home-category-card[data-category="música"]::before {
-  background-image: radial-gradient(ellipse at 76% 35%,rgba(232,121,249,.42),transparent 22%),
-    radial-gradient(ellipse at 26% 80%,rgba(129,140,248,.32),transparent 30%),
-    repeating-linear-gradient(115deg,transparent 0 18px,rgba(255,255,255,.035) 19px 20px);
-}
-.home-category-card[data-category="radios"]::before {
-  background-image: radial-gradient(circle at 72% 50%,rgba(129,140,248,.4),transparent 18%),
-    repeating-radial-gradient(circle at 72% 50%,transparent 0 16px,rgba(165,180,252,.13) 17px 18px,transparent 19px 32px);
-}
-.home-category-card[data-category="infantil"]::after,
-.home-category-card[data-category="música"]::after,
-.home-category-card[data-category="radios"]::after {
-  content: ""; position: absolute; z-index: -4; width: 150px; height: 150px; right: -30px; top: -32px;
-  border-radius: 38%; border: 1px solid rgba(255,255,255,.14); transform: rotate(28deg);
-  box-shadow: 0 0 0 14px rgba(255,255,255,.025),0 0 45px rgba(255,255,255,.06);
+  content: "";
+  position: absolute;
+  z-index: -5;
+  inset: 0;
+  opacity: .96;
   pointer-events: none;
+  background-size: cover;
+  background-position: center;
+  transition: transform .45s ease, opacity .3s ease;
+}
+.home-category-card:hover::before,
+.home-category-card:focus-visible::before {
+  transform: scale(1.055);
+  opacity: 1;
+}
+/* TV: editorial newsroom glow complements the supplied studio photograph. */
+.home-category-card[data-category="tv-en-vivo"]::before {
+  background-image:
+    linear-gradient(115deg,rgba(3,17,45,.12),rgba(0,190,255,.16)),
+    radial-gradient(ellipse at 82% 22%,rgba(34,211,238,.38),transparent 30%);
+}
+/* Cinema: violet premiere lighting and a subtle widescreen frame. */
+.home-category-card[data-category="modo-cine"]::before {
+  background-image:
+    linear-gradient(135deg,rgba(76,29,149,.16),rgba(12,5,28,.08)),
+    radial-gradient(ellipse at 78% 24%,rgba(216,180,254,.4),transparent 24%),
+    linear-gradient(0deg,rgba(0,0,0,.2),transparent 55%);
+}
+/* Sports: stadium floodlights layered over the supplied stadium photograph. */
+.home-category-card[data-category="deportes"]::before {
+  background-image:
+    radial-gradient(ellipse at 76% 18%,rgba(190,242,100,.34),transparent 24%),
+    linear-gradient(130deg,rgba(5,46,22,.12),rgba(3,20,13,.24));
+}
+/* Kids: warm illustrated orbit, stars and playful color fields. */
+.home-category-card[data-category="infantil"]::before {
+  background-image:
+    radial-gradient(circle at 78% 25%,rgba(254,240,138,.9) 0 3px,transparent 4px),
+    radial-gradient(circle at 65% 18%,rgba(255,255,255,.75) 0 2px,transparent 3px),
+    radial-gradient(circle at 88% 58%,rgba(251,146,60,.62),transparent 22%),
+    radial-gradient(ellipse at 22% 88%,rgba(250,204,21,.38),transparent 34%),
+    radial-gradient(ellipse at 72% 82%,rgba(244,114,182,.3),transparent 30%),
+    linear-gradient(135deg,#78350f 0%,#9a3412 48%,#4c1d35 100%);
+}
+/* Music: concert spotlights and equalizer rhythm. */
+.home-category-card[data-category="música"]::before {
+  background-image:
+    radial-gradient(ellipse at 78% 12%,rgba(244,114,182,.58),transparent 28%),
+    radial-gradient(ellipse at 22% 16%,rgba(129,140,248,.52),transparent 30%),
+    repeating-linear-gradient(90deg,transparent 0 13px,rgba(255,255,255,.08) 14px 16px,transparent 17px 25px),
+    linear-gradient(145deg,#581c87 0%,#312e81 52%,#160d32 100%);
+}
+/* Radio: broadcast rings and a midnight-blue signal core. */
+.home-category-card[data-category="radios"]::before {
+  background-image:
+    repeating-radial-gradient(circle at 76% 48%,transparent 0 15px,rgba(165,180,252,.2) 16px 17px,transparent 18px 29px),
+    radial-gradient(circle at 76% 48%,rgba(129,140,248,.55),transparent 17%),
+    linear-gradient(135deg,#1e1b4b 0%,#172554 55%,#090d24 100%);
+}
+.home-category-card::after {
+  content: "";
+  position: absolute;
+  z-index: -4;
+  width: 138px;
+  height: 138px;
+  right: -38px;
+  top: -42px;
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 34%;
+  box-shadow: 0 0 0 12px rgba(255,255,255,.025),0 0 42px rgba(255,255,255,.08);
+  transform: rotate(28deg);
+  pointer-events: none;
+}
+.home-category-card[data-category="modo-cine"]::after {
+  width: 170px;
+  height: 96px;
+  top: 18px;
+  right: -38px;
+  border-radius: 16px;
+  transform: rotate(-18deg);
+}
+.home-category-card[data-category="deportes"]::after {
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  border-style: dashed;
+  transform: rotate(0);
+}
+.home-category-card[data-category="radios"]::after {
+  width: 154px;
+  height: 154px;
+  border-radius: 50%;
+  border-style: dashed;
+  transform: rotate(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-category-card::before { transition: none; }
 }
