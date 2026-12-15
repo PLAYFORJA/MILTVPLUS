@@ -23,7 +23,25 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/miltvplus-removal
-          cat .miltvplus-removal/part*.txt | tr -d '\r\n' | base64 --decode > /tmp/miltvplus-removal.tar.xz
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, base64
+          ordered = [
+              '.miltvplus-removal/part00a.txt',
+              '.miltvplus-removal/part00b.txt',
+              '.miltvplus-removal/part00c.txt',
+              *[f'.miltvplus-removal/part{i:02d}.txt' for i in range(1, 8)],
+          ]
+          encoded = ''.join(Path(name).read_text().strip() for name in ordered)
+          expected = '944918719bca5f84bf07c0b02953f981ea7925203dc5afeae409b2d45deb0924'
+          actual = hashlib.sha256(encoded.encode()).hexdigest()
+          if actual != expected:
+              raise SystemExit(f'Payload SHA-256 mismatch: {actual}')
+          decoded = base64.b64decode(encoded, validate=True)
+          Path('/tmp/miltvplus-removal.tar.xz').write_bytes(decoded)
+          PY
+          xz -t /tmp/miltvplus-removal.tar.xz
+          tar -tJf /tmp/miltvplus-removal.tar.xz > /tmp/miltvplus-removal/contents.txt
           tar -xJf /tmp/miltvplus-removal.tar.xz -C /tmp/miltvplus-removal
           patch --batch --forward -p1 < /tmp/miltvplus-removal/changes.patch
 
