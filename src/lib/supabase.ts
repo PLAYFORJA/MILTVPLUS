@@ -79,6 +79,38 @@ export async function verifyParentalPinSupabase(
   return { valid: data === true };
 }
 
+export async function setParentalLockEnabledSupabase(enabled: boolean): Promise<{ error?: string }> {
+  if (!supabase) return {};
+  let user: User | null;
+  try {
+    user = await getPrivateSessionUserOrThrow();
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'No se pudo verificar la seguridad de la sesión.' };
+  }
+  if (!user) return { error: 'Iniciá sesión para sincronizar el bloqueo de contenido.' };
+  const { data, error } = await supabase.rpc('set_parental_lock_enabled', {
+    p_enabled: enabled,
+    p_pin: null,
+  });
+  if (error) return { error: 'No se pudo guardar el bloqueo de contenido en la cuenta.' };
+  return data === true ? {} : { error: 'La sesión necesita una verificación de seguridad válida para cambiar esta opción.' };
+}
+
+export async function resetParentalPinAfterRecoverySupabase(pin: string): Promise<{ error?: string }> {
+  if (!isValidFourDigitPin(pin)) return { error: 'El PIN debe tener exactamente cuatro dígitos.' };
+  if (!supabase) return { error: 'La recuperación del PIN requiere una cuenta conectada.' };
+  let user: User | null;
+  try {
+    user = await getPrivateSessionUserOrThrow();
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'No se pudo verificar la seguridad de la sesión.' };
+  }
+  if (!user) return { error: 'Iniciá sesión para recuperar el PIN.' };
+  const { data, error } = await supabase.rpc('reset_parental_pin_after_recovery', { p_pin: pin });
+  if (error) return { error: 'No se pudo restablecer el PIN. Verificá la conexión y la migración de seguridad.' };
+  return data === true ? {} : { error: 'La sesión no alcanzó el nivel de seguridad necesario para recuperar el PIN.' };
+}
+
 export async function setParentalPinSupabase(pin: string, currentPin = ''): Promise<{ error?: string }> {
   if (!isValidFourDigitPin(pin)) return { error: 'El PIN debe tener exactamente 4 dígitos numéricos.' };
   if (!supabase) return { error: 'Conectá tu cuenta para guardar un PIN parental seguro.' };

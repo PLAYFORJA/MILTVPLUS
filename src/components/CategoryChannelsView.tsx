@@ -8,6 +8,7 @@ import {
   dedupeChannelsByStreamUrl,
   filterChannelsForCountryScope,
   getCanonicalChannelCountryName,
+  getCanonicalChannelCountryCode,
   matchesCountryScope,
 } from '../utils/channelFilters';
 import { checkStreamInBrowser, fetchPlaylistChannelsCached } from '../services/playlistCache';
@@ -233,7 +234,11 @@ export const CategoryChannelsView: React.FC<CategoryChannelsViewProps> = ({
       selectedCountryCode,
       selectedCountryName
     );
-    return dedupeChannelsByStreamUrl([...scopedLoaded, ...customMatching]);
+    // Category feeds often omit country metadata. Keep those signals in a
+    // separate "País sin identificar" group instead of silently dropping them
+    // or incorrectly assigning them to the selected country.
+    const unclassifiedLoaded = loadedChannels.filter((channel) => !getCanonicalChannelCountryCode(channel));
+    return dedupeChannelsByStreamUrl([...scopedLoaded, ...unclassifiedLoaded, ...customMatching]);
   }, [baseChannels, config, loadedChannels, selectedCountryCode, selectedCountryName]);
 
   const filteredChannels = useMemo(() => {

@@ -122,6 +122,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [storageUsage, setStorageUsage] = useState<{ used: number; quota: number; percent: number } | null>(null);
   const [storagePersisted, setStoragePersisted] = useState<boolean | null>(null);
+  const [appCacheCount, setAppCacheCount] = useState<number | null>(null);
   const [isRequestingPersistence, setIsRequestingPersistence] = useState(false);
   const [showCacheConfirmation, setShowCacheConfirmation] = useState(false);
   const [isClearingCache, setIsClearingCache] = useState(false);
@@ -154,8 +155,20 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
 
   const refreshStorageUsage = useCallback(async () => {
     try {
+      if ('caches' in window) {
+        const cacheNames = await window.caches.keys();
+        setAppCacheCount(cacheNames.filter((name) =>
+          name.startsWith('workbox-precache-v2-') ||
+          name.startsWith('workbox-runtime-') ||
+          name === 'google-fonts-cache' ||
+          name === 'gstatic-fonts-cache'
+        ).length);
+      } else {
+        setAppCacheCount(null);
+      }
       if (!navigator.storage?.estimate) {
         setStorageUsage(null);
+        setStoragePersisted(null);
         return;
       }
       const estimate = await navigator.storage.estimate();
@@ -500,6 +513,25 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
     }
   };
 
+  const handleRefreshDevices = async () => {
+    if (!isSignedIn) {
+      setErrorMessage('Iniciá sesión para consultar los dispositivos de tu cuenta.');
+      return;
+    }
+    setLoading(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const currentDevices = await loadAndRegisterCurrentDeviceSupabase();
+      setDevices(currentDevices);
+      setStatusMessage('Lista de dispositivos actualizada desde tu cuenta.');
+    } catch (error) {
+      setErrorMessage(settingsLoadErrorMessage(error, 'No se pudieron actualizar los dispositivos registrados.'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleRemoveDevice = async (device: RegisteredDevice) => {
     setRemovingDeviceId(device.id);
     setErrorMessage(null);
@@ -778,6 +810,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
                     <div className="h-full rounded-full bg-gradient-to-r from-[var(--accent)] to-[var(--accent-cyan)]" style={{ width: `${storageUsage.percent}%` }} />
                   </div>
                   <p className="mt-2 text-[11px] text-[var(--text-secondary)]">Cuota estimada: {(storageUsage.quota / 1024 / 1024).toFixed(1)} MB.</p>
+                  <p className="mt-1 text-[11px] text-[var(--text-secondary)]">Cachés de la aplicación detectadas: <strong className="text-[var(--text-primary)]">{appCacheCount === null ? 'No disponible en este dispositivo' : appCacheCount}</strong></p>
                   {storagePersisted !== null && (
                     <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
                       Almacenamiento persistente: <strong className={storagePersisted ? 'text-emerald-300' : 'text-amber-200'}>{storagePersisted ? 'concedido por el dispositivo' : 'no concedido'}</strong>
@@ -809,12 +842,17 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
             </div>
 
             <div className="miltv-card rounded-2xl p-5">
-              <div className="mb-3 flex items-center justify-between gap-3">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="text-sm font-bold text-[var(--text-primary)]">Dispositivos registrados</div>
                   <div className="text-xs text-[var(--text-secondary)]">Equipos que iniciaron sesión en esta cuenta desde MILTVPLUS.</div>
                 </div>
-                <span className="rounded-full border border-[var(--border-neon)] px-3 py-1 text-xs font-semibold text-[var(--accent-cyan)]">{devices.length}</span>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full border border-[var(--border-neon)] px-3 py-1 text-xs font-semibold text-[var(--accent-cyan)]">{devices.length}</span>
+                  <button type="button" onClick={() => void handleRefreshDevices()} disabled={!isSignedIn || loading} className="tv-focus inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-neon)] px-3 py-1.5 text-[11px] font-semibold text-[var(--accent-cyan)] disabled:opacity-50">
+                    <RefreshCw className="h-3.5 w-3.5" /> Actualizar
+                  </button>
+                </div>
               </div>
               {!isSignedIn ? (
                 <p className="rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-xs text-amber-200">Iniciá sesión para registrar y administrar tus dispositivos.</p>

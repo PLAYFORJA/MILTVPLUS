@@ -39,6 +39,8 @@ import {
   signUpWithSupabase,
   updatePasswordSupabase,
   setParentalPinSupabase,
+  setParentalLockEnabledSupabase,
+  resetParentalPinAfterRecoverySupabase,
   sendPasswordRecoverySupabase,
   updateAccountEmailSupabase,
   supabase,
@@ -63,6 +65,7 @@ import { getNewPasswordPolicyError, MIN_NEW_PASSWORD_LENGTH } from '../utils/pas
 import { getVerifiedTotpFactors } from '../utils/mfaSessionGuard';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 import { formatTimeInTimeZone } from '../utils/dateTime';
+import { COUNTRIES, getDefaultTimezoneForCountryCode, resolveCountryCode } from '../data/countries';
 
 const TIME_ZONE_OPTIONS = [
   { value: 'America/Argentina/Buenos_Aires', label: 'Argentina · Buenos Aires' },
@@ -277,6 +280,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [pinError, setPinError] = useState<string | null>(null);
   const [showLocalResetConfirmation, setShowLocalResetConfirmation] = useState(false);
   const [privacyExportMessage, setPrivacyExportMessage] = useState<string | null>(null);
+  const [parentalLockBusy, setParentalLockBusy] = useState(false);
+  const [pinRecoveryPending, setPinRecoveryPending] = useState(false);
+  const [recoveryPinDraft, setRecoveryPinDraft] = useState('');
+  const [recoveryPinConfirmDraft, setRecoveryPinConfirmDraft] = useState('');
 
   const handleExportPrivacyData = () => {
     try {
@@ -575,6 +582,41 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       activeProfileId: id,
     });
     setNewProfileName('');
+  };
+
+  useEffect(() => {
+    try { setPinRecoveryPending(window.localStorage.getItem('miltvplus_pin_recovery_pending_v1') === '1'); } catch { setPinRecoveryPending(false); }
+  }, []);
+
+  const handleToggleParentalLock = async () => {
+    const nextEnabled = !privacy.parentalLockEnabled;
+    setParentalLockBusy(true);
+    setPinError(null);
+    try {
+      const result = account.signedIn ? await setParentalLockEnabledSupabase(nextEnabled) : {};
+      if (result.error) { setPinError(result.error); return; }
+      onUpdatePrivacy({ ...privacy, parentalLockEnabled: nextEnabled });
+      if (!nextEnabled) onToggleAdultLockSession();
+    } catch (error) {
+      setPinError(error instanceof Error ? error.message : 'No se pudo cambiar el bloqueo de contenido.');
+    } finally { setParentalLockBusy(false); }
+  };
+
+  const handleResetPinAfterRecovery = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!/^\d{4}$/.test(recoveryPinDraft) || recoveryPinDraft !== recoveryPinConfirmDraft) {
+      setPinError('Ingresá y confirmá el nuevo PIN de cuatro dígitos.');
+      return;
+    }
+    const result = await resetParentalPinAfterRecoverySupabase(recoveryPinDraft);
+    if (result.error) { setPinError(result.error); return; }
+    try { window.localStorage.removeItem('miltvplus_pin_recovery_pending_v1'); } catch { /* The new PIN is already saved remotely. */ }
+    setPinRecoveryPending(false);
+    setRecoveryPinDraft('');
+    setRecoveryPinConfirmDraft('');
+    setPinError(null);
+    setPinUpdated(true);
+    window.setTimeout(() => setPinUpdated(false), 2500);
   };
 
   const handleSavePin = async (e: React.FormEvent) => {
@@ -1323,9 +1365,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {activePrivacyPanel === 'block' && (
                 <div className="border-t border-[var(--border-subtle)] px-5 py-4 space-y-3">
                   <div className="rounded-xl border border-[var(--border-neon)]/50 bg-[#06183b]/50 p-3 text-xs leading-relaxed text-slate-200">
-                    <p className="font-bold text-[var(--accent-cyan)]">Protección +18 siempre activa</p>
-                    <p className="mt-1">No se puede desactivar. Para entrar, cada cuenta debe crear su propio PIN de cuatro dígitos y confirmarlo; después se solicitará en cada nuevo acceso.</p>
+                    <p className="font-bold text-[var(--accent-cyan)]">Bloqueo de contenido +18</p>
+                    <p className="mt-1">Activá o desactivá la protección desde este interruptor. Cuando está activa, la primera entrada solicita crear un PIN y las siguientes entradas solicitan ese PIN.</p>
+                    <div className="mt-3 flex items-center justify-between gap-3">
+                      <span className="font-semibold">{privacy.parentalLockEnabled ? 'Protección activada' : 'Protección desactivada'}</span>
+                      <ToggleSwitch checked={privacy.parentalLockEnabled} onChange={() => void handleToggleParentalLock()} label="Activar o desactivar bloqueo de contenido +18" />
+                    </div>
+                    {parentalLockBusy && <p className="mt-2 text-[11px] text-[var(--accent-cyan)]">Guardando preferencia…</p>}
                   </div>
+                  {pinRecoveryPending && (
+                    <form onSubmit={handleResetPinAfterRecovery} className="space-y-2 rounded-xl border border-[var(--border-neon)]/50 bg-[#06183b]/40 p-3">
+                      <p className="text-xs font-bold text-[var(--accent-cyan)]">Recuperación de PIN verificada por correo</p>
+                      <p className="text-[11px] text-slate-300">Creá un PIN nuevo después de abrir el enlace enviado al correo de tu cuenta.</p>
+                      <div className="flex flex-wrap gap-2">
+                        <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} value={recoveryPinDraft} onChange={(event) => setRecoveryPinDraft(event.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="Nuevo PIN (4 dígitos)" className="w-40 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]" />
+                        <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} value={recoveryPinConfirmDraft} onChange={(event) => setRecoveryPinConfirmDraft(event.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="Confirmar PIN" className="w-40 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 font-mono text-xs text-[var(--text-primary)]" />
+                        <button type="submit" disabled={recoveryPinDraft.length !== 4 || recoveryPinConfirmDraft.length !== 4} className="rounded-xl miltv-active-btn px-3.5 py-1.5 text-xs font-semibold text-white">Guardar PIN nuevo</button>
+                      </div>
+                    </form>
+                  )}
                   <form onSubmit={handleSavePin} className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <input
@@ -1701,18 +1759,39 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 Idioma
               </label>
               <select
-                value={controls.language}
-                onChange={(e) =>
-                  onUpdateControls({ ...controls, language: e.target.value })
-                }
+                value="Español"
+                disabled
+                aria-label="Idioma activo de la interfaz"
+                className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-sm text-white opacity-90"
+              >
+                <option value="Español">Español — activo</option>
+              </select>
+              <p className="mt-2 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                Español es el idioma completo disponible actualmente. No ofrecemos idiomas que todavía no estén traducidos en toda la aplicación.
+              </p>
+            </div>
+
+            <div className="miltv-card rounded-2xl p-4">
+              <label className="block text-xs font-semibold text-[var(--text-secondary)]">
+                País o región
+              </label>
+              <select
+                value={controls.country}
+                onChange={(event) => {
+                  const country = event.target.value;
+                  const code = country === 'Todos los países' ? undefined : resolveCountryCode(country);
+                  const timezone = getDefaultTimezoneForCountryCode(code) || controls.timezone;
+                  onUpdateControls({ ...controls, country, timezone });
+                }}
                 className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-sm text-white"
               >
-                <option value="Español">Español</option>
-                <option value="English" disabled>English — traducción pendiente</option>
-                <option value="Português" disabled>Português — tradução pendiente</option>
+                <option value="Todos los países">Todos los países</option>
+                {COUNTRIES.map((country) => (
+                  <option key={country.code} value={country.name}>{country.name}</option>
+                ))}
               </select>
-              <p className="mt-2 text-[11px] leading-relaxed text-amber-200">
-                La interfaz completa de esta versión está disponible en español. English y Português aparecen como próximos idiomas, pero todavía no se aplican a todas las pantallas.
+              <p className="mt-2 text-[11px] text-[var(--text-secondary)]">
+                Esta selección define el país inicial de los catálogos y ajusta la zona horaria cuando existe una región predeterminada.
               </p>
             </div>
 
@@ -1734,6 +1813,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <option key={option.value} value={option.value}>{option.label}</option>
                 ))}
               </select>
+              <p className="mt-2 rounded-lg border border-[var(--border-subtle)] bg-[#040B1A]/60 px-3 py-2 text-[11px] text-[var(--text-secondary)]">
+                Hora local de referencia: <strong className="text-[var(--accent-cyan)]">{formatTimeInTimeZone(new Date().toISOString(), controls.timezone)}</strong>
+              </p>
             </div>
           </div>
         </div>
