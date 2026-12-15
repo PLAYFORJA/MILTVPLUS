@@ -38,6 +38,7 @@ import {
   syncFavoriteSupabase,
   hasParentalPinSupabase,
   setParentalPinSupabase,
+  resetParentalPinSupabase,
   verifyParentalPinSupabase,
 } from './lib/supabase';
 import { Channel, NavTab, SettingsSubView } from './types/tv';
@@ -147,6 +148,7 @@ export function App() {
 
   const handleCheckParentalPin = useCallback(() => hasParentalPinSupabase(), []);
   const handleCreateParentalPin = useCallback((pin: string) => setParentalPinSupabase(pin), []);
+  const handleResetParentalPin = useCallback((pin: string) => resetParentalPinSupabase(pin), []);
   const handleVerifyParentalPin = useCallback(
     (pin: string) => verifyParentalPinSupabase(pin),
     []
@@ -884,6 +886,7 @@ export function App() {
           onCheckPin={handleCheckParentalPin}
           onCreatePin={handleCreateParentalPin}
           onVerifyPin={handleVerifyParentalPin}
+          onResetPin={handleResetParentalPin}
           onUnlock={() => {
             setIsAdultUnlocked(true);
             const action = pendingAdultAction;

@@ -97,6 +97,25 @@ export async function setParentalPinSupabase(pin: string, currentPin = ''): Prom
   return data === true ? {} : { error: 'El PIN actual es incorrecto o el acceso está temporalmente bloqueado.' };
 }
 
+
+/** Replaces a forgotten parental PIN only after the authenticated account session passes the server MFA assurance policy. */
+export async function resetParentalPinSupabase(pin: string): Promise<{ error?: string }> {
+  if (!isValidFourDigitPin(pin)) return { error: 'El nuevo PIN debe tener exactamente 4 dígitos numéricos.' };
+  if (!supabase) return { error: 'Conectá tu cuenta para recuperar el PIN parental.' };
+  let user: User | null;
+  try {
+    user = await getPrivateSessionUserOrThrow();
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'No se pudo verificar la seguridad de tu cuenta.' };
+  }
+  if (!user) return { error: 'Iniciá sesión para restablecer el PIN.' };
+  const { data, error } = await supabase.rpc('reset_parental_pin', { p_pin: pin });
+  if (error) return { error: 'No se pudo restablecer el PIN de forma segura. Verificá la conexión y las actualizaciones de seguridad del servidor.' };
+  return data === true
+    ? {}
+    : { error: 'La verificación de tu cuenta no fue suficiente. Completá el segundo factor si está activado y volvé a intentarlo.' };
+}
+
 export interface PersistedAppState {
   account: AccountState;
   privacy: PrivacyState;
