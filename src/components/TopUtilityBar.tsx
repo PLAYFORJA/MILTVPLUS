@@ -1,11 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { User } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface TopUtilityBarProps {
-  username: string;
   pageTitle?: string;
-  onOpenAccount: () => void;
 }
 
 function formatDateSpanish(date: Date): { time: string; dateStr: string } {
@@ -35,9 +32,7 @@ function formatDateSpanish(date: Date): { time: string; dateStr: string } {
 }
 
 export const TopUtilityBar: React.FC<TopUtilityBarProps> = ({
-  username,
   pageTitle,
-  onOpenAccount,
 }) => {
   const [now, setNow] = useState(() => new Date());
 
@@ -74,15 +69,6 @@ export const TopUtilityBar: React.FC<TopUtilityBarProps> = ({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenAccount}
-          title={`Cuenta: ${username}`}
-          aria-label={`Abrir perfil de ${username}`}
-          className="tv-focus flex h-10 w-10 items-center justify-center rounded-full border-2 border-[var(--accent-cyan)] bg-[#06183b] text-[var(--accent-cyan)] shadow-[var(--glow-panel)] transition hover:scale-105"
-        >
-          <User className="h-5 w-5" />
-        </button>
       </div>
     </header>
   );
