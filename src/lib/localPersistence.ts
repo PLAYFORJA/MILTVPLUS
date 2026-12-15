@@ -82,6 +82,7 @@ export async function loadPersistedState(
   defaults: PersistedAppState,
   _options: { includeCloud?: boolean; strictCloud?: boolean } = {},
 ): Promise<PersistedAppState> {
+  void _options;
   const parsed = readJson<Partial<PersistedAppState>>(APP_STORAGE_KEY);
   if (!parsed) return defaults;
 
@@ -101,6 +102,7 @@ export async function loadPersistedState(
 
 /** Saves app state locally only. The legacy syncCloud argument is ignored intentionally. */
 export async function savePersistedState(state: PersistedAppState, _syncCloud = false): Promise<void> {
+  void _syncCloud;
   const localState: PersistedAppState = {
     ...state,
     account: { ...state.account, authUserId: null, email: '', signedIn: false },
