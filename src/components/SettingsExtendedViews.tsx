@@ -92,7 +92,7 @@ const DEVICE_ICON = {
 function settingsLoadErrorMessage(error: unknown, fallback: string): string {
   const message = error instanceof Error ? error.message : '';
   if (message.includes('MFA_REQUIRED')) return 'Completá la verificación en dos pasos para acceder a la configuración privada de tu cuenta.';
-  if (message.includes('SESSION_REQUIRED')) return 'Iniciá sesión para acceder a esta configuración.';
+  if (message.includes('SESSION_REQUIRED')) return 'Esta opción requiere una sesión de cuenta que no está disponible en el modo local.';
   return fallback;
 }
 
@@ -492,9 +492,9 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
       const result = await saveNotificationPreferencesSupabase(next);
       setStatusMessage(result.synced
         ? 'Preferencias guardadas localmente.'
-        : 'Preferencias guardadas en este dispositivo. Iniciá sesión para sincronizarlas.');
+        : 'Preferencias guardadas en este dispositivo. No se sincronizan entre equipos.');
     } catch {
-      setErrorMessage('No se pudieron sincronizar las preferencias. Los cambios locales se conservaron.');
+      setErrorMessage('No se pudieron guardar las preferencias locales.');
     } finally {
       setSaving(false);
     }
