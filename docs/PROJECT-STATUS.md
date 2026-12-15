@@ -1,8 +1,28 @@
 # Estado de MILTVPLUS
 
 **Última revisión del repositorio:** 15 de diciembre de 2026  
-**Último commit validado por CI:** `55f5004ff751df1a456c7b4a5db6e831473e946b`  
-**Inventario de Git:** 163 archivos versionados en el árbol recursivo de `main`.
+**Último commit validado por CI:** `fcdbc3c2b38829eaba70c991ee6cbac62ac98521`  
+**Inventario de Git:** 167 archivos versionados en el árbol recursivo de `main` (216 entradas contando directorios).
+
+## Última tanda de CI — commit fcdbc3c (15 de diciembre de 2026)
+
+Las cuatro ejecuciones asociadas al head actual de `main` terminaron con conclusión `success`. Se revisaron sus jobs y pasos; no quedaron ejecuciones activas ni en cola al registrar esta actualización.
+
+| Plataforma | Run | Resultado |
+|---|---:|---|
+| Windows x64 | [49676799549](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49676799549) | Éxito: validación IPTV, TypeScript, ESLint, tests, runtime web, API local empaquetada, instalador NSIS y smoke test del paquete. |
+| Android | [49676799611](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49676799611) | Éxito: validación IPTV, TypeScript, ESLint, tests, sincronización Capacitor y APK Debug. Los pasos de release firmada quedaron omitidos. |
+| Web/PWA | [49676799645](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49676799645) | Éxito: TypeScript, ESLint, tests, build PWA, verificación de salida y smoke test de API Express. |
+| IPTV | [49676799782](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49676799782) | Éxito del workflow de comprobación de streams y decodificación FFmpeg; revisar el informe del artefacto para el resultado individual de cada señal. |
+
+Artefactos de esta tanda: instalador Windows x64 (99.593.752 bytes), APK Debug (9.306.596 bytes), paquetes Web/PWA (5.125.279 y 5.166.187 bytes) e informe IPTV (4.697 bytes). El instalador Windows no está firmado comercialmente y el APK es Debug; ninguno debe presentarse como release final.
+
+### Cambios del commit fcdbc3c
+
+- La navegación espacial del control remoto se centralizó en `tvSpatialNavigation.ts`, filtrando controles deshabilitados, ocultos, inertes o sin área visible antes de mover el foco.
+- El foco inicial de Android TV/TV Box usa la misma selección de controles visibles.
+- La prueba de decodificación IPTV repite una sola vez un fallo temporal y registra el número de intentos; no convierte un fallo persistente en éxito.
+- Las pruebas automatizadas cubren la navegación espacial y la política de reintento.
 
 ## Última tanda validada — commit 55f5004
 
