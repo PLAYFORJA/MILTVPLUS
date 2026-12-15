@@ -74,120 +74,262 @@
   --glow-active: none;
 }
 
-[data-font-size="normal"] {
-  font-size: 16px;
-}
-
-[data-font-size="large"] {
-  font-size: 17.5px;
-}
-
-[data-font-size="xlarge"] {
-  font-size: 19px;
-}
+[data-font-size="normal"] { font-size: 16px; }
+[data-font-size="large"] { font-size: 17.5px; }
+[data-font-size="xlarge"] { font-size: 19px; }
 
 @layer base {
-  html,
-  body {
+  html, body {
     font-family: var(--font-sans);
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     min-height: 100vh;
   }
-
-  h1,
-  h2,
-  h3,
-  .font-display {
-    font-family: var(--font-display);
-  }
+  h1, h2, h3, .font-display { font-family: var(--font-display); }
 }
 
 .miltv-bg {
   background-color: var(--bg-canvas);
   background-image: var(--bg-canvas-radial);
 }
-
 .miltv-panel {
   background: var(--bg-panel);
   border: 1.5px solid var(--border-neon);
   box-shadow: var(--glow-panel);
   backdrop-filter: blur(10px);
 }
-
 .miltv-card {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--glow-panel);
 }
-
-.miltv-grid-card {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 220px;
-}
-
-.miltv-card:hover,
-.miltv-card:focus-visible {
-  border-color: var(--border-neon);
-}
-
+.miltv-grid-card { content-visibility: auto; contain-intrinsic-size: auto 220px; }
+.miltv-card:hover, .miltv-card:focus-visible { border-color: var(--border-neon); }
 .miltv-active-btn {
-  background: linear-gradient(90deg, var(--accent) 0%, var(--accent-bright) 100%);
+  background: linear-gradient(100deg, var(--accent) 0%, var(--accent-bright) 100%);
   box-shadow: var(--glow-active);
-  color: #ffffff;
+  color: #fff;
 }
-
-[data-effects="off"] .miltv-panel,
-[data-effects="off"] .miltv-card {
-  backdrop-filter: none;
-}
-
-[data-effects="off"] * {
-  transition-duration: 0ms !important;
-  animation: none !important;
-}
-
-.tv-focus:focus-visible,
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
+[data-effects="off"] .miltv-panel, [data-effects="off"] .miltv-card { backdrop-filter: none; }
+[data-effects="off"] * { transition-duration: 0ms !important; animation: none !important; }
+.tv-focus:focus-visible, button:focus-visible, a:focus-visible, input:focus-visible,
+select:focus-visible, textarea:focus-visible {
   outline: 2.5px solid var(--accent-cyan);
   outline-offset: 2px;
   box-shadow: var(--glow-active);
 }
+.tabular-nums { font-variant-numeric: tabular-nums; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: rgba(4, 11, 26, 0.6); }
+::-webkit-scrollbar-thumb { background: rgba(0, 163, 255, 0.35); border-radius: 999px; }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: rgba(4, 11, 26, 0.6);
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(0, 163, 255, 0.35);
-  border-radius: 999px;
-}
-
-
-/* Low-power profile: preserve MILTVPLUS neon identity while reducing GPU-heavy blur. */
+/* Low-power profile: preserve the visual identity while avoiding expensive blur. */
 [data-performance-mode="lite"] .miltv-panel,
 [data-performance-mode="lite"] .miltv-card {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+[data-performance-mode="lite"] .miltv-panel { box-shadow: 0 0 10px rgba(0, 163, 255, 0.12); }
+[data-performance-mode="lite"] .miltv-card { box-shadow: 0 0 8px rgba(0, 163, 255, 0.08); }
 
-[data-performance-mode="lite"] .miltv-panel {
-  box-shadow: 0 0 10px rgba(0, 163, 255, 0.12);
+/* MILTVPLUS — premium visual system */
+:root {
+  --premium-ink: #07090d;
+  --premium-surface: rgba(17, 21, 29, 0.92);
+  --premium-gold: #d7b56d;
+  --premium-gold-soft: rgba(215, 181, 109, 0.2);
+  --premium-line: rgba(215, 181, 109, 0.22);
+  --premium-shadow: 0 24px 70px rgba(0, 0, 0, 0.34);
 }
 
-[data-performance-mode="lite"] .miltv-card {
-  box-shadow: 0 0 8px rgba(0, 163, 255, 0.08);
+html { scroll-behavior: smooth; }
+body {
+  letter-spacing: -0.012em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+button { touch-action: manipulation; }
+::selection { background: rgba(215, 181, 109, 0.32); color: #fff; }
+
+.miltv-bg {
+  background-image:
+    radial-gradient(ellipse at 78% -12%, rgba(215, 181, 109, 0.095), transparent 42%),
+    radial-gradient(ellipse at 0% 100%, rgba(70, 89, 119, 0.12), transparent 48%),
+    linear-gradient(145deg, #080a0f 0%, #0b0e14 52%, #080a0f 100%);
+  background-attachment: fixed;
+}
+
+.miltv-panel {
+  border: 1px solid var(--premium-line);
+  border-radius: 22px;
+  background: linear-gradient(145deg, rgba(24, 28, 37, 0.94), rgba(12, 15, 21, 0.94));
+  box-shadow: var(--premium-shadow), inset 0 1px 0 rgba(255,255,255,0.055);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.miltv-card {
+  border: 1px solid rgba(255,255,255,0.09);
+  border-radius: 17px;
+  background: linear-gradient(145deg, rgba(28, 33, 43, 0.88), rgba(15, 19, 27, 0.94));
+  box-shadow: 0 12px 34px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.045);
+  transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+.miltv-card:hover, .miltv-card:focus-visible {
+  border-color: rgba(215,181,109,0.52);
+  box-shadow: 0 18px 42px rgba(0,0,0,0.32), 0 0 0 1px rgba(215,181,109,0.08);
+}
+
+.miltv-active-btn {
+  background: linear-gradient(110deg, #9d793e 0%, #d7b56d 54%, #f0d99e 100%);
+  color: #17130c;
+  box-shadow: 0 8px 26px rgba(190, 148, 74, 0.24), inset 0 1px 0 rgba(255,255,255,0.34);
+  font-weight: 800;
+}
+.miltv-active-btn svg { color: #21190c; }
+
+[data-sidebar] {
+  position: relative;
+  border-right: 1px solid rgba(215,181,109,0.16) !important;
+  background: linear-gradient(180deg, rgba(18,21,28,0.98), rgba(9,11,16,0.98)) !important;
+  box-shadow: 16px 0 48px rgba(0,0,0,0.16);
+}
+[data-sidebar] > div:first-child > button:first-child {
+  padding: 12px;
+  border: 1px solid rgba(215,181,109,0.17);
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(255,255,255,0.055), rgba(255,255,255,0.012));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 12px 30px rgba(0,0,0,0.22);
+}
+[data-sidebar] nav button {
+  min-height: 48px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  letter-spacing: 0.005em;
+}
+[data-sidebar] nav button[aria-current="page"] {
+  border-color: rgba(255,231,177,0.24);
+}
+[data-sidebar] nav button:not([aria-current="page"]):hover {
+  border-color: rgba(255,255,255,0.08);
+  background: rgba(255,255,255,0.045);
+}
+
+main[data-main-viewport] { padding-bottom: 32px; }
+main[data-main-viewport] > * { animation: premium-enter 420ms cubic-bezier(.2,.75,.25,1) both; }
+@keyframes premium-enter {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+section[aria-label="Destacado principal"] {
+  min-height: clamp(270px, 31vw, 390px);
+  border-color: rgba(226,194,125,0.38);
+  border-radius: 26px;
+  box-shadow: 0 28px 72px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.16);
+}
+section[aria-label="Destacado principal"] h1 {
+  font-size: clamp(2.7rem, 6vw, 4.8rem);
+  line-height: 0.98;
+  letter-spacing: -0.055em;
+  text-shadow: 0 8px 34px rgba(0,0,0,0.45);
+}
+section[aria-label="Destacado principal"] p { text-shadow: 0 2px 14px rgba(0,0,0,0.38); }
+section[aria-label="Destacado principal"] button:first-child {
+  min-height: 46px;
+  padding-inline: 24px;
+  border: 1px solid rgba(255,235,190,0.38);
+}
+section[aria-label="Destacado principal"] button:nth-child(2) {
+  min-height: 46px;
+  border-color: rgba(255,255,255,0.32);
+  background: rgba(8,10,14,0.42);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+section[aria-label="Explorá el entretenimiento"] > div:last-child > button {
+  min-height: 205px;
+  border: 1px solid rgba(255,255,255,0.13);
+  border-radius: 21px;
+  box-shadow: 0 16px 36px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.12);
+  transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+}
+section[aria-label="Explorá el entretenimiento"] > div:last-child > button:hover {
+  transform: translateY(-4px);
+  border-color: rgba(232,203,145,0.58);
+  box-shadow: 0 24px 48px rgba(0,0,0,0.36), 0 0 24px rgba(215,181,109,0.1);
+}
+section[aria-label="Explorá el entretenimiento"] > div:last-child > button > span:first-of-type > span:first-child {
+  width: 54px;
+  height: 54px;
+  border-radius: 17px;
+  border-color: rgba(255,255,255,0.28);
+  background: linear-gradient(145deg, rgba(255,255,255,0.19), rgba(0,0,0,0.36));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 8px 22px rgba(0,0,0,0.26);
+}
+
+[data-sidebar] ~ div header,
+header:has(button[aria-label*="Cuenta"]) {
+  border-color: rgba(215,181,109,0.12);
+}
+input, select, textarea {
+  border-color: rgba(255,255,255,0.14);
+}
+input:focus, select:focus, textarea:focus {
+  border-color: rgba(215,181,109,0.7) !important;
+  box-shadow: 0 0 0 3px rgba(215,181,109,0.12) !important;
+}
+button:not(.miltv-active-btn):not([aria-current="page"]):focus-visible,
+a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline-color: #e6c987;
+  box-shadow: 0 0 0 3px rgba(215,181,109,0.16);
+}
+
+[data-screen-mode="light"] .miltv-bg {
+  background-image: radial-gradient(ellipse at 78% -12%, rgba(184,139,55,0.10), transparent 42%),
+    linear-gradient(145deg, #f4f2ec 0%, #e9edf3 100%);
+}
+[data-screen-mode="light"] .miltv-panel {
+  background: linear-gradient(145deg, rgba(255,255,255,0.96), rgba(246,247,249,0.96));
+  border-color: rgba(151,119,57,0.25);
+  box-shadow: 0 18px 46px rgba(27,36,49,0.1), inset 0 1px 0 #fff;
+}
+[data-screen-mode="light"] .miltv-card {
+  background: linear-gradient(145deg, #fff, #f3f5f8);
+  border-color: rgba(35,48,65,0.12);
+  box-shadow: 0 10px 26px rgba(27,36,49,0.08);
+}
+[data-screen-mode="light"] [data-sidebar] {
+  background: linear-gradient(180deg, #fff, #f2f3f5) !important;
+}
+[data-screen-mode="light"] [data-sidebar] nav button:not([aria-current="page"]) {
+  color: #475569;
+}
+
+@media (max-width: 767px) {
+  .miltv-bg { background-attachment: scroll; }
+  main[data-main-viewport] { padding-inline: 14px; }
+  section[aria-label="Destacado principal"] { min-height: 310px; padding: 22px; }
+  section[aria-label="Explorá el entretenimiento"] > div:last-child > button { min-height: 168px; }
+  nav[aria-label="Navegación móvil"] {
+    border-top: 1px solid rgba(215,181,109,0.28) !important;
+    background: rgba(12,15,21,0.96) !important;
+    box-shadow: 0 -12px 36px rgba(0,0,0,0.28);
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  nav[aria-label="Navegación móvil"] button { border-radius: 12px; min-width: 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+[data-performance-mode="lite"] .miltv-panel,
+[data-performance-mode="lite"] .miltv-card,
+[data-performance-mode="lite"] section[aria-label="Destacado principal"] button:nth-child(2) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+[data-performance-mode="lite"] .miltv-panel,
+[data-performance-mode="lite"] .miltv-card { box-shadow: 0 8px 22px rgba(0,0,0,0.18); }
+[data-effects="off"] main[data-main-viewport] > * { animation: none; }
