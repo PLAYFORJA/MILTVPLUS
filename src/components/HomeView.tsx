@@ -253,7 +253,7 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
                 type="button"
                 onClick={item.action}
                 aria-label={`${item.label}: ${item.detail}`}
-                className={`tv-focus group relative isolate flex min-h-[178px] flex-col justify-between overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br ${item.tone} p-4 text-left shadow-lg transition duration-200 hover:-translate-y-1 hover:border-white/40 hover:shadow-xl ${item.glow} sm:min-h-[190px]`}
+                data-category={item.label.toLowerCase().replaceAll(" ", "-")}\n                className={`home-category-card tv-focus group relative isolate flex min-h-[178px] flex-col justify-between overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br ${item.tone} p-4 text-left shadow-lg transition duration-200 hover:-translate-y-1 hover:border-white/40 hover:shadow-xl ${item.glow} sm:min-h-[190px]`}
               >
                 {backgroundImage && (
                   <span
