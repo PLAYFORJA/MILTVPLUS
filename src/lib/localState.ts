@@ -45,8 +45,8 @@ function writeJson(key: string, value: unknown): void {
 }
 
 /**
- * One-time removal of legacy login/profile and notification artifacts.
- * It preserves playback settings, favorites, watch history and custom channels.
+ * Removes obsolete local state and remote subscriptions left by older installations.
+ * Supported playback and offline application data is preserved.
  */
 export function cleanupLegacyLocalArtifacts(): void {
   try {
