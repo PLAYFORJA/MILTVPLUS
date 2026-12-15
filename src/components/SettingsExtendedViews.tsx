@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  Bell,
   Download,
   HardDrive,
   Laptop,
@@ -20,27 +19,18 @@ import {
 import { AccountState, AppearanceState, ControlsRegionState, PrivacyState, SettingsSubView } from '../types/tv';
 import { parseSettingsBackup } from '../utils/settingsBackup';
 import {
-  DEFAULT_NOTIFICATION_PREFERENCES,
   DEFAULT_PLAYBACK_PREFERENCES,
-  NotificationPreferences,
   PlaybackPreferences,
   RegisteredDevice,
   loadAndRegisterCurrentDeviceSupabase,
-  loadNotificationPreferencesSupabase,
   loadPlaybackPreferencesSupabase,
   removeRegisteredDeviceSupabase,
   revokeOtherSessionsSupabase,
-  saveNotificationPreferencesSupabase,
   savePlaybackPreferencesSupabase,
-  registerWebPushSubscriptionSupabase,
-  isCurrentWebPushSubscriptionRegisteredSupabase,
-  removeWebPushSubscriptionSupabase,
-  supabase,
 } from '../lib/supabase';
-import { hasPublicApiBackend, resolveApiUrl } from '../utils/apiConfig';
 import { formatDateTimeInTimeZone } from '../utils/dateTime';
 
-type ExtendedSettingsView = Extract<SettingsSubView, 'reproduccion' | 'notificaciones' | 'dispositivos'>;
+type ExtendedSettingsView = Extract<SettingsSubView, 'reproduccion' | 'dispositivos'>;
 
 interface SettingsExtendedViewsProps {
   view: ExtendedSettingsView;
@@ -112,7 +102,6 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
   onBack,
 }) => {
   const [playback, setPlayback] = useState<PlaybackPreferences>(DEFAULT_PLAYBACK_PREFERENCES);
-  const [notifications, setNotifications] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES);
   const [devices, setDevices] = useState<RegisteredDevice[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -125,9 +114,6 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
   const [isRequestingPersistence, setIsRequestingPersistence] = useState(false);
   const [showCacheConfirmation, setShowCacheConfirmation] = useState(false);
   const [isClearingCache, setIsClearingCache] = useState(false);
-  const [pushEnabled, setPushEnabled] = useState(false);
-  const [pushBusy, setPushBusy] = useState(false);
-  const [pushMessage, setPushMessage] = useState<string | null>(null);
   const backup = useMemo(() => ({
     product: 'MILTVPLUS',
     schemaVersion: 2,
@@ -145,12 +131,8 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
       appearance,
       controls,
       playback,
-      notifications,
     },
-  }), [account, privacy, appearance, controls, playback, notifications]);
-  const pushPublicKey = import.meta.env.VITE_WEB_PUSH_PUBLIC_KEY as string | undefined;
-  const hasRemotePushApi = hasPublicApiBackend();
-  const canSendPushTest = Boolean(pushPublicKey) && hasRemotePushApi;
+  }), [account, privacy, appearance, controls, playback]);
 
   const refreshStorageUsage = useCallback(async () => {
     try {
@@ -189,12 +171,6 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
         .then((value) => { if (!cancelled) setPlayback(value); })
         .catch((error) => { if (!cancelled) setErrorMessage(settingsLoadErrorMessage(error, 'No se pudieron cargar las preferencias de reproducción.')); })
         .finally(() => { if (!cancelled) setLoading(false); });
-    } else if (view === 'notificaciones') {
-      setLoading(true);
-      void loadNotificationPreferencesSupabase()
-        .then((value) => { if (!cancelled) setNotifications(value); })
-        .catch((error) => { if (!cancelled) setErrorMessage(settingsLoadErrorMessage(error, 'No se pudieron cargar las preferencias de notificaciones.')); })
-        .finally(() => { if (!cancelled) setLoading(false); });
     } else if (view === 'dispositivos') {
       void refreshStorageUsage();
       if (isSignedIn) {
@@ -210,133 +186,6 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
 
     return () => { cancelled = true; };
   }, [view, isSignedIn, refreshStorageUsage]);
-
-  useEffect(() => {
-    let cancelled = false;
-    if (view === 'notificaciones' && isSignedIn) {
-      void isCurrentWebPushSubscriptionRegisteredSupabase()
-        .then((registered) => { if (!cancelled) setPushEnabled(registered); })
-        .catch((error) => {
-          if (!cancelled) {
-            setPushEnabled(false);
-            setErrorMessage(error instanceof Error
-              ? error.message
-              : 'No se pudo comprobar la suscripción push de esta cuenta.');
-          }
-        });
-    }
-    if (view === 'notificaciones' && !isSignedIn) setPushEnabled(false);
-    return () => { cancelled = true; };
-  }, [view, isSignedIn]);
-
-  const handleEnablePush = async () => {
-    if (!isSignedIn) {
-      setErrorMessage('Iniciá sesión para vincular las notificaciones a tu cuenta.');
-      return;
-    }
-    if (!pushPublicKey) {
-      setErrorMessage('La clave pública VAPID todavía no está configurada en el entorno de publicación.');
-      return;
-    }
-    if (!hasRemotePushApi) {
-      setErrorMessage('Las notificaciones push requieren un backend público configurado. No se activará una suscripción que el servidor no pueda enviar.');
-      return;
-    }
-    if (!('Notification' in window)) {
-      setErrorMessage('Este navegador no admite notificaciones web.');
-      return;
-    }
-    setPushBusy(true);
-    setErrorMessage(null);
-    setStatusMessage(null);
-    setPushMessage(null);
-    try {
-      const permission = await Notification.requestPermission();
-      if (permission !== 'granted') throw new Error(permission === 'denied'
-        ? 'Bloqueaste las notificaciones para este sitio. Habilitalas desde los permisos del navegador.'
-        : 'No se concedió permiso para mostrar notificaciones.');
-      await registerWebPushSubscriptionSupabase(pushPublicKey);
-      setPushEnabled(true);
-      setPushMessage('Este dispositivo quedó suscripto y vinculado a tu cuenta. Si el servidor está configurado, ya podés enviar una notificación de prueba.');
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'No se pudo activar la suscripción push.');
-    } finally {
-      setPushBusy(false);
-    }
-  };
-
-  const handleSendPushTest = async () => {
-    if (!supabase) {
-      setErrorMessage('Supabase no está configurado en esta instancia.');
-      return;
-    }
-    setPushBusy(true);
-    setErrorMessage(null);
-    setPushMessage(null);
-    try {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) throw sessionError;
-      const accessToken = sessionData.session?.access_token;
-      if (!accessToken) throw new Error('La sesión venció. Volvé a iniciar sesión para enviar la prueba.');
-
-      const response = await fetch(resolveApiUrl('/api/notifications/push-test'), {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-      });
-      const result = await response.json().catch(() => ({})) as {
-        sent?: number;
-        expired?: number;
-        failed?: number;
-        error?: string;
-      };
-      if (!response.ok) {
-        throw new Error(result.error || 'El servidor no pudo procesar la notificación de prueba.');
-      }
-      const accepted = Number.isFinite(result.sent) ? Math.max(0, Number(result.sent)) : 0;
-      const failed = Number.isFinite(result.failed) ? Math.max(0, Number(result.failed)) : 0;
-      const expired = Number.isFinite(result.expired) ? Math.max(0, Number(result.expired)) : 0;
-      if (accepted === 0) {
-        throw new Error(expired > 0
-          ? 'La suscripción push venció. Desactivá y volvé a activar las notificaciones.'
-          : 'El servicio push no aceptó ningún envío para esta cuenta.');
-      }
-      const confirmation = `El servicio push aceptó el envío a ${accepted} suscripción(es). Comprobá si llegó el aviso a este dispositivo; la aceptación del proveedor no confirma su recepción.`;
-      if (failed > 0) {
-        setErrorMessage(`${confirmation} ${failed} envío(s) fallaron.`);
-      } else {
-        setPushMessage(confirmation);
-      }
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'No se pudo enviar la notificación de prueba.');
-    } finally {
-      setPushBusy(false);
-    }
-  };
-
-  const handleDisablePush = async () => {
-    setPushBusy(true);
-    setErrorMessage(null);
-    setPushMessage(null);
-    try {
-      await removeWebPushSubscriptionSupabase();
-      setPushEnabled(false);
-      setPushMessage('La suscripción push de este navegador fue cancelada.');
-    } catch (error) {
-      try {
-        const registration = await navigator.serviceWorker.getRegistration();
-        const remaining = await registration?.pushManager.getSubscription();
-        setPushEnabled(Boolean(remaining));
-      } catch {
-        // Keep the last known state if the browser cannot query its push subscription.
-      }
-      setErrorMessage(error instanceof Error ? error.message : 'No se pudo cancelar la suscripción push.');
-    } finally {
-      setPushBusy(false);
-    }
-  };
 
   const handleRequestPersistentStorage = async () => {
     if (!navigator.storage?.persist) {
@@ -391,20 +240,13 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
 
   const exportSettingsBackup = async () => {
     try {
-      const [latestPlayback, latestNotifications] = await Promise.all([
-        loadPlaybackPreferencesSupabase(),
-        loadNotificationPreferencesSupabase(),
-      ]);
+      const latestPlayback = await loadPlaybackPreferencesSupabase();
       setPlayback(latestPlayback);
-      setNotifications(latestNotifications);
       const payload = {
         ...backup,
+        schemaVersion: 3,
         exportedAt: new Date().toISOString(),
-        settings: {
-          ...backup.settings,
-          playback: latestPlayback,
-          notifications: latestNotifications,
-        },
+        settings: { ...backup.settings, playback: latestPlayback },
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -416,7 +258,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setErrorMessage(null);
-      setStatusMessage('Copia completa descargada: perfiles, privacidad, apariencia, región, reproducción y notificaciones. No incluye credenciales ni sesiones.');
+      setStatusMessage('Copia completa descargada: perfiles, privacidad, apariencia, región y reproducción. No incluye credenciales ni sesiones.');
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'No se pudo generar la copia de ajustes.');
     }
@@ -452,10 +294,8 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
         timezone: data.controls.timezone,
       });
       if (data.playback) setPlayback(data.playback);
-      if (data.notifications) setNotifications(data.notifications);
       const syncResults = await Promise.allSettled([
         ...(data.playback ? [savePlaybackPreferencesSupabase(data.playback)] : []),
-        ...(data.notifications ? [saveNotificationPreferencesSupabase(data.notifications)] : []),
       ]);
       const syncFailed = syncResults.some((result) => result.status === 'rejected');
       setStatusMessage(syncFailed
@@ -478,23 +318,6 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
         : 'Preferencias guardadas en este dispositivo. Iniciá sesión para sincronizarlas entre dispositivos.');
     } catch {
       setErrorMessage('No se pudo sincronizar la configuración con Supabase. Los cambios locales se conservaron.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const saveNotifications = async (next: NotificationPreferences) => {
-    setNotifications(next);
-    setSaving(true);
-    setErrorMessage(null);
-    setStatusMessage(null);
-    try {
-      const result = await saveNotificationPreferencesSupabase(next);
-      setStatusMessage(result.synced
-        ? 'Preferencias guardadas en tu cuenta.'
-        : 'Preferencias guardadas en este dispositivo. Iniciá sesión para sincronizarlas.');
-    } catch {
-      setErrorMessage('No se pudieron sincronizar las preferencias. Los cambios locales se conservaron.');
     } finally {
       setSaving(false);
     }
@@ -534,22 +357,11 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
     }
   };
 
-  const title = view === 'reproduccion'
-    ? 'Reproducción'
-    : view === 'notificaciones'
-      ? 'Notificaciones'
-      : 'Dispositivos y Almacenamiento';
+  const title = view === 'reproduccion' ? 'Reproducción' : 'Dispositivos y Almacenamiento';
   const subtitle = view === 'reproduccion'
     ? 'Ajustá la calidad, subtítulos e idioma de audio'
-    : view === 'notificaciones'
-      ? 'Configurá preferencias y probá la entrega push'
-      : 'Administrá los equipos registrados y revisá el espacio utilizado';
-
-  const HeaderIcon = view === 'reproduccion'
-    ? PlayCircle
-    : view === 'notificaciones'
-      ? Bell
-      : MonitorSmartphone;
+    : 'Administrá los equipos registrados y revisá el espacio utilizado';
+  const HeaderIcon = view === 'reproduccion' ? PlayCircle : MonitorSmartphone;
 
   return (
     <div className="pb-20 md:pb-6">
@@ -678,64 +490,6 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({
                 Restablecer reproducción
               </button>
             </div>
-          </div>
-        )}
-
-        {view === 'notificaciones' && (
-          <div className="space-y-3">
-            <p className="rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-xs leading-relaxed text-amber-100">
-              Estas preferencias se guardan en tu cuenta, pero los avisos automáticos por estrenos, películas, series, recordatorios y actividad todavía no están conectados a eventos del catálogo. La notificación de prueba verifica el envío del servidor; la recepción debe comprobarse en el dispositivo.
-            </p>
-            {([
-              ['newReleases', 'Nuevos estrenos', 'Avisos cuando se agreguen estrenos al catálogo.'],
-              ['newMovies', 'Nuevas películas', 'Avisos de películas incorporadas a Modo Cine.'],
-              ['newSeries', 'Nuevas series', 'Avisos de nuevas temporadas y series.'],
-              ['reminders', 'Recordatorios', 'Recordatorios que la aplicación tenga habilitados.'],
-              ['appUpdates', 'Actualizaciones', 'Avisos de nuevas versiones de MILTVPLUS.'],
-              ['accountActivity', 'Actividad de la cuenta', 'Avisos relacionados con cambios de cuenta.'],
-            ] as const).map(([key, label, description]) => (
-              <div key={key} className="miltv-card flex items-center justify-between gap-4 rounded-2xl px-5 py-4">
-                <div>
-                  <div className="text-sm font-bold text-[var(--text-primary)]">{label}</div>
-                  <div className="text-xs text-[var(--text-secondary)]">{description}</div>
-                </div>
-                <Switch
-                  checked={notifications[key]}
-                  disabled={saving || loading}
-                  label={label}
-                  onChange={() => void saveNotifications({ ...notifications, [key]: !notifications[key] })}
-                />
-              </div>
-            ))}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] px-4 py-3">
-              <p className="text-xs text-[var(--text-secondary)]">Restablece las seis categorías de avisos a sus valores iniciales.</p>
-              <button type="button" disabled={saving || loading} onClick={() => void saveNotifications(DEFAULT_NOTIFICATION_PREFERENCES)} className="tv-focus rounded-lg border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-50">
-                Restablecer notificaciones
-              </button>
-            </div>
-            <div className="miltv-card space-y-3 rounded-2xl p-5">
-              <div>
-                <div className="text-sm font-bold text-[var(--text-primary)]">Notificaciones push en este dispositivo</div>
-                <p className="text-xs text-[var(--text-secondary)]">Solicita permiso y registra la suscripción solo cuando hay un backend público disponible para enviar los avisos.</p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={pushBusy || pushEnabled || !isSignedIn || !canSendPushTest} onClick={() => void handleEnablePush()} className="tv-focus rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
-                  {pushBusy ? 'Procesando…' : pushEnabled ? 'Suscripción activa en este dispositivo' : 'Activar notificaciones push'}
-                </button>
-                {pushEnabled && canSendPushTest && <button type="button" disabled={pushBusy} onClick={() => void handleSendPushTest()} className="tv-focus rounded-xl border border-[var(--border-neon)] px-4 py-2 text-xs font-semibold text-[var(--accent-cyan)] disabled:opacity-50">{pushBusy ? 'Enviando prueba…' : 'Enviar notificación de prueba'}</button>}
-                {pushEnabled && <button type="button" disabled={pushBusy} onClick={() => void handleDisablePush()} className="tv-focus rounded-xl border border-rose-400/40 px-4 py-2 text-xs font-semibold text-rose-200 disabled:opacity-50">Desactivar en este dispositivo</button>}
-              </div>
-              {pushMessage && <p className="text-xs text-emerald-200">{pushMessage}</p>}
-              {pushEnabled && canSendPushTest && <p className="text-[11px] text-[var(--text-secondary)]">La prueba envía un aviso fijo únicamente a tu cuenta. Requiere que el backend tenga configurada la clave privada de servicio y las claves VAPID.</p>}
-              {!pushPublicKey && <p className="text-[11px] text-amber-200">Push no disponible: falta configurar `VITE_WEB_PUSH_PUBLIC_KEY`.</p>}
-              {pushPublicKey && !hasRemotePushApi && <p className="text-[11px] text-amber-200">Push no disponible: esta versión no tiene un backend público configurado. No se registrará una suscripción que no pueda recibir avisos.</p>}
-              <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
-                Permiso del navegador: {typeof Notification === 'undefined' ? 'no compatible' : Notification.permission}. {pushEnabled ? 'La suscripción se guardó en Supabase.' : 'La suscripción aún no está activa.'}
-              </p>
-            </div>
-            <p className="rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-3 text-xs text-amber-200">
-              El envío real requiere backend público, `SUPABASE_SERVICE_ROLE_KEY` solo en servidor, claves VAPID coincidentes y la Edge Function `send-push` desplegada. Si falta alguno, la activación permanece deshabilitada.
-            </p>
           </div>
         )}
 
