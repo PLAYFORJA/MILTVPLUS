@@ -1,0 +1,127 @@
+name: Apply MILTVPLUS local-only product removal
+
+on:
+  push:
+    branches:
+      - remove/accounts-notifications
+
+permissions:
+  contents: write
+
+jobs:
+  apply-removal:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout removal branch
+        uses: actions/checkout@v7
+        with:
+          ref: remove/accounts-notifications
+          fetch-depth: 0
+
+      - name: Apply consolidated source patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/miltvplus-removal
+          cat .miltvplus-removal/part*.txt | tr -d '\r\n' | base64 --decode > /tmp/miltvplus-removal.tar.xz
+          tar -xJf /tmp/miltvplus-removal.tar.xz -C /tmp/miltvplus-removal
+          patch --batch --forward -p1 < /tmp/miltvplus-removal/changes.patch
+
+      - name: Remove remaining account and notification references
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          player = Path("src/components/HlsPlayer.tsx")
+          if player.exists():
+              value = player.read_text()
+              value = value.replace("loadPlaybackPreferencesSupabase", "loadPlaybackPreferencesLocal")
+              value = value.replace("savePlaybackPreferencesSupabase", "savePlaybackPreferencesLocal")
+              value = value.replace("../lib/supabase", "../lib/localState")
+              player.write_text(value)
+
+          removed_vars = (
+              "VITE_SUPABASE_URL",
+              "VITE_SUPABASE_ANON_KEY",
+              "VITE_WEB_PUSH_PUBLIC_KEY",
+              "VITE_AUTH_REDIRECT_URL",
+          )
+
+          for workflow in (
+              ".github/workflows/build-apk.yml",
+              ".github/workflows/build-windows.yml",
+              ".github/workflows/build-web-pwa.yml",
+          ):
+              path = Path(workflow)
+              if not path.exists():
+                  continue
+              lines = path.read_text().splitlines()
+              clean = []
+              for line in lines:
+                  if any(re.match(rf"^\s*{name}\s*:", line) for name in removed_vars):
+                      continue
+                  line = line.replace(
+                      "Validate public API and auth redirect for Android release",
+                      "Validate public API before signed Android release",
+                  )
+                  line = line.replace(
+                      "Validate public API and auth redirect before signed Windows release",
+                      "Validate public API before signed Windows release",
+                  )
+                  line = line.replace(
+                      "Validate public API and auth redirect",
+                      "Validate public API",
+                  )
+                  if 'foreach ($name in @("VITE_API_BASE_URL", "VITE_AUTH_REDIRECT_URL"))' in line:
+                      line = line.replace(
+                          'foreach ($name in @("VITE_API_BASE_URL", "VITE_AUTH_REDIRECT_URL"))',
+                          'foreach ($name in @("VITE_API_BASE_URL"))',
+                      )
+                  if "VITE_AUTH_REDIRECT_URL: process.env.VITE_AUTH_REDIRECT_URL," in line:
+                      continue
+                  clean.append(line)
+              path.write_text("\n".join(clean) + "\n")
+
+          # Recheck that no account, session, MFA or push configuration is embedded in build workflows.
+          for workflow in (
+              ".github/workflows/build-apk.yml",
+              ".github/workflows/build-windows.yml",
+              ".github/workflows/build-web-pwa.yml",
+          ):
+              content = Path(workflow).read_text()
+              for token in removed_vars:
+                  if token in content:
+                      raise SystemExit(f"Obsolete build variable remains: {token} in {workflow}")
+          PY
+
+      - name: Delete retired feature source files
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r path; do
+            [ -z "$path" ] && continue
+            if [ "$path" = "supabase/" ]; then
+              rm -rf -- supabase
+            else
+              rm -f -- "$path"
+            fi
+          done < /tmp/miltvplus-removal/delete-paths.txt
+          rm -rf .miltvplus-removal
+          rm -f .github/workflows/apply-removal.yml
+
+      - name: Commit complete removal
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No source changes were produced."
+            exit 1
+          fi
+          git commit -m "Remove account profile and notification features"
+          git push origin HEAD:remove/accounts-notifications
