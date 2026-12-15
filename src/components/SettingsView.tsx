@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
-  Bell,
   PlayCircle,
   MonitorSmartphone,
   Ban,
@@ -15,10 +14,8 @@ import {
   Info,
   KeyRound,
   Lock,
-  LogOut,
   Monitor,
   Moon,
-  Pencil,
   RefreshCw,
   Search,
   Volume2,
@@ -29,25 +26,11 @@ import {
   Star,
   Sun,
   Tv,
-  User,
   Users,
 } from 'lucide-react';
 import {
-  isSupabaseConfigured,
-  signInWithSupabase,
-  signOutSupabase,
-  signUpWithSupabase,
-  updatePasswordSupabase,
-  setParentalPinSupabase,
-  sendPasswordRecoverySupabase,
-  updateAccountEmailSupabase,
-  supabase,
-} from '../lib/supabase';
-import {
-  AccountState,
   AppearanceState,
   AppTheme,
-  Channel,
   ControlsRegionState,
   FontSizeMode,
   PrivacyState,
@@ -56,11 +39,8 @@ import {
   WatchHistoryEntry,
 } from '../types/tv';
 import { SettingsExtendedViews } from './SettingsExtendedViews';
+import { hasLocalParentalPin, setLocalParentalPin, verifyLocalParentalPin } from '../utils/localParentalPin';
 import { SettingsUpdatesView } from './SettingsUpdatesView';
-import { MfaSettingsPanel } from './MfaSettingsPanel';
-import { isValidSixDigitCode, sanitizeDigits } from '../utils/validation';
-import { getNewPasswordPolicyError, MIN_NEW_PASSWORD_LENGTH } from '../utils/passwordPolicy';
-import { getVerifiedTotpFactors } from '../utils/mfaSessionGuard';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 import { formatTimeInTimeZone } from '../utils/dateTime';
 
@@ -100,9 +80,6 @@ const TIME_ZONE_OPTIONS = [
 interface SettingsViewProps {
   subView: SettingsSubView;
   onChangeSubView: (view: SettingsSubView) => void;
-  account: AccountState;
-  onUpdateAccount: (next: AccountState) => void;
-  onAuthSessionChanged: () => void;
   privacy: PrivacyState;
   onUpdatePrivacy: (next: PrivacyState) => void;
   appearance: AppearanceState;
@@ -112,7 +89,6 @@ interface SettingsViewProps {
   history: WatchHistoryEntry[];
   onClearHistory: () => void;
   onResetLocalData: () => void;
-  onSyncChannels: (channels: Channel[]) => void;
   isAdultUnlocked: boolean;
   onToggleAdultLockSession: () => void;
 }
@@ -145,11 +121,7 @@ const ToggleSwitch: React.FC<{
 export const SettingsView: React.FC<SettingsViewProps> = ({
   subView,
   onChangeSubView,
-  account,
-  onUpdateAccount,
-  onAuthSessionChanged,
   privacy,
-  onUpdatePrivacy,
   appearance,
   onUpdateAppearance,
   controls,
@@ -160,16 +132,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   isAdultUnlocked,
   onToggleAdultLockSession,
 }) => {
-  // Cuentas interactive states
-  const [editingProfile, setEditingProfile] = useState(false);
-  const [draftName, setDraftName] = useState(account.username);
-  const [draftEmail, setDraftEmail] = useState(account.email);
-  const [showPasswordBox, setShowPasswordBox] = useState(false);
-  const [newPassword, setNewPassword] = useState('');
-  const [passwordStatus, setPasswordStatus] = useState<string | null>(null);
-  const [showProfilesBox, setShowProfilesBox] = useState(false);
-  const [newProfileName, setNewProfileName] = useState('');
-
   const [appVersionInfo, setAppVersionInfo] = useState<{
     version: string;
     buildDate: string;
@@ -196,76 +158,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     return () => { cancelled = true; };
   }, []);
 
-  // Supabase Auth form states
-  const [showAuthForm, setShowAuthForm] = useState(false);
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-  const [authEmail, setAuthEmail] = useState('');
-  const [authPassword, setAuthPassword] = useState('');
-  const [authUsername, setAuthUsername] = useState('');
-  const [authMessage, setAuthMessage] = useState<string | null>(null);
-  const [authLoading, setAuthLoading] = useState(false);
-  const [profileStatus, setProfileStatus] = useState<string | null>(null);
-  const [loginMfaChallenge, setLoginMfaChallenge] = useState<{ factorId: string; challengeId: string } | null>(null);
-  const [loginMfaFactors, setLoginMfaFactors] = useState<{ id: string; label: string }[]>([]);
-  const [loginMfaCode, setLoginMfaCode] = useState('');
-  const [loginMfaLoading, setLoginMfaLoading] = useState(false);
-
-  // Resume an existing AAL1 session without forcing the user to enter their password again.
-  useEffect(() => {
-    const authClient = supabase;
-    if (account.signedIn || !authClient) return;
-    let cancelled = false;
-    const resumePendingMfaChallenge = async () => {
-      try {
-        const { data: sessionData, error: sessionError } = await authClient.auth.getSession();
-        if (sessionError) throw sessionError;
-        if (!sessionData.session?.user) return;
-
-        const { data: assurance, error: assuranceError } = await authClient.auth.mfa.getAuthenticatorAssuranceLevel();
-        if (assuranceError || !assurance) {
-          throw assuranceError || new Error('No se pudo comprobar el nivel MFA de la sesión guardada.');
-        }
-        if (assurance.currentLevel !== 'aal1' || assurance.nextLevel !== 'aal2') return;
-
-        const { data: factors, error: factorsError } = await authClient.auth.mfa.listFactors();
-        if (factorsError) throw factorsError;
-        const verifiedFactors = getVerifiedTotpFactors(factors?.totp || []);
-        if (verifiedFactors.length === 0) {
-          if (!cancelled) {
-            setShowAuthForm(true);
-            setAuthMessage('La sesión guardada requiere MFA, pero no se encontró un autenticador verificado. Contactá al soporte para recuperar el acceso.');
-          }
-          return;
-        }
-
-        const factorOptions = verifiedFactors.map((factor, index) => ({
-          id: factor.id,
-          label: factor.friendly_name?.trim() || `Autenticador ${index + 1}`,
-        }));
-        const selectedFactor = verifiedFactors[0];
-        const { data: challenge, error: challengeError } = await authClient.auth.mfa.challenge({ factorId: selectedFactor.id });
-        if (challengeError || !challenge?.id) {
-          throw challengeError || new Error('No se pudo iniciar el desafío MFA de la sesión guardada.');
-        }
-        if (cancelled) return;
-
-        setAuthMode('login');
-        setShowAuthForm(true);
-        setLoginMfaFactors(factorOptions);
-        setLoginMfaChallenge({ factorId: selectedFactor.id, challengeId: challenge.id });
-        setLoginMfaCode('');
-        setAuthMessage('Encontramos tu sesión guardada. Confirmá el código TOTP para recuperar el acceso a tu cuenta.');
-      } catch (error) {
-        if (!cancelled) {
-          setShowAuthForm(true);
-          setAuthMessage(error instanceof Error ? error.message : 'No se pudo reanudar la verificación MFA de la sesión guardada.');
-        }
-      }
-    };
-    void resumePendingMfaChallenge();
-    return () => { cancelled = true; };
-  }, [account.signedIn]);
-
   // Privacidad interactive states
   const [activePrivacyPanel, setActivePrivacyPanel] = useState<
     null | 'data' | 'history' | 'block' | 'localData'
@@ -282,14 +174,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     try {
       const exportData = {
         product: 'MILTVPLUS',
-        exportType: 'profile-and-local-activity',
+        exportType: 'local-settings-and-activity',
         exportedAt: new Date().toISOString(),
-        account: {
-          username: account.username,
-          email: account.email,
-          profiles: account.profiles,
-          activeProfileId: account.activeProfileId,
-        },
         privacy,
         controls: {
           language: controls.language,
@@ -314,267 +200,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       anchor.click();
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setPrivacyExportMessage('Se descargó el perfil y el historial disponibles en este dispositivo. No contiene contraseñas, sesiones, secretos MFA ni PIN parental.');
+      setPrivacyExportMessage('Se descargaron las preferencias locales y el historial disponibles en este dispositivo. El PIN parental no se incluye.');
     } catch {
       setPrivacyExportMessage('No se pudo exportar la información. Volvé a intentarlo.');
     }
-  };
-
-  useEffect(() => {
-    try {
-      if (window.localStorage.getItem('miltvplus_password_recovery_pending_v1') === '1') {
-        window.localStorage.removeItem('miltvplus_password_recovery_pending_v1');
-        setShowPasswordBox(true);
-        setPasswordStatus('Elegí una nueva contraseña para completar la recuperación de tu cuenta.');
-      }
-    } catch {
-      // The user can still open the password form manually.
-    }
-  }, []);
-
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!draftName.trim()) return;
-    const requestedEmail = draftEmail.trim() || account.email;
-    let nextEmail = requestedEmail;
-    setProfileStatus(null);
-    if (account.signedIn && requestedEmail.toLowerCase() !== account.email.toLowerCase()) {
-      const result = await updateAccountEmailSupabase(requestedEmail);
-      if (result.error) {
-        setProfileStatus(result.error);
-        return;
-      }
-      if (result.confirmationSent) {
-        nextEmail = account.email;
-        setProfileStatus('Solicitamos el cambio de correo. Revisá la bandeja del correo nuevo y confirmá el enlace; la cuenta conservará el correo actual hasta completar esa confirmación.');
-      } else {
-        nextEmail = requestedEmail;
-        setProfileStatus('El correo de la cuenta se actualizó correctamente.');
-      }
-    }
-    onUpdateAccount({
-      ...account,
-      username: draftName.trim(),
-      email: nextEmail,
-      profiles: account.profiles.map((profile) =>
-        profile.id === account.activeProfileId
-          ? { ...profile, name: draftName.trim(), email: nextEmail }
-          : profile
-      ),
-    });
-    setEditingProfile(false);
-  };
-
-  const handleSavePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const passwordError = getNewPasswordPolicyError(newPassword);
-    if (passwordError) {
-      setPasswordStatus(passwordError);
-      return;
-    }
-    try {
-      const res = await updatePasswordSupabase(newPassword);
-      if (res.error) {
-        setPasswordStatus(res.error);
-        return;
-      }
-      setPasswordStatus('Contraseña actualizada correctamente.');
-      setNewPassword('');
-      onAuthSessionChanged();
-      window.setTimeout(() => {
-        setPasswordStatus(null);
-        setShowPasswordBox(false);
-      }, 1800);
-    } catch (error) {
-      setPasswordStatus(error instanceof Error
-        ? error.message
-        : 'No se pudo actualizar la contraseña. Comprobá la conexión e intentá nuevamente.');
-    }
-  };
-
-  const handleAuthSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!authEmail.trim()) {
-      setAuthMessage('Ingresá un correo electrónico válido.');
-      return;
-    }
-    if (authMode === 'register') {
-      const passwordError = getNewPasswordPolicyError(authPassword);
-      if (passwordError) {
-        setAuthMessage(passwordError);
-        return;
-      }
-    } else if (authPassword.length < 6) {
-      setAuthMessage('Ingresá tu contraseña actual.');
-      return;
-    }
-    setAuthLoading(true);
-    setAuthMessage(null);
-    if (authMode === 'login') {
-      setLoginMfaChallenge(null);
-      setLoginMfaFactors([]);
-      setLoginMfaCode('');
-    }
-
-    try {
-      if (authMode === 'login') {
-        const res = await signInWithSupabase(authEmail.trim(), authPassword);
-        if (res.error) {
-          setAuthMessage(res.error);
-          return;
-        }
-        if (supabase) {
-          const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-          if (assuranceError) {
-            setAuthMessage('No se pudo comprobar el nivel de seguridad de la sesión.');
-            return;
-          }
-          if (assurance.currentLevel === 'aal1' && assurance.nextLevel === 'aal2') {
-            const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
-            const verifiedFactors = getVerifiedTotpFactors(factors?.totp || []);
-            if (factorsError || verifiedFactors.length === 0) {
-              setAuthMessage('La cuenta requiere MFA, pero no se pudo localizar un factor autenticador verificado.');
-              return;
-            }
-            const factorOptions = verifiedFactors.map((factor, index) => ({
-              id: factor.id,
-              label: factor.friendly_name?.trim() || `Autenticador ${index + 1}`,
-            }));
-            setLoginMfaFactors(factorOptions);
-            const selectedFactor = verifiedFactors[0];
-            const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: selectedFactor.id });
-            if (challengeError || !challenge?.id) {
-              setAuthMessage(challengeError?.message || 'Supabase no devolvió un desafío MFA válido.');
-              return;
-            }
-            setLoginMfaChallenge({ factorId: selectedFactor.id, challengeId: challenge.id });
-            setLoginMfaCode('');
-            setAuthMessage(factorOptions.length > 1
-              ? 'La cuenta tiene varios autenticadores verificados. Podés elegir el principal o el de respaldo antes de ingresar el código.'
-              : 'La cuenta tiene verificación en dos pasos. Ingresá el código de tu app autenticadora.');
-            return;
-          }
-        }
-        setAuthMessage('Sesión iniciada y sincronizada con Supabase.');
-        setShowAuthForm(false);
-        setAuthPassword('');
-        setLoginMfaChallenge(null);
-        onAuthSessionChanged();
-      } else {
-        const res = await signUpWithSupabase(
-          authEmail.trim(),
-          authPassword,
-          authUsername.trim() || authEmail.split('@')[0]
-        );
-        if (res.error) {
-          setAuthMessage(res.error);
-          return;
-        }
-        if (res.needsConfirmation) {
-          setAuthMessage('Cuenta creada. Revisa tu correo para confirmar y luego inicia sesión.');
-        } else {
-          setAuthMessage('Registro completado y conectado con Supabase.');
-          setShowAuthForm(false);
-          onAuthSessionChanged();
-        }
-        setAuthPassword('');
-      }
-    } catch (error) {
-      setAuthMessage(error instanceof Error
-        ? error.message
-        : 'No se pudo completar la autenticación. Comprobá tu conexión e intentá nuevamente.');
-    } finally {
-      setAuthLoading(false);
-    }
-  };
-
-  const handleVerifyLoginMfa = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!supabase || !loginMfaChallenge || !isValidSixDigitCode(loginMfaCode)) {
-      setAuthMessage('Ingresá el código de seis dígitos de tu app autenticadora.');
-      return;
-    }
-    setLoginMfaLoading(true);
-    setAuthMessage(null);
-    try {
-      const { error } = await supabase.auth.mfa.verify({
-        factorId: loginMfaChallenge.factorId,
-        challengeId: loginMfaChallenge.challengeId,
-        code: loginMfaCode,
-      });
-      if (error) {
-        setAuthMessage(error.message);
-        return;
-      }
-      const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (assuranceError || assurance.currentLevel !== 'aal2') {
-        setAuthMessage('El código fue aceptado, pero la sesión no alcanzó AAL2. Volvé a iniciar sesión.');
-        return;
-      }
-      setLoginMfaChallenge(null);
-      setLoginMfaFactors([]);
-      setLoginMfaCode('');
-      setAuthMessage('Verificación MFA correcta. Sesión protegida con AAL2.');
-      setShowAuthForm(false);
-      setAuthPassword('');
-      onAuthSessionChanged();
-    } catch (error) {
-      setAuthMessage(error instanceof Error
-        ? error.message
-        : 'No se pudo completar la verificación MFA. Intentá nuevamente.');
-    } finally {
-      setLoginMfaLoading(false);
-    }
-  };
-
-  const handleSelectLoginMfaFactor = async (factorId: string) => {
-    if (!supabase || !loginMfaChallenge || loginMfaLoading) return;
-    const selectedFactor = loginMfaFactors.find((factor) => factor.id === factorId);
-    if (!selectedFactor || selectedFactor.id === loginMfaChallenge.factorId) return;
-
-    setLoginMfaLoading(true);
-    setAuthMessage(null);
-    try {
-      const { data, error } = await supabase.auth.mfa.challenge({ factorId: selectedFactor.id });
-      if (error || !data?.id) throw error || new Error('Supabase no devolvió un desafío MFA válido.');
-      setLoginMfaChallenge({ factorId: selectedFactor.id, challengeId: data.id });
-      setLoginMfaCode('');
-      setAuthMessage(`Autenticador seleccionado: ${selectedFactor.label}. Ingresá su código actual de seis dígitos.`);
-    } catch (error) {
-      setAuthMessage(error instanceof Error ? error.message : 'No se pudo iniciar el desafío del autenticador seleccionado.');
-    } finally {
-      setLoginMfaLoading(false);
-    }
-  };
-
-  const handlePasswordRecovery = async () => {
-    setAuthLoading(true);
-    setAuthMessage(null);
-    try {
-      const result = await sendPasswordRecoverySupabase(authEmail);
-      setAuthMessage(result.error || 'Si el correo está registrado, Supabase enviará un enlace para recuperar la contraseña. Revisá también la carpeta de spam.');
-    } catch (error) {
-      setAuthMessage(error instanceof Error
-        ? error.message
-        : 'No se pudo solicitar la recuperación. Comprobá la conexión e intentá nuevamente.');
-    } finally {
-      setAuthLoading(false);
-    }
-  };
-
-  const handleAddProfile = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newProfileName.trim()) return;
-    const id = `prof-${Date.now()}`;
-    onUpdateAccount({
-      ...account,
-      profiles: [
-        ...account.profiles,
-        { id, name: newProfileName.trim(), email: account.email },
-      ],
-      activeProfileId: id,
-    });
-    setNewProfileName('');
   };
 
   const handleSavePin = async (e: React.FormEvent) => {
@@ -588,7 +217,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       return;
     }
     setPinError(null);
-    const result = await setParentalPinSupabase(pinDraft, currentPinDraft);
+    const existing = await hasLocalParentalPin();
+    if (existing.configured) {
+      const verified = await verifyLocalParentalPin(currentPinDraft);
+      if (!verified.valid) {
+        setPinError(verified.error || 'El PIN actual es incorrecto.');
+        return;
+      }
+    }
+    const result = await setLocalParentalPin(pinDraft, currentPinDraft);
     if (result.error) {
       setPinError(result.error);
       return;
@@ -641,13 +278,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       highlighted?: boolean;
     }[] = [
       {
-        id: 'cuentas',
-        title: 'Cuentas',
-        desc: 'Gestiona tu cuenta y perfiles',
-        icon: <User className="h-9 w-9" />,
-        highlighted: true,
-      },
-      {
         id: 'privacidad',
         title: 'Privacidad y Seguridad',
         desc: 'Protege tu información',
@@ -678,14 +308,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         icon: <PlayCircle className="h-9 w-9" />,
       },
       {
-        id: 'notificaciones',
-        title: 'Notificaciones',
-        desc: 'Preferencias de avisos',
-        icon: <Bell className="h-9 w-9" />,
-      },
-      {
-        id: 'dispositivos',
-        title: 'Dispositivos y Almacenamiento',
+        id: 'almacenamiento',
+        title: 'Almacenamiento y Copias',
         desc: 'Equipos registrados y espacio',
         icon: <MonitorSmartphone className="h-9 w-9" />,
       },
@@ -738,420 +362,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     );
   }
 
-  if (subView === 'reproduccion' || subView === 'notificaciones' || subView === 'dispositivos') {
+  if (subView === 'reproduccion' || subView === 'almacenamiento') {
     return (
       <SettingsExtendedViews
-        view={subView}
-        isSignedIn={account.signedIn}
-        account={account}
-        privacy={privacy}
-        appearance={appearance}
-        controls={controls}
-        onUpdateAccount={onUpdateAccount}
-        onUpdatePrivacy={onUpdatePrivacy}
-        onUpdateAppearance={onUpdateAppearance}
-        onUpdateControls={onUpdateControls}
-        autoPlayOnSelect={controls.autoPlayOnSelect}
-        onAutoPlayChange={(enabled) => onUpdateControls({ ...controls, autoPlayOnSelect: enabled })}
+        view={subView as 'reproduccion' | 'almacenamiento'}
         onBack={() => onChangeSubView('menu')}
       />
-    );
-  }
-
-  // 2. SUBSCREEN: CUENTAS
-  if (subView === 'cuentas') {
-    return (
-      <div className="settings-premium-shell pb-20 md:pb-6">
-        <div className="miltv-panel rounded-3xl p-6 sm:p-8">
-          <BackHeader
-            icon={<User className="h-6 w-6" />}
-            title="Cuentas"
-            subtitle="Administra tu cuenta y perfiles"
-          />
-
-          {/* User Profile Hero Card */}
-          <div className="miltv-panel mb-5 flex flex-col items-center gap-5 rounded-2xl p-5 sm:flex-row">
-            <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full border-2 border-[var(--accent-cyan)] bg-gradient-to-b from-[var(--accent)]/30 to-[#040B1A] shadow-[var(--glow-active)]">
-              <User className="h-12 w-12 text-[var(--accent-cyan)]" />
-            </div>
-
-            {editingProfile ? (
-              <form onSubmit={handleSaveProfile} className="flex-1 space-y-2.5 w-full">
-                <input
-                  type="text"
-                  value={draftName}
-                  onChange={(e) => setDraftName(e.target.value)}
-                  placeholder="Nombre de usuario"
-                  className="w-full rounded-xl border border-[var(--border-neon)] bg-[#040B1A] px-3 py-2 text-sm text-white"
-                />
-                <input
-                  type="email"
-                  value={draftEmail}
-                  onChange={(e) => setDraftEmail(e.target.value)}
-                  placeholder="Correo electrónico"
-                  className="w-full rounded-xl border border-[var(--border-neon)] bg-[#040B1A] px-3 py-2 text-sm text-white"
-                />
-                <div className="flex gap-2">
-                  <button
-                    type="submit"
-                    className="rounded-xl miltv-active-btn px-4 py-1.5 text-xs font-semibold text-white"
-                  >
-                    Guardar cambios
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditingProfile(false)}
-                    className="rounded-xl border border-[var(--border-subtle)] px-4 py-1.5 text-xs text-slate-300"
-                  >
-                    Cancelar
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <div className="text-center sm:text-left">
-                <div className="font-display text-lg font-bold text-[var(--text-primary)]">
-                  Usuario: {account.username}
-                </div>
-                <div className="text-xs text-[var(--text-secondary)]">{account.email}</div>
-                {profileStatus && <p role="status" className="mt-2 max-w-xl text-xs text-amber-200">{profileStatus}</p>}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDraftName(account.username);
-                    setDraftEmail(account.email);
-                    setEditingProfile(true);
-                  }}
-                  className="tv-focus mt-3 inline-flex items-center gap-2 rounded-full border border-[var(--border-neon)] bg-white/5 px-4 py-1.5 text-xs font-semibold text-white hover:bg-white/10"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                  <span>Editar perfil</span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-3">
-            {/* Cuenta en la Nube (Supabase Auth) */}
-            <div className="miltv-card rounded-2xl">
-              <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-                <div className="flex items-center gap-3.5">
-                  <Database className="h-5 w-5 text-[var(--accent-cyan)]" />
-                  <div>
-                    <div className="text-sm font-semibold text-[var(--text-primary)]">
-                      Sincronización en la Nube (Supabase)
-                    </div>
-                    <div className="text-xs text-[var(--text-secondary)]">
-                      {account.authUserId
-                        ? `Conectado como ${account.email}`
-                        : isSupabaseConfigured
-                          ? 'Inicia sesión o regístrate para sincronizar favoritos, historial y PIN.'
-                          : 'Modo local activo (configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en .env para activar la nube).'}
-                    </div>
-                  </div>
-                </div>
-                {!account.authUserId && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowAuthForm((v) => !v);
-                      setAuthMessage(null);
-                    }}
-                    className="tv-focus rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white"
-                  >
-                    {showAuthForm ? 'Ocultar' : 'Iniciar sesión / Registrarse'}
-                  </button>
-                )}
-              </div>
-
-              {showAuthForm && !account.authUserId && !loginMfaChallenge && (
-                <form
-                  onSubmit={handleAuthSubmit}
-                  className="border-t border-[var(--border-subtle)] px-5 py-4 space-y-3"
-                >
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode('login');
-                        setAuthMessage(null);
-                      }}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                        authMode === 'login'
-                          ? 'miltv-active-btn text-white'
-                          : 'border border-[var(--border-subtle)] text-slate-300'
-                      }`}
-                    >
-                      Iniciar sesión
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode('register');
-                        setAuthMessage(null);
-                      }}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                        authMode === 'register'
-                          ? 'miltv-active-btn text-white'
-                          : 'border border-[var(--border-subtle)] text-slate-300'
-                      }`}
-                    >
-                      Crear cuenta
-                    </button>
-                  </div>
-
-                  {authMode === 'register' && (
-                    <input
-                      type="text"
-                      value={authUsername}
-                      onChange={(e) => setAuthUsername(e.target.value)}
-                      placeholder="Nombre de usuario"
-                      className="w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-xs text-white"
-                    />
-                  )}
-
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <input
-                      type="email"
-                      value={authEmail}
-                      onChange={(e) => setAuthEmail(e.target.value)}
-                      placeholder="Correo electrónico"
-                      required
-                      className="rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-xs text-white"
-                    />
-                    <input
-                      type="password"
-                      value={authPassword}
-                      onChange={(e) => setAuthPassword(e.target.value)}
-                      placeholder={authMode === 'login' ? 'Contraseña' : 'Nueva contraseña (mín. 12 caracteres)'}
-                      autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
-                      minLength={authMode === 'register' ? MIN_NEW_PASSWORD_LENGTH : 6}
-                      required
-                      className="rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-xs text-white"
-                    />
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <button
-                      type="submit"
-                      disabled={authLoading}
-                      className="rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
-                    >
-                      {authLoading
-                        ? 'Procesando...'
-                        : authMode === 'login'
-                          ? 'Entrar con Supabase'
-                          : 'Registrarme en Supabase'}
-                    </button>
-                    {authMode === 'login' && (
-                      <button type="button" disabled={authLoading || !authEmail.trim()} onClick={() => void handlePasswordRecovery()} className="rounded-xl border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] disabled:opacity-50">
-                        {authLoading ? 'Procesando…' : 'Olvidé mi contraseña'}
-                      </button>
-                    )}
-                    {authMessage && (
-                      <p role="status" className="w-full text-xs font-medium text-[var(--accent-cyan)]">{authMessage}</p>
-                    )}
-                  </div>
-                </form>
-              )}
-              {loginMfaChallenge && (
-                <form onSubmit={handleVerifyLoginMfa} className="border-t border-[var(--border-subtle)] px-5 py-4 space-y-3">
-                  <div className="text-sm font-semibold text-[var(--text-primary)]">Verificación de inicio de sesión</div>
-                  <p className="text-xs text-[var(--text-secondary)]">Ingresá el código temporal del autenticador elegido para completar el acceso.</p>
-                  {authMessage && (
-                    <p role="status" aria-live="polite" className="rounded-lg border border-[var(--border-neon)]/50 bg-[#071534]/70 px-3 py-2 text-xs text-[var(--text-secondary)]">
-                      {authMessage}
-                    </p>
-                  )}
-                  {loginMfaFactors.length > 1 && (
-                    <label className="block space-y-1.5">
-                      <span className="text-xs font-semibold text-[var(--text-secondary)]">Elegir autenticador</span>
-                      <select
-                        value={loginMfaChallenge.factorId}
-                        onChange={(event) => void handleSelectLoginMfaFactor(event.target.value)}
-                        disabled={loginMfaLoading}
-                        className="w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-xs text-white disabled:opacity-50"
-                      >
-                        {loginMfaFactors.map((factor) => (
-                          <option key={factor.id} value={factor.id}>{factor.label}</option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                  {loginMfaFactors.length === 1 && (
-                    <p className="text-xs text-[var(--text-secondary)]">Autenticador: {loginMfaFactors[0].label}</p>
-                  )}
-                  <div className="flex flex-wrap gap-2">
-                    <input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={loginMfaCode} onChange={(event) => setLoginMfaCode(sanitizeDigits(event.target.value, 6))} placeholder="000000" className="w-40 rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-center font-mono text-lg tracking-[0.3em] text-white" />
-                    <button type="submit" disabled={loginMfaLoading || loginMfaCode.length !== 6} className="rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{loginMfaLoading ? 'Verificando…' : 'Confirmar código'}</button>
-                  </div>
-                </form>
-              )}
-            </div>
-
-            {/* Cambiar contraseña */}
-            <div className="miltv-card rounded-2xl">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowPasswordBox((v) => !v);
-                  setPasswordStatus(null);
-                }}
-                className="tv-focus flex w-full items-center justify-between px-5 py-4 text-left"
-              >
-                <div className="flex items-center gap-3.5">
-                  <KeyRound className="h-5 w-5 text-[var(--accent-cyan)]" />
-                  <span className="text-sm font-semibold text-[var(--text-primary)]">
-                    Cambiar contraseña
-                  </span>
-                </div>
-                <ChevronRight className="h-5 w-5 text-[var(--text-secondary)]" />
-              </button>
-
-              {showPasswordBox && (
-                <form
-                  onSubmit={handleSavePassword}
-                  className="border-t border-[var(--border-subtle)] px-5 py-4 space-y-2.5"
-                >
-                  <div className="flex flex-wrap items-center gap-3">
-                    <input
-                      type="password"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="Nueva contraseña (mín. 12 caracteres)"
-                      autoComplete="new-password"
-                      minLength={MIN_NEW_PASSWORD_LENGTH}
-                      required
-                      className="flex-1 min-w-[200px] rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-xs text-white"
-                    />
-                    <button
-                      type="submit"
-                      className="rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white"
-                    >
-                      Actualizar
-                    </button>
-                  </div>
-                  {passwordStatus && (
-                    <p className="text-xs font-medium text-[var(--accent-cyan)]">
-                      {passwordStatus}
-                    </p>
-                  )}
-                </form>
-              )}
-            </div>
-
-            {/* Administrar perfiles */}
-            <div className="miltv-card rounded-2xl">
-              <button
-                type="button"
-                onClick={() => setShowProfilesBox((v) => !v)}
-                className="tv-focus flex w-full items-center justify-between px-5 py-4 text-left"
-              >
-                <div className="flex items-center gap-3.5">
-                  <Users className="h-5 w-5 text-[var(--accent-cyan)]" />
-                  <span className="text-sm font-semibold text-[var(--text-primary)]">
-                    Administrar perfiles
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-                  <span>
-                    {account.profiles.length}{' '}
-                    {account.profiles.length === 1 ? 'perfil' : 'perfiles'}
-                  </span>
-                  <ChevronRight className="h-5 w-5" />
-                </div>
-              </button>
-
-              {showProfilesBox && (
-                <div className="border-t border-[var(--border-subtle)] px-5 py-4 space-y-3">
-                  <div className="flex flex-wrap gap-2">
-                    {account.profiles.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() =>
-                          onUpdateAccount({
-                            ...account,
-                            activeProfileId: p.id,
-                            username: p.name,
-                          })
-                        }
-                        className={`rounded-xl px-3.5 py-2 text-xs font-semibold ${
-                          account.activeProfileId === p.id
-                            ? 'miltv-active-btn text-white'
-                            : 'border border-[var(--border-subtle)] text-slate-300'
-                        }`}
-                      >
-                        {p.name}
-                      </button>
-                    ))}
-                  </div>
-                  <form onSubmit={handleAddProfile} className="flex gap-2">
-                    <input
-                      type="text"
-                      value={newProfileName}
-                      onChange={(e) => setNewProfileName(e.target.value)}
-                      placeholder="Nuevo perfil (ej. Sala TV)"
-                      className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-xs text-white"
-                    />
-                    <button
-                      type="submit"
-                      className="rounded-xl miltv-active-btn px-4 py-2 text-xs font-semibold text-white"
-                    >
-                      Añadir
-                    </button>
-                  </form>
-                </div>
-              )}
-            </div>
-
-            {/* Cerrar sesión */}
-            <button
-              type="button"
-              onClick={async () => {
-                if (account.signedIn) {
-                  try {
-                    await signOutSupabase();
-                    onUpdateAccount({
-                      ...account,
-                      authUserId: null,
-                      signedIn: false,
-                    });
-                    setAuthMessage('Sesión cerrada correctamente.');
-                    if (isSupabaseConfigured) setShowAuthForm(true);
-                    onAuthSessionChanged();
-                  } catch {
-                    setAuthMessage('No se pudo cerrar la sesión. Inténtalo nuevamente.');
-                  }
-                } else {
-                  // Opening the login form must never simulate an authenticated session.
-                  if (isSupabaseConfigured) {
-                    setAuthMode('login');
-                    setShowAuthForm(true);
-                  } else {
-                    setAuthMessage('Configura Supabase para iniciar sesión.');
-                  }
-                }
-              }}
-              className="tv-focus miltv-card flex w-full items-center justify-between rounded-2xl px-5 py-4 text-left"
-            >
-              <div className="flex items-center gap-3.5">
-                <LogOut className="h-5 w-5 text-[var(--accent-cyan)]" />
-                <div>
-                  <span className="text-sm font-semibold text-[var(--text-primary)]">
-                    {account.signedIn ? 'Cerrar sesión' : 'Iniciar sesión nuevamente'}
-                  </span>
-                  {!account.signedIn && (
-                    <p className="text-[11px] text-amber-300">
-                      Sesión cerrada. Pulsa para reactivar tu perfil o conectarte con Supabase.
-                    </p>
-                  )}
-                </div>
-              </div>
-              <ChevronRight className="h-5 w-5 text-[var(--text-secondary)]" />
-            </button>
-          </div>
-        </div>
-      </div>
     );
   }
 
@@ -1163,42 +379,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <BackHeader
             icon={<Shield className="h-6 w-6" />}
             title="Privacidad y Seguridad"
-            subtitle="Controla tu privacidad y protege tu cuenta"
+            subtitle="Protección y privacidad de este dispositivo"
           />
 
           <div className="space-y-3">
-            <MfaSettingsPanel isSignedIn={account.signedIn} onMfaVerified={onAuthSessionChanged} />
-
-            <div className="miltv-card rounded-2xl border border-[var(--border-neon)]/40 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <MonitorSmartphone className="h-5 w-5 text-[var(--accent-cyan)]" />
-                  <div>
-                    <div className="text-sm font-bold text-[var(--text-primary)]">Dispositivos y sesiones activas</div>
-                    <p className="text-xs text-[var(--text-secondary)]">Revisá equipos registrados y cerrá las demás sesiones de tu cuenta.</p>
-                  </div>
-                </div>
-                <button type="button" onClick={() => onChangeSubView('dispositivos')}
-                  className="tv-focus rounded-xl border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)]">
-                  Administrar sesiones
-                </button>
-              </div>
-              {!account.signedIn && <p className="mt-2 text-[11px] text-amber-200">Iniciá sesión para consultar y revocar sesiones de tu cuenta.</p>}
-            </div>
-
-            <div className="miltv-card rounded-2xl border border-[var(--border-subtle)] p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="text-sm font-bold text-[var(--text-primary)]">Contraseña de la cuenta</div>
-                  <p className="text-xs text-[var(--text-secondary)]">Actualizá tu contraseña desde la administración de cuenta.</p>
-                </div>
-                <button type="button" onClick={() => onChangeSubView('cuentas')}
-                  className="tv-focus rounded-xl border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)]">
-                  Administrar cuenta
-                </button>
-              </div>
-            </div>
-
             {/* Privacidad de datos */}
             <div className="miltv-card rounded-2xl">
               <button
@@ -1229,7 +413,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <div className="text-xs font-semibold text-[var(--text-primary)]">Exportación de datos personales</div>
-                      <p className="mt-1 text-[11px] text-[var(--text-secondary)]">Descarga tu perfil, preferencias de privacidad y región, y el historial disponible en este dispositivo.</p>
+                      <p className="mt-1 text-[11px] text-[var(--text-secondary)]">Descarga tu preferencias locales, preferencias de privacidad y región, y el historial disponible en este dispositivo.</p>
                     </div>
                     <button type="button" onClick={handleExportPrivacyData}
                       className="tv-focus inline-flex items-center gap-2 rounded-xl border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)]">
@@ -1237,7 +421,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </button>
                   </div>
                   {privacyExportMessage && <p className="text-xs text-[var(--accent-cyan)]" role="status">{privacyExportMessage}</p>}
-                  <p className="text-[11px] text-[var(--text-secondary)]">Por seguridad, el archivo excluye contraseñas, tokens de sesión, secretos MFA y PIN parental. Para solicitar la eliminación de la cuenta y sus datos remotos, contactá al administrador del servicio; restablecer datos locales no elimina la cuenta en la nube.</p>
+                  <p className="text-[11px] text-[var(--text-secondary)]">Por seguridad, el archivo excluye contraseñas, tokens de sesión, secretos autenticación de terceros y PIN parental. MILTVPLUS no utiliza configuración ni registro. Los datos de esta sección permanecen en este dispositivo.</p>
                 </div>
               )}
             </div>
@@ -1324,7 +508,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <div className="border-t border-[var(--border-subtle)] px-5 py-4 space-y-3">
                   <div className="rounded-xl border border-[var(--border-neon)]/50 bg-[#06183b]/50 p-3 text-xs leading-relaxed text-slate-200">
                     <p className="font-bold text-[var(--accent-cyan)]">Protección +18 siempre activa</p>
-                    <p className="mt-1">No se puede desactivar. Para entrar, cada cuenta debe crear su propio PIN de cuatro dígitos y confirmarlo; después se solicitará en cada nuevo acceso.</p>
+                    <p className="mt-1">No se puede desactivar. Para entrar, este dispositivo debe tener un PIN de cuatro dígitos configurado; se solicitará en cada nuevo acceso.</p>
                   </div>
                   <form onSubmit={handleSavePin} className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
@@ -1369,14 +553,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       />
                       <button
                         type="submit"
-                        disabled={!account.signedIn || pinDraft.length !== 4 || confirmPinDraft.length !== 4}
+                        disabled={pinDraft.length !== 4 || confirmPinDraft.length !== 4}
                         className="rounded-xl miltv-active-btn px-3.5 py-1.5 text-xs font-semibold text-white"
                       >
                         {pinUpdated ? 'PIN guardado' : 'Guardar PIN'}
                       </button>
-                      {!account.signedIn && (
-                        <p className="w-full text-xs text-amber-300">Iniciá sesión para configurar y guardar el PIN parental en tu cuenta.</p>
-                      )}
                       {isAdultUnlocked && (
                         <button
                           type="button"
@@ -1426,7 +607,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {activePrivacyPanel === 'localData' && (
                 <div className="border-t border-[var(--border-subtle)] px-5 py-3.5 text-xs space-y-3">
                   <p className="text-[var(--text-secondary)]">
-                    Esta acción elimina la configuración y los datos de sesión guardados localmente por MILTVPLUS. No borra los datos de tu cuenta en la nube ni elimina las cachés técnicas del navegador.
+                    Esta acción elimina la configuración y los datos locales guardados por MILTVPLUS. No elimina las cachés técnicas del navegador.
                   </p>
                   {!showLocalResetConfirmation ? (
                     <button
@@ -1438,7 +619,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </button>
                   ) : (
                     <div className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-3 space-y-2">
-                      <p className="text-amber-200">Se perderán las preferencias y datos que solo existan en este dispositivo. Si iniciás sesión, MILTVPLUS volverá a cargar los datos disponibles de tu cuenta.</p>
+                      <p className="text-amber-200">Se perderán las preferencias y datos que solo existan en este dispositivo.</p>
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
@@ -1747,12 +928,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {
         title: "Identidad y propósito",
         icon: <Info className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "MILTVPLUS es una aplicación de entretenimiento que organiza señales de televisión en vivo, información de películas y series, favoritos, perfiles y herramientas de administración. Su objetivo es reunir la navegación y el acceso a fuentes de contenido en una interfaz única, manteniendo separadas las funciones generales y la Zona Privada.\n\nLa aplicación no es una emisora de televisión ni produce por sí misma las señales de terceros. Cada transmisión depende de su titular, de la autorización de acceso, de la disponibilidad técnica y de las condiciones de uso de la fuente original.",
+        body: "MILTVPLUS es una aplicación de entretenimiento que organiza señales de televisión en vivo, información de películas y series, favoritos, preferencias locales y herramientas de administración. Su objetivo es reunir la navegación y el acceso a fuentes de contenido en una interfaz única, manteniendo separadas las funciones generales y la Zona Privada.\n\nLa aplicación no es una emisora de televisión ni produce por sí misma las señales de terceros. Cada transmisión depende de su titular, de la autorización de acceso, de la disponibilidad técnica y de las condiciones de uso de la fuente original.",
       },
       {
         title: "Navegación principal",
         icon: <Tv className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "La navegación principal divide la experiencia en Inicio, TV en Vivo, Modo Cine, Favoritos, Zona Privada y Configuración. Inicio funciona como acceso rápido a secciones y elementos destacados; TV en Vivo se centra en señales lineales; Modo Cine organiza fichas de películas y series; Favoritos reúne elementos guardados.\n\nLa Zona Privada tiene un acceso separado y protegido por control parental. Configuración concentra la cuenta, privacidad, apariencia, controles, preferencias regionales, reproducción, notificaciones, dispositivos, actualizaciones e información del producto.",
+        body: "La navegación principal divide la experiencia en Inicio, TV en Vivo, Modo Cine, Favoritos, Zona Privada y Configuración. Inicio funciona como acceso rápido a secciones y elementos destacados; TV en Vivo se centra en señales lineales; Modo Cine organiza fichas de películas y series; Favoritos reúne elementos guardados.\n\nLa Zona Privada tiene un acceso separado y protegido por control parental. Configuración concentra la configuración, privacidad, apariencia, controles, preferencias regionales, reproducción y almacenamiento, actualizaciones e información del producto.",
       },
       {
         title: "Directorio de televisión pública",
@@ -1802,7 +983,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {
         title: "Favoritos",
         icon: <Star className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "Los favoritos permiten conservar accesos rápidos a canales y elementos del catálogo. La selección se identifica por el elemento guardado y se puede quitar desde la tarjeta o desde la sección Favoritos. Cuando el usuario inicia sesión y la sincronización está disponible, la aplicación puede mantener esos datos asociados a su cuenta.\n\nUn favorito guarda una referencia al elemento, no una copia del video ni una garantía de que su fuente seguirá activa. Si el proveedor cambia la dirección o retira la emisión, el elemento guardado puede requerir actualización.",
+        body: "Los favoritos permiten conservar accesos rápidos a canales y elementos del catálogo en el almacenamiento local del dispositivo. La selección se identifica por el elemento guardado y se puede quitar desde la tarjeta o desde la sección Favoritos.\n\nUn favorito guarda una referencia al elemento, no una copia del video ni una garantía de que su fuente seguirá activa. Si el proveedor cambia la dirección o retira la emisión, el elemento guardado puede requerir actualización.",
       },
       {
         title: "Historial de reproducción",
@@ -1827,17 +1008,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {
         title: "PIN y protección parental",
         icon: <KeyRound className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "El PIN parental se configura y verifica mediante operaciones protegidas del servidor. La aplicación no debe revelar, imprimir ni almacenar el PIN en texto claro. Los intentos incorrectos pueden activar un período de bloqueo para reducir intentos repetidos.\n\nPara desactivar la protección se solicita el PIN actual y se valida la operación en el servidor. Si la cuenta no tiene la sesión necesaria o el servicio no responde, el cambio debe rechazarse y la protección debe permanecer activa.",
+        body: "El PIN parental se deriva mediante PBKDF2 con SHA-256 y una sal aleatoria; solo se conserva el hash en el almacenamiento local. El PIN no se guarda en texto claro. Para cambiarlo se solicita el PIN actual.",
       },
       {
-        title: "Cuentas y perfiles",
+        title: "Experiencia local",
         icon: <Users className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "La sección Cuentas permite iniciar sesión o registrarse cuando la autenticación está configurada, actualizar datos básicos, cambiar la contraseña y administrar perfiles locales. Un perfil ayuda a organizar el uso dentro de la aplicación, pero no equivale automáticamente a una cuenta independiente con credenciales y permisos propios.\n\nLa sincronización entre dispositivos depende de iniciar sesión y de que el servicio de cuenta esté disponible. Los cambios locales pueden permanecer en el dispositivo cuando no existe una sesión autenticada, y no deben presentarse como sincronizados hasta recibir confirmación.",
+        body: "MILTVPLUS funciona sin registro ni inicio de sesión. Los favoritos, preferencias, historial y datos de uso se conservan localmente en este dispositivo y no se sincronizan entre equipos.",
       },
       {
         title: "Privacidad y datos locales",
         icon: <Eye className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "Privacidad reúne opciones relacionadas con la actividad reciente, el control de acceso a contenido y los datos almacenados en el dispositivo. El usuario puede borrar el historial y limpiar las cachés de la aplicación desde las opciones correspondientes.\n\nLa limpieza de caché no debe confundirse con la eliminación de una cuenta, la revocación de sesiones remotas ni la supresión de datos que un proveedor externo conserva. Cada acción debe explicar qué datos afecta y qué datos quedan fuera de su alcance.",
+        body: "Privacidad reúne opciones relacionadas con la actividad reciente, el control de acceso a contenido y los datos almacenados en el dispositivo. El usuario puede borrar el historial y limpiar las cachés de la aplicación desde las opciones correspondientes.\n\nLa limpieza de caché no debe confundirse con la eliminación de una configuración, la revocación de sesiones remotas ni la supresión de datos que un proveedor externo conserva. Cada acción debe explicar qué datos afecta y qué datos quedan fuera de su alcance.",
       },
       {
         title: "Apariencia y accesibilidad",
@@ -1850,19 +1031,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         body: "La sección regional guarda el idioma preferido, el país principal y la zona horaria elegida. La zona horaria seleccionada se utiliza al mostrar las horas del historial. El país activo se elige desde «Elegí país» en TV en Vivo y se aplica a las secciones de contenido compatibles.\n\nEn esta versión, la interfaz completa todavía se presenta en español; cambiar el campo de idioma no significa que todas las pantallas, mensajes y catálogos estén traducidos. Esa preferencia no debe anunciarse como una traducción integral hasta que exista una localización verificada.",
       },
       {
-        title: "Notificaciones",
-        icon: <Bell className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "La sección Notificaciones guarda las preferencias sobre estrenos, películas, series, recordatorios, actualizaciones y actividad de cuenta. Esas opciones indican qué tipos de avisos desea recibir el usuario y pueden conservarse localmente o sincronizarse con su cuenta.\n\nGuardar preferencias no significa que el dispositivo vaya a recibir una notificación push. Para entregar avisos se necesita un servicio de envío, permisos del sistema, un registro válido del dispositivo y una tarea que genere cada aviso; si falta alguno de esos elementos, el envío no está activo.",
-      },
-      {
-        title: "Dispositivos registrados",
+        title: "Almacenamiento local",
         icon: <MonitorSmartphone className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "La sección de dispositivos muestra los equipos que se registraron al iniciar sesión, su plataforma, última actividad y si corresponde al equipo actual. El usuario puede quitar un registro de la lista cuando la operación está disponible.\n\nQuitar un registro no cierra por sí solo la sesión que permanece abierta en otro dispositivo ni revoca tokens de acceso. La revocación remota requiere una operación específica de sesiones y debe confirmarse antes de anunciarse como disponible.",
+        body: "MILTVPLUS guarda sus preferencias, favoritos e historial en el almacenamiento local de este dispositivo. Todo permanece en el almacenamiento local.",
       },
       {
         title: "Almacenamiento y caché",
         icon: <Database className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "La aplicación puede consultar la cuota de almacenamiento del navegador cuando la plataforma ofrece esa API, solicitar almacenamiento persistente y borrar las cachés propias de la PWA. La medición es una estimación del navegador y puede incluir recursos compartidos o datos que no pertenecen exclusivamente a MILTVPLUS.\n\nLa limpieza de caché puede provocar que imágenes, listas y recursos se descarguen nuevamente. No debe eliminar las credenciales de la cuenta ni datos ajenos a las cachés identificadas de la aplicación.",
+        body: "La aplicación puede consultar la cuota de almacenamiento del navegador cuando la plataforma ofrece esa API, solicitar almacenamiento persistente y borrar las cachés propias de la PWA. La medición es una estimación del navegador y puede incluir recursos compartidos o datos que no pertenecen exclusivamente a MILTVPLUS.\n\nLa limpieza de caché puede provocar que imágenes, listas y recursos se descarguen nuevamente. No debe eliminar las credenciales de la configuración ni datos ajenos a las cachés identificadas de la aplicación.",
       },
       {
         title: "Actualizaciones de la aplicación",
@@ -1901,7 +1077,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
             <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-              Una experiencia multiplataforma en evolución, con TV en Vivo, Modo Cine, Zona Privada, perfiles, favoritos y herramientas para administrar la reproducción y el dispositivo.
+              Una experiencia multiplataforma en evolución, con TV en Vivo, Modo Cine, Zona Privada, preferencias locales, favoritos y herramientas para administrar la reproducción y el dispositivo.
             </p>
           </div>
 

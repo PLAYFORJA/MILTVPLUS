@@ -88,9 +88,7 @@ const handleMainRemoteKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
 interface LayoutProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
-  username: string;
   pageTitle?: string;
-  onOpenAccount: () => void;
   remoteNavigationHints: boolean;
   deviceProfile: DeviceProfile;
   children: React.ReactNode;
@@ -99,9 +97,7 @@ interface LayoutProps {
 export const Layout: React.FC<LayoutProps> = ({
   activeTab,
   onSelectTab,
-  username,
   pageTitle,
-  onOpenAccount,
   remoteNavigationHints,
   deviceProfile,
   children,
@@ -121,9 +117,7 @@ export const Layout: React.FC<LayoutProps> = ({
 
       <div className="flex min-w-0 flex-1 flex-col">
         <TopUtilityBar
-          username={username}
           pageTitle={pageTitle}
-          onOpenAccount={onOpenAccount}
         />
 
         {remoteNavigationHints && (

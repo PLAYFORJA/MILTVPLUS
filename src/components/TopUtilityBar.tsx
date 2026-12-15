@@ -1,11 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { User } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface TopUtilityBarProps {
-  username: string;
   pageTitle?: string;
-  onOpenAccount: () => void;
 }
 
 function formatDateSpanish(date: Date): { time: string; dateStr: string } {
@@ -35,9 +32,7 @@ function formatDateSpanish(date: Date): { time: string; dateStr: string } {
 }
 
 export const TopUtilityBar: React.FC<TopUtilityBarProps> = ({
-  username,
   pageTitle,
-  onOpenAccount,
 }) => {
   const [now, setNow] = useState(() => new Date());
 
@@ -49,10 +44,10 @@ export const TopUtilityBar: React.FC<TopUtilityBarProps> = ({
   const { time, dateStr } = formatDateSpanish(now);
 
   return (
-    <header className="flex items-center justify-between gap-4 border-b border-[#d7b56d]/10 px-5 pt-4 pb-3 sm:px-7">
+    <header className="flex items-center justify-between gap-4 px-5 pt-4 pb-2 sm:px-7">
       <div className="flex items-center gap-3 md:hidden">
-        <span className="font-display text-lg font-extrabold tracking-[-0.06em] text-white">
-          MILTV<span style={{ color: '#d7b56d' }}>PLUS</span>
+        <span className="font-display text-lg font-extrabold italic tracking-tight text-white">
+          MILTV<span style={{ color: 'var(--accent-cyan)' }}>PLUS</span>
         </span>
       </div>
 
@@ -74,15 +69,6 @@ export const TopUtilityBar: React.FC<TopUtilityBarProps> = ({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenAccount}
-          title={`Cuenta: ${username}`}
-          aria-label={`Abrir perfil de ${username}`}
-          className="tv-focus flex h-10 w-10 items-center justify-center rounded-full border border-[#d7b56d]/55 bg-gradient-to-br from-[#d7b56d]/20 to-[#17130d] text-[#e8cf98] shadow-[0_8px_24px_rgba(0,0,0,0.3)] transition hover:scale-105"
-        >
-          <User className="h-5 w-5" />
-        </button>
       </div>
     </header>
   );

@@ -12,7 +12,6 @@ export type NavTab =
 
 export type SettingsSubView =
   | 'menu'
-  | 'cuentas'
   | 'privacidad'
   | 'apariencia'
   | 'controles'
@@ -20,31 +19,13 @@ export type SettingsSubView =
   | 'acerca'
   | 'actualizaciones'
   | 'reproduccion'
-  | 'notificaciones'
-  | 'dispositivos';
+  | 'almacenamiento';
 
 export type AppTheme = 'azul-neon' | 'morado' | 'oscuro';
 export type ScreenMode = 'auto' | 'light' | 'dark';
 export type FontSizeMode = 'normal' | 'large' | 'xlarge';
 
-export interface UserProfile {
-  id: string;
-  name: string;
-  email: string;
-  isKids?: boolean;
-}
-
-export interface AccountState {
-  authUserId?: string | null;
-  username: string;
-  email: string;
-  profiles: UserProfile[];
-  activeProfileId: string;
-  signedIn: boolean;
-}
-
 export interface PrivacyState {
-  twoFactorEnabled: boolean;
   dataAnalyticsEnabled: boolean;
   parentalLockEnabled: boolean;
   cookiesAccepted: boolean;

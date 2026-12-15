@@ -63,17 +63,15 @@ jobs:
           fi
           echo "MILTVPLUS_RELEASE_VERSION=$version" >> "$GITHUB_ENV"
 
-      - name: Validate public API and auth redirect for Android release
+      - name: Validate public API for Android release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
-          VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL }}
         shell: bash
         run: |
           node --input-type=module <<'NODE'
           for (const [name, value] of Object.entries({
             VITE_API_BASE_URL: process.env.VITE_API_BASE_URL,
-            VITE_AUTH_REDIRECT_URL: process.env.VITE_AUTH_REDIRECT_URL,
           })) {
             if (!value) throw new Error(`Falta ${name}; no se permite usar un Preview como destino público.`);
             const url = new URL(value);
@@ -177,11 +175,7 @@ jobs:
 
       - name: Build web application
         env:
-          VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
-          VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
-          VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
           VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
-          VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL }}
         run: npm run build
 
       - name: Sync Capacitor Android

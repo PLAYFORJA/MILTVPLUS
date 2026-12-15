@@ -127,13 +127,6 @@ test('isPrivateIpAddress and assertSafePublicHttpUrl block internal, loopback, m
 
 test('Express API routes return accurate status and block SSRF playlist probes', async () => {
   await withTestServer(async (baseUrl) => {
-    const pushTestWithoutSession = await fetch(`${baseUrl}/api/notifications/push-test`, {
-      method: 'POST',
-    });
-    assert.equal(pushTestWithoutSession.status, 401);
-    const pushTestBody = await pushTestWithoutSession.json() as { error?: string };
-    assert.match(pushTestBody.error || '', /Iniciá sesión/);
-
     const versionRes = await fetch(`${baseUrl}/api/app/version`);
     assert.equal(versionRes.status, 200);
     const versionBody = (await versionRes.json()) as {
@@ -283,16 +276,6 @@ test('opaque null origins do not receive API CORS permission', async () => {
     assert.equal(res.status, 204);
     assert.equal(res.allowOrigin, undefined);
   });
-});
-
-test('Supabase service endpoint accepts HTTPS and loopback HTTP only', async () => {
-  const { isSecureSupabaseEndpoint } = await import('../server.ts');
-  assert.equal(isSecureSupabaseEndpoint('https://project.supabase.co'), true);
-  assert.equal(isSecureSupabaseEndpoint('http://127.0.0.1:54321'), true);
-  assert.equal(isSecureSupabaseEndpoint('http://localhost:54321'), true);
-  assert.equal(isSecureSupabaseEndpoint('ftp://localhost/project'), false);
-  assert.equal(isSecureSupabaseEndpoint('http://example.com'), false);
-  assert.equal(isSecureSupabaseEndpoint('not-a-url'), false);
 });
 
 

@@ -63,11 +63,6 @@ jobs:
         run: npm test
 
       - name: Build MILTVPLUS web runtime
-        env:
-          VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
-          VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
-          VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
-          VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL }}
         run: npm run build
 
       - name: Bundle local Express API for desktop
@@ -83,8 +78,8 @@ jobs:
         shell: pwsh
         run: |
           # Build a reproducible 2.5.9 installer fixture from the current Electron source.
-          # The old fixture seeds browser storage; 2.6.0 must hydrate and preserve app state, playback and notification preferences after NSIS upgrade.
-          # It is not a claim that 2.5.9 was publicly released or that a real authenticated Supabase session was tested.
+          # The old fixture seeds browser storage; the current installer must preserve local app data and playback preferences after an NSIS upgrade.
+          # It is not a claim that 2.5.9 was publicly released.
           npm pkg set version=2.5.9 --prefix desktop
           npm pkg set build.nsis.runAfterFinish=false --prefix desktop
           Push-Location desktop
@@ -414,21 +409,18 @@ jobs:
           npm pkg set version=$version --prefix desktop
 
       # A private Vercel Preview is never a valid customer-facing API or auth callback.
-      - name: Validate public API and auth redirect before signed Windows release
+      - name: Validate public API before signed Windows release
         shell: pwsh
         env:
           VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
-          VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL }}
         run: |
-          foreach ($name in @("VITE_API_BASE_URL", "VITE_AUTH_REDIRECT_URL")) {
-            $value = [Environment]::GetEnvironmentVariable($name)
-            if ([string]::IsNullOrWhiteSpace($value)) { throw "Falta $name. No se permite usar un Preview privado como destino público." }
-            $uri = [Uri]$value
-            if ($uri.Scheme -ne "https" -or $uri.Host.EndsWith(".vercel.app")) {
-              throw "$name debe ser una URL HTTPS pública con dominio propio, sin SSO de Preview."
-            }
+          $value = $env:VITE_API_BASE_URL
+          if ([string]::IsNullOrWhiteSpace($value)) { throw "Falta VITE_API_BASE_URL. Configurá el backend público antes de firmar el instalador." }
+          $uri = [Uri]$value
+          if ($uri.Scheme -ne "https" -or $uri.Host.EndsWith(".vercel.app")) {
+            throw "VITE_API_BASE_URL debe ser una URL HTTPS pública con dominio propio, sin SSO de Preview."
           }
-          $base = $env:VITE_API_BASE_URL.TrimEnd('/')
+          $base = $value.TrimEnd('/')
           $response = Invoke-WebRequest -Uri "$base/api/app/version" -Headers @{ Accept = "application/json" } -TimeoutSec 20
           if ($response.StatusCode -ne 200) { throw "El backend público respondió HTTP $($response.StatusCode)." }
           if ($response.Headers["Content-Type"] -notmatch "application/json") {
@@ -441,11 +433,7 @@ jobs:
           Write-Host "Probe real del backend público correcto: MILTVPLUS $($payload.version)."
       - name: Build MILTVPLUS web runtime
         env:
-          VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
-          VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
           VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
-          VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL }}
-          VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
         run: npm run build
 
       - name: Bundle local Express API for desktop

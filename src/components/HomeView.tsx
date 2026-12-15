@@ -50,7 +50,7 @@ const HERO_SLIDES: HeroSlide[] = [
     subtitlePrefix: 'Tu centro privado con',
     subtitleHighlight: 'sincronización real',
     description:
-      'Cuando iniciás sesión y la sincronización está disponible, podés guardar favoritos, historial y preferencias en tu cuenta. El PIN parental se valida mediante el servicio configurado.',
+      'Tus favoritos, el historial y las preferencias se guardan en este dispositivo. El PIN parental se verifica localmente.',
     accentGradient:
       'linear-gradient(125deg, rgba(8, 10, 14, 0.97) 0%, rgba(66, 49, 25, 0.88) 55%, rgba(13, 16, 22, 0.82) 100%)',
   },
@@ -306,8 +306,8 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
         </section>
       )}
 
-      {/* Quick account and library actions */}
-      <section aria-label="Accesos de cuenta" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {/* Quick access to local favorites and privacy controls */}
+      <section aria-label="Accesos rápidos" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <button type="button" onClick={onOpenFavorites} className="tv-focus miltv-card flex items-center gap-3 rounded-xl p-3 text-left">
           <Star className="h-5 w-5 text-amber-300" />
           <span><strong className="block text-sm text-white">Tus Favoritos</strong><span className="text-xs text-[var(--text-secondary)] tabular-nums">{favoritesCount} señales guardadas</span></span>
@@ -318,7 +318,7 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
         </button>
       </section>
 
-      {/* Tarjeta destacada Acceso Restringido +18 con PIN conectado a Supabase */}
+      {/* Tarjeta destacada Acceso Restringido +18 con PIN local */}
       <section aria-label="Acceso restringido mayores de 18">
         <TarjetaAccesoRestringido
           parentalLockEnabled={parentalLockEnabled}

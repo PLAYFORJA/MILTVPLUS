@@ -18,7 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { Channel } from '../types/tv';
-import { DEFAULT_PLAYBACK_PREFERENCES, loadPlaybackPreferencesSupabase, PlaybackPreferences, savePlaybackPreferencesSupabase } from '../lib/supabase';
+import { DEFAULT_PLAYBACK_PREFERENCES, loadPlaybackPreferencesLocal, PlaybackPreferences, savePlaybackPreferencesLocal } from '../lib/localState';
 import { applyNativeAudioTrackPreference, audioLanguagePreferenceFromTrack, resolvePreferredAudioTrackIndex, resolvePreferredSubtitleTrackIndex, setNativeAudioTrackIndex } from '../utils/playbackTrackPreferences';
 import { playbackQualityFromHeight } from '../utils/playbackPreferences';
 import { classifyStreamUrl } from '../utils/streamClassification';
@@ -182,7 +182,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
 
   useEffect(() => {
     let cancelled = false;
-    void loadPlaybackPreferencesSupabase()
+    void loadPlaybackPreferencesLocal()
       .then((preferences) => {
         if (!cancelled) setPlaybackPreferences(preferences);
       })
@@ -719,7 +719,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     };
     playbackPreferencesRef.current = nextPreferences;
     setPlaybackPreferences(nextPreferences);
-    void savePlaybackPreferencesSupabase(nextPreferences).catch((error) => {
+    void savePlaybackPreferencesLocal(nextPreferences).catch((error) => {
       console.warn('[MILTVPLUS] No se pudo guardar la preferencia de calidad:', error);
     });
   };
@@ -1053,7 +1053,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                     };
                     playbackPreferencesRef.current = nextPreferences;
                     setPlaybackPreferences(nextPreferences);
-                    void savePlaybackPreferencesSupabase(nextPreferences).catch((error) => {
+                    void savePlaybackPreferencesLocal(nextPreferences).catch((error) => {
                       console.warn('[MILTVPLUS] No se pudo guardar la preferencia de audio:', error);
                     });
                   }}
@@ -1084,7 +1084,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                   };
                   playbackPreferencesRef.current = nextPreferences;
                   setPlaybackPreferences(nextPreferences);
-                  void savePlaybackPreferencesSupabase(nextPreferences).catch((error) => {
+                  void savePlaybackPreferencesLocal(nextPreferences).catch((error) => {
                     console.warn('[MILTVPLUS] No se pudo guardar la preferencia de subtítulos:', error);
                   });
                 }}

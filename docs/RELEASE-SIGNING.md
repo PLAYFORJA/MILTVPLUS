@@ -30,13 +30,6 @@ El flujo de release por etiqueta `vX.Y.Z` exige ambos secretos, firma el ejecuta
 
 El certificado debe identificar al editor real de la aplicación y estar vigente. No se puede fabricar una firma comercial válida desde el repositorio.
 
-## Notificaciones Web Push
-
-- `VITE_WEB_PUSH_PUBLIC_KEY`: clave pública VAPID en los entornos de build de Vercel y CI.
-- `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT`: secretos exclusivamente del emisor servidor; nunca deben tener prefijo `VITE_`, entrar al bundle del navegador ni guardarse en Git.
-- La suscripción del navegador se guarda en `public.push_subscriptions` con RLS por usuario. El servicio emisor debe filtrar por preferencias, eliminar endpoints caducados y enviar solo eventos autorizados.
-
-La interfaz ya puede solicitar permiso y registrar/cancelar una suscripción cuando se configure la clave pública. Sin un emisor y sus claves privadas, todavía no hay entrega automática de notificaciones.
 
 ## Samsung Tizen y LG webOS — pausado
 
@@ -47,7 +40,5 @@ Estas plataformas están fuera del alcance activo por decisión del proyecto. No
 - Android TV / TV Box: navegación D-pad, botón Back, audio, HLS, suspensión/reanudación, Wi-Fi inestable y memoria.
 - Samsung Tizen y LG webOS: pruebas pausadas; no son criterios de aceptación de esta etapa.
 - Windows: instalación, actualización desde una versión anterior, firma del actualizador y desinstalación.
-- Cuentas/MFA: alta, confirmación de email, recuperación de contraseña, TOTP, challenge AAL2, cierre de sesión y RLS.
-- Push: permiso, alta, entrega real desde el servidor, clic en notificación, revocación y limpieza de endpoints caducados.
 
 No marcar un canal como reproducible solo porque aparece en una lista ni una plataforma como probada solo porque compila.
