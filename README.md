@@ -27,4 +27,4 @@ Comandos de verificación:
 - **Android / Android TV**: Capacitor, soporte Leanback y navegación con control remoto.
 - **Samsung Tizen / LG webOS**: trabajo pausado por alcance actual.
 
-Las preferencias de reproducción y los datos de uso de MILTVPLUS permanecen en el almacenamiento del dispositivo. No se envían a una cuenta ni se sincronizan entre equipos.
+Las preferencias de reproducción y los datos de uso de MILTVPLUS permanecen en el almacenamiento del dispositivo y no se sincronizan entre equipos.
