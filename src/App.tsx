@@ -17,24 +17,20 @@ const ZonaPrivadaView = lazy(() => import('./components/ZonaPrivadaView').then((
 import { CINE_CATALOG, FEATURED_PUBLIC_CHANNELS, COUNTRY_PLAYLISTS, GLOBAL_PLAYLISTS } from './data/playlists';
 import { resolveCountryCode } from './data/countries';
 import { filterChannelsForCountryScope } from './utils/channelFilters';
-import { shouldDeferCloudSync } from './utils/mfaSessionGuard';
 import { canEnterPrivateZone, shouldLockPrivateSessionOnNavigation } from './utils/privateSessionGuard';
 import { resolveRemoteBackAction } from './utils/remoteBackNavigation';
 import { resolveScreenModePreference } from './utils/appearancePreferences';
 import { fetchPlaylistChannelsCached } from './services/playlistCache';
 import {
-  checkSessionAssuranceSupabase,
   clearHistorySupabase,
   resetLocalPersistedState,
   deleteCustomChannelSupabase,
   deleteWatchHistoryForChannelSupabase,
-  loadAndRegisterCurrentDeviceSupabase,
   loadPersistedState,
   PersistedAppState,
   recordWatchHistorySupabase,
   saveCustomChannelsSupabase,
   savePersistedState,
-  supabase,
   syncFavoriteSupabase,
   hasParentalPinSupabase,
   setParentalPinSupabase,
@@ -76,21 +72,6 @@ const DEFAULT_PERSISTED_STATE: PersistedAppState = {
   customChannels: [],
 };
 
-function mergeCloudStatePreservingLocalChanges(
-  base: PersistedAppState,
-  current: PersistedAppState,
-  remote: PersistedAppState
-): PersistedAppState {
-  return {
-    account: JSON.stringify(current.account) !== JSON.stringify(base.account) ? current.account : remote.account,
-    privacy: JSON.stringify(current.privacy) !== JSON.stringify(base.privacy) ? current.privacy : remote.privacy,
-    appearance: JSON.stringify(current.appearance) !== JSON.stringify(base.appearance) ? current.appearance : remote.appearance,
-    controls: JSON.stringify(current.controls) !== JSON.stringify(base.controls) ? current.controls : remote.controls,
-    favorites: JSON.stringify(current.favorites) !== JSON.stringify(base.favorites) ? current.favorites : remote.favorites,
-    history: JSON.stringify(current.history) !== JSON.stringify(base.history) ? current.history : remote.history,
-    customChannels: JSON.stringify(current.customChannels) !== JSON.stringify(base.customChannels) ? current.customChannels : remote.customChannels,
-  };
-}
 
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('inicio');
@@ -109,15 +90,12 @@ export function App() {
   const [pendingAdultAction, setPendingAdultAction] = useState<(() => void) | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
   const [theaterFavoriteChannel, setTheaterFavoriteChannel] = useState<Channel | null>(null);
-  const authEpochRef = useRef(0);
   const [deviceProfile, setDeviceProfile] = useState<DeviceProfile | null>(null);
   const [startupProgress, setStartupProgress] = useState(0);
   const [startupStatus, setStartupStatus] = useState('Iniciando motor de arranque…');
   const [startupComplete, setStartupComplete] = useState(false);
-  const [cloudReady, setCloudReady] = useState(!supabase);
+  const [cloudReady, setCloudReady] = useState(true);
   const stateRef = useRef(state);
-  const localStartupStateRef = useRef<PersistedAppState>(DEFAULT_PERSISTED_STATE);
-  const cloudSyncInFlightRef = useRef(false);
   const prevActiveTabRef = useRef<NavTab>(activeTab);
 
   // Automatically re-lock Zona Privada (+18) whenever the user exits it via any route.
@@ -153,25 +131,12 @@ export function App() {
   );
 
   const hydrateFromStorageAndCloud = useCallback(async () => {
-    const authEpoch = authEpochRef.current;
-    const assurance = await checkSessionAssuranceSupabase();
-    if (authEpochRef.current !== authEpoch) return;
-    if (shouldDeferCloudSync(assurance)) {
-      // Fail closed: wait for AAL2 or a successful assurance check before querying account tables.
-      setCloudReady(false);
-      return;
-    }
-    const loaded = await loadPersistedState(DEFAULT_PERSISTED_STATE);
-    if (authEpochRef.current !== authEpoch) return;
+    const loaded = await loadPersistedState(DEFAULT_PERSISTED_STATE, { includeCloud: false });
+    loaded.account = DEFAULT_PERSISTED_STATE.account;
     stateRef.current = loaded;
     setState(loaded);
     setCloudReady(true);
     setHydrated(true);
-    if (loaded.account.signedIn) {
-      void loadAndRegisterCurrentDeviceSupabase().catch((error) => {
-        console.error('[MILTVPLUS] No se pudo registrar este dispositivo:', error);
-      });
-    }
   }, []);
 
   useEffect(() => {
@@ -192,7 +157,7 @@ export function App() {
         console.error('[MILTVPLUS] No se pudo leer la configuración local:', error);
       }
       if (cancelled) return;
-      localStartupStateRef.current = localState;
+      localState.account = DEFAULT_PERSISTED_STATE.account;
       stateRef.current = localState;
       setState(localState);
       setHydrated(true);
@@ -207,95 +172,12 @@ export function App() {
       await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
       if (cancelled) return;
       setStartupProgress(100);
-      setStartupStatus(navigator.onLine ? 'MILTVPLUS está lista' : 'Lista en modo local; sincronizará al reconectar');
+      setStartupStatus(navigator.onLine ? 'MILTVPLUS está lista' : 'MILTVPLUS está lista en modo sin conexión');
       setStartupComplete(true);
-      if (supabase && !cloudSyncInFlightRef.current) {
-        const startupAuthEpoch = authEpochRef.current;
-        cloudSyncInFlightRef.current = true;
-        void checkSessionAssuranceSupabase()
-          .then((assurance) => {
-            if (cancelled || authEpochRef.current !== startupAuthEpoch) return null;
-            if (shouldDeferCloudSync(assurance)) {
-              setCloudReady(false);
-              if (assurance.signedIn && assurance.userId) {
-                const gatedState = {
-                  ...stateRef.current,
-                  account: {
-                    ...stateRef.current.account,
-                    authUserId: assurance.userId,
-                    email: assurance.email || stateRef.current.account.email,
-                    signedIn: true,
-                  },
-                };
-                stateRef.current = gatedState;
-                setState(gatedState);
-                setIsAdultUnlocked(false);
-                setActiveTab('config');
-                setSettingsSubView('cuentas');
-              }
-              return null;
-            }
-            return loadPersistedState(DEFAULT_PERSISTED_STATE, { strictCloud: true });
-          })
-          .then((cloudState) => {
-            if (!cloudState || cancelled || authEpochRef.current !== startupAuthEpoch) return;
-            const mergedCloudState = mergeCloudStatePreservingLocalChanges(
-              localStartupStateRef.current,
-              stateRef.current,
-              cloudState
-            );
-            stateRef.current = mergedCloudState;
-            setState(mergedCloudState);
-            setCloudReady(true);
-            if (mergedCloudState.account.signedIn) {
-              void loadAndRegisterCurrentDeviceSupabase().catch((error) => {
-                console.error('[MILTVPLUS] No se pudo registrar este dispositivo:', error);
-              });
-            }
-          })
-          .catch((error) => {
-            console.warn('[MILTVPLUS] La sincronización en segundo plano no está disponible; se conservan los datos locales:', error);
-          })
-          .finally(() => {
-            cloudSyncInFlightRef.current = false;
-          });
-      }
     };
     void startApplication();
     return () => { cancelled = true; };
   }, []);
-
-  useEffect(() => {
-    if (!supabase || !startupComplete || cloudReady) return;
-    const retryCloudHydration = async () => {
-      if (cloudSyncInFlightRef.current) return;
-      cloudSyncInFlightRef.current = true;
-      const authEpoch = authEpochRef.current;
-      try {
-        const remoteState = await loadPersistedState(DEFAULT_PERSISTED_STATE, { strictCloud: true });
-        if (authEpochRef.current !== authEpoch) return;
-        const merged = mergeCloudStatePreservingLocalChanges(
-          localStartupStateRef.current,
-          stateRef.current,
-          remoteState
-        );
-        stateRef.current = merged;
-        setState(merged);
-        setCloudReady(true);
-        if (merged.account.signedIn) {
-          void loadAndRegisterCurrentDeviceSupabase().catch((error) => {
-            console.error('[MILTVPLUS] No se pudo registrar este dispositivo:', error);
-          });
-        }
-      } catch (error) {
-        console.warn('[MILTVPLUS] La conexión volvió, pero la sincronización sigue pendiente:', error);
-      } finally {
-        cloudSyncInFlightRef.current = false;
-      }
-    };
-    window.addEventListener('online', retryCloudHydration);
-    return () => window.removeEventListener('online', retryCloudHydration);
-  }, [cloudReady, startupComplete]);
 
   useEffect(() => {
     const handleRemoteBack = (event: KeyboardEvent) => {
@@ -343,52 +225,6 @@ export function App() {
   }, [activeTab, settingsSubView]);
 
   useEffect(() => {
-    if (!supabase) return;
-    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_OUT') {
-        authEpochRef.current += 1;
-        setIsAdultUnlocked(false);
-        setPendingAdultAction(null);
-        setActiveChannel(FEATURED_PUBLIC_CHANNELS[0]);
-        setTheaterFavoriteChannel(null);
-        setState(DEFAULT_PERSISTED_STATE);
-        setCloudReady(true);
-        setHydrated(true);
-        return;
-      }
-      if (event === 'PASSWORD_RECOVERY') {
-        authEpochRef.current += 1;
-        const authEpoch = authEpochRef.current;
-        try { window.localStorage.setItem('miltvplus_password_recovery_pending_v1', '1'); } catch { /* Session event still navigates to account settings. */ }
-        setIsAdultUnlocked(false);
-        setActiveTab('config');
-        setSettingsSubView('cuentas');
-        window.setTimeout(() => {
-          if (authEpochRef.current === authEpoch) void hydrateFromStorageAndCloud();
-        }, 0);
-        return;
-      }
-      if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
-        authEpochRef.current += 1;
-        const authEpoch = authEpochRef.current;
-        if (event === 'SIGNED_IN') {
-          setIsAdultUnlocked(false);
-          setPendingAdultAction(null);
-        }
-        // Defer Supabase reads until the auth callback releases its internal lock.
-        window.setTimeout(() => {
-          if (authEpochRef.current === authEpoch) {
-            void hydrateFromStorageAndCloud();
-          }
-        }, 0);
-      }
-    });
-    return () => {
-      sub.subscription.unsubscribe();
-    };
-  }, [hydrateFromStorageAndCloud]);
-
-  useEffect(() => {
     if (hydrated) {
       (window as Window & { __MILTVPLUS_APP_HYDRATED__?: boolean }).__MILTVPLUS_APP_HYDRATED__ = true;
     }
@@ -405,7 +241,7 @@ export function App() {
     const timer = window.setTimeout(() => {
       const skipUpgradeSmokeFlush = (window as Window & { __MILTVPLUS_UPGRADE_SMOKE_SKIP_FLUSH__?: boolean })
         .__MILTVPLUS_UPGRADE_SMOKE_SKIP_FLUSH__ === true;
-      if (!skipUpgradeSmokeFlush) savePersistedState(state, cloudReady);
+      if (!skipUpgradeSmokeFlush) savePersistedState(state, false);
     }, 300);
     return () => window.clearTimeout(timer);
   }, [cloudReady, hydrated, state]);
@@ -414,7 +250,7 @@ export function App() {
     const flushState = () => {
       const skipUpgradeSmokeFlush = (window as Window & { __MILTVPLUS_UPGRADE_SMOKE_SKIP_FLUSH__?: boolean })
         .__MILTVPLUS_UPGRADE_SMOKE_SKIP_FLUSH__ === true;
-      if (hydrated && !skipUpgradeSmokeFlush) savePersistedState(stateRef.current, cloudReady);
+      if (hydrated && !skipUpgradeSmokeFlush) savePersistedState(stateRef.current, false);
     };
     window.addEventListener('pagehide', flushState);
     return () => window.removeEventListener('pagehide', flushState);
@@ -679,7 +515,7 @@ export function App() {
         onOpenAccount={() => {
           setIsAdultUnlocked(false);
           setActiveTab('config');
-          setSettingsSubView('cuentas');
+          setSettingsSubView('menu');
         }}
       >
         {(activeTab === 'inicio' || (activeTab === 'zona-privada' && !canEnterZonaPrivada)) && (
