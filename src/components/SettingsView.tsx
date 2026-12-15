@@ -196,6 +196,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   }, []);
 
   // Supabase Auth form states
+  const [settingsQuery, setSettingsQuery] = useState('');
   const [showAuthForm, setShowAuthForm] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [authEmail, setAuthEmail] = useState('');
@@ -630,102 +631,145 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     </div>
   );
 
-  // 1. MAIN SETTINGS 3x2 GRID + ACTUALIZACIONES BAR
+  // 1. PREMIUM SETTINGS HUB
   if (subView === 'menu') {
     const cards: {
       id: SettingsSubView;
       title: string;
       desc: string;
       icon: React.ReactNode;
+      group: string;
+      detail: string;
       highlighted?: boolean;
     }[] = [
-      {
-        id: 'cuentas',
-        title: 'Cuentas',
-        desc: 'Gestiona tu cuenta y perfiles',
-        icon: <User className="h-9 w-9" />,
-        highlighted: true,
-      },
-      {
-        id: 'privacidad',
-        title: 'Privacidad y Seguridad',
-        desc: 'Protege tu información',
-        icon: <Shield className="h-9 w-9" />,
-      },
-      {
-        id: 'apariencia',
-        title: 'Apariencia',
-        desc: 'Tema, diseño y pantalla',
-        icon: <Monitor className="h-9 w-9" />,
-      },
-      {
-        id: 'controles',
-        title: 'Controles y Preferencias',
-        desc: 'Mando a distancia y control parental',
-        icon: <Sliders className="h-9 w-9" />,
-      },
-      {
-        id: 'idioma',
-        title: 'Idioma y Región',
-        desc: 'Idioma, país y zona horaria',
-        icon: <Globe className="h-9 w-9" />,
-      },
-      {
-        id: 'reproduccion',
-        title: 'Reproducción',
-        desc: 'Calidad, subtítulos y audio',
-        icon: <PlayCircle className="h-9 w-9" />,
-      },
-      {
-        id: 'dispositivos',
-        title: 'Dispositivos y Almacenamiento',
-        desc: 'Equipos registrados y espacio',
-        icon: <MonitorSmartphone className="h-9 w-9" />,
-      },
-      {
-        id: 'actualizaciones',
-        title: 'Actualizaciones',
-        desc: 'Versiones y sincronización',
-        icon: <RefreshCw className="h-9 w-9" />,
-      },
-      {
-        id: 'acerca',
-        title: 'Acerca de',
-        desc: 'Información de la app',
-        icon: <Info className="h-9 w-9" />,
-      },
+      { id: 'cuentas', title: 'Cuenta y perfiles', desc: 'Identidad, acceso y perfiles personales', icon: <User className="h-5 w-5" />, group: 'Tu espacio', detail: account.signedIn ? 'Cuenta conectada' : 'Modo invitado', highlighted: true },
+      { id: 'privacidad', title: 'Seguridad y privacidad', desc: 'Autenticación, MFA y protección parental', icon: <ShieldCheck className="h-5 w-5" />, group: 'Tu espacio', detail: privacy.twoFactorEnabled ? 'Doble factor activado' : 'Protección de cuenta' },
+      { id: 'dispositivos', title: 'Dispositivos y datos', desc: 'Sesiones, copias y almacenamiento local', icon: <MonitorSmartphone className="h-5 w-5" />, group: 'Tu espacio', detail: 'Sesiones y respaldo' },
+      { id: 'apariencia', title: 'Diseño y apariencia', desc: 'Tema, contraste, tamaño y efectos visuales', icon: <Monitor className="h-5 w-5" />, group: 'Experiencia', detail: appearance.theme === 'oscuro' ? 'Obsidiana Premium' : appearance.theme === 'morado' ? 'Violeta' : 'Azul neón' },
+      { id: 'reproduccion', title: 'Experiencia de reproducción', desc: 'Calidad, velocidad, audio y subtítulos', icon: <PlayCircle className="h-5 w-5" />, group: 'Experiencia', detail: 'Preferencias aplicadas al reproductor' },
+      { id: 'controles', title: 'Controles y navegación', desc: 'Mando, teclado y comportamiento al seleccionar', icon: <Sliders className="h-5 w-5" />, group: 'Experiencia', detail: 'TV, escritorio y móvil' },
+      { id: 'idioma', title: 'Región y horario', desc: 'País, idioma disponible y zona horaria', icon: <Globe className="h-5 w-5" />, group: 'Experiencia', detail: controls.country + ' · ' + controls.timezone },
+      { id: 'actualizaciones', title: 'Actualizaciones', desc: 'Versión instalada y estado de la aplicación', icon: <RefreshCw className="h-5 w-5" />, group: 'Sistema', detail: 'Estado de versión' },
+      { id: 'acerca', title: 'Acerca de MILTVPLUS', desc: 'Información, capacidades y alcance del producto', icon: <Info className="h-5 w-5" />, group: 'Sistema', detail: 'Información del producto' },
     ];
+    const query = settingsQuery.trim().toLocaleLowerCase();
+    const filteredCards = cards.filter((card) =>
+      !query || [card.title, card.desc, card.group, card.detail].some((value) => value.toLocaleLowerCase().includes(query))
+    );
+    const groups = ['Tu espacio', 'Experiencia', 'Sistema'];
 
     return (
-      <div className="pb-20 md:pb-6">
-        <div className="miltv-panel rounded-3xl p-6 sm:p-8">
-          <BackHeader
-            icon={<Settings className="h-6 w-6" />}
-            title="Configuración"
-            subtitle="Personaliza tu experiencia en MILTVPLUS"
-          />
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {cards.map((card) => (
-              <button
-                key={card.id}
-                type="button"
-                onClick={() => onChangeSubView(card.id)}
-                className={`tv-focus flex flex-col items-center justify-center rounded-2xl p-6 text-center transition-transform duration-150 hover:-translate-y-0.5 ${
-                  card.highlighted
-                    ? 'miltv-panel bg-gradient-to-b from-[var(--accent)]/40 to-[var(--bg-card)]'
-                    : 'miltv-card'
-                }`}
-              >
-                <div className="mb-3 text-[var(--accent-cyan)]">{card.icon}</div>
-                <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
-                  {card.title}
-                </h2>
-                <p className="mt-1 text-xs text-[var(--text-secondary)]">{card.desc}</p>
-              </button>
-            ))}
+      <div className="pb-20 md:pb-8">
+        <div className="relative isolate overflow-hidden rounded-[2rem] border border-amber-300/20 bg-[#0b0e14]/95 shadow-[0_24px_80px_rgba(0,0,0,.35)]">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+            <div className="absolute -right-20 -top-32 h-80 w-80 rounded-full bg-amber-400/[0.09] blur-[90px]" />
+            <div className="absolute -bottom-36 -left-20 h-72 w-72 rounded-full bg-slate-400/[0.07] blur-[90px]" />
           </div>
 
+          <div className="border-b border-white/[0.08] px-6 py-7 sm:px-8 sm:py-9">
+            <div className="flex flex-wrap items-start justify-between gap-5">
+              <div>
+                <p className="mb-3 flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.3em] text-amber-200">
+                  <span className="h-px w-6 bg-amber-300/70" /> Centro de control
+                </p>
+                <h1 className="font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">Tu experiencia, a tu manera.</h1>
+                <p className="mt-2 max-w-xl text-sm leading-6 text-slate-400">Un espacio central para administrar tu cuenta, proteger tus datos y ajustar cómo funciona MILTVPLUS en cada dispositivo.</p>
+              </div>
+              <div className="flex items-center gap-3 rounded-2xl border border-amber-200/15 bg-amber-100/[0.04] px-4 py-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-200/20 bg-amber-300/10">
+                  <Settings className="h-5 w-5 text-amber-200" />
+                </div>
+                <div>
+                  <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-slate-500">Edición activa</p>
+                  <p className="mt-1 text-xs font-semibold text-amber-100">Obsidiana Premium</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-7 grid gap-3 sm:grid-cols-3">
+              <div className="rounded-2xl border border-white/[0.08] bg-black/20 px-4 py-3">
+                <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-slate-500">Perfil actual</p>
+                <p className="mt-1 truncate text-sm font-semibold text-white">{account.username || 'Invitado'}</p>
+              </div>
+              <div className="rounded-2xl border border-white/[0.08] bg-black/20 px-4 py-3">
+                <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-slate-500">Estado de cuenta</p>
+                <p className="mt-1 text-sm font-semibold text-white">{account.signedIn ? 'Sesión activa' : 'Modo invitado'}</p>
+              </div>
+              <div className="rounded-2xl border border-white/[0.08] bg-black/20 px-4 py-3">
+                <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-slate-500">Región configurada</p>
+                <p className="mt-1 truncate text-sm font-semibold text-white">{controls.country}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="px-6 py-6 sm:px-8 sm:py-8">
+            <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-display text-lg font-semibold text-white">Panel de ajustes</h2>
+                <p className="mt-1 text-xs text-slate-500">Cada sección controla opciones que se guardan y aplican.</p>
+              </div>
+              <label className="relative block w-full sm:max-w-xs">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                <input
+                  type="search"
+                  value={settingsQuery}
+                  onChange={(event) => setSettingsQuery(event.target.value)}
+                  placeholder="Buscar una opción..."
+                  aria-label="Buscar ajustes"
+                  className="w-full rounded-xl border border-white/10 bg-black/30 py-3 pl-10 pr-4 text-xs text-white outline-none transition placeholder:text-slate-600 focus:border-amber-300/50 focus:ring-2 focus:ring-amber-300/10"
+                />
+              </label>
+            </div>
+
+            {groups.map((group) => {
+              const groupCards = filteredCards.filter((card) => card.group === group);
+              if (groupCards.length === 0) return null;
+              return (
+                <section key={group} className="mb-7 last:mb-0">
+                  <div className="mb-3 flex items-center gap-3">
+                    <h3 className="text-[10px] font-bold uppercase tracking-[0.24em] text-amber-200/80">{group}</h3>
+                    <div className="h-px flex-1 bg-white/[0.07]" />
+                    <span className="font-mono text-[10px] text-slate-600">{String(groupCards.length).padStart(2, '0')}</span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    {groupCards.map((card) => (
+                      <button
+                        key={card.id}
+                        type="button"
+                        onClick={() => onChangeSubView(card.id)}
+                        className={`group tv-focus relative flex min-h-[142px] flex-col justify-between overflow-hidden rounded-2xl border p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:border-amber-200/40 hover:bg-white/[0.04] ${
+                          card.highlighted
+                            ? 'border-amber-300/25 bg-gradient-to-br from-amber-300/[0.11] to-white/[0.025]'
+                            : 'border-white/[0.08] bg-white/[0.025]'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className={`flex h-10 w-10 items-center justify-center rounded-xl border ${
+                            card.highlighted ? 'border-amber-200/25 bg-amber-300/10 text-amber-200' : 'border-white/10 bg-white/[0.04] text-slate-300'
+                          }`}>{card.icon}</div>
+                          <ChevronRight className="h-4 w-4 text-slate-600 transition group-hover:translate-x-1 group-hover:text-amber-200" />
+                        </div>
+                        <div className="mt-5">
+                          <h3 className="text-sm font-semibold text-white">{card.title}</h3>
+                          <p className="mt-1 text-[11px] leading-5 text-slate-400">{card.desc}</p>
+                          <p className="mt-3 truncate text-[9px] font-semibold uppercase tracking-[0.13em] text-amber-200/65">{card.detail}</p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
+
+            {filteredCards.length === 0 && (
+              <div className="rounded-2xl border border-dashed border-white/10 bg-black/20 px-5 py-10 text-center">
+                <Search className="mx-auto h-6 w-6 text-slate-600" />
+                <p className="mt-3 text-sm font-semibold text-white">No encontramos ese ajuste</p>
+                <p className="mt-1 text-xs text-slate-500">Probá con cuenta, seguridad, apariencia, reproducción o región.</p>
+                <button type="button" onClick={() => setSettingsQuery('')} className="mt-4 rounded-lg border border-amber-200/20 px-3 py-2 text-xs font-semibold text-amber-100">Limpiar búsqueda</button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     );
