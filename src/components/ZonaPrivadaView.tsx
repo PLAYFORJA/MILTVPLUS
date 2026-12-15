@@ -179,9 +179,9 @@ export const ZonaPrivadaView: React.FC<ZonaPrivadaViewProps> = ({
   };
 
   return (
-    <div className="space-y-6 pb-20 md:pb-6">
+    <div className="private-zone space-y-6 pb-20 md:pb-6">
       {/* Header Crimson Isolated Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-rose-500/55 bg-gradient-to-r from-[#1f0511] via-[#2b0818] to-[#0f0716] p-5 shadow-[0_0_30px_rgba(244,63,94,0.28)]">
+      <div className="private-zone__hero relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-[28px] border border-rose-300/25 bg-gradient-to-r from-[#240512] via-[#31091c] to-[#100713] p-6 shadow-[0_24px_70px_rgba(130,12,52,.28)] sm:p-8">
         <div className="flex items-center gap-3.5">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-rose-500/50 bg-rose-500/20 text-rose-300 shadow-[0_0_18px_rgba(244,63,94,0.35)]">
             <Flame className="h-6 w-6" />
@@ -234,7 +234,7 @@ export const ZonaPrivadaView: React.FC<ZonaPrivadaViewProps> = ({
           onNext={() => handleStep(1)}
         />
       ) : (
-        <div className="rounded-2xl border border-rose-500/40 bg-[#14040c]/90 p-10 text-center">
+        <div className="private-zone__empty relative overflow-hidden rounded-[28px] border border-rose-300/20 bg-[#14040c]/90 p-10 text-center sm:p-14">
           <ShieldAlert className="mx-auto mb-3 h-8 w-8 text-rose-400" />
           <p className="font-display text-base font-bold text-white">
             No hay señales en tu Zona Privada
@@ -246,7 +246,7 @@ export const ZonaPrivadaView: React.FC<ZonaPrivadaViewProps> = ({
       )}
 
       {/* Private Streams Grid */}
-      <section aria-label="Canales y enlaces privados" className="space-y-3">
+      <section aria-label="Canales y enlaces privados" className="private-zone__library space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-sm font-bold uppercase tracking-wider text-rose-200">
             Señales Privadas Disponibles ({privateChannels.length})
@@ -259,7 +259,7 @@ export const ZonaPrivadaView: React.FC<ZonaPrivadaViewProps> = ({
             return (
               <div
                 key={ch.id}
-                className={`group relative flex items-center justify-between gap-3 rounded-2xl border p-4 transition ${
+                className={`private-zone__channel group relative flex items-center justify-between gap-3 rounded-2xl border p-4 transition ${
                   isActive
                     ? 'border-rose-400 bg-rose-950/55 shadow-[0_0_24px_rgba(244,63,94,0.4)]'
                     : 'border-rose-500/35 bg-[#16050e]/85 hover:border-rose-400/80'
@@ -300,7 +300,7 @@ export const ZonaPrivadaView: React.FC<ZonaPrivadaViewProps> = ({
       {/* Dedicated Private Stream / M3U Manager */}
       <section
         aria-label="Gestor de enlaces privados"
-        className="rounded-2xl border border-rose-500/45 bg-[#12040b]/90 p-5 sm:p-6 shadow-[0_0_25px_rgba(244,63,94,0.18)]"
+        className="private-zone__manager relative overflow-hidden rounded-[28px] border border-rose-300/20 bg-[#100711]/95 p-5 shadow-[0_24px_70px_rgba(130,12,52,.18)] sm:p-7"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
