@@ -413,29 +413,38 @@ jobs:
           "MILTVPLUS_RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           npm pkg set version=$version --prefix desktop
 
-      - name: Probe public Vercel API before signed Windows release
+      # A private Vercel Preview is never a valid customer-facing API or auth callback.
+      - name: Validate public API and auth redirect before signed Windows release
         shell: pwsh
         env:
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://miltvplus-preview.vercel.app' }}
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+          VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL }}
         run: |
+          foreach ($name in @("VITE_API_BASE_URL", "VITE_AUTH_REDIRECT_URL")) {
+            $value = [Environment]::GetEnvironmentVariable($name)
+            if ([string]::IsNullOrWhiteSpace($value)) { throw "Falta $name. No se permite usar un Preview privado como destino público." }
+            $uri = [Uri]$value
+            if ($uri.Scheme -ne "https" -or $uri.Host.EndsWith(".vercel.app")) {
+              throw "$name debe ser una URL HTTPS pública con dominio propio, sin SSO de Preview."
+            }
+          }
           $base = $env:VITE_API_BASE_URL.TrimEnd('/')
           $response = Invoke-WebRequest -Uri "$base/api/app/version" -Headers @{ Accept = "application/json" } -TimeoutSec 20
           if ($response.StatusCode -ne 200) { throw "El backend público respondió HTTP $($response.StatusCode)." }
           if ($response.Headers["Content-Type"] -notmatch "application/json") {
-            throw "El backend no devolvió JSON; puede estar protegido por SSO o responder una página HTML."
+            throw "El backend no devolvió JSON; el dominio no es accesible públicamente."
           }
           $payload = $response.Content | ConvertFrom-Json
           if ($payload.version -ne $env:MILTVPLUS_RELEASE_VERSION) {
-            throw "La versión del backend ($($payload.version)) no coincide con el release ($env:MILTVPLUS_RELEASE_VERSION)."
+            throw "La versión del backend ($($payload.version)) no coincide con el release ($($env:MILTVPLUS_RELEASE_VERSION))."
           }
-          Write-Host "Backend público verificado: MILTVPLUS $($payload.version) ($base)."
-
+          Write-Host "Probe real del backend público correcto: MILTVPLUS $($payload.version)."
       - name: Build MILTVPLUS web runtime
         env:
           VITE_SUPABASE_URL: https://hmqaysxtnrtxcgqrbywo.supabase.co
           VITE_SUPABASE_ANON_KEY: sb_publishable_r5G7VLVs0zyCBIJaQmv_6g_t7bg-cHa
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://miltvplus-preview.vercel.app' }}
-          VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL || 'https://miltvplus-preview.vercel.app' }}
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+          VITE_AUTH_REDIRECT_URL: ${{ vars.VITE_AUTH_REDIRECT_URL }}
           VITE_WEB_PUSH_PUBLIC_KEY: ${{ secrets.VITE_WEB_PUSH_PUBLIC_KEY }}
         run: npm run build
 
