@@ -633,6 +633,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   // 1. PREMIUM SETTINGS HUB
   if (subView === 'menu') {
+    const activeThemeLabel = appearance.theme === 'oscuro' ? 'Obsidiana Premium' : appearance.theme === 'morado' ? 'Violeta' : 'Azul neón';
     const cards: {
       id: SettingsSubView;
       title: string;
@@ -681,7 +682,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
                 <div>
                   <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-slate-500">Edición activa</p>
-                  <p className="mt-1 text-xs font-semibold text-amber-100">Obsidiana Premium</p>
+                  <p className="mt-1 text-xs font-semibold text-amber-100">{activeThemeLabel}</p>
                 </div>
               </div>
             </div>
