@@ -33,8 +33,6 @@ import {
   Users,
 } from 'lucide-react';
 import {
-  setParentalPinSupabase,
-  supabase,
 } from '../lib/supabase';
 import {
   AccountState,
@@ -49,6 +47,7 @@ import {
   WatchHistoryEntry,
 } from '../types/tv';
 import { SettingsExtendedViews } from './SettingsExtendedViews';
+import { hasLocalParentalPin, setLocalParentalPin, verifyLocalParentalPin } from '../utils/localParentalPin';
 import { SettingsUpdatesView } from './SettingsUpdatesView';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 import { formatTimeInTimeZone } from '../utils/dateTime';
@@ -238,7 +237,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       return;
     }
     setPinError(null);
-    const result = await setParentalPinSupabase(pinDraft, currentPinDraft);
+    const existing = await hasLocalParentalPin();
+    if (existing.configured) {
+      const verified = await verifyLocalParentalPin(currentPinDraft);
+      if (!verified.valid) {
+        setPinError(verified.error || 'El PIN actual es incorrecto.');
+        return;
+      }
+    }
+    const result = await setLocalParentalPin(pinDraft, currentPinDraft);
     if (result.error) {
       setPinError(result.error);
       return;
@@ -409,42 +416,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <BackHeader
             icon={<Shield className="h-6 w-6" />}
             title="Privacidad y Seguridad"
-            subtitle="Controla tu privacidad y protege tu cuenta"
+            subtitle="Protección y privacidad de este dispositivo"
           />
 
           <div className="space-y-3">
-            <MfaSettingsPanel isSignedIn={account.signedIn} onMfaVerified={onAuthSessionChanged} />
-
-            <div className="miltv-card rounded-2xl border border-[var(--border-neon)]/40 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <MonitorSmartphone className="h-5 w-5 text-[var(--accent-cyan)]" />
-                  <div>
-                    <div className="text-sm font-bold text-[var(--text-primary)]">Dispositivos y sesiones activas</div>
-                    <p className="text-xs text-[var(--text-secondary)]">Revisá equipos registrados y cerrá las demás sesiones de tu cuenta.</p>
-                  </div>
-                </div>
-                <button type="button" onClick={() => onChangeSubView('dispositivos')}
-                  className="tv-focus rounded-xl border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)]">
-                  Administrar sesiones
-                </button>
-              </div>
-              {!account.signedIn && <p className="mt-2 text-[11px] text-amber-200">Iniciá sesión para consultar y revocar sesiones de tu cuenta.</p>}
-            </div>
-
-            <div className="miltv-card rounded-2xl border border-[var(--border-subtle)] p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="text-sm font-bold text-[var(--text-primary)]">Contraseña de la cuenta</div>
-                  <p className="text-xs text-[var(--text-secondary)]">Actualizá tu contraseña desde la administración de cuenta.</p>
-                </div>
-                <button type="button" onClick={() => onChangeSubView('menu')}
-                  className="tv-focus rounded-xl border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)]">
-                  Administrar cuenta
-                </button>
-              </div>
-            </div>
-
             {/* Privacidad de datos */}
             <div className="miltv-card rounded-2xl">
               <button
@@ -483,7 +458,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </button>
                   </div>
                   {privacyExportMessage && <p className="text-xs text-[var(--accent-cyan)]" role="status">{privacyExportMessage}</p>}
-                  <p className="text-[11px] text-[var(--text-secondary)]">Por seguridad, el archivo excluye contraseñas, tokens de sesión, secretos MFA y PIN parental. Para solicitar la eliminación de la cuenta y sus datos remotos, contactá al administrador del servicio; restablecer datos locales no elimina la cuenta en la nube.</p>
+                  <p className="text-[11px] text-[var(--text-secondary)]">Por seguridad, el archivo excluye contraseñas, tokens de sesión, secretos MFA y PIN parental. MILTVPLUS no utiliza cuentas ni registro. Los datos de esta sección permanecen en este dispositivo.</p>
                 </div>
               )}
             </div>
@@ -615,14 +590,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       />
                       <button
                         type="submit"
-                        disabled={!account.signedIn || pinDraft.length !== 4 || confirmPinDraft.length !== 4}
+                        disabled={pinDraft.length !== 4 || confirmPinDraft.length !== 4}
                         className="rounded-xl miltv-active-btn px-3.5 py-1.5 text-xs font-semibold text-white"
                       >
                         {pinUpdated ? 'PIN guardado' : 'Guardar PIN'}
                       </button>
-                      {!account.signedIn && (
-                        <p className="w-full text-xs text-amber-300">Iniciá sesión para configurar y guardar el PIN parental en tu cuenta.</p>
-                      )}
                       {isAdultUnlocked && (
                         <button
                           type="button"
