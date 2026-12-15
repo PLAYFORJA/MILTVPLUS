@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Layout } from './components/Layout';
-import { StartupScreen } from './components/StartupScreen';
+import { StartupScreen, createStartupActivities, type StartupActivity } from './components/StartupScreen';
 import { detectDeviceProfile, type DeviceProfile } from './utils/deviceProfile';
 
 const CategoryChannelsView = lazy(() => import('./components/CategoryChannelsView').then((module) => ({ default: module.CategoryChannelsView })));
@@ -112,8 +112,8 @@ export function App() {
   const [theaterFavoriteChannel, setTheaterFavoriteChannel] = useState<Channel | null>(null);
   const authEpochRef = useRef(0);
   const [deviceProfile, setDeviceProfile] = useState<DeviceProfile | null>(null);
-  const [startupProgress, setStartupProgress] = useState(0);
-  const [startupStatus, setStartupStatus] = useState('Iniciando motor de arranque…');
+  const [startupActivities, setStartupActivities] = useState<StartupActivity[]>(createStartupActivities());
+  const [startupStatus, setStartupStatus] = useState('Iniciando comprobaciones del sistema…');
   const [startupComplete, setStartupComplete] = useState(false);
   const [cloudReady, setCloudReady] = useState(!supabase);
   const stateRef = useRef(state);
@@ -178,19 +178,49 @@ export function App() {
 
   useEffect(() => {
     let cancelled = false;
+    const updateActivity = (id: string, status: StartupActivity['status'], detail?: string) => {
+      setStartupActivities((current) => current.map((item) =>
+        item.id === id ? { ...item, status, ...(detail ? { detail } : {}) } : item
+      ));
+    };
     const startApplication = async () => {
+      updateActivity('runtime', 'running');
+      setStartupStatus('Comprobando el entorno de ejecución…');
+      const runtimeReady = typeof window !== 'undefined' && typeof document !== 'undefined' && typeof window.requestAnimationFrame === 'function';
+      updateActivity('runtime', runtimeReady ? 'done' : 'warning', runtimeReady
+        ? 'Entorno de navegador y ciclo de renderizado disponibles.'
+        : 'El entorno no expone todas las APIs esperadas; se usará la ruta compatible.');
+      if (cancelled) return;
+
+      updateActivity('device', 'running');
       setStartupStatus('Detectando el dispositivo y sus capacidades…');
       const detected = detectDeviceProfile();
       if (cancelled) return;
       setDeviceProfile(detected);
       document.documentElement.dataset.performanceMode = detected.performanceMode;
-      setStartupProgress(18);
+      updateActivity('device', 'done', `${detected.label}; plataforma ${detected.platform || 'no identificada'}.`);
 
+      updateActivity('performance', 'running');
+      setStartupStatus('Calculando el perfil de rendimiento…');
+      const memoryLabel = detected.memoryGb === null ? 'memoria no expuesta por el navegador' : `${detected.memoryGb} GB de memoria informada`;
+      const cpuLabel = detected.cores === null ? 'núcleos no informados' : `${detected.cores} núcleos lógicos informados`;
+      updateActivity('performance', 'done', `${cpuLabel}; ${memoryLabel}; perfil ${detected.performanceMode === 'lite' ? 'ligero' : 'equilibrado'}.`);
+
+      updateActivity('storage', 'running');
+      setStartupStatus('Verificando almacenamiento local…');
+      updateActivity('storage', detected.storageAvailable ? 'done' : 'warning', detected.storageAvailable
+        ? 'La prueba de escritura y eliminación local fue satisfactoria.'
+        : 'El navegador bloqueó el almacenamiento local; algunas preferencias podrían no persistir.');
+      if (cancelled) return;
+
+      updateActivity('preferences', 'running');
       setStartupStatus('Cargando preferencias guardadas en este dispositivo…');
       let localState = DEFAULT_PERSISTED_STATE;
+      let preferencesLoaded = true;
       try {
         localState = await loadPersistedState(DEFAULT_PERSISTED_STATE, { includeCloud: false });
       } catch (error) {
+        preferencesLoaded = false;
         console.error('[MILTVPLUS] No se pudo leer la configuración local:', error);
       }
       if (cancelled) return;
@@ -198,18 +228,39 @@ export function App() {
       stateRef.current = localState;
       setState(localState);
       setHydrated(true);
-      setStartupProgress(42);
+      updateActivity('preferences', preferencesLoaded ? 'done' : 'warning', preferencesLoaded
+        ? 'Preferencias locales leídas y aplicadas al estado inicial.'
+        : 'No se pudo leer la configuración guardada; se aplicaron valores predeterminados.');
 
-      setStartupStatus('Preparando las pantallas esenciales…');
-      const preloadResults = await Promise.allSettled([import('./components/HomeView')]);
-      const failedPreloads = preloadResults.some((result) => result.status === 'rejected');
+      updateActivity('screens', 'running');
+      setStartupStatus('Preparando los módulos de navegación…');
+      const modulesToPreload = detected.performanceMode === 'lite'
+        ? [import('./components/HomeView')]
+        : [import('./components/HomeView'), import('./components/LiveTvView'), import('./components/FavoritesView'), import('./components/SettingsView')];
+      const preloadResults = await Promise.allSettled(modulesToPreload);
       if (cancelled) return;
-      setStartupProgress(88);
-      setStartupStatus(failedPreloads ? 'Preparando acceso local; algunas pantallas se cargarán al abrirlas…' : 'Verificando navegación y controles…');
+      const failedPreloads = preloadResults.filter((result) => result.status === 'rejected').length;
+      updateActivity('screens', failedPreloads === 0 ? 'done' : 'warning', failedPreloads === 0
+        ? `${modulesToPreload.length} módulo(s) principal(es) cargados correctamente.`
+        : `${failedPreloads} módulo(s) no se pudieron precargar; se intentarán cargar al abrir cada sección.`);
+
+      updateActivity('connectivity', 'running');
+      setStartupStatus('Consultando conectividad…');
+      const online = typeof navigator !== 'undefined' && navigator.onLine;
+      updateActivity('connectivity', online ? 'done' : 'warning', online
+        ? 'El dispositivo informa conexión de red disponible; esto no garantiza que todos los servicios remotos respondan.'
+        : 'El dispositivo está sin conexión; la aplicación continuará con los datos locales.');
+      if (cancelled) return;
+
+      updateActivity('session', 'done', supabase
+        ? 'La autenticación y la sincronización segura se verifican en segundo plano después de abrir la interfaz.'
+        : 'No hay backend de cuenta configurado; se utilizará el modo local disponible.');
+      updateActivity('ready', 'running');
+      setStartupStatus('Finalizando la preparación de la interfaz…');
       await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
       if (cancelled) return;
-      setStartupProgress(100);
-      setStartupStatus(navigator.onLine ? 'MILTVPLUS está lista' : 'Lista en modo local; sincronizará al reconectar');
+      updateActivity('ready', 'done', 'El primer ciclo de renderizado terminó; MILTVPLUS puede abrirse.');
+      setStartupStatus(online ? 'MILTVPLUS está lista' : 'Lista en modo local; sincronizará al reconectar');
       setStartupComplete(true);
       if (supabase && !cloudSyncInFlightRef.current) {
         const startupAuthEpoch = authEpochRef.current;
@@ -222,12 +273,7 @@ export function App() {
               if (assurance.signedIn && assurance.userId) {
                 const gatedState = {
                   ...stateRef.current,
-                  account: {
-                    ...stateRef.current.account,
-                    authUserId: assurance.userId,
-                    email: assurance.email || stateRef.current.account.email,
-                    signedIn: true,
-                  },
+                  account: { ...stateRef.current.account, authUserId: assurance.userId, email: assurance.email || stateRef.current.account.email, signedIn: true },
                 };
                 stateRef.current = gatedState;
                 setState(gatedState);
@@ -241,26 +287,16 @@ export function App() {
           })
           .then((cloudState) => {
             if (!cloudState || cancelled || authEpochRef.current !== startupAuthEpoch) return;
-            const mergedCloudState = mergeCloudStatePreservingLocalChanges(
-              localStartupStateRef.current,
-              stateRef.current,
-              cloudState
-            );
+            const mergedCloudState = mergeCloudStatePreservingLocalChanges(localStartupStateRef.current, stateRef.current, cloudState);
             stateRef.current = mergedCloudState;
             setState(mergedCloudState);
             setCloudReady(true);
             if (mergedCloudState.account.signedIn) {
-              void loadAndRegisterCurrentDeviceSupabase().catch((error) => {
-                console.error('[MILTVPLUS] No se pudo registrar este dispositivo:', error);
-              });
+              void loadAndRegisterCurrentDeviceSupabase().catch((error) => console.error('[MILTVPLUS] No se pudo registrar este dispositivo:', error));
             }
           })
-          .catch((error) => {
-            console.warn('[MILTVPLUS] La sincronización en segundo plano no está disponible; se conservan los datos locales:', error);
-          })
-          .finally(() => {
-            cloudSyncInFlightRef.current = false;
-          });
+          .catch((error) => console.warn('[MILTVPLUS] La sincronización en segundo plano no está disponible; se conservan los datos locales:', error))
+          .finally(() => { cloudSyncInFlightRef.current = false; });
       }
     };
     void startApplication();
@@ -641,7 +677,7 @@ export function App() {
   const handleOpenMusicSection = useCallback(() => setActiveTab('musica'), []);
 
   if (!startupComplete || !deviceProfile) {
-    return <StartupScreen progress={startupProgress} status={startupStatus} deviceLabel={deviceProfile ? `${deviceProfile.label} · Perfil ${deviceProfile.performanceMode === 'lite' ? 'ligero' : 'equilibrado'}${deviceProfile.supportsRemote ? ' · teclado/mando compatible' : ''}` : 'Analizando…'} />;
+    return <StartupScreen activities={startupActivities} status={startupStatus} deviceLabel={deviceProfile ? `${deviceProfile.label}${deviceProfile.supportsRemote ? ' · teclado/mando compatible' : ''}` : 'Analizando…'} performanceLabel={deviceProfile ? `${deviceProfile.performanceMode === 'lite' ? 'Modo ligero' : 'Modo equilibrado'} · ${deviceProfile.cores ?? '—'} CPU` : 'Evaluando…'} connectionLabel={typeof navigator !== 'undefined' && navigator.onLine ? (deviceProfile?.connection || 'Conectado') : 'Sin conexión'} />;
   }
 
   return (
