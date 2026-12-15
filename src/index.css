@@ -134,6 +134,14 @@ select:focus-visible, textarea:focus-visible {
 
 /* MILTVPLUS — premium visual system */
 :root {
+  --accent: #b99755;
+  --accent-bright: #d7b56d;
+  --accent-cyan: #e8cf98;
+  --border-neon: rgba(215, 181, 109, 0.58);
+  --border-subtle: rgba(215, 181, 109, 0.2);
+  --text-secondary: #b8b0a1;
+  --glow-panel: 0 0 22px rgba(215, 181, 109, 0.12), inset 0 0 18px rgba(215, 181, 109, 0.045);
+  --glow-active: 0 0 22px rgba(215, 181, 109, 0.32), 0 0 8px rgba(215, 181, 109, 0.2);
   --premium-ink: #07090d;
   --premium-surface: rgba(17, 21, 29, 0.92);
   --premium-gold: #d7b56d;
@@ -333,3 +341,26 @@ a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visib
 [data-performance-mode="lite"] .miltv-panel,
 [data-performance-mode="lite"] .miltv-card { box-shadow: 0 8px 22px rgba(0,0,0,0.18); }
 [data-effects="off"] main[data-main-viewport] > * { animation: none; }
+
+
+/* Premium component finishing: remove legacy electric-blue surfaces from core screens. */
+.miltv-grid-card {
+  border-color: rgba(215,181,109,0.18) !important;
+  background: linear-gradient(150deg, rgba(27,30,37,0.96), rgba(12,14,19,0.98));
+  box-shadow: 0 14px 34px rgba(0,0,0,0.24), inset 0 1px 0 rgba(255,255,255,0.045);
+}
+.miltv-grid-card:hover, .miltv-grid-card:focus-within {
+  border-color: rgba(215,181,109,0.52) !important;
+  box-shadow: 0 18px 42px rgba(0,0,0,0.34), 0 0 22px rgba(215,181,109,0.09);
+}
+[data-main-viewport] h1, [data-main-viewport] h2 { letter-spacing: -0.025em; }
+[data-main-viewport] input, [data-main-viewport] select, [data-main-viewport] textarea {
+  border-color: rgba(215,181,109,0.2);
+  border-radius: 12px;
+}
+[data-main-viewport] button:not(.miltv-active-btn):hover {
+  border-color: rgba(215,181,109,0.32);
+}
+@media (max-width: 767px) {
+  header { padding-top: max(12px, env(safe-area-inset-top)); }
+}
