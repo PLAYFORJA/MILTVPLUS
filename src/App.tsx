@@ -22,16 +22,10 @@ import { resolveRemoteBackAction } from './utils/remoteBackNavigation';
 import { resolveScreenModePreference } from './utils/appearancePreferences';
 import { fetchPlaylistChannelsCached } from './services/playlistCache';
 import {
-  clearHistorySupabase,
   resetLocalPersistedState,
-  deleteCustomChannelSupabase,
-  deleteWatchHistoryForChannelSupabase,
   loadPersistedState,
   PersistedAppState,
-  recordWatchHistorySupabase,
-  saveCustomChannelsSupabase,
   savePersistedState,
-  syncFavoriteSupabase,
 } from './lib/supabase';
 import { Channel, NavTab, SettingsSubView } from './types/tv';
 import { shouldRecordSharedWatchHistory } from './utils/watchHistoryPrivacy';
@@ -374,7 +368,6 @@ export function App() {
   const handleToggleFavorite = useCallback((channel: Channel) => {
     setState((prev) => {
       const exists = prev.favorites.some((f) => f.id === channel.id);
-      syncFavoriteSupabase(channel, !exists);
       return {
         ...prev,
         favorites: exists
@@ -397,7 +390,6 @@ export function App() {
       ...prev,
       history: [entry, ...prev.history].slice(0, 30),
     }));
-    recordWatchHistorySupabase(entry);
   }, []);
 
   const handleAddCustomChannels = useCallback((channels: Channel[]) => {
@@ -417,7 +409,6 @@ export function App() {
         return true;
       });
       if (uniqueNew.length === 0) return prev;
-      saveCustomChannelsSupabase(uniqueNew);
       return {
         ...prev,
         customChannels: [...uniqueNew, ...prev.customChannels],
@@ -426,8 +417,6 @@ export function App() {
   }, []);
 
   const handleDeleteCustomChannel = useCallback((channelId: string) => {
-    void deleteCustomChannelSupabase(channelId);
-    void deleteWatchHistoryForChannelSupabase(channelId);
     setState((prev) => ({
       ...prev,
       customChannels: prev.customChannels.filter((c) => c.id !== channelId),
@@ -663,7 +652,6 @@ export function App() {
             onUpdateControls={(controls) => setState((prev) => ({ ...prev, controls }))}
             history={state.history}
             onClearHistory={() => {
-              clearHistorySupabase();
               setState((prev) => ({ ...prev, history: [] }));
             }}
             onResetLocalData={async () => {
