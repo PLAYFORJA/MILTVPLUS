@@ -30,8 +30,6 @@ import {
   Users,
 } from 'lucide-react';
 import {
-} from '../lib/supabase';
-import {
   AccountState,
   AppearanceState,
   AppTheme,
@@ -389,7 +387,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     return (
       <SettingsExtendedViews
         view={subView}
-        isSignedIn={account.signedIn}
         account={account}
         privacy={privacy}
         appearance={appearance}
