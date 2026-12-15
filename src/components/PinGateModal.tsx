@@ -9,7 +9,6 @@ interface PinGateModalProps {
   onVerifyPin: (pin: string) => Promise<{ valid: boolean; error?: string }>;
   onUnlock: () => void;
   onCancel: () => void;
-  onRequireAccount: () => void;
 }
 
 type GateMode = 'checking' | 'create' | 'verify' | 'blocked';
@@ -20,7 +19,6 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
   onVerifyPin,
   onUnlock,
   onCancel,
-  onRequireAccount,
 }) => {
   const [mode, setMode] = useState<GateMode>('checking');
   const [pin, setPin] = useState('');
@@ -43,7 +41,7 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
       })
       .catch(() => {
         if (!active) return;
-        setError('No se pudo comprobar el PIN con el servidor. La Zona Privada permanece cerrada.');
+        setError('No se pudo comprobar la protección local. La Zona Privada permanece cerrada.');
         setMode('blocked');
       });
     return () => { active = false; };
@@ -126,7 +124,7 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
                   ? 'Creá tu PIN personal para habilitar esta sección.'
                   : mode === 'verify'
                     ? 'Ingresá tu PIN personal para continuar.'
-                    : 'Comprobando la protección de tu cuenta…'}
+                    : 'Comprobando la protección de este dispositivo…'}
               </p>
             </div>
           </div>
@@ -142,10 +140,7 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
         {mode === 'blocked' && (
           <div className="mt-5 space-y-3">
             <p role="alert" className="text-sm text-amber-300">{error || 'No se puede verificar tu cuenta.'}</p>
-            <p className="text-xs text-[var(--text-secondary)]">Por seguridad, no se permite entrar sin una cuenta autenticada y una comprobación válida del servidor.</p>
-            <button type="button" onClick={onRequireAccount} className="w-full rounded-xl miltv-active-btn px-4 py-3 text-sm font-semibold text-white">
-              Ir a mi cuenta y seguridad
-            </button>
+            <p className="text-xs text-[var(--text-secondary)]">Por seguridad, no se permite entrar sin una comprobación local válida.</p>
           </div>
         )}
 
@@ -153,7 +148,7 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
             {mode === 'create' && (
               <p className="rounded-xl border border-[var(--border-neon)]/50 bg-[#06183b]/60 p-3 text-xs leading-relaxed text-slate-200">
-                Este PIN será personal y se guardará protegido en tu cuenta. No se puede omitir este paso ni usar un PIN predeterminado.
+                Este PIN se guarda protegido en este dispositivo. No se puede omitir este paso ni usar un PIN predeterminado.
               </p>
             )}
             <label className="block space-y-1.5">
