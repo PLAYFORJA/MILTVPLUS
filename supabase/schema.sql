@@ -425,7 +425,7 @@ revoke execute on function public.handle_new_miltv_user() from public, anon, aut
 
 
 -- ---------------------------------------------------------------------------
--- Reference-design settings: playback, notifications and registered devices.
+-- Reference-design settings: playback and registered devices.
 -- Kept idempotent so the baseline schema can be re-applied safely.
 -- ---------------------------------------------------------------------------
 
@@ -448,38 +448,6 @@ ON TABLE public.app_settings TO authenticated;
 GRANT SELECT (subtitle_language), INSERT (subtitle_language), UPDATE (subtitle_language)
 ON TABLE public.app_settings TO authenticated;
 
-CREATE TABLE IF NOT EXISTS public.notification_preferences (
-  user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  new_releases boolean NOT NULL DEFAULT true,
-  new_movies boolean NOT NULL DEFAULT true,
-  new_series boolean NOT NULL DEFAULT true,
-  reminders boolean NOT NULL DEFAULT true,
-  app_updates boolean NOT NULL DEFAULT false,
-  account_activity boolean NOT NULL DEFAULT true,
-  updated_at timestamptz NOT NULL DEFAULT now()
-);
-
-ALTER TABLE public.notification_preferences ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE public.notification_preferences FROM anon, authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.notification_preferences TO authenticated;
-
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_policies
-    WHERE schemaname = 'public'
-      AND tablename = 'notification_preferences'
-      AND policyname = 'Users manage own notification preferences'
-  ) THEN
-    CREATE POLICY "Users manage own notification preferences"
-    ON public.notification_preferences
-    FOR ALL TO authenticated
-    USING ((SELECT auth.uid()) = user_id)
-    WITH CHECK ((SELECT auth.uid()) = user_id);
-  END IF;
-END
-$$;
-
 CREATE TABLE IF NOT EXISTS public.user_devices (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -499,25 +467,6 @@ ON public.user_devices (user_id, last_seen_at DESC);
 alter table public.user_devices enable row level security;
 revoke all on table public.user_devices from anon, authenticated;
 grant select, insert, update, delete on table public.user_devices to authenticated;
-
-create table if not exists public.push_subscriptions (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users(id) on delete cascade,
-  endpoint text not null check (length(endpoint) between 1 and 2048),
-  p256dh text not null check (length(p256dh) between 1 and 256),
-  auth text not null check (length(auth) between 1 and 256),
-  expiration_time timestamptz,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  unique (user_id, endpoint)
-);
-
-create index if not exists push_subscriptions_user_idx
-  on public.push_subscriptions (user_id);
-
-alter table public.push_subscriptions enable row level security;
-revoke all on table public.push_subscriptions from public, anon, authenticated;
-grant select, insert, update, delete on table public.push_subscriptions to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- MFA Assurance (AAL2) enforcement across all user-owned public tables.
@@ -561,21 +510,9 @@ create policy "Users manage own custom channels"
   using ((select auth.uid()) = user_id and (select private.mfa_assurance_ok()))
   with check ((select auth.uid()) = user_id and (select private.mfa_assurance_ok()));
 
-drop policy if exists "Users manage own notification preferences" on public.notification_preferences;
-create policy "Users manage own notification preferences"
-  on public.notification_preferences for all to authenticated
-  using ((select auth.uid()) = user_id and (select private.mfa_assurance_ok()))
-  with check ((select auth.uid()) = user_id and (select private.mfa_assurance_ok()));
-
 drop policy if exists "Users manage own registered devices" on public.user_devices;
 create policy "Users manage own registered devices"
   on public.user_devices for all to authenticated
-  using ((select auth.uid()) = user_id and (select private.mfa_assurance_ok()))
-  with check ((select auth.uid()) = user_id and (select private.mfa_assurance_ok()));
-
-drop policy if exists "Users manage own push subscriptions" on public.push_subscriptions;
-create policy "Users manage own push subscriptions"
-  on public.push_subscriptions for all to authenticated
   using ((select auth.uid()) = user_id and (select private.mfa_assurance_ok()))
   with check ((select auth.uid()) = user_id and (select private.mfa_assurance_ok()));
 
@@ -592,7 +529,7 @@ DECLARE
 BEGIN
   FOREACH target_table IN ARRAY ARRAY[
     'users', 'profiles', 'app_settings', 'favorites', 'watch_history',
-    'custom_channels', 'notification_preferences', 'user_devices', 'push_subscriptions'
+    'custom_channels', 'user_devices'
   ] LOOP
     EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', 'Require MFA assurance for account data', target_table);
     EXECUTE format(
