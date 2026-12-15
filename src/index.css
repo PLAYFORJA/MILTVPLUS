@@ -498,3 +498,57 @@ a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visib
 [data-effects="off"] .miltv-player-premium button {
   transition: none;
 }
+
+
+/* Android TV / TV Box remote-first focus system. */
+[data-device-kind="android-tv-box"] .tv-focus:focus-visible,
+[data-device-kind="smart-tv"] .tv-focus:focus-visible,
+[data-device-kind="android-tv-box"] button:focus-visible,
+[data-device-kind="smart-tv"] button:focus-visible,
+[data-device-kind="android-tv-box"] a:focus-visible,
+[data-device-kind="smart-tv"] a:focus-visible,
+[data-device-kind="android-tv-box"] input:focus-visible,
+[data-device-kind="smart-tv"] input:focus-visible,
+[data-device-kind="android-tv-box"] select:focus-visible,
+[data-device-kind="smart-tv"] select:focus-visible {
+  outline: 3px solid #f0d99e;
+  outline-offset: 4px;
+  box-shadow: 0 0 0 2px rgba(8,10,14,0.96), 0 0 0 6px rgba(215,181,109,0.30), 0 0 24px rgba(215,181,109,0.28);
+}
+[data-device-kind="android-tv-box"] .miltv-grid-card:has(:focus-visible),
+[data-device-kind="smart-tv"] .miltv-grid-card:has(:focus-visible) {
+  border-color: rgba(240,217,158,0.82) !important;
+  box-shadow: 0 0 0 1px rgba(215,181,109,0.28), 0 16px 38px rgba(0,0,0,0.36), 0 0 22px rgba(215,181,109,0.17) !important;
+}
+[data-device-kind="android-tv-box"] .miltv-grid-card:focus-within,
+[data-device-kind="smart-tv"] .miltv-grid-card:focus-within {
+  border-color: rgba(240,217,158,0.62);
+}
+[data-device-kind="android-tv-box"] [data-sidebar] nav button,
+[data-device-kind="smart-tv"] [data-sidebar] nav button {
+  min-height: 56px;
+  padding-block: 15px;
+  font-size: 15px;
+}
+[data-device-kind="android-tv-box"] main[data-main-viewport] button,
+[data-device-kind="smart-tv"] main[data-main-viewport] button {
+  scroll-margin-block: 28px;
+}
+[data-device-kind="android-tv-box"] .miltv-grid-card button,
+[data-device-kind="smart-tv"] .miltv-grid-card button {
+  min-height: 44px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-device-kind="android-tv-box"] .miltv-grid-card:has(:focus-visible),
+  [data-device-kind="smart-tv"] .miltv-grid-card:has(:focus-visible) {
+    transform: translateY(-2px) scale(1.015);
+    transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+  }
+}
+[data-performance-mode="lite"] [data-device-kind="android-tv-box"] .miltv-grid-card:has(:focus-visible),
+[data-performance-mode="lite"] [data-device-kind="smart-tv"] .miltv-grid-card:has(:focus-visible),
+[data-effects="off"] [data-device-kind="android-tv-box"] .miltv-grid-card:has(:focus-visible),
+[data-effects="off"] [data-device-kind="smart-tv"] .miltv-grid-card:has(:focus-visible) {
+  transform: none;
+  transition: none;
+}
