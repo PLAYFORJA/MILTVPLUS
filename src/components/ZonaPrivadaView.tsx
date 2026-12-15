@@ -265,7 +265,9 @@ export const ZonaPrivadaView: React.FC<ZonaPrivadaViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleSelectChannel(ch)}
-                  className="private-zone__channel-select tv-focus flex min-w-0 flex-1 items-center gap-3 text-left"
+                  aria-label={`Reproducir ${ch.name}`}
+                  aria-pressed={isActive}
+                  className="private-zone__channel-select tv-focus flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-xl text-left"
                 >
                   <span className="private-zone__channel-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-rose-200/25 bg-black/35 text-rose-200 shadow-lg">
                     {isActive ? <Play className="h-4 w-4 fill-current" /> : <Tv className="h-5 w-5" />}
@@ -286,7 +288,7 @@ export const ZonaPrivadaView: React.FC<ZonaPrivadaViewProps> = ({
                     type="button"
                     onClick={() => onDeletePrivateChannel(ch.id)}
                     aria-label={`Eliminar ${ch.name}`}
-                    className="private-zone__channel-delete tv-focus relative z-10 shrink-0 rounded-xl border border-rose-200/25 bg-black/30 p-2.5 text-rose-200 transition hover:border-rose-300/70 hover:bg-rose-600/40 hover:text-white"
+                    className="private-zone__channel-delete tv-focus relative z-10 flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-xl border border-rose-200/25 bg-black/30 p-2.5 text-rose-200 transition hover:border-rose-300/70 hover:bg-rose-600/40 hover:text-white"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -322,7 +324,8 @@ export const ZonaPrivadaView: React.FC<ZonaPrivadaViewProps> = ({
                 setMode('single');
                 setManagerError(null);
               }}
-              className={`rounded-lg px-3 py-1.5 transition ${
+              aria-pressed={mode === 'single'}
+              className={`tv-focus min-h-11 rounded-lg px-4 py-2.5 transition ${
                 mode === 'single' ? 'bg-rose-600 text-white' : 'text-rose-200/75 hover:text-white'
               }`}
             >
@@ -334,7 +337,8 @@ export const ZonaPrivadaView: React.FC<ZonaPrivadaViewProps> = ({
                 setMode('m3u');
                 setManagerError(null);
               }}
-              className={`rounded-lg px-3 py-1.5 transition ${
+              aria-pressed={mode === 'm3u'}
+              className={`tv-focus min-h-11 rounded-lg px-4 py-2.5 transition ${
                 mode === 'm3u' ? 'bg-rose-600 text-white' : 'text-rose-200/75 hover:text-white'
               }`}
             >
@@ -360,6 +364,7 @@ export const ZonaPrivadaView: React.FC<ZonaPrivadaViewProps> = ({
               type="text"
               value={streamName}
               onChange={(e) => setStreamName(e.target.value)}
+              aria-label="Nombre de la señal privada"
               placeholder="Nombre de la señal (ej: Canal Privado HD)"
               className="sm:col-span-4 rounded-xl border border-rose-500/40 bg-black/50 px-3.5 py-2.5 text-sm text-white placeholder:text-rose-200/40 focus:border-rose-400 focus:outline-none"
             />
@@ -367,6 +372,7 @@ export const ZonaPrivadaView: React.FC<ZonaPrivadaViewProps> = ({
               type="url"
               value={streamUrl}
               onChange={(e) => setStreamUrl(e.target.value)}
+              aria-label="URL HTTPS de la señal privada"
               placeholder="https://servidor.com/stream.m3u8"
               required
               className="sm:col-span-6 rounded-xl border border-rose-500/40 bg-black/50 px-3.5 py-2.5 text-sm text-white placeholder:text-rose-200/40 focus:border-rose-400 focus:outline-none"
