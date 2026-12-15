@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
-  Bell,
   PlayCircle,
   MonitorSmartphone,
   Ban,
@@ -678,12 +677,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         icon: <PlayCircle className="h-9 w-9" />,
       },
       {
-        id: 'notificaciones',
-        title: 'Notificaciones',
-        desc: 'Preferencias de avisos',
-        icon: <Bell className="h-9 w-9" />,
-      },
-      {
         id: 'dispositivos',
         title: 'Dispositivos y Almacenamiento',
         desc: 'Equipos registrados y espacio',
@@ -738,7 +731,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     );
   }
 
-  if (subView === 'reproduccion' || subView === 'notificaciones' || subView === 'dispositivos') {
+  if (subView === 'reproduccion' || subView === 'dispositivos') {
     return (
       <SettingsExtendedViews
         view={subView}
@@ -1848,11 +1841,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         title: "Idioma, país y zona horaria",
         icon: <Globe className="h-5 w-5 text-[var(--accent-cyan)]" />,
         body: "La sección regional guarda el idioma preferido, el país principal y la zona horaria elegida. La zona horaria seleccionada se utiliza al mostrar las horas del historial. El país activo se elige desde «Elegí país» en TV en Vivo y se aplica a las secciones de contenido compatibles.\n\nEn esta versión, la interfaz completa todavía se presenta en español; cambiar el campo de idioma no significa que todas las pantallas, mensajes y catálogos estén traducidos. Esa preferencia no debe anunciarse como una traducción integral hasta que exista una localización verificada.",
-      },
-      {
-        title: "Notificaciones",
-        icon: <Bell className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "La sección Notificaciones guarda las preferencias sobre estrenos, películas, series, recordatorios, actualizaciones y actividad de cuenta. Esas opciones indican qué tipos de avisos desea recibir el usuario y pueden conservarse localmente o sincronizarse con su cuenta.\n\nGuardar preferencias no significa que el dispositivo vaya a recibir una notificación push. Para entregar avisos se necesita un servicio de envío, permisos del sistema, un registro válido del dispositivo y una tarea que genere cada aviso; si falta alguno de esos elementos, el envío no está activo.",
       },
       {
         title: "Dispositivos registrados",
