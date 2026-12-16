@@ -449,3 +449,25 @@ Las tres ejecuciones disparadas por el commit terminaron con conclusión `succes
 - Repetir los ocho 404 IPTV y verificar procedencia/derechos de cada fuente; no afirmar disponibilidad universal.
 - Confirmar dominio HTTPS estable y API pública para Web/PWA.
 - Samsung Tizen y LG webOS siguen pausados. Modo Cine sigue informativo y queda para el final. No se reintroducen cuentas, perfiles, login, recuperación, MFA, push ni sincronización remota.
+
+
+## Cierre de validación — commit 37908c67 (16 de diciembre de 2026)
+
+El commit `37908c673e3b96b6d24f862d5e96978756bb1458` corrigió la selección de subtítulos: ahora prioriza códigos ISO/BCP-47 explícitos y, cuando faltan, compara etiquetas por palabras normalizadas completas. Evita la colisión por subcadena que podía confundir `en` dentro de `French`; mantiene soporte para francés, portugués, japonés y etiquetas sin código.
+
+Las tres ejecuciones terminaron con conclusión `success`; se revisaron todos los jobs y pasos, sin fallos. Cada plataforma ejecutó 27 archivos de prueba y obtuvo 141/141 aprobadas.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Android | [49880170374](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49880170374) | Éxito: catálogo IPTV/M3U, TypeScript, ESLint, 141/141 pruebas, build web, sync Capacitor y APK Debug. Release APK/AAB firmado omitido (sin etiqueta de release ni keystore configurado). |
+| Web/PWA | [49880169885](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49880169885) | Éxito: catálogo IPTV/M3U, TypeScript, ESLint, 141/141 pruebas, build PWA/Vercel, verificación de salida, smoke test Express y artefactos web. |
+| Windows x64 | [49880169732](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49880169732) | Éxito: catálogo IPTV/M3U, TypeScript, ESLint, 141/141 pruebas, Electron/API local, fixture de actualización, instalador 2.6.0 y smoke test del instalador. Release firmada omitida (no fue una etiqueta de release). |
+
+### Artefactos de la tanda 37908c67
+
+- Windows `MILTVPLUS-Windows-x64-Installer`: ZIP de 99.597.926 bytes; ejecutable `MILTVPLUS-Setup-2.6.0-x64.exe` de 99.599.446 bytes. Authenticode: `NotSigned`; solo validación técnica.
+- Android `MILTVPLUS-debug.apk`: ZIP de 9.311.068 bytes; APK Debug extraída de 9.784.167 bytes. No es release firmada.
+- Web/PWA `MILTVPLUS-web-PWA`: ZIP de 5.129.148 bytes; preview web: ZIP de 5.170.079 bytes.
+- El smoke test Windows comprobó la integridad del instalador y el arranque de la API local. La validación completa de actualización entre versiones se mantiene documentada en el cierre de `fe7cbc67`; este cambio de subtítulos no alteró el runtime de actualización.
+- La auditoría IPTV no se disparó: el cambio afecta preferencias del reproductor y sus pruebas, fuera de las rutas del filtro IPTV. No se cuenta como auditoría nueva.
+- Al cierre: 0 ejecuciones queued y 0 in_progress. Samsung Tizen/LG webOS continúan pausados; Modo Cine sigue reservado para el final; la prueba física en Windows y Android TV/TV Box continúa pendiente.
