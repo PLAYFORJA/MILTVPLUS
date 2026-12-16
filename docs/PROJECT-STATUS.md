@@ -566,3 +566,34 @@ Las tres ejecuciones de plataforma finalizaron con conclusión `success`; se rev
 - Verificar disponibilidad real y derechos de las fuentes IPTV; no afirmar cobertura universal.
 - Confirmar dominio HTTPS estable y API pública para Web/PWA.
 - Samsung Tizen y LG webOS siguen pausados. Modo Cine sigue informativo y reservado para el final.
+
+## Cierre de validación — commit ea422a3 (16 de diciembre de 2026)
+
+El commit `ea422a3d52c3502d944a75bf60ec6b6d2c97dec5` corrigió el filtro **Mundo / Free-TV** de TV en Vivo. Antes, el filtro de esa categoría caía en el valor predeterminado que incluía todos los canales locales; ahora clasifica el acceso con `getChannelAccessTier` y excluye señales marcadas como premium por su nivel o por grupos como VIP, PPV y Pay-TV. Se aplica la misma regla a las señales locales y a las cargadas desde la lista Free-TV. Las categorías desconocidas ya no se convierten en un filtro que coincide con todo. Se añadió una prueba de regresión para canales públicos, nivel premium, grupos VIP/PPV y la acción de importar listas.
+
+Las tres ejecuciones naturales de plataforma terminaron con conclusión `success`; se revisaron todos los jobs, pasos, logs y artefactos. Cada plataforma ejecutó **146/146 pruebas (0 fallos)**. No hubo reintentos ni cancelaciones y al cerrar no quedaron ejecuciones activas o en cola.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [49927719577](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49927719577) | Éxito: catálogo IPTV (273 listas y 4 destacadas), TypeScript, ESLint, 146/146 pruebas, build PWA/Vercel, verificación de salida y smoke test Express API 2.6.0. |
+| Android | [49927719710](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49927719710) | Éxito: catálogo IPTV, TypeScript, ESLint, 146/146 pruebas, build web, sincronización Capacitor y APK Debug. La release APK/AAB firmada quedó omitida porque no fue una etiqueta de release y no se configuró keystore de distribución. |
+| Windows x64 | [49927719610](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49927719610) | Éxito: catálogo IPTV, TypeScript, ESLint, 146/146 pruebas, Electron/API local, fixture 2.5.9, instalador 2.6.0, smoke test del paquete, actualización entre versiones y desinstalación NSIS. La publicación de release firmada quedó omitida al no ser una etiqueta. |
+
+### Artefactos de la tanda ea422a3
+
+- Web/PWA `MILTVPLUS-web-PWA`: ZIP de 5.129.576 bytes; SHA-256 `216b7e11ada198aa8c7e0360920cfbc3d411c44e7895b3e13f92fa0da1d136de`.
+- Vista previa web `MILTVPLUS-web-preview`: ZIP de 5.170.507 bytes; SHA-256 `c60059f0c7f4ba85346ec84d1c0e2d53580a8c85b276d23b046c884e8e3f1be2`.
+- Android `MILTVPLUS-debug.apk`: ZIP de 9.311.319 bytes; SHA-256 `54ac3b43c27932cdb30233a2f305f66d8e62ab98f7a5a636d54abfadce523259`. Es APK Debug, no release firmada.
+- Windows `MILTVPLUS-Windows-x64-Installer`: ZIP de 99.599.756 bytes; SHA-256 `d98eebfa1f8a94fe7d1b677c26900ed25fbf890dfdba5c06a3fa043ee169eca2`. Instalador `MILTVPLUS-Setup-2.6.0-x64.exe`: 99.600.795 bytes. Authenticode: `NotSigned`; no es una versión firmada comercialmente.
+- La prueba automatizada Windows actualizó 2.5.9 → 2.6.0 en el mismo directorio, conservó los datos de usuario/localStorage, mantuvo el origen local en el puerto `61215`, comprobó un segundo inicio y completó la desinstalación NSIS. Es validación en el runner, no una instalación física en la PC del titular.
+- La auditoría IPTV dedicada no se disparó: el cambio afectó los filtros y la interfaz de TV en Vivo, fuera de las rutas de su workflow. El chequeo de estructura del catálogo M3U sí corrió en las tres plataformas; no equivale a una auditoría de disponibilidad de señales ni a una prueba de reproducción de las 273 listas.
+- Al cierre de esta tanda: 0 ejecuciones `queued` y 0 `in_progress`.
+
+### Pendientes después de ea422a3
+
+- Instalar y probar físicamente Windows en la PC del titular; el instalador CI sigue sin firma Authenticode comercial.
+- Probar físicamente Android TV/TV Box con mando: D-pad, Back, foco de diálogos, reproducción, audio/subtítulos, velocidad, suspensión/reanudación y Wi-Fi inestable. El artefacto actual es APK Debug.
+- Para distribución Android falta el keystore persistente y los secretos de firma del titular.
+- Verificar disponibilidad real y procedencia/derechos de las fuentes IPTV; el filtro Free-TV clasifica los metadatos de acceso de la lista, no concede autorización ni garantiza reproducción.
+- Confirmar dominio HTTPS estable y API pública para Web/PWA.
+- Samsung Tizen y LG webOS siguen pausados. Modo Cine sigue informativo y reservado para el final. No se reintroducen cuentas, perfiles, login, recuperación, MFA, push ni sincronización remota.
