@@ -5,6 +5,27 @@
 **Último commit de código validado:** `57e566523f96228e6cfb418ad0cc78ebc3c47be6`  
 **Inventario de Git:** 172 archivos versionados en el árbol recursivo de `main` (172 blobs; 221 entradas incluyendo directorios; revisión del 16/12/2026).
 
+## Última tanda de código validada — commit 2e4993e (16 de diciembre de 2026)
+
+Las tres ejecuciones automáticas terminaron con conclusión `success`; se revisaron sus jobs, pasos, logs y artefactos. Web/PWA, Windows y Android ejecutaron **135/135 pruebas (0 fallos)**. No quedaron ejecuciones activas ni en cola al cerrar la tanda.
+
+| Plataforma | Run | Resultado |
+|---|---:|---|
+| Web/PWA | [49816420905](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49816420905) | Éxito: validación IPTV (273 listas, 4 señales destacadas), TypeScript, ESLint, 135/135 pruebas, build PWA, verificación de salida y smoke test de Express API 2.6.0. |
+| Windows x64 | [49816420904](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49816420904) | Éxito: TypeScript, ESLint, 135/135 pruebas, build Electron/API local, instaladores de fixture 2.5.9 y actual 2.6.0, verificación del paquete, actualización in-place 2.5.9 → 2.6.0 conservando localStorage/datos y puerto local 50638, segundo inicio y desinstalación NSIS. Authenticode sin certificado; publicación de release firmada omitida. |
+| Android | [49816420846](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49816420846) | Éxito: TypeScript, ESLint, 135/135 pruebas, build web, sincronización Capacitor y APK Debug. Los pasos de release APK/AAB firmados quedaron omitidos por ser una ejecución de rama, no una etiqueta de release. |
+
+### Artefactos de la tanda 2e4993e
+
+- Windows `MILTVPLUS-Windows-x64-Installer`: ZIP de 99.597.448 bytes. Instalador de CI sin firma Authenticode comercial.
+- Android `MILTVPLUS-debug.apk`: ZIP de 9.310.875 bytes. Es Debug, no release firmada.
+- Web/PWA `MILTVPLUS-web-PWA`: ZIP de 5.128.829 bytes.
+- Vista previa web `MILTVPLUS-web-preview`: ZIP de 5.169.760 bytes.
+
+El cambio de código mejora la selección y persistencia del idioma de audio cuando los manifiestos HLS no informan un código de idioma utilizable, pero sí incluyen una etiqueta como “English”, “Español” o “Português”. Los códigos explícitos no compatibles no se sobrescriben por coincidencias engañosas en las etiquetas. Las pruebas cubren metadatos ausentes, códigos ISO, etiquetas, selección manual y fallback.
+
+La validación de actualización Windows es automatizada en Windows Server 2025 y usa una fixture 2.5.9; no sustituye la prueba física en la PC del titular ni la actualización desde una release histórica realmente distribuida. El APK sigue siendo Debug y no se ha probado físicamente en Android TV/TV Box.
+
 ## Última tanda de código validada — commit 57e5665 (16 de diciembre de 2026)
 
 Las tres ejecuciones automáticas terminaron con conclusión `success`; se revisaron jobs, pasos, logs y artefactos. Las tres plataformas ejecutaron 131/131 pruebas (0 fallos). No quedaron ejecuciones activas ni en cola.
