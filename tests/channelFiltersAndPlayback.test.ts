@@ -290,6 +290,25 @@ test('playback stream classification rejects cleartext HTTP consistently with An
   assert.equal(classifyStreamUrl('https://example.com/live/index.m3u8').playable, true);
 });
 
+test('stream classification uses the resource path and ignores extensions inside signed query tokens', () => {
+  const signedHls = classifyStreamUrl('https://example.com/live/index.m3u8?token=download.mp4');
+  assert.equal(signedHls.kind, 'hls');
+  assert.equal(signedHls.playable, true);
+
+  const signedMp4 = classifyStreamUrl('https://example.com/video/movie.mp4?token=manifest.mpd');
+  assert.equal(signedMp4.kind, 'progressive');
+  assert.equal(signedMp4.playable, true);
+
+  const signedDash = classifyStreamUrl('https://example.com/video/manifest.mpd?token=movie.mp4');
+  assert.equal(signedDash.kind, 'unsupported');
+  assert.equal(signedDash.playable, false);
+
+  const signedRawTransportStream = classifyStreamUrl('https://example.com/live/channel.ts?token=playlist.m3u8');
+  assert.equal(signedRawTransportStream.kind, 'unsupported');
+  assert.equal(signedRawTransportStream.playable, false);
+});
+
+
 test('Live TV pills expose the configured category playlists', () => {
   const expected = [
     ['Comedia', 'comedy'],

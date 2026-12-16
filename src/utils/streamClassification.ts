@@ -48,7 +48,9 @@ export function classifyStreamUrl(
     };
   }
 
-  const target = parsed.pathname + parsed.search;
+  // File type comes from the resource path, never from signed query parameters.
+  // Tokens frequently contain unrelated filenames such as .mp4 or .m3u8.
+  const target = parsed.pathname;
   if (UNSUPPORTED_EXTENSIONS.test(target)) {
     return {
       kind: 'unsupported',
