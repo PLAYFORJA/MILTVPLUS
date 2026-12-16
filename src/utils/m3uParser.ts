@@ -2,12 +2,17 @@ import { Channel } from '../types/tv';
 import { getCountryName, resolveCountryCode } from '../data/countries';
 import { classifyStreamUrl } from './streamClassification';
 
-// URLs que devolvieron HTTP 404 en dos auditorías programadas consecutivas (13/12/2026).
-// Se excluyen del catálogo dinámico hasta que el directorio upstream publique una URL válida.
-// Azahares (Argentina) devolvió HTTP 404 en dos auditorías consecutivas desde la región de CI.
-// Solo se suprime esta señal local; los fallos de otros países quedan visibles hasta verificar su disponibilidad regional.
+// URLs que devolvieron HTTP 404 en dos auditorías programadas consecutivas el 16/12/2026.
+// Se excluyen solo las direcciones exactas confirmadas; 403, errores TLS, timeouts y fallos regionales siguen visibles.
 const CONFIRMED_UNAVAILABLE_STREAM_URLS = new Set([
   'https://streamyes.alsolnet.com/azaharesfm/live/playlist.m3u8',
+  'https://fe.tring.al/delta/105/out/u/1200_1.m3u8',
+  'https://2gblive.akamaized.net/hls/live/2033805/2GB/index.m3u8',
+  'https://3awlive.akamaized.net/hls/live/2032295/3AW/index.m3u8',
+  'https://cdn4.mjunoon.tv:8087/streamtest/131M/chunks.m3u8',
+  'https://video1.getstreamhosting.com:1936/8306/8306/playlist.m3u8',
+  'https://streamtv.cmediahosthosting.net:3836/live/myafroculturelive.m3u8',
+  'https://s5.mexside.net:1936/clientetv/clientetv/playlist.m3u8',
 ]);
 
 function isConfirmedUnavailableStream(rawUrl: string): boolean {

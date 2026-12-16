@@ -84,31 +84,39 @@ https://cdn.example.com/live/https-logo.m3u8
   assert.equal(parsed[2]?.logoUrl, 'https://cdn.example.com/secure.png');
 });
 
-test('parseM3uPlaylist suppresses only the local stream with repeated 404 and preserves other countries for regional checks', () => {
-  const localUnavailableUrl = 'https://streamyes.alsolnet.com/azaharesfm/live/playlist.m3u8';
-  const regionallyUnverifiedUrls = [
+test('parseM3uPlaylist suppresses only streams with repeated 404 and preserves regionally inconclusive sources', () => {
+  const confirmedUnavailableUrls = [
+    'https://streamyes.alsolnet.com/azaharesfm/live/playlist.m3u8',
     'https://fe.tring.al/delta/105/out/u/1200_1.m3u8',
     'https://2gblive.akamaized.net/hls/live/2033805/2GB/index.m3u8',
     'https://3awlive.akamaized.net/hls/live/2032295/3AW/index.m3u8',
-    'https://video1.getstreamhosting.com:1936/8306/8306/playlist.m3u8',
     'https://cdn4.mjunoon.tv:8087/streamtest/131M/chunks.m3u8',
+    'https://video1.getstreamhosting.com:1936/8306/8306/playlist.m3u8',
+    'https://streamtv.cmediahosthosting.net:3836/live/myafroculturelive.m3u8',
     'https://s5.mexside.net:1936/clientetv/clientetv/playlist.m3u8',
+  ];
+  const regionallyInconclusiveUrls = [
+    'https://live1.mediadesk.al/cnatvlive.m3u8',
+    'https://directes-tv-cat.3catdirectes.cat/live-content/oca1-hls/master.m3u8',
+    'https://deb10stream.duckdns.org/hls/stream.m3u8',
   ];
   const sampleM3u = [
     '#EXTM3U',
-    '#EXTINF:-1 group-title="Argentina",Fuente local caída',
-    localUnavailableUrl,
-    ...regionallyUnverifiedUrls.flatMap((url, index) => [
-      `#EXTINF:-1 group-title="Otros países",Fuente regional ${index + 1}`,
+    ...confirmedUnavailableUrls.flatMap((url, index) => [
+      `#EXTINF:-1 group-title="Fuentes confirmadas",Fuente 404 ${index + 1}`,
+      url,
+    ]),
+    ...regionallyInconclusiveUrls.flatMap((url, index) => [
+      `#EXTINF:-1 group-title="Fuentes regionales",Fuente no concluyente ${index + 1}`,
       url,
     ]),
     '#EXTINF:-1 group-title="Noticias",Fuente nueva',
     'https://cdn.example.com/live/available.m3u8',
-  ].join('\n');
+  ].join('\\n');
 
   const parsed = parseM3uPlaylist(sampleM3u);
   assert.deepEqual(
     parsed.map((channel) => channel.streamUrl),
-    [...regionallyUnverifiedUrls, 'https://cdn.example.com/live/available.m3u8'],
+    [...regionallyInconclusiveUrls, 'https://cdn.example.com/live/available.m3u8'],
   );
 });
