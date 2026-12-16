@@ -302,10 +302,15 @@ La interfaz sigue siendo principalmente en español; la configuración de idioma
 - IPTV: fuentes de procedencia, derechos y disponibilidad regional verificadas.
 - Modo Cine reproducible: proveedor autorizado de películas/episodios y credenciales propias.
 
-## Revisión de seguridad del PIN local — 16/12/2026
-- El commit `51c56edd4e9b7c2c53d554038747ff074ac565b9` implementó el cierre seguro para registros de PIN ausentes, válidos y dañados, validando los metadatos de intentos y bloqueo.
-- La primera tanda CI de ese commit terminó en fallo en los tres workflows: Web `49808996163`, Android `49808996154` y Windows `49808996131`.
-- TypeScript y ESLint pasaron en las tres plataformas; las suites reportaron 130/132 pruebas. Los dos fallos estaban en las pruebas nuevas: una expresión regular sensible a mayúsculas y un caso que no eliminaba realmente los metadatos que pretendía corromper. Por eso los pasos de build y los artefactos se omitieron.
-- Este commit corrige las aserciones y prueba de forma explícita la ausencia de `failedAttempts` y `lockedUntil`, además de valores inválidos. La validación de las tres plataformas queda pendiente hasta el cierre del lote actual.
-- El PIN sigue siendo local por dispositivo. La protección evita reinicialización accidental desde un registro corrupto, pero localStorage no es resistente a un usuario con acceso al perfil del dispositivo.
-- Las pruebas físicas de Windows y Android TV/TV Box siguen pendientes.
+## Validación y endurecimiento del PIN local — 16/12/2026
+- El commit `51c56edd4e9b7c2c53d554038747ff074ac565b9` implementó el cierre seguro para registros de PIN ausentes, válidos y dañados.
+- La primera validación de ese commit detectó dos fallos de prueba (regex sensible a mayúsculas y un caso que no eliminaba realmente el campo de bloqueo); no falló TypeScript ni ESLint.
+- El commit `bc6e378ee2434354a5fd68076c4e43ad3405574e` corrigió las pruebas. Sus tres workflows terminaron correctamente:
+  - Web/PWA: [49809412916](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49809412916) — 132/132 pruebas.
+  - Android: [49809412857](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49809412857) — 132/132 pruebas y APK Debug generado.
+  - Windows: [49809412990](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49809412990) — 132/132 pruebas e instalador 2.6.0 generado.
+- Windows validó API/HTML/JavaScript empaquetados, arranque Electron, actualización automatizada 2.5.9 → 2.6.0, conservación de localStorage, datos y puerto `51660`, segundo inicio y desinstalación. El instalador de CI mide 99.599.100 bytes y Authenticode informa `NotSigned`; no es una release comercial firmada.
+- Artefactos revisados: Web PWA (5.128.558 bytes), preview web (5.169.489 bytes), APK Debug dentro del ZIP (9.783.523 bytes; ZIP 9.310.668 bytes) e instalador Windows (99.599.100 bytes; ZIP 99.597.624 bytes). Los ZIP descargados superaron la prueba de integridad.
+- Este commit endurece el límite superior de `lockedUntil` y añade cobertura para marcas de bloqueo absurdamente futuras y JSON corrupto. Su validación CI queda pendiente hasta cerrar la siguiente tanda.
+- El PIN sigue siendo local por dispositivo. Esta protección no convierte localStorage en almacenamiento resistente a un usuario con acceso al perfil del dispositivo.
+- Pendientes físicos: instalación/actualización en la PC Windows del titular y pruebas reales en Android TV/TV Box. Samsung Tizen y LG webOS siguen pausados; Modo Cine permanece para el final.

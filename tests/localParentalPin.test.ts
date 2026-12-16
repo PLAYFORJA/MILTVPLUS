@@ -104,6 +104,7 @@ test('fails closed when lockout metadata is missing or tampered', async () => {
     },
     (record) => ({ ...record, failedAttempts: 99 }),
     (record) => ({ ...record, lockedUntil: -1 }),
+    (record) => ({ ...record, lockedUntil: Date.now() + 60_000 }),
   ];
 
   for (const tamperRecord of tamperRecords) {
@@ -120,4 +121,18 @@ test('fails closed when lockout metadata is missing or tampered', async () => {
     assert.equal(verification.valid, false);
     assert.match(verification.error || '', /protección local está dañada/);
   }
+});
+
+
+test('fails closed when the stored PIN record is malformed JSON', async () => {
+  assert.deepEqual(await setLocalParentalPin('2468'), {});
+  storage.setItem('miltvplus.parental-pin.v1', '{not-valid-json');
+
+  const status = await hasLocalParentalPin();
+  assert.equal(status.configured, false);
+  assert.match(status.error || '', /protección local está dañada/);
+  assert.match((await setLocalParentalPin('1357')).error || '', /No se permite reemplazar el PIN/);
+  const verification = await verifyLocalParentalPin('2468');
+  assert.equal(verification.valid, false);
+  assert.match(verification.error || '', /protección local está dañada/);
 });

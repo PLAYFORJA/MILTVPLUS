@@ -58,6 +58,7 @@ function readRecordState(): PinRecordState {
       || typeof lockedUntil !== 'number'
       || !Number.isFinite(lockedUntil)
       || lockedUntil < 0
+      || lockedUntil > Date.now() + LOCKOUT_MS + 5_000
     ) return { status: 'invalid' };
 
     // Validate encoded lengths and bound PBKDF2 work before trusting localStorage values.
