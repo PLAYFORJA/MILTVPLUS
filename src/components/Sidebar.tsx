@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { AudioLines, Film, Home, Settings, Star, Tv } from 'lucide-react';
 import { NavTab } from '../types/tv';
 import { BrandLogo } from './BrandLogo';
+import { getRemoteFocusableElements } from '../utils/tvSpatialNavigation';
 
 interface SidebarProps {
   activeTab: NavTab;
@@ -11,7 +12,7 @@ interface SidebarProps {
 const MENU_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ className?: string }>; description: string }[] = [
   { id: 'inicio', label: 'Inicio', icon: Home, description: 'Tu espacio principal' },
   { id: 'tv', label: 'TV en Vivo', icon: Tv, description: 'Canales en directo' },
-  { id: 'radios', label: 'Radios', icon: AudioLines, description: 'Audio en vivo' },
+  { id: 'radios', label: 'Radios', icon: AudioLines, description: 'Emisoras de radio' },
   { id: 'cine', label: 'Modo Cine', icon: Film, description: 'Experiencia cinematográfica' },
   { id: 'favoritos', label: 'Favoritos', icon: Star, description: 'Tu selección personal' },
   { id: 'config', label: 'Configuración', icon: Settings, description: 'Personaliza MILTVPLUS' },
@@ -21,12 +22,24 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
   const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+    if (e.key === 'ArrowDown') {
       e.preventDefault();
       btnRefs.current[(index + 1) % MENU_ITEMS.length]?.focus();
-    } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+    } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       btnRefs.current[(index - 1 + MENU_ITEMS.length) % MENU_ITEMS.length]?.focus();
+    } else if (e.key === 'ArrowRight') {
+      const mainViewport = document.querySelector<HTMLElement>('[data-main-viewport]');
+      if (!mainViewport) return;
+
+      e.preventDefault();
+      const firstMainControl = getRemoteFocusableElements(mainViewport)[0];
+      if (firstMainControl) {
+        firstMainControl.focus();
+        firstMainControl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      } else {
+        mainViewport.focus();
+      }
     }
   };
 
