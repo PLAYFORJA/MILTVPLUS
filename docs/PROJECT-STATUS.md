@@ -1,5 +1,17 @@
 # Estado de MILTVPLUS
 
+## Última validación de CI — commit documental 28651a0 (16 de diciembre de 2026)
+
+El commit `28651a0af8415dd0f8e75378b85c3bfc47c7be0e` actualizó el registro de clasificación de streams firmados. Las tres ejecuciones naturales de plataforma terminaron con conclusión `success`; se revisaron sus jobs y pasos. En esta ejecución documental no se introdujeron cambios de código; el último commit de código sigue siendo `2c5e8e5`.
+
+| Plataforma | Ejecución | Resultado y artefacto |
+|---|---:|---|
+| Windows x64 | [49932512184](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49932512184) | Éxito: catálogo IPTV, TypeScript, ESLint, pruebas automatizadas, build web, bundle Express local, sintaxis Electron, instaladores fixture/actual y smoke test de API empaquetada. Artefacto `MILTVPLUS-Windows-x64-Installer` (99.597.797 bytes); instalador de CI sin firma Authenticode comercial. |
+| Android | [49932512182](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49932512182) | Éxito: catálogo IPTV, TypeScript, ESLint, pruebas automatizadas, build web, sincronización Capacitor y APK Debug. Artefacto `MILTVPLUS-debug.apk` (9.311.320 bytes); no es release firmada. |
+| Web/PWA | [49932512118](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49932512118) | Éxito: catálogo IPTV, TypeScript, ESLint, pruebas automatizadas, build PWA/Vercel, verificación de salida y smoke test Express API 2.6.0. Artefactos `MILTVPLUS-web-PWA` (5.129.589 bytes) y `MILTVPLUS-web-preview` (5.170.520 bytes). |
+
+No hubo reintentos ni cancelaciones. Las 100 ejecuciones más recientes consultadas estaban completadas; no se detectaron ejecuciones `queued` o `in_progress`. La compilación correcta no sustituye las pruebas físicas de Windows y Android TV/TV Box. La auditoría IPTV dedicada no se disparó en este commit documental.
+
 ## Cierre de la tanda efd0c19 — 16 de diciembre de 2026
 
 - Commit: `efd0c19faa8d5138b823476e266e73259fccaa0b` — `fix(iptv): hide streams with repeated confirmed 404s`.
@@ -13,8 +25,8 @@
 
 
 **Última revisión del repositorio:** 16 de diciembre de 2026  
-**Último lote de CI completado:** commit `5ca11ac0bd06fe74ee4b66dda4866e7043fcb3eb` (3/3 workflows correctos).  
-**Último commit de código validado:** `5ca11ac0bd06fe74ee4b66dda4866e7043fcb3eb`  
+**Último lote de CI completado:** commit `28651a0af8415dd0f8e75378b85c3bfc47c7be0e` (3/3 workflows correctos; commit documental).  
+**Último commit de código validado:** `2c5e8e5776f2e27888b83bd5b2536729794484e4`  
 **Inventario de Git:** 172 archivos versionados en el árbol recursivo de `main` (172 blobs; 221 entradas incluyendo directorios; revisión del 16/12/2026).
 
 ## Última tanda de código validada — commit 5ca11ac (16 de diciembre de 2026)
