@@ -20,6 +20,34 @@ test('selects the preferred language when the stream provides it', () => {
   assert.equal(resolvePreferredAudioTrackIndex(tracks, 'Português'), 2);
 });
 
+test('uses track labels when audio language metadata is missing or unspecified', () => {
+  const tracks = [
+    { language: 'und', label: 'English Stereo', isDefault: true },
+    { language: '', label: 'Español latino' },
+    { language: undefined, label: 'Português (Brasil)' },
+  ];
+  assert.equal(resolvePreferredAudioTrackIndex(tracks, 'English'), 0);
+  assert.equal(resolvePreferredAudioTrackIndex(tracks, 'Español'), 1);
+  assert.equal(resolvePreferredAudioTrackIndex(tracks, 'Português'), 2);
+  assert.equal(resolvePreferredAudioTrackIndex(tracks, 'Original'), 0);
+
+  const nativeTracks = [
+    { language: 'und', label: 'English Stereo', kind: 'main', enabled: true },
+    { language: '', label: 'Español latino', kind: 'alternative', enabled: false },
+  ];
+  assert.equal(applyNativeAudioTrackPreference(nativeTracks, 'Español'), 1);
+  assert.equal(nativeTracks[0].enabled, false);
+  assert.equal(nativeTracks[1].enabled, true);
+});
+
+test('does not override an explicit unsupported language code with a misleading label', () => {
+  const tracks = [
+    { language: 'fr', label: 'English audio description' },
+    { language: 'de', label: 'Deutsch', isDefault: true },
+  ];
+  assert.equal(resolvePreferredAudioTrackIndex(tracks, 'English'), 1);
+});
+
 test('falls back to the stream default and then its first track', () => {
   assert.equal(resolvePreferredAudioTrackIndex([
     { language: 'fr', isDefault: false },
@@ -32,11 +60,18 @@ test('falls back to the stream default and then its first track', () => {
   assert.equal(resolvePreferredAudioTrackIndex([], 'Original'), -1);
 });
 
-test('maps manually selected track languages to supported saved preferences', () => {
+test('maps manually selected language codes and labels to supported saved preferences', () => {
   assert.equal(audioLanguagePreferenceFromTrack('es-419'), 'Español');
   assert.equal(audioLanguagePreferenceFromTrack('en-US'), 'English');
   assert.equal(audioLanguagePreferenceFromTrack('pt-BR'), 'Português');
+  assert.equal(audioLanguagePreferenceFromTrack('spa'), 'Español');
+  assert.equal(audioLanguagePreferenceFromTrack('eng'), 'English');
+  assert.equal(audioLanguagePreferenceFromTrack('por'), 'Português');
+  assert.equal(audioLanguagePreferenceFromTrack('', 'Español latino'), 'Español');
+  assert.equal(audioLanguagePreferenceFromTrack('und', 'English Stereo'), 'English');
+  assert.equal(audioLanguagePreferenceFromTrack('', 'Português (Brasil)'), 'Português');
   assert.equal(audioLanguagePreferenceFromTrack('fr'), 'Original');
+  assert.equal(audioLanguagePreferenceFromTrack('fr', 'English audio description'), 'Original');
   assert.equal(audioLanguagePreferenceFromTrack(undefined), 'Original');
 });
 

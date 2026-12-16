@@ -6,23 +6,60 @@ export interface AudioTrackPreferenceCandidate {
   isDefault?: boolean;
 }
 
+const AUDIO_LANGUAGE_LABEL_ALIASES: Record<Exclude<PlaybackAudioLanguage, 'Original'>, string[]> = {
+  Español: ['espanol', 'spanish', 'castellano', 'castilian'],
+  English: ['english', 'ingles'],
+  Português: ['portugues', 'portuguese'],
+};
+
+function normalizeAudioTrackLabel(label: string | null | undefined): string[] {
+  return (label || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+function audioLanguageFromCode(language: string | null | undefined): PlaybackAudioLanguage | null {
+  const normalized = (language || '').trim().toLowerCase().replace(/_/g, '-');
+  const primary = normalized.split('-')[0];
+  if (primary === 'es' || primary === 'spa') return 'Español';
+  if (primary === 'en' || primary === 'eng') return 'English';
+  if (primary === 'pt' || primary === 'por') return 'Português';
+  return null;
+}
+
+function audioLanguageFromLabel(label: string | null | undefined): PlaybackAudioLanguage | null {
+  const words = normalizeAudioTrackLabel(label);
+  if (words.length === 0) return null;
+  for (const preference of ['Español', 'English', 'Português'] as const) {
+    if (AUDIO_LANGUAGE_LABEL_ALIASES[preference].some((alias) => words.includes(alias))) {
+      return preference;
+    }
+  }
+  return null;
+}
+
+function hasExplicitAudioLanguageCode(language: string | null | undefined): boolean {
+  const primary = (language || '').trim().toLowerCase().replace(/_/g, '-').split('-')[0];
+  return Boolean(primary && primary !== 'und' && primary !== 'zxx' && primary !== 'unknown');
+}
+
 /** Resolve a preferred audio track without assuming that every stream has every language. */
 export function resolvePreferredAudioTrackIndex(
   tracks: AudioTrackPreferenceCandidate[],
   preference: PlaybackAudioLanguage,
 ): number {
   if (tracks.length === 0) return -1;
-  const languagePrefix = preference === 'Español'
-    ? 'es'
-    : preference === 'English'
-      ? 'en'
-      : preference === 'Português'
-        ? 'pt'
-        : '';
-  if (languagePrefix) {
-    const preferredIndex = tracks.findIndex((track) =>
-      (track.language || '').trim().toLowerCase().startsWith(languagePrefix)
-    );
+  if (preference !== 'Original') {
+    const preferredIndex = tracks.findIndex((track) => {
+      const languageFromCode = audioLanguageFromCode(track.language);
+      if (languageFromCode) return languageFromCode === preference;
+      if (hasExplicitAudioLanguageCode(track.language)) return false;
+      return audioLanguageFromLabel(track.label) === preference;
+    });
     if (preferredIndex >= 0) return preferredIndex;
   }
   const defaultIndex = tracks.findIndex((track) => track.isDefault === true);
@@ -30,12 +67,14 @@ export function resolvePreferredAudioTrackIndex(
 }
 
 /** Convert the selected stream track back into the closest persisted language preference. */
-export function audioLanguagePreferenceFromTrack(language: string | null | undefined): PlaybackAudioLanguage {
-  const normalized = (language || '').trim().toLowerCase();
-  if (normalized.startsWith('es')) return 'Español';
-  if (normalized.startsWith('en')) return 'English';
-  if (normalized.startsWith('pt')) return 'Português';
-  return 'Original';
+export function audioLanguagePreferenceFromTrack(
+  language: string | null | undefined,
+  label?: string | null,
+): PlaybackAudioLanguage {
+  const languageFromCode = audioLanguageFromCode(language);
+  if (languageFromCode) return languageFromCode;
+  if (hasExplicitAudioLanguageCode(language)) return 'Original';
+  return audioLanguageFromLabel(label) || 'Original';
 }
 
 /** Resolve the preferred subtitle language, falling back to the stream default and then its first track. */
