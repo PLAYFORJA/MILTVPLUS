@@ -1,9 +1,29 @@
 # Estado de MILTVPLUS
 
 **Última revisión del repositorio:** 16 de diciembre de 2026  
-**Último lote de CI completado:** commit `57e566523f96228e6cfb418ad0cc78ebc3c47be6` (3/3 workflows correctos).  
-**Último commit de código validado:** `57e566523f96228e6cfb418ad0cc78ebc3c47be6`  
+**Último lote de CI completado:** commit `d4adca5af895cb282d9922d87e405d6f5ee61d70` (3/3 workflows correctos).  
+**Último commit de código validado:** `2e4993ea04f8e00f71000ca1b354de5ce86185cf`  
 **Inventario de Git:** 172 archivos versionados en el árbol recursivo de `main` (172 blobs; 221 entradas incluyendo directorios; revisión del 16/12/2026).
+
+## Última tanda documental validada — commit d4adca5 (16 de diciembre de 2026)
+
+Las tres ejecuciones del commit documental terminaron correctamente. Web/PWA, Android y Windows ejecutaron **135/135 pruebas, sin fallos**. Se revisaron los jobs, todos los pasos, logs y artefactos; no quedaron ejecuciones activas.
+
+| Plataforma | Run | Resultado |
+|---|---:|---|
+| Web/PWA | [49822686794](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49822686794) | Éxito: validación IPTV (273 listas y 4 señales destacadas), TypeScript, ESLint, 135/135 pruebas, build PWA, comprobación de archivos y smoke test de API Express 2.6.0. |
+| Android | [49822686599](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49822686599) | Éxito: 135/135 pruebas, build web, sincronización Capacitor y APK Debug. Los pasos de firma y publicación APK/AAB quedaron omitidos por no ser una ejecución de release. |
+| Windows x64 | [49822686242](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49822686242) | Éxito: 135/135 pruebas, runtime Electron/API local, instaladores 2.5.9 y 2.6.0, actualización in-place, persistencia y segundo inicio, verificación de API empaquetada y desinstalación. La publicación firmada quedó omitida. |
+
+### Artefactos descargados y verificados
+
+Los tres ZIP se descargaron y pasaron `ZipFile.testzip()` sin errores. Sus SHA-256 coinciden con los digests publicados por GitHub Actions.
+
+- Windows `MILTVPLUS-Windows-x64-Installer`: 99.597.460 bytes; contiene `MILTVPLUS-Setup-2.6.0-x64.exe` de 99.598.934 bytes. Authenticode: `NotSigned`.
+- Android `MILTVPLUS-debug.apk`: ZIP de 9.310.873 bytes; contiene `MILTVPLUS-debug.apk` de 9.783.807 bytes. Es Debug, no release firmada.
+- Web/PWA `MILTVPLUS-web-PWA`: 5.128.829 bytes; preview web: 5.169.760 bytes.
+
+La actualización Windows 2.5.9 → 2.6.0 conservó la marca real de localStorage, el perfil del usuario y el puerto/origen local estable **55872**, validó un segundo inicio y completó la desinstalación. Es una prueba automatizada con fixture en Windows Server, no sustituye la instalación/actualización en la PC física del titular. El instalador sigue sin firma comercial.
 
 ## Última tanda de código validada — commit 2e4993e (16 de diciembre de 2026)
 

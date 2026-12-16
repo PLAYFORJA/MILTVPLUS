@@ -40,7 +40,7 @@ import {
 } from '../types/tv';
 import { SettingsExtendedViews } from './SettingsExtendedViews';
 import { loadPlaybackPreferencesLocal } from '../lib/localState';
-import { hasLocalParentalPin, setLocalParentalPin, verifyLocalParentalPin } from '../utils/localParentalPin';
+import { setLocalParentalPin } from '../utils/localParentalPin';
 import { SettingsUpdatesView } from './SettingsUpdatesView';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 import { formatTimeInTimeZone } from '../utils/dateTime';
@@ -220,14 +220,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       return;
     }
     setPinError(null);
-    const existing = await hasLocalParentalPin();
-    if (existing.configured) {
-      const verified = await verifyLocalParentalPin(currentPinDraft);
-      if (!verified.valid) {
-        setPinError(verified.error || 'El PIN actual es incorrecto.');
-        return;
-      }
-    }
+    // setLocalParentalPin verifica el PIN anterior; evitar una segunda derivación PBKDF2.
     const result = await setLocalParentalPin(pinDraft, currentPinDraft);
     if (result.error) {
       setPinError(result.error);
