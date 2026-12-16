@@ -1,5 +1,17 @@
 # Estado de MILTVPLUS
 
+## Cierre de la tanda efd0c19 — 16 de diciembre de 2026
+
+- Commit: `efd0c19faa8d5138b823476e266e73259fccaa0b` — `fix(iptv): hide streams with repeated confirmed 404s`.
+- Se añadieron siete fuentes con HTTP 404 confirmado en dos auditorías consecutivas al filtro de URLs exactas; Azahares ya estaba confirmada anteriormente.
+- Web/PWA [49862576941](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49862576941), Android [49862576989](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49862576989) y Windows [49862576886](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49862576886) fallaron en su paso de pruebas automatizadas: 134/135. La nueva prueba M3U construyó el texto con el separador literal `\\n` en lugar de saltos de línea reales. TypeScript, ESLint y la validación del catálogo IPTV pasaron; los pasos de build y empaquetado posteriores quedaron omitidos.
+- El job Windows también quedó marcado como fallido en `Run automated tests`; la descarga de sus logs devolvió HTTP 404 desde la API de GitHub, por lo que no se pudo recuperar el detalle textual de ese job. No se reintentó ningún workflow.
+- El workflow IPTV [49862576892](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49862576892) terminó correctamente. La muestra programada comprobó 15 listas, 40.859 canales parseados y 120 streams únicos de directorio: 95 aprobados, 3 fallidos y 26 inconclusos. Las cuatro señales destacadas decodificaron cinco segundos de vídeo (4/4).
+- El informe IPTV quedó publicado como artefacto `MILTVPLUS-iptv-health-report` (4.687 bytes). Los artefactos Windows, Android y Web no se generaron porque sus pasos de build se omitieron tras el fallo de pruebas.
+- Vercel desplegó el commit como `READY` en producción; `/` y `/api/app/version` respondieron HTTP 200. La versión anunciada sigue siendo 2.6.0; no hay APK firmado publicado y Cine Playback sigue sin proveedor configurado.
+- Corrección incluida en el lote siguiente: el fixture M3U ahora usa saltos de línea reales. Se mantiene la exclusión exacta de las fuentes 404 y la prueba de que los fallos 403, TLS y timeout continúan visibles. La validación de este arreglo queda pendiente de la tanda actual.
+
+
 **Última revisión del repositorio:** 16 de diciembre de 2026  
 **Último lote de CI completado:** commit `5ca11ac0bd06fe74ee4b66dda4866e7043fcb3eb` (3/3 workflows correctos).  
 **Último commit de código validado:** `5ca11ac0bd06fe74ee4b66dda4866e7043fcb3eb`  

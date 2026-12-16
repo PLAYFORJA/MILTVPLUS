@@ -112,7 +112,7 @@ test('parseM3uPlaylist suppresses only streams with repeated 404 and preserves r
     ]),
     '#EXTINF:-1 group-title="Noticias",Fuente nueva',
     'https://cdn.example.com/live/available.m3u8',
-  ].join('\\n');
+  ].join('\n');
 
   const parsed = parseM3uPlaylist(sampleM3u);
   assert.deepEqual(
