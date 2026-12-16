@@ -53,6 +53,15 @@ test('Android TV remote navigation script is loaded by the application shell', (
   assert.match(remote, /event\.target\.closest\('\[data-main-viewport\]'\)\) return/);
 });
 
+test('main remote navigation scopes arrow-key focus to the topmost visible dialog', () => {
+  const layout = readFileSync('src/components/Layout.tsx', 'utf8');
+  const navigation = readFileSync('src/utils/tvSpatialNavigation.ts', 'utf8');
+  assert.match(layout, /getTopVisibleRemoteDialog\(main\)/);
+  assert.match(layout, /findNextRemoteFocusableElement\(focusScope, active/);
+  assert.match(layout, /if \(!activeDialog && event\.key === 'ArrowLeft'\)/);
+  assert.match(navigation, /\[role="dialog"\], \[aria-modal="true"\]/);
+});
+
 test('TV spatial navigation stays inside the active dialog and includes fixed-position controls', () => {
   const remote = readFileSync('public/tv-remote.js', 'utf8');
   assert.ok(remote.includes('function findTopVisibleDialog()'));

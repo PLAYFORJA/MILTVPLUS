@@ -7,6 +7,7 @@ import type { DeviceProfile } from '../utils/deviceProfile';
 import {
   findNextRemoteFocusableElement,
   getRemoteFocusableElements,
+  getTopVisibleRemoteDialog,
   TV_FOCUSABLE_SELECTOR,
   type TVSpatialDirection,
 } from '../utils/tvSpatialNavigation';
@@ -18,12 +19,16 @@ const handleMainRemoteKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
   if (target.closest('input, textarea, select, [contenteditable="true"], [data-player-container]')) return;
 
   const main = event.currentTarget;
+  const activeDialog = getTopVisibleRemoteDialog(main);
+  const focusScope = activeDialog ?? main;
   const current = target.closest<HTMLElement>(TV_FOCUSABLE_SELECTOR)
     ?? (document.activeElement instanceof HTMLElement
       ? document.activeElement.closest<HTMLElement>(TV_FOCUSABLE_SELECTOR)
       : null);
-  const active = current && main.contains(current) ? current : null;
-  const next = findNextRemoteFocusableElement(main, active, event.key as TVSpatialDirection);
+  const active = current && (activeDialog ? activeDialog.contains(current) : main.contains(current))
+    ? current
+    : null;
+  const next = findNextRemoteFocusableElement(focusScope, active, event.key as TVSpatialDirection);
 
   if (next) {
     event.preventDefault();
@@ -32,7 +37,7 @@ const handleMainRemoteKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     return;
   }
 
-  if (event.key === 'ArrowLeft') {
+  if (!activeDialog && event.key === 'ArrowLeft') {
     const activeSidebarItem = document.querySelector<HTMLElement>(
       '[data-sidebar] button[aria-current="page"], nav[aria-label="Navegación móvil"] button[aria-current="page"]'
     );

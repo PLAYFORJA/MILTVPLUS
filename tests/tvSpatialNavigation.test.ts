@@ -4,6 +4,7 @@ import {
   findNextRemoteFocusableElement,
   findNextRemoteFocusableButton,
   getRemoteFocusableElements,
+  getTopVisibleRemoteDialog,
 } from '../src/utils/tvSpatialNavigation.ts';
 
 type ElementOptions = {
@@ -19,6 +20,7 @@ type ElementOptions = {
   inertAncestor?: boolean;
   display?: string;
   visibility?: string;
+  ariaHidden?: boolean;
 };
 
 function makeElement(options: ElementOptions = {}): HTMLElement {
@@ -35,12 +37,14 @@ function makeElement(options: ElementOptions = {}): HTMLElement {
     inertAncestor = false,
     display = 'block',
     visibility = 'visible',
+    ariaHidden = false,
   } = options;
 
   const element = {
     tabIndex: negativeTabIndex ? -1 : 0,
     matches: (selector: string) => selector.includes(':disabled') && disabled
       || selector.includes('[aria-disabled="true"]') && ariaDisabled,
+    getAttribute: (attribute: string) => attribute === 'aria-hidden' && ariaHidden ? 'true' : null,
     closest: (selector: string) => {
       if (selector.includes('[aria-hidden="true"]') && hiddenAncestor) return {};
       if (selector.includes('[inert]') && inertAncestor) return {};
@@ -118,4 +122,37 @@ test('player D-pad sequence skips disabled and hidden buttons and clamps at both
   assert.equal(findNextRemoteFocusableButton(root, last as HTMLButtonElement, 'ArrowLeft'), first);
   assert.equal(findNextRemoteFocusableButton(root, null, 'ArrowLeft'), last);
   assert.equal(findNextRemoteFocusableButton(makeRoot([]), null, 'ArrowRight'), null);
+});
+
+
+test('remote navigation scopes focus to the topmost visible dialog', () => {
+  const hiddenByAttribute = makeElement({ ariaHidden: true });
+  const hiddenByCss = makeElement({ visibility: 'hidden' });
+  const hiddenByDisplay = makeElement({ display: 'none' });
+  const firstDialogControl = makeElement({ left: 100 });
+  const topDialogControl = makeElement({ left: 200 });
+  const firstDialog = Object.assign(makeElement(), {
+    querySelectorAll: () => [firstDialogControl],
+  }) as unknown as HTMLElement;
+  const topDialog = Object.assign(makeElement(), {
+    querySelectorAll: () => [firstDialogControl, topDialogControl],
+  }) as unknown as HTMLElement;
+  const dialogRoot = {
+    querySelectorAll: (selector: string) => {
+      assert.equal(selector, '[role="dialog"], [aria-modal="true"]');
+      return [hiddenByAttribute, hiddenByCss, hiddenByDisplay, firstDialog, topDialog];
+    },
+  } as unknown as ParentNode;
+
+  const focusScope = getTopVisibleRemoteDialog(dialogRoot);
+  assert.equal(focusScope, topDialog);
+  assert.equal(findNextRemoteFocusableElement(focusScope!, firstDialogControl, 'ArrowRight'), topDialogControl);
+});
+
+test('remote navigation returns no dialog when every overlay is hidden', () => {
+  const hidden = makeElement({ rendered: false });
+  const dialogRoot = {
+    querySelectorAll: () => [hidden],
+  } as unknown as ParentNode;
+  assert.equal(getTopVisibleRemoteDialog(dialogRoot), null);
 });

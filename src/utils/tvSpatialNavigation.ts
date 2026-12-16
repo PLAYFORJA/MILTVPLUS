@@ -30,6 +30,22 @@ export function getRemoteFocusableElements(root: ParentNode): HTMLElement[] {
     .filter(isVisibleRemoteFocusable);
 }
 
+/** Returns the last visible dialog so remote navigation never escapes into the page behind it. */
+export function getTopVisibleRemoteDialog(root: ParentNode): HTMLElement | null {
+  const dialogs = Array.from(root.querySelectorAll<HTMLElement>('[role="dialog"], [aria-modal="true"]'));
+  const visibleDialogs = dialogs.filter((dialog) => {
+    if (dialog.getAttribute('aria-hidden') === 'true' || dialog.closest('[aria-hidden="true"], [inert]')) {
+      return false;
+    }
+    if (dialog.getClientRects().length === 0) return false;
+    const rect = dialog.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    const style = dialog.ownerDocument?.defaultView?.getComputedStyle(dialog);
+    return !style || (style.display !== 'none' && style.visibility !== 'hidden');
+  });
+  return visibleDialogs[visibleDialogs.length - 1] ?? null;
+}
+
 export function findNextRemoteFocusableElement(
   root: ParentNode,
   current: HTMLElement | null,
