@@ -172,6 +172,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   const [isSubtitlesEnabled, setIsSubtitlesEnabled] = useState(DEFAULT_PLAYBACK_PREFERENCES.subtitlesEnabled);
   const [audioTracks, setAudioTracks] = useState<{ index: number; label: string; language: string }[]>([]);
   const [currentAudioTrack, setCurrentAudioTrack] = useState(-1);
+  const [subtitleTrackCount, setSubtitleTrackCount] = useState(0);
 
   const clearStallTimer = useCallback(() => {
     if (stallTimerRef.current !== null) {
@@ -187,7 +188,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
         if (!cancelled) setPlaybackPreferences(preferences);
       })
       .catch(() => {
-        // Keep defaults if cloud preferences are unreachable.
+        // Keep defaults if local preferences cannot be read.
       });
     return () => { cancelled = true; };
   }, []);
@@ -199,6 +200,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     const syncNativeSubtitleTracks = () => {
       if (!videoEl) return;
       const nativeTracks = Array.from(videoEl.textTracks);
+      setSubtitleTrackCount(nativeTracks.length);
       const selectedIndex = resolvePreferredSubtitleTrackIndex(nativeTracks.map((track) => ({ language: track.language, label: track.label, isDefault: track.mode === 'showing' })), playbackPreferences.subtitleLanguage);
       nativeTracks.forEach((track, index) => { track.mode = playbackPreferences.subtitlesEnabled && index === selectedIndex ? 'showing' : 'hidden'; });
     };
@@ -386,6 +388,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     setCurrentLevel(-1);
     setAudioTracks([]);
     setCurrentAudioTrack(-1);
+    setSubtitleTrackCount(0);
     setProgressPct(0);
     setDuration(0);
 
@@ -464,6 +467,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
       const syncSubtitleTracks = () => {
         if (effectCancelled) return;
         const preference = playbackPreferencesRef.current;
+        setSubtitleTrackCount(hls.subtitleTracks.length);
         const selectedIndex = resolvePreferredSubtitleTrackIndex(hls.subtitleTracks.map((track) => ({ language: track.lang, label: track.name, isDefault: track.default })), preference.subtitleLanguage);
         hls.subtitleTrack = preference.subtitlesEnabled ? selectedIndex : -1;
       };
@@ -1070,7 +1074,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                 <button
                 type="button"
                 aria-label={isSubtitlesEnabled ? 'Desactivar subtítulos' : 'Activar subtítulos'}
-                disabled={!(hlsRef.current?.subtitleTracks.length || videoRef.current?.textTracks.length)}
+                disabled={subtitleTrackCount === 0}
                 onClick={() => {
                   const enabled = !isSubtitlesEnabled;
                   setIsSubtitlesEnabled(enabled);

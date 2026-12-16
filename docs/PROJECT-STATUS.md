@@ -1,9 +1,29 @@
 # Estado de MILTVPLUS
 
 **Última revisión del repositorio:** 16 de diciembre de 2026  
-**Último lote de CI completado:** commit `fa6420b5f00f36e5e6f36c1f5a43a44f54878151` (3/3 workflows correctos).  
-**Último commit de código validado:** `83d9336b35b53edb693349a4aa99b5931e60b699`  
+**Último lote de CI completado:** commit `cb850ebd3a4c5c61ee5157412dd1822ae96000e9` (3/3 workflows correctos).  
+**Último commit de código validado:** `cb850ebd3a4c5c61ee5157412dd1822ae96000e9`  
 **Inventario de Git:** 171 archivos versionados en el árbol recursivo de `main` (revisión del 16/12/2026).
+
+## Última tanda de código validada — commit cb850eb (16 de diciembre de 2026)
+
+Las tres ejecuciones automáticas de este commit terminaron con conclusión `success`; se revisaron los jobs, pasos, logs y artefactos. No quedó ninguna ejecución activa ni en cola.
+
+| Plataforma | Run | Resultado |
+|---|---:|---|
+| Windows x64 | [49696326339](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49696326339) | Éxito: TypeScript, ESLint, 125 pruebas, runtime web, API local empaquetada, instaladores 2.5.9/2.6.0 y actualización automatizada 2.5.9 → 2.6.0 conservando localStorage y puerto local entre dos inicios. |
+| Android | [49696326473](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49696326473) | Éxito: 125 pruebas, sincronización Capacitor y APK Debug generado. |
+| Web/PWA | [49696326467](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49696326467) | Éxito: 125 pruebas, build PWA y smoke test de Express API 2.6.0. |
+
+### Artefactos de la tanda cb850eb
+
+- Windows x64 Installer ZIP: 99.594.374 bytes; ejecutable `MILTVPLUS-Setup-2.6.0-x64.exe`: 99.596.102 bytes. Authenticode: **NotSigned**.
+- Android `MILTVPLUS-debug.apk` ZIP: 9.307.992 bytes. Es Debug, no release firmada.
+- Web/PWA ZIP: 5.126.286 bytes; vista previa: 5.167.217 bytes.
+
+La prueba Windows fue automatizada en Windows Server 2025. Actualizó una fixture 2.5.9 a 2.6.0, comprobó que se conservara una marca real de localStorage y el mismo puerto del servidor local en dos inicios, y ejecutó la desinstalación. No sustituye la prueba física en el equipo del titular ni una actualización desde una release histórica distribuida. La firma comercial Authenticode y la publicación de release quedaron omitidas.
+
+El cambio de código de este commit ejecuta la migración local inmediatamente y deja la limpieza best-effort del Service Worker heredado en segundo plano, para que la consulta del navegador no bloquee el inicio de la aplicación.
 
 ## Última tanda de documentación validada — commit fa6420b (16 de diciembre de 2026)
 
