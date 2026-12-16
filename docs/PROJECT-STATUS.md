@@ -301,3 +301,10 @@ La interfaz sigue siendo principalmente en español; la configuración de idioma
 - Pruebas físicas: PC Windows y dispositivo Android TV/TV Box.
 - IPTV: fuentes de procedencia, derechos y disponibilidad regional verificadas.
 - Modo Cine reproducible: proveedor autorizado de películas/episodios y credenciales propias.
+
+## Revisión de seguridad del PIN local — 16/12/2026
+- Se revisó el flujo de PIN parental en Web/PWA, Android y Windows, junto con las pruebas de almacenamiento local.
+- Se identificó que un registro JSON existente pero inválido podía tratarse como si no hubiera PIN configurado. Esto permitía volver a inicializar el PIN sin validar el anterior cuando los metadatos locales estaban dañados.
+- Se prepara una corrección de cierre seguro: distinguir entre registro ausente, válido y dañado; rechazar la sustitución de registros dañados; validar también los contadores de intentos y el vencimiento del bloqueo.
+- El PIN sigue siendo local por dispositivo. Esta protección evita la recuperación accidental desde un registro corrupto, pero no convierte localStorage en almacenamiento resistente a un usuario con acceso al perfil del dispositivo.
+- Tras publicar el cambio, ejecutar y revisar los workflows Web/PWA, Android y Windows en un único lote. Las pruebas físicas siguen pendientes.

@@ -1,7 +1,7 @@
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
-import { setLocalParentalPin, verifyLocalParentalPin } from '../src/utils/localParentalPin.ts';
+import { hasLocalParentalPin, setLocalParentalPin, verifyLocalParentalPin } from '../src/utils/localParentalPin.ts';
 
 class MemoryStorage {
   private readonly values = new Map<string, string>();
@@ -75,11 +75,35 @@ test('requires the current PIN to change an existing PIN and applies the same at
   assert.equal((await verifyLocalParentalPin('1357')).valid, true);
 });
 
-test('rejects tampered PBKDF2 iteration counts instead of trusting unbounded localStorage values', async () => {
+test('fails closed when the stored PIN hash has an unsafe PBKDF2 iteration count', async () => {
   assert.deepEqual(await setLocalParentalPin('2468'), {});
   const record = JSON.parse(storage.getItem('miltvplus.parental-pin.v1') || '{}');
   storage.setItem('miltvplus.parental-pin.v1', JSON.stringify({ ...record, iterations: 2_000_000_000 }));
+
+  const status = await hasLocalParentalPin();
+  assert.equal(status.configured, false);
+  assert.match(status.error || '', /protección local está dañada/);
+  assert.match((await setLocalParentalPin('1357')).error || '', /no se permite reemplazar el PIN/);
+
   const result = await verifyLocalParentalPin('2468');
   assert.equal(result.valid, false);
-  assert.match(result.error || '', /Todavía no hay un PIN configurado/);
+  assert.match(result.error || '', /protección local está dañada/);
+});
+
+test('fails closed when lockout metadata is missing or tampered', async () => {
+  for (const tampered of [
+    { failedAttempts: 0 },
+    { failedAttempts: 99, lockedUntil: 0 },
+    { failedAttempts: 0, lockedUntil: -1 },
+  ]) {
+    storage.removeItem('miltvplus.parental-pin.v1');
+    assert.deepEqual(await setLocalParentalPin('2468'), {});
+    const record = JSON.parse(storage.getItem('miltvplus.parental-pin.v1') || '{}');
+    storage.setItem('miltvplus.parental-pin.v1', JSON.stringify({ ...record, ...tampered }));
+
+    const status = await hasLocalParentalPin();
+    assert.equal(status.configured, false);
+    assert.match(status.error || '', /protección local está dañada/);
+    assert.match((await setLocalParentalPin('1357')).error || '', /no se permite reemplazar el PIN/);
+  }
 });

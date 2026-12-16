@@ -24,12 +24,25 @@ function fromBase64(value: string): Uint8Array {
   return Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
 }
 
-function readRecord(): PinRecord | null {
+type PinRecordState =
+  | { status: 'missing' }
+  | { status: 'valid'; record: PinRecord }
+  | { status: 'invalid' };
+
+function readRecordState(): PinRecordState {
+  let raw: string | null;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
+    raw = window.localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return { status: 'invalid' };
+  }
+  if (raw === null) return { status: 'missing' };
+
+  try {
     const parsed = JSON.parse(raw) as Partial<PinRecord>;
     const iterations = parsed.iterations;
+    const failedAttempts = parsed.failedAttempts;
+    const lockedUntil = parsed.lockedUntil;
     if (
       parsed.version !== 1
       || typeof parsed.salt !== 'string'
@@ -38,29 +51,35 @@ function readRecord(): PinRecord | null {
       || !Number.isInteger(iterations)
       || iterations < MIN_ACCEPTED_ITERATIONS
       || iterations > MAX_ACCEPTED_ITERATIONS
-    ) return null;
+      || typeof failedAttempts !== 'number'
+      || !Number.isInteger(failedAttempts)
+      || failedAttempts < 0
+      || failedAttempts >= MAX_FAILED_ATTEMPTS
+      || typeof lockedUntil !== 'number'
+      || !Number.isFinite(lockedUntil)
+      || lockedUntil < 0
+    ) return { status: 'invalid' };
 
     // Validate encoded lengths and bound PBKDF2 work before trusting localStorage values.
-    if (fromBase64(parsed.salt).length !== 16 || fromBase64(parsed.hash).length !== 32) return null;
+    if (fromBase64(parsed.salt).length !== 16 || fromBase64(parsed.hash).length !== 32) {
+      return { status: 'invalid' };
+    }
 
     return {
-      version: 1,
-      salt: parsed.salt,
-      hash: parsed.hash,
-      iterations,
-      failedAttempts: Number.isInteger(parsed.failedAttempts) && (parsed.failedAttempts ?? 0) >= 0
-        && (parsed.failedAttempts ?? 0) < MAX_FAILED_ATTEMPTS
-        ? parsed.failedAttempts ?? 0
-        : 0,
-      lockedUntil: Number.isFinite(parsed.lockedUntil) && (parsed.lockedUntil ?? 0) > 0
-        ? parsed.lockedUntil ?? 0
-        : 0,
+      status: 'valid',
+      record: {
+        version: 1,
+        salt: parsed.salt,
+        hash: parsed.hash,
+        iterations,
+        failedAttempts,
+        lockedUntil,
+      },
     };
   } catch {
-    return null;
+    return { status: 'invalid' };
   }
 }
-
 async function derivePinHash(pin: string, salt: Uint8Array, iterations: number): Promise<Uint8Array> {
   if (!globalThis.crypto?.subtle) throw new Error('Este dispositivo no ofrece almacenamiento criptográfico seguro para el PIN.');
   const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
@@ -86,18 +105,24 @@ function persistRecord(record: PinRecord): boolean {
 }
 
 export async function hasLocalParentalPin(): Promise<{ configured: boolean; error?: string }> {
-  try {
-    return { configured: Boolean(readRecord()) };
-  } catch {
-    return { configured: false, error: 'No se pudo leer la protección local del dispositivo.' };
+  const state = readRecordState();
+  if (state.status === 'invalid') {
+    return {
+      configured: false,
+      error: 'La protección local está dañada. No se permite crear un PIN nuevo ni acceder a la Zona Privada.',
+    };
   }
+  return { configured: state.status === 'valid' };
 }
 
 export async function setLocalParentalPin(pin: string, currentPin = ''): Promise<{ error?: string }> {
   if (!/^\d{4}$/.test(pin)) return { error: 'El PIN debe tener exactamente cuatro dígitos.' };
   try {
-    const existing = readRecord();
-    if (existing) {
+    const existingState = readRecordState();
+    if (existingState.status === 'invalid') {
+      return { error: 'La protección local está dañada. No se permite reemplazar el PIN sin verificar el anterior.' };
+    }
+    if (existingState.status === 'valid') {
       if (!/^\d{4}$/.test(currentPin)) return { error: 'Ingresá el PIN actual para cambiarlo.' };
       const currentVerification = await verifyLocalParentalPin(currentPin);
       if (!currentVerification.valid) {
@@ -124,8 +149,14 @@ export async function setLocalParentalPin(pin: string, currentPin = ''): Promise
 export async function verifyLocalParentalPin(pin: string): Promise<{ valid: boolean; error?: string }> {
   if (!/^\d{4}$/.test(pin)) return { valid: false, error: 'Ingresá un PIN de cuatro dígitos.' };
   try {
-    const record = readRecord();
-    if (!record) return { valid: false, error: 'Todavía no hay un PIN configurado en este dispositivo.' };
+    const recordState = readRecordState();
+    if (recordState.status === 'missing') {
+      return { valid: false, error: 'Todavía no hay un PIN configurado en este dispositivo.' };
+    }
+    if (recordState.status === 'invalid') {
+      return { valid: false, error: 'La protección local está dañada. No se puede verificar el PIN ni abrir la Zona Privada.' };
+    }
+    const record = recordState.record;
 
     const now = Date.now();
     if (record.lockedUntil > now) {
