@@ -15,6 +15,7 @@
     "build:vercel": "npm run build && node scripts/copy-dist-to-public.mjs",
     "validate:iptv": "tsx scripts/validate-iptv-sources.ts",
     "validate:iptv:live": "tsx scripts/check-iptv-streams.ts",
+    "validate:iptv:full": "node --import tsx scripts/run-iptv-full-audit.mjs",
     "package:smart-tv": "node scripts/package-smart-tv.mjs",
     "validate:smart-tv": "node scripts/validate-smart-tv.mjs",
     "validate:iptv:playback": "tsx scripts/check-iptv-playback.ts"

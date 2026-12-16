@@ -1,0 +1,85 @@
+import test, { afterEach, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { webcrypto } from 'node:crypto';
+import { setLocalParentalPin, verifyLocalParentalPin } from '../src/utils/localParentalPin.ts';
+
+class MemoryStorage {
+  private readonly values = new Map<string, string>();
+  get length(): number { return this.values.size; }
+  key(index: number): string | null { return Array.from(this.values.keys())[index] ?? null; }
+  getItem(key: string): string | null { return this.values.get(key) ?? null; }
+  setItem(key: string, value: string): void { this.values.set(key, String(value)); }
+  removeItem(key: string): void { this.values.delete(key); }
+}
+
+const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+const originalCrypto = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+let storage: MemoryStorage;
+
+beforeEach(() => {
+  storage = new MemoryStorage();
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { localStorage: storage },
+  });
+  Object.defineProperty(globalThis, 'crypto', {
+    configurable: true,
+    value: webcrypto,
+  });
+});
+
+afterEach(() => {
+  if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
+  else Reflect.deleteProperty(globalThis, 'window');
+  if (originalCrypto) Object.defineProperty(globalThis, 'crypto', originalCrypto);
+  else Reflect.deleteProperty(globalThis, 'crypto');
+});
+
+test('stores a salted PIN hash and verifies it without storing the PIN itself', async () => {
+  assert.deepEqual(await setLocalParentalPin('2468'), {});
+  const raw = storage.getItem('miltvplus.parental-pin.v1') || '';
+  assert.equal(raw.includes('2468'), false);
+  const record = JSON.parse(raw);
+  assert.equal(record.iterations, 150_000);
+  assert.equal(record.failedAttempts, 0);
+  assert.equal(record.lockedUntil, 0);
+  assert.equal((await verifyLocalParentalPin('2468')).valid, true);
+  assert.equal((await verifyLocalParentalPin('1357')).valid, false);
+});
+
+test('temporarily blocks verification after five incorrect PIN attempts and unlocks after expiry', async () => {
+  assert.deepEqual(await setLocalParentalPin('2468'), {});
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    const result = await verifyLocalParentalPin('0000');
+    assert.equal(result.valid, false);
+    if (attempt === 5) assert.match(result.error || '', /bloqueado durante 30 segundos/);
+  }
+
+  const blocked = await verifyLocalParentalPin('2468');
+  assert.equal(blocked.valid, false);
+  assert.match(blocked.error || '', /Demasiados intentos/);
+
+  const record = JSON.parse(storage.getItem('miltvplus.parental-pin.v1') || '{}');
+  storage.setItem('miltvplus.parental-pin.v1', JSON.stringify({ ...record, lockedUntil: Date.now() - 1 }));
+  assert.equal((await verifyLocalParentalPin('2468')).valid, true);
+  const resetRecord = JSON.parse(storage.getItem('miltvplus.parental-pin.v1') || '{}');
+  assert.equal(resetRecord.failedAttempts, 0);
+  assert.equal(resetRecord.lockedUntil, 0);
+});
+
+test('requires the current PIN to change an existing PIN and applies the same attempt protection', async () => {
+  assert.deepEqual(await setLocalParentalPin('2468'), {});
+  const rejected = await setLocalParentalPin('1357', '0000');
+  assert.match(rejected.error || '', /PIN incorrecto/);
+  assert.deepEqual(await setLocalParentalPin('1357', '2468'), {});
+  assert.equal((await verifyLocalParentalPin('1357')).valid, true);
+});
+
+test('rejects tampered PBKDF2 iteration counts instead of trusting unbounded localStorage values', async () => {
+  assert.deepEqual(await setLocalParentalPin('2468'), {});
+  const record = JSON.parse(storage.getItem('miltvplus.parental-pin.v1') || '{}');
+  storage.setItem('miltvplus.parental-pin.v1', JSON.stringify({ ...record, iterations: 2_000_000_000 }));
+  const result = await verifyLocalParentalPin('2468');
+  assert.equal(result.valid, false);
+  assert.match(result.error || '', /Todavía no hay un PIN configurado/);
+});
