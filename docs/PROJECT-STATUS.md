@@ -1,9 +1,27 @@
 # Estado de MILTVPLUS
 
 **Última revisión del repositorio:** 16 de diciembre de 2026  
-**Último lote de CI completado:** commit `cb850ebd3a4c5c61ee5157412dd1822ae96000e9` (3/3 workflows correctos).  
-**Último commit de código validado:** `cb850ebd3a4c5c61ee5157412dd1822ae96000e9`  
+**Último lote de CI completado:** commit `428d2c44ec16abbe48515f67d0d4c9fa596aab1e` (3/3 workflows correctos).  
+**Último commit de código validado:** `428d2c44ec16abbe48515f67d0d4c9fa596aab1e`  
 **Inventario de Git:** 171 archivos versionados en el árbol recursivo de `main` (revisión del 16/12/2026).
+
+## Última tanda de código validada — commit 428d2c4 (16 de diciembre de 2026)
+
+Las tres ejecuciones automáticas terminaron con conclusión `success`; se revisaron los jobs, pasos, logs y artefactos. No quedaron ejecuciones activas ni en cola.
+
+| Plataforma | Run | Resultado |
+|---|---:|---|
+| Windows x64 | [49792231953](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49792231953) | Éxito: instalador 2.6.0 generado (99.595.537 bytes), smoke test del runtime/API local y actualización automatizada 2.5.9 → 2.6.0 con persistencia de localStorage y segundo inicio. Authenticode: **NotSigned**. El job de publicación quedó omitido. |
+| Web/PWA | [49792231696](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49792231696) | Éxito: TypeScript, ESLint, 125/125 pruebas, validación de 273 listas IPTV, build PWA y smoke test de Express API 2.6.0. |
+| Android | [49792231650](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49792231650) | Éxito: TypeScript, ESLint, 125/125 pruebas, sincronización Capacitor y APK Debug generado. |
+
+### Artefactos de la tanda 428d2c4
+
+- Windows `MILTVPLUS-Windows-x64-Installer`: ZIP de 99.593.785 bytes; ejecutable NSIS de 99.595.537 bytes. Sin firma Authenticode.
+- Android `MILTVPLUS-debug.apk`: ZIP de 9.308.044 bytes. Es Debug, no release firmada.
+- Web/PWA: ZIP `MILTVPLUS-web-PWA` de 5.126.271 bytes y vista previa de 5.167.202 bytes.
+
+La prueba Windows fue automatizada en Windows Server 2025 y no sustituye la instalación y actualización en el equipo físico del titular. El cambio del commit sincroniza las pistas nativas de subtítulos cuando el navegador agrega, elimina o modifica pistas.
 
 ## Última tanda de código validada — commit cb850eb (16 de diciembre de 2026)
 

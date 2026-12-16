@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { Channel } from '../types/tv';
 import { DEFAULT_PLAYBACK_PREFERENCES, loadPlaybackPreferencesLocal, PlaybackPreferences, savePlaybackPreferencesLocal } from '../lib/localState';
-import { applyNativeAudioTrackPreference, audioLanguagePreferenceFromTrack, resolvePreferredAudioTrackIndex, resolvePreferredSubtitleTrackIndex, setNativeAudioTrackIndex } from '../utils/playbackTrackPreferences';
+import { applyNativeAudioTrackPreference, applyNativeSubtitleTrackPreference, audioLanguagePreferenceFromTrack, resolvePreferredAudioTrackIndex, resolvePreferredSubtitleTrackIndex, setNativeAudioTrackIndex } from '../utils/playbackTrackPreferences';
 import { playbackQualityFromHeight } from '../utils/playbackPreferences';
 import { classifyStreamUrl } from '../utils/streamClassification';
 import { detectDeviceProfile, DeviceProfile, getPlaybackEngineProfile } from '../utils/deviceProfile';
@@ -201,8 +201,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
       if (!videoEl) return;
       const nativeTracks = Array.from(videoEl.textTracks);
       setSubtitleTrackCount(nativeTracks.length);
-      const selectedIndex = resolvePreferredSubtitleTrackIndex(nativeTracks.map((track) => ({ language: track.language, label: track.label, isDefault: track.mode === 'showing' })), playbackPreferences.subtitleLanguage);
-      nativeTracks.forEach((track, index) => { track.mode = playbackPreferences.subtitlesEnabled && index === selectedIndex ? 'showing' : 'hidden'; });
+      applyNativeSubtitleTrackPreference(nativeTracks, playbackPreferences.subtitleLanguage, playbackPreferences.subtitlesEnabled);
     };
     const syncNativeAudioTracks = () => {
       if (!videoEl || hlsRef.current) return;

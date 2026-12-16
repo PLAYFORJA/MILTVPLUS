@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applyNativeAudioTrackPreference,
+  applyNativeSubtitleTrackPreference,
   audioLanguagePreferenceFromTrack,
   resolvePreferredAudioTrackIndex,
   setNativeAudioTrackIndex,
@@ -85,4 +86,40 @@ test('native audio track preference falls back to the enabled track and can be c
   assert.equal(setNativeAudioTrackIndex(tracks, 0), 0);
   assert.equal(tracks[0].enabled, true);
   assert.equal(tracks[1].enabled, false);
+});
+
+
+test('applies the saved subtitle language to native tracks and hides the alternatives', () => {
+  const tracks = [
+    { language: 'en-US', label: 'English', mode: 'showing' as const },
+    { language: 'es-419', label: 'Español latino', mode: 'hidden' as const },
+    { language: 'pt-BR', label: 'Português', mode: 'hidden' as const },
+  ];
+  assert.equal(applyNativeSubtitleTrackPreference(tracks, 'es', true), 1);
+  assert.deepEqual(tracks.map((track) => track.mode), ['hidden', 'showing', 'hidden']);
+});
+
+test('native subtitle preference falls back to the currently showing track then first track', () => {
+  const showing = [
+    { language: 'en', label: 'English', mode: 'hidden' as const },
+    { language: 'pt', label: 'Português', mode: 'showing' as const },
+  ];
+  assert.equal(applyNativeSubtitleTrackPreference(showing, 'fr', true), 1);
+  assert.deepEqual(showing.map((track) => track.mode), ['hidden', 'showing']);
+
+  const noDefault = [
+    { language: 'en', label: 'English', mode: 'disabled' as const },
+    { language: 'pt', label: 'Português', mode: 'hidden' as const },
+  ];
+  assert.equal(applyNativeSubtitleTrackPreference(noDefault, 'fr', true), 0);
+  assert.deepEqual(noDefault.map((track) => track.mode), ['showing', 'hidden']);
+});
+
+test('disabling native subtitles hides every track and reports no selected track', () => {
+  const tracks = [
+    { language: 'en', label: 'English', mode: 'showing' as const },
+    { language: 'es', label: 'Español', mode: 'hidden' as const },
+  ];
+  assert.equal(applyNativeSubtitleTrackPreference(tracks, 'es', false), -1);
+  assert.deepEqual(tracks.map((track) => track.mode), ['hidden', 'hidden']);
 });

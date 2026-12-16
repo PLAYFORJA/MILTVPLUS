@@ -89,3 +89,30 @@ export function applyNativeAudioTrackPreference(
   );
   return setNativeAudioTrackIndex(tracks, selectedIndex);
 }
+
+
+export interface NativeSubtitleTrackLike {
+  mode: 'disabled' | 'hidden' | 'showing';
+  language?: string | null;
+  label?: string | null;
+}
+
+/** Apply the saved subtitle language to native TextTrack objects. */
+export function applyNativeSubtitleTrackPreference(
+  tracks: NativeSubtitleTrackLike[],
+  preference: PlaybackSubtitleLanguage,
+  enabled: boolean,
+): number {
+  const selectedIndex = resolvePreferredSubtitleTrackIndex(
+    tracks.map((track) => ({
+      language: track.language,
+      label: track.label,
+      isDefault: track.mode === 'showing',
+    })),
+    preference,
+  );
+  tracks.forEach((track, index) => {
+    track.mode = enabled && index === selectedIndex ? 'showing' : 'hidden';
+  });
+  return enabled ? selectedIndex : -1;
+}
