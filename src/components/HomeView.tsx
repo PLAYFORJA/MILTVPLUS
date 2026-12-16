@@ -253,7 +253,8 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
                 type="button"
                 onClick={item.action}
                 aria-label={`${item.label}: ${item.detail}`}
-                className={`tv-focus group relative isolate flex min-h-[178px] flex-col justify-between overflow-hidden rounded-2xl border border-[#d7b56d]/25 bg-gradient-to-br ${item.tone} p-4 text-left shadow-lg transition duration-200 hover:-translate-y-1 hover:border-white/40 hover:shadow-xl ${item.glow} sm:min-h-[190px]`}
+                data-category={item.label.toLowerCase().replaceAll(' ', '-')}
+                className={`home-category-card tv-focus group relative isolate flex min-h-[178px] flex-col justify-between overflow-hidden rounded-2xl border border-[#d7b56d]/25 bg-gradient-to-br ${item.tone} p-4 text-left shadow-lg transition duration-200 hover:-translate-y-1 hover:border-white/40 hover:shadow-xl ${item.glow} sm:min-h-[190px]`}
               >
                 {backgroundImage && (
                   <span
@@ -298,7 +299,7 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
             {recommendedChannels.map((channel) => (
               <button key={channel.id} type="button" onClick={() => onPlayFeaturedChannel(channel)} className="tv-focus miltv-card flex min-h-20 items-center gap-3 rounded-xl p-3 text-left">
-                <span className="flex h-10 w-12 shrink-0 items-center justify-center"><ChannelBrandMark channel={channel} /></span>
+                <span className="flex h-10 w-12 shrink-0 items-center justify-center overflow-hidden [&>img]:!max-h-9 [&>img]:!max-w-full"><ChannelBrandMark channel={channel} /></span>
                 <span className="min-w-0"><strong className="block truncate text-xs text-white">{channel.name}</strong><span className="mt-1 block truncate text-[10px] text-[var(--text-secondary)]">{channel.country || channel.group}</span></span>
               </button>
             ))}
