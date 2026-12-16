@@ -388,3 +388,33 @@ La interfaz sigue siendo principalmente en español; la configuración de idioma
 - No quedaron ejecuciones activas o en cola al cerrar el lote.
 - El PIN continúa siendo local por dispositivo y no es resistente a un usuario con acceso al perfil del dispositivo. No se reintrodujeron cuentas, perfiles, MFA, notificaciones ni sincronización remota.
 - Pendientes: instalación y actualización física en la PC Windows del titular; pruebas reales de Android/Android TV/TV Box (D-pad, Back, foco, reproducción, audio, subtítulos, velocidad, suspensión/reanudación y redes inestables); repetir los ocho 404 de IPTV y verificar procedencia/derechos de cada fuente; firma comercial Windows y firma Android de distribución cuando existan credenciales. Samsung Tizen y LG webOS siguen pausados. Modo Cine queda para el final.
+
+
+## Cierre de validación — commit 629159bd (16 de diciembre de 2026)
+
+El commit `629159bd8585de14c74941da199d3451c0c594fe` corrigió el fixture M3U de la prueba de regresión: ahora construye la lista con saltos de línea reales. La corrección se publicó en un único commit y las cuatro ejecuciones disparadas por ese cambio terminaron con conclusión `success`; no quedaron ejecuciones activas o en cola.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| IPTV live source health | [49863479878](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49863479878) | Éxito: 15 listas, 40.859 canales de directorio parseados, 120 URLs únicas comprobadas; 97 pasaron, 2 fallaron y 25 quedaron inconclusas. Las cuatro señales destacadas tuvieron manifiesto/segmento accesibles. |
+| Windows x64 | [49863479853](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49863479853) | Éxito: TypeScript, ESLint, 135/135 pruebas, runtime Electron/API, instaladores fixture 2.5.9 y 2.6.0, actualización in-place, conservación de datos y origen local, segundo inicio y desinstalación NSIS. |
+| Android | [49863479835](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49863479835) | Éxito: TypeScript, ESLint, 135/135 pruebas, build web, sincronización Capacitor y APK Debug. Release APK/AAB firmada omitida porque no fue un disparo por etiqueta. |
+| Web/PWA | [49863479722](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49863479722) | Éxito: TypeScript, ESLint, 135/135 pruebas, build PWA/Vercel, verificación de salida, smoke test Express y artefactos de preview. |
+
+### Artefactos y límites de la tanda 629159bd
+
+- Windows `MILTVPLUS-Windows-x64-Installer`: ZIP de 99.596.837 bytes; el instalador se generó correctamente, pero Authenticode informó `NotSigned`.
+- Android `MILTVPLUS-debug.apk`: ZIP de 9.310.937 bytes. Es APK Debug, no una release firmada.
+- Web/PWA `MILTVPLUS-web-PWA`: ZIP de 5.128.943 bytes; vista previa `MILTVPLUS-web-preview`: ZIP de 5.169.874 bytes.
+- IPTV `MILTVPLUS-iptv-health-report`: ZIP de 4.673 bytes. FFmpeg decodificó cinco segundos de video en las cuatro señales destacadas: DW Español, CNA Noticias, Canal 26 y Canal 50 Morteros (4/4). La muestra de directorios es parcial; no equivale a una auditoría exhaustiva ni prueba disponibilidad en todas las regiones/dispositivos.
+- La prueba de actualización Windows fue automatizada en Windows Server 2025 con una fixture 2.5.9, no con un instalador histórico distribuido ni en la PC física del titular. El log confirmó conservación de datos y origen local estable en el puerto 64887.
+- La compilación web aún informa un chunk `vendor-hls` de 598,94 kB (187,01 kB gzip); se carga de forma separada del bundle principal. Es una advertencia de tamaño, no un fallo de compilación.
+
+### Pendientes que bloquean una distribución final
+
+- Instalar y probar Windows físicamente en la PC del titular; para distribución pública falta certificado Authenticode válido y su secreto protegido.
+- Para Android/Android TV falta keystore persistente del titular y credenciales de firma; el APK Debug de CI sirve para pruebas, no para distribución/actualizaciones de producción.
+- En Android TV/TV Box falta prueba física de D-pad, Back, reproducción, audio/subtítulos, suspensión/reanudación y Wi-Fi inestable.
+- En IPTV, 2 resultados fallidos y 25 inconclusos requieren comprobación posterior; no retirar fuentes por respuestas regionales/temporales ni afirmar derechos de retransmisión por estar en listas públicas.
+- Web/PWA requiere confirmar dominio HTTPS estable y API pública en un navegador/dispositivo real.
+- Cuentas, perfiles, login, recuperación, MFA, push y sincronización siguen retirados según la instrucción del titular. Samsung Tizen y LG webOS siguen pausados. Modo Cine sigue informativo y queda para el final.
