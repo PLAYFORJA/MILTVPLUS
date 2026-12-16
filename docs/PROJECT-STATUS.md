@@ -471,3 +471,36 @@ Las tres ejecuciones terminaron con conclusión `success`; se revisaron todos lo
 - El smoke test Windows comprobó la integridad del instalador y el arranque de la API local. La validación completa de actualización entre versiones se mantiene documentada en el cierre de `fe7cbc67`; este cambio de subtítulos no alteró el runtime de actualización.
 - La auditoría IPTV no se disparó: el cambio afecta preferencias del reproductor y sus pruebas, fuera de las rutas del filtro IPTV. No se cuenta como auditoría nueva.
 - Al cierre: 0 ejecuciones queued y 0 in_progress. Samsung Tizen/LG webOS continúan pausados; Modo Cine sigue reservado para el final; la prueba física en Windows y Android TV/TV Box continúa pendiente.
+
+
+## Cierre de validación — commit f794040 (16 de diciembre de 2026)
+
+El commit `f7940405a6b650960c385f5ad180b7e70a1582f0` corrige la recepción de teclas multimedia del reproductor cuando se abre dentro del diálogo superior de Modo Cine. El reproductor ahora recibe el foco al montarse dentro de un diálogo visible; la comprobación de ámbito permite las teclas multimedia solo si el reproductor enfocado pertenece al diálogo superior y mantiene bloqueados los reproductores que quedan detrás. Se agregaron pruebas unitarias y de integración Android TV.
+
+Las tres ejecuciones de plataforma finalizaron con conclusión `success`. Se revisaron todos los jobs, pasos, logs y artefactos; no hubo pasos fallidos. Cada plataforma ejecutó 27 archivos de prueba y obtuvo 143/143 aprobadas.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [49901780770](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49901780770) | Éxito: catálogo IPTV (273 fuentes, 4 destacadas), TypeScript, ESLint, 143/143 pruebas, build PWA/Vercel, verificación de salida y smoke test Express. |
+| Android | [49901780762](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49901780762) | Éxito: catálogo IPTV, TypeScript, ESLint, 143/143 pruebas, build web, sync Capacitor, APK Debug y artefacto. Los pasos de release APK/AAB firmado quedaron omitidos porque no fue una etiqueta de release y no se instaló un keystore de distribución. |
+| Windows x64 | [49901780626](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49901780626) | Éxito: catálogo IPTV, TypeScript, ESLint, 143/143 pruebas, runtime Electron/API, fixture 2.5.9, instalador 2.6.0, verificación del instalador, smoke test API/HTML/JS y prueba NSIS de actualización/desinstalación. |
+
+### Artefactos de la tanda f794040
+
+- Windows `MILTVPLUS-Windows-x64-Installer`: ZIP de 99.596.575 bytes; ejecutable `MILTVPLUS-Setup-2.6.0-x64.exe` de 99.598.079 bytes. SHA-256 del ZIP: `2ad69e9b3bdd86f07f4f6687164185afc865c7071e2ab787e02dcf2bbabf82ae`. Authenticode: `NotSigned`; no es un instalador firmado comercialmente.
+- Android `MILTVPLUS-debug.apk`: ZIP de 9.311.127 bytes; APK Debug extraída de 9.784.299 bytes. SHA-256 del ZIP: `3b0fd29fe5d36fa8c4e6f5c35feec49b673a9dcfb89a30624332166d901af5d3`. No es una release firmada para distribución.
+- Web/PWA `MILTVPLUS-web-PWA`: ZIP de 5.129.257 bytes; preview web ZIP de 5.170.188 bytes. SHA-256 del paquete PWA: `6a9467a6962672302d4b8546efd73f83df712cd593f6b2c4afcc9c266e361aa1`.
+- Los tres ZIP descargados se verificaron con `unzip -t`; el ejecutable Windows se identificó como instalador NSIS PE32 y el APK como paquete Android válido.
+- Windows generó el instalador `NotSigned` (sin certificado comercial). La prueba automatizada instaló 2.5.9 y luego actualizó en el mismo directorio a 2.6.0 sin desinstalar; comprobó conservación de localStorage y preferencias, igualdad del puerto/origen local tras el upgrade y el segundo inicio, y desinstalación NSIS correcta. El smoke test del paquete comprobó API `/api/app/version`, HTML y JavaScript principal. Esto sigue siendo una prueba automatizada en runner, no una instalación física en la PC del titular.
+- Vercel creó para el mismo SHA `f794040` un deployment `READY`, target `production`, con alias `https://miltvplus-preview.vercel.app`. No se verificó manualmente el funcionamiento interactivo en un navegador físico.
+- La auditoría IPTV dedicada no se disparó porque los archivos modificados fueron reproductor, navegación y pruebas, fuera de los filtros de ese workflow. La validación del catálogo IPTV/M3U sí se ejecutó en las tres plataformas; no equivale a comprobar reproducción de cada fuente.
+- Al cierre: 0 ejecuciones queued y 0 in_progress.
+
+### Pendientes después de f794040
+
+- Instalar y probar físicamente el instalador en la PC Windows del titular.
+- Probar físicamente Android TV/TV Box con mando: foco en diálogo de Modo Cine, D-pad, Back, reproducción, audio/subtítulos, velocidad, suspensión/reanudación y Wi-Fi inestable.
+- Firma Authenticode comercial y keystore Android persistente para releases de distribución.
+- Verificar disponibilidad real y derechos de las fuentes IPTV; no afirmar cobertura universal.
+- Confirmar dominio HTTPS propio y API pública estable para Web/PWA.
+- Samsung Tizen y LG webOS siguen pausados. Modo Cine permanece informativo y reservado para el final. No se reintroducen cuentas, perfiles, login, recuperación, MFA, push ni sincronización remota.
