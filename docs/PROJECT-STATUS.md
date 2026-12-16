@@ -1,9 +1,27 @@
 # Estado de MILTVPLUS
 
 **Última revisión del repositorio:** 16 de diciembre de 2026  
-**Último lote de CI completado:** commit `2858e7c121843b257c8d49331d2f6e4de45cb5bf` (3/3 workflows correctos).  
-**Último commit de código validado:** `2858e7c121843b257c8d49331d2f6e4de45cb5bf`  
+**Último lote de CI completado:** commit `57e566523f96228e6cfb418ad0cc78ebc3c47be6` (3/3 workflows correctos).  
+**Último commit de código validado:** `57e566523f96228e6cfb418ad0cc78ebc3c47be6`  
 **Inventario de Git:** 172 archivos versionados en el árbol recursivo de `main` (172 blobs; 221 entradas incluyendo directorios; revisión del 16/12/2026).
+
+## Última tanda de código validada — commit 57e5665 (16 de diciembre de 2026)
+
+Las tres ejecuciones automáticas terminaron con conclusión `success`; se revisaron jobs, pasos, logs y artefactos. Las tres plataformas ejecutaron 131/131 pruebas (0 fallos). No quedaron ejecuciones activas ni en cola.
+
+| Plataforma | Run | Resultado |
+|---|---:|---|
+| Windows x64 | [49805005603](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49805005603) | Éxito: TypeScript, ESLint, 131/131 pruebas, build Electron/API local, instaladores 2.5.9/2.6.0, verificación de API/HTML/JavaScript, actualización in-place 2.5.9 → 2.6.0 conservando localStorage/datos y puerto local 57876, segundo inicio y desinstalación NSIS. Authenticode: **NotSigned**; publicación firmada omitida. |
+| Web/PWA | [49805005687](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49805005687) | Éxito: TypeScript, ESLint, 131/131 pruebas, build PWA, salida verificada y smoke test de API Express 2.6.0. |
+| Android | [49805005716](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49805005716) | Éxito: TypeScript, ESLint, 131/131 pruebas, sincronización Capacitor y APK Debug generado. Release firmado omitido. |
+
+### Artefactos de la tanda 57e5665
+
+- Windows `MILTVPLUS-Windows-x64-Installer`: ZIP de 99.598.321 bytes; ejecutable NSIS `MILTVPLUS-Setup-2.6.0-x64.exe` de 99.599.820 bytes. Sin firma Authenticode.
+- Android `MILTVPLUS-debug.apk`: ZIP de 9.310.507 bytes; APK extraído de 9.783.335 bytes. Es Debug, no release firmada.
+- Web/PWA: ZIP `MILTVPLUS-web-PWA` de 5.128.405 bytes y vista previa `MILTVPLUS-web-preview` de 5.169.336 bytes.
+
+El cambio corrige un salto de línea escapado literalmente en el JSX de Zona Privada y añade una aserción de regresión para impedir que reaparezca. La prueba Windows se ejecutó en Windows Server 2025 y no sustituye la instalación física en el equipo del titular ni en Android TV/TV Box. Se registraron avisos no bloqueantes de sdkmanager/Gradle y tamaño de chunk de Vite; no hubo fallos.
 
 ## Última tanda de código validada — commit 2858e7c (16 de diciembre de 2026)
 
