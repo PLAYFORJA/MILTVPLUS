@@ -1,9 +1,35 @@
 # Estado de MILTVPLUS
 
 **Última revisión del repositorio:** 16 de diciembre de 2026  
-**Último lote de CI completado:** commit `4f7afd2d6945639b8146688c1a24a3a1f6a1983a` (4/4 workflows correctos).  
-**Último commit de código validado:** `4f7afd2d6945639b8146688c1a24a3a1f6a1983a`  
-**Inventario de Git:** 169 archivos versionados en el árbol recursivo de `main` (218 entradas contando directorios).
+**Último lote de CI completado:** commit `83d9336b35b53edb693349a4aa99b5931e60b699` (4/4 workflows correctos).  
+**Último commit de código validado:** `83d9336b35b53edb693349a4aa99b5931e60b699`  
+**Inventario de Git:** 171 archivos versionados en el árbol recursivo de `main` (revisión del 16/12/2026).
+
+## Última tanda validada — commit 83d9336 (16 de diciembre de 2026)
+
+Las cuatro ejecuciones del lote terminaron con conclusión `success`; no quedaron ejecuciones activas ni en cola al cerrar la tanda.
+
+| Plataforma | Run | Resultado |
+|---|---:|---|
+| Windows x64 | [49693379515](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49693379515) | Éxito: 125 pruebas, validación IPTV, TypeScript/ESLint, runtime web y API local empaquetada. Generó instaladores NSIS 2.5.9 y 2.6.0; instaló la versión anterior y actualizó in-place a 2.6.0, verificando versión, persistencia de localStorage entre inicios y desinstalación. |
+| Android | [49693379528](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49693379528) | Éxito: 125 pruebas, TypeScript/ESLint, sincronización Capacitor y APK Debug generado. |
+| Web/PWA | [49693379553](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49693379553) | Éxito: 125 pruebas, TypeScript/ESLint, build PWA y smoke test de API Express local. |
+| IPTV programado | [49693379540](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49693379540) | Éxito del workflow: 15 listas, 40.891 canales parseados, 120 URLs únicas de directorio más 4 señales destacadas; 92 pasaron, 6 fallaron y 26 quedaron inconclusas. FFmpeg decodificó 5 segundos de las 4 señales destacadas. Es una muestra programada, no una auditoría exhaustiva. |
+
+### Artefactos de esta tanda
+
+- Windows x64 Installer ZIP: 99.594.251 bytes. Ejecutable NSIS `MILTVPLUS-Setup-2.6.0-x64.exe`: 99.596.053 bytes. Authenticode: **NotSigned**.
+- Android Debug APK ZIP: 9.308.027 bytes. Es **Debug**, no release firmada.
+- Web/PWA ZIP: 5.126.287 bytes; vista previa: 5.167.218 bytes.
+- Informe IPTV: 4.706 bytes.
+
+La prueba Windows generó una fixture instalable 2.5.9, sembró datos locales, instaló 2.6.0 sobre el mismo directorio y verificó que la marca creada por la versión anterior siguiera disponible después de la actualización y de un segundo inicio. También comprobó el desinstalador. Es una validación automatizada en Windows Server 2025, no una prueba física en la PC del titular ni una actualización desde una release histórica distribuida. El instalador no tiene firma Authenticode comercial.
+
+### Cambios de código en 83d9336
+
+- La limpieza de migración de Service Workers ahora se limita al worker heredado `/push-sw.js`; no consulta ni cancela suscripciones de workers ajenos a MILTVPLUS.
+- Se agregó una prueba de regresión que verifica que un Service Worker no relacionado conserve su suscripción y registro.
+- El contador del auditor IPTV exhaustivo avanza por cada stream comprobado, en lugar de actualizarse solo al terminar una lista grande.
 
 ## Última tanda validada — commit 4f7afd2 (16 de diciembre de 2026)
 

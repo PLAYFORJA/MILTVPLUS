@@ -37,6 +37,29 @@ La ejecución completa se activa cuando el título del commit comienza con `audi
 ## Progressive media — respuesta acotada
 El control de archivos de video progresivo solicita `Range: bytes=0-2047` y conserva como máximo 2 KiB cuando el servidor ignora el rango. La respuesta confirma únicamente que los primeros bytes del archivo son accesibles; **no** confirma que el archivo completo se descargue, que su códec sea compatible ni que el reproductor lo pueda decodificar. La prueba de reproducción sigue siendo la decodificación FFmpeg de las señales destacadas y, para el resto, la prueba real en el dispositivo.
 
+## Auditoría exhaustiva más reciente — 16/12/2026
+
+La ejecución [49688355496](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49688355496) terminó correctamente en modo `exhaustive-all-directories`:
+
+- 273 listas únicas consultadas y 50.159 entradas de canales parseadas.
+- 9.823 URLs únicas de directorios comprobadas más 4 señales destacadas (9.827 comprobaciones de streams en total).
+- 7.077 pasaron, 730 fallaron y 2.020 quedaron inconclusas.
+- Desglose de fallos: manifiesto 521, variante 80, segmento 129.
+- Desglose de inconclusos: petición 596, manifiesto 1.047, timeout 291, segmento 61, variante 25.
+- FFmpeg decodificó cinco segundos de las cuatro señales destacadas.
+
+No interpretar los fallos de directorios como autorización para eliminar fuentes automáticamente: contrastar 404/410 persistentes y separar bloqueos regionales, errores transitorios y problemas de segmentos.
+
+## Muestra programada más reciente — 16/12/2026
+
+La ejecución [49693379540](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49693379540) fue `scheduled-sample`, no una auditoría exhaustiva:
+
+- 15 listas consultadas; 40.891 entradas parseadas.
+- 120 URLs únicas de directorio más 4 señales destacadas.
+- 92 pasaron, 6 fallaron y 26 quedaron inconclusas.
+- FFmpeg decodificó cinco segundos de las cuatro señales destacadas.
+- Artefacto `MILTVPLUS-iptv-health-report`: 4.706 bytes.
+
 ## Auditoría exhaustiva completada — 16/12/2026
 
 La ejecución [49683776377](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49683776377) terminó correctamente en modo `exhaustive-all-directories`:
