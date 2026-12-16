@@ -46,6 +46,15 @@ export function getTopVisibleRemoteDialog(root: ParentNode): HTMLElement | null 
   return visibleDialogs[visibleDialogs.length - 1] ?? null;
 }
 
+/** True only when the focused element belongs to a player inside the active dialog. */
+export function isRemotePlayerInActiveDialog(
+  activeElement: HTMLElement | null,
+  activeDialog: HTMLElement,
+): boolean {
+  const player = activeElement?.closest<HTMLElement>('[data-player-container]');
+  return Boolean(player && activeDialog.contains(player));
+}
+
 export function findNextRemoteFocusableElement(
   root: ParentNode,
   current: HTMLElement | null,

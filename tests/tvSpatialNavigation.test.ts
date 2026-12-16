@@ -5,6 +5,7 @@ import {
   findNextRemoteFocusableButton,
   getRemoteFocusableElements,
   getTopVisibleRemoteDialog,
+  isRemotePlayerInActiveDialog,
 } from '../src/utils/tvSpatialNavigation.ts';
 
 type ElementOptions = {
@@ -155,4 +156,24 @@ test('remote navigation returns no dialog when every overlay is hidden', () => {
     querySelectorAll: () => [hidden],
   } as unknown as ParentNode;
   assert.equal(getTopVisibleRemoteDialog(dialogRoot), null);
+});
+
+
+test('media keys stay enabled for a player inside the topmost dialog only', () => {
+  const playerInTopDialog = makeElement();
+  const activePlayerElement = {
+    closest: (selector: string) => selector === '[data-player-container]' ? playerInTopDialog : null,
+  } as unknown as HTMLElement;
+  const topDialog = {
+    contains: (element: Node) => element === playerInTopDialog,
+  } as unknown as HTMLElement;
+
+  assert.equal(isRemotePlayerInActiveDialog(activePlayerElement, topDialog), true);
+
+  const backgroundPlayer = makeElement();
+  const backgroundActiveElement = {
+    closest: (selector: string) => selector === '[data-player-container]' ? backgroundPlayer : null,
+  } as unknown as HTMLElement;
+  assert.equal(isRemotePlayerInActiveDialog(backgroundActiveElement, topDialog), false);
+  assert.equal(isRemotePlayerInActiveDialog(null, topDialog), false);
 });

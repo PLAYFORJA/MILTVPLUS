@@ -114,3 +114,10 @@ test('Android TV and Smart TV expose a high-contrast champagne focus state for r
   assert.match(styles, /data-performance-mode="lite".*miltv-grid-card/s);
   assert.match(styles, /prefers-reduced-motion: no-preference/);
 });
+
+
+test('fullscreen player receives focus inside its visible dialog for Android TV media keys', () => {
+  const player = readFileSync('src/components/HlsPlayer.tsx', 'utf8');
+  assert.match(player, /const player = containerRef\.current;[\s\S]*const activeDialog = getTopVisibleRemoteDialog\(document\);[\s\S]*activeDialog\?\.contains\(player\)[\s\S]*player\.focus\(\{ preventScroll: true \}\)/);
+  assert.match(player, /isRemotePlayerInActiveDialog\(activeEl, activeDialog\)/);
+});

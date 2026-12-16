@@ -21,7 +21,7 @@ import { Channel } from '../types/tv';
 import { DEFAULT_PLAYBACK_PREFERENCES, loadPlaybackPreferencesLocal, PlaybackPreferences, savePlaybackPreferencesLocal } from '../lib/localState';
 import { applyNativeAudioTrackPreference, applyNativeSubtitleTrackPreference, audioLanguagePreferenceFromTrack, resolvePreferredAudioTrackIndex, resolvePreferredSubtitleTrackIndex, setNativeAudioTrackIndex } from '../utils/playbackTrackPreferences';
 import { playbackQualityFromHeight } from '../utils/playbackPreferences';
-import { findNextRemoteFocusableButton } from '../utils/tvSpatialNavigation';
+import { findNextRemoteFocusableButton, getTopVisibleRemoteDialog, isRemotePlayerInActiveDialog } from '../utils/tvSpatialNavigation';
 import { classifyStreamUrl } from '../utils/streamClassification';
 import { detectDeviceProfile, DeviceProfile, getPlaybackEngineProfile } from '../utils/deviceProfile';
 
@@ -333,6 +333,15 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     const handleFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', handleFs);
     return () => document.removeEventListener('fullscreenchange', handleFs);
+  }, []);
+
+  useEffect(() => {
+    const player = containerRef.current;
+    if (!player) return;
+    const activeDialog = getTopVisibleRemoteDialog(document);
+    if (activeDialog?.contains(player)) {
+      player.focus({ preventScroll: true });
+    }
   }, []);
 
   useEffect(() => {
@@ -655,7 +664,13 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
       const activeEl = document.activeElement as HTMLElement | null;
       const tag = activeEl?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-      if (activeEl?.closest('[data-sidebar], [role="dialog"], [aria-modal="true"]')) return;
+      if (activeEl?.closest('[data-sidebar]')) return;
+
+      // Allow media keys when this player belongs to the top visible dialog.
+      // Other dialogs still block background players and global media shortcuts.
+      const activeDialog = getTopVisibleRemoteDialog(document);
+      if (activeDialog && !isRemotePlayerInActiveDialog(activeEl, activeDialog)) return;
+      if (!activeDialog && activeEl?.closest('[role="dialog"], [aria-modal="true"]')) return;
 
       if (e.key === 'ChannelUp' || e.key === 'PageUp' || e.key === 'MediaTrackPrevious') {
         e.preventDefault();
