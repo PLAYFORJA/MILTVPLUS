@@ -84,3 +84,27 @@ export function findNextRemoteFocusableElement(
 
   return best;
 }
+
+export function getRemoteFocusableButtons(root: ParentNode): HTMLButtonElement[] {
+  return Array.from(root.querySelectorAll<HTMLButtonElement>('button:not([disabled])'))
+    .filter(isVisibleRemoteFocusable);
+}
+
+export function findNextRemoteFocusableButton(
+  root: ParentNode,
+  current: HTMLButtonElement | null,
+  direction: 'ArrowLeft' | 'ArrowRight',
+): HTMLButtonElement | null {
+  const buttons = getRemoteFocusableButtons(root);
+  if (buttons.length === 0) return null;
+
+  const currentIndex = current ? buttons.indexOf(current) : -1;
+  if (currentIndex < 0) {
+    return direction === 'ArrowRight' ? buttons[0] : buttons[buttons.length - 1];
+  }
+
+  const nextIndex = direction === 'ArrowRight'
+    ? Math.min(buttons.length - 1, currentIndex + 1)
+    : Math.max(0, currentIndex - 1);
+  return buttons[nextIndex] ?? null;
+}

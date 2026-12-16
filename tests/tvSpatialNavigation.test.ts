@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   findNextRemoteFocusableElement,
+  findNextRemoteFocusableButton,
   getRemoteFocusableElements,
 } from '../src/utils/tvSpatialNavigation.ts';
 
@@ -103,4 +104,18 @@ test('initial TV focus selects the first visible control and safely handles an e
   assert.equal(findNextRemoteFocusableElement(root, null, 'ArrowRight'), firstVisible);
   assert.equal(findNextRemoteFocusableElement(root, null, 'ArrowLeft'), firstVisible);
   assert.equal(findNextRemoteFocusableElement(makeRoot([]), null, 'ArrowDown'), null);
+});
+
+test('player D-pad sequence skips disabled and hidden buttons and clamps at both ends', () => {
+  const first = makeElement();
+  const disabled = makeElement({ disabled: true });
+  const hidden = makeElement({ visibility: 'hidden' });
+  const last = makeElement({ left: 100 });
+  const root = makeRoot([first, disabled, hidden, last]);
+
+  assert.equal(findNextRemoteFocusableButton(root, first as HTMLButtonElement, 'ArrowRight'), last);
+  assert.equal(findNextRemoteFocusableButton(root, last as HTMLButtonElement, 'ArrowRight'), last);
+  assert.equal(findNextRemoteFocusableButton(root, last as HTMLButtonElement, 'ArrowLeft'), first);
+  assert.equal(findNextRemoteFocusableButton(root, null, 'ArrowLeft'), last);
+  assert.equal(findNextRemoteFocusableButton(makeRoot([]), null, 'ArrowRight'), null);
 });

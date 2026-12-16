@@ -21,6 +21,7 @@ import { Channel } from '../types/tv';
 import { DEFAULT_PLAYBACK_PREFERENCES, loadPlaybackPreferencesLocal, PlaybackPreferences, savePlaybackPreferencesLocal } from '../lib/localState';
 import { applyNativeAudioTrackPreference, applyNativeSubtitleTrackPreference, audioLanguagePreferenceFromTrack, resolvePreferredAudioTrackIndex, resolvePreferredSubtitleTrackIndex, setNativeAudioTrackIndex } from '../utils/playbackTrackPreferences';
 import { playbackQualityFromHeight } from '../utils/playbackPreferences';
+import { findNextRemoteFocusableButton } from '../utils/tvSpatialNavigation';
 import { classifyStreamUrl } from '../utils/streamClassification';
 import { detectDeviceProfile, DeviceProfile, getPlaybackEngineProfile } from '../utils/deviceProfile';
 
@@ -681,17 +682,16 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
         setIsPlaying(false);
       } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && activeEl?.closest('[data-player-container]')) {
         const player = activeEl.closest<HTMLElement>('[data-player-container]');
-        const controls = Array.from(player?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') || [])
-          .filter((button) => button.getClientRects().length > 0);
-        const currentButton = activeEl.closest('button');
-        const currentIndex = currentButton ? controls.indexOf(currentButton) : -1;
-        const direction = e.key === 'ArrowRight' ? 1 : -1;
-        const nextIndex = currentIndex < 0
-          ? (direction > 0 ? 0 : controls.length - 1)
-          : Math.max(0, Math.min(controls.length - 1, currentIndex + direction));
-        if (controls[nextIndex]) {
-          e.preventDefault();
-          controls[nextIndex].focus();
+        if (player) {
+          const nextControl = findNextRemoteFocusableButton(
+            player,
+            activeEl.closest<HTMLButtonElement>('button'),
+            e.key,
+          );
+          if (nextControl) {
+            e.preventDefault();
+            nextControl.focus();
+          }
         }
       } else if (e.key === 'ArrowUp' && activeEl?.closest('[data-player-container]')) {
         e.preventDefault();
