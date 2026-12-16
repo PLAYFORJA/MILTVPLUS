@@ -339,8 +339,9 @@ test('premium home and private-zone presentation keeps TV controls accessible', 
   const privateZone = readFileSync(resolve('src/components/ZonaPrivadaView.tsx'), 'utf8');
   const styles = readFileSync(resolve('src/index.css'), 'utf8');
 
-  assert.ok(home.includes("data-category={item.label.toLowerCase().replaceAll(' ', '-') }") || home.includes("data-category={item.label.toLowerCase().replaceAll(' ', '-')}"));
+  assert.ok(home.includes("data-category={item.label.toLowerCase().replaceAll(' ', '-')}"));
   assert.ok(home.includes('home-category-card'));
+  assert.ok(!privateZone.includes('>\\n      <div className="private-premium-atmosphere"'));
   assert.ok(privateZone.includes('private-zone__hero'));
   assert.ok(privateZone.includes('data-private-index={index % 6}'));
   assert.ok(privateZone.includes('aria-label={`Reproducir ${ch.name}`}'));

@@ -1,9 +1,27 @@
 # Estado de MILTVPLUS
 
 **Última revisión del repositorio:** 16 de diciembre de 2026  
-**Último lote de CI completado:** commit `8e5e9c84ea3168503b8d809c2d929abb705d2444` (3/3 workflows correctos).  
-**Último commit de código validado:** `8e5e9c84ea3168503b8d809c2d929abb705d2444`  
-**Inventario de Git:** 171 archivos versionados en el árbol recursivo de `main` (171 blobs; 220 entradas incluyendo directorios; revisión del 16/12/2026).
+**Último lote de CI completado:** commit `2858e7c121843b257c8d49331d2f6e4de45cb5bf` (3/3 workflows correctos).  
+**Último commit de código validado:** `2858e7c121843b257c8d49331d2f6e4de45cb5bf`  
+**Inventario de Git:** 172 archivos versionados en el árbol recursivo de `main` (172 blobs; 221 entradas incluyendo directorios; revisión del 16/12/2026).
+
+## Última tanda de código validada — commit 2858e7c (16 de diciembre de 2026)
+
+Las tres ejecuciones automáticas terminaron con conclusión `success`; se revisaron jobs, pasos, logs y artefactos. Las tres plataformas ejecutaron 131/131 pruebas (0 fallos). No quedaron ejecuciones activas ni en cola.
+
+| Plataforma | Run | Resultado |
+|---|---:|---|
+| Windows x64 | [49803374107](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49803374107) | Éxito: TypeScript, ESLint, 131/131 pruebas, runtime Electron, API local empaquetada, instaladores 2.5.9/2.6.0, verificación de HTML/JavaScript, actualización in-place 2.5.9 → 2.6.0 conservando localStorage/datos y puerto local 52202, segundo inicio y desinstalación NSIS. Instalador Authenticode: **NotSigned**; publicación firmada omitida. |
+| Web/PWA | [49803374459](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49803374459) | Éxito: TypeScript, ESLint, 131/131 pruebas, build PWA, salida verificada y smoke test de API Express 2.6.0. |
+| Android | [49803374066](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49803374066) | Éxito: TypeScript, ESLint, 131/131 pruebas, sincronización Capacitor y APK Debug generado. Release firmado omitido. |
+
+### Artefactos de la tanda 2858e7c
+
+- Windows `MILTVPLUS-Windows-x64-Installer`: ZIP de 99.597.049 bytes; ejecutable `MILTVPLUS-Setup-2.6.0-x64.exe` de 99.598.508 bytes. Sin firma Authenticode.
+- Android `MILTVPLUS-debug.apk`: ZIP de 9.310.528 bytes; APK extraído de 9.783.355 bytes. Es Debug, no release firmada.
+- Web/PWA: ZIP `MILTVPLUS-web-PWA` de 5.128.410 bytes y vista previa `MILTVPLUS-web-preview` de 5.169.341 bytes.
+
+El cambio de código integra el rediseño visual de las tarjetas de Inicio y Zona Privada, añade estados accesibles para el canal seleccionado y los modos de importación, etiquetas accesibles en los campos privados y respeta movimiento reducido. La nueva prueba visual/regresión forma parte de las 131 pruebas. El APK y los instaladores son artefactos de CI; no sustituyen la prueba física en el equipo Windows del titular ni en un Android TV/TV Box real.
 
 ## Última tanda de código validada — commit 8e5e9c8 (16 de diciembre de 2026)
 
