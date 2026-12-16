@@ -77,20 +77,44 @@ export function audioLanguagePreferenceFromTrack(
   return audioLanguageFromLabel(label) || 'Original';
 }
 
-/** Resolve the preferred subtitle language, falling back to the stream default and then its first track. */
+const SUBTITLE_LANGUAGE_ALIASES: Record<Exclude<PlaybackSubtitleLanguage, 'original'>, string[]> = {
+  es: ['es', 'spa', 'spanish', 'español'],
+  en: ['en', 'eng', 'english'],
+  pt: ['pt', 'por', 'portuguese', 'português'],
+  fr: ['fr', 'fra', 'fre', 'french', 'français'],
+  de: ['de', 'deu', 'ger', 'german', 'deutsch'],
+  it: ['it', 'ita', 'italian', 'italiano'],
+  ja: ['ja', 'jpn', 'japanese', '日本語'],
+};
+
+function hasExplicitSubtitleLanguageCode(language: string | null | undefined): boolean {
+  const normalized = (language || '').trim().toLowerCase().replace(/_/g, '-');
+  const primary = normalized.split('-')[0];
+  return /^[a-z]{2,3}$/.test(primary) && primary !== 'und' && primary !== 'zxx';
+}
+
+function subtitleLabelMatchesAlias(label: string | null | undefined, alias: string): boolean {
+  const rawLabel = (label || '').trim().toLowerCase();
+  const rawAlias = alias.trim().toLowerCase();
+  const aliasWords = normalizeAudioTrackLabel(alias);
+  if (aliasWords.length === 0) return Boolean(rawAlias && rawLabel.includes(rawAlias));
+  const labelWords = normalizeAudioTrackLabel(label);
+  return aliasWords.every((word) => labelWords.includes(word));
+}
+
+/** Resolve a subtitle language by explicit code first, then whole label tokens; never match substrings such as "en" inside "French". */
 export function resolvePreferredSubtitleTrackIndex(tracks: AudioTrackPreferenceCandidate[], preference: PlaybackSubtitleLanguage): number {
   if (tracks.length === 0) return -1;
-  const aliases: Record<Exclude<PlaybackSubtitleLanguage, 'original'>, string[]> = {
-    es: ['es', 'spa', 'spanish', 'español'], en: ['en', 'eng', 'english'], pt: ['pt', 'por', 'portuguese', 'português'],
-    fr: ['fr', 'fra', 'fre', 'french', 'français'], de: ['de', 'deu', 'ger', 'german', 'deutsch'],
-    it: ['it', 'ita', 'italian', 'italiano'], ja: ['ja', 'jpn', 'japanese', '日本語'],
-  };
   if (preference !== 'original') {
-    const preferredAliases = aliases[preference];
+    const preferredAliases = SUBTITLE_LANGUAGE_ALIASES[preference];
     const preferredIndex = tracks.findIndex((track) => {
       const language = (track.language || '').trim().toLowerCase().replace(/_/g, '-');
-      const label = (track.label || '').trim().toLowerCase();
-      return preferredAliases.some((alias) => language === alias || language.startsWith(`${alias}-`) || label.includes(alias));
+      if (hasExplicitSubtitleLanguageCode(language)) {
+        const primary = language.split('-')[0];
+        return preferredAliases.some((alias) => primary === alias);
+      }
+      const label = track.label || language;
+      return preferredAliases.some((alias) => subtitleLabelMatchesAlias(label, alias));
     });
     if (preferredIndex >= 0) return preferredIndex;
   }

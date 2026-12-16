@@ -158,3 +158,33 @@ test('disabling native subtitles hides every track and reports no selected track
   assert.equal(applyNativeSubtitleTrackPreference(tracks, 'es', false), -1);
   assert.deepEqual(tracks.map((track) => track.mode), ['hidden', 'hidden']);
 });
+
+
+test('subtitle selection never matches English inside the word French', () => {
+  const tracks = [
+    { language: 'fr', label: 'French' },
+    { language: 'en', label: 'English' },
+  ];
+  assert.equal(resolvePreferredSubtitleTrackIndex(tracks, 'en'), 1);
+  assert.equal(resolvePreferredSubtitleTrackIndex(tracks, 'fr'), 0);
+});
+
+test('subtitle selection trusts explicit language codes over conflicting labels', () => {
+  const tracks = [
+    { language: 'fr', label: 'English subtitles' },
+    { language: 'en-US', label: 'French subtitles' },
+    { language: 'und', label: 'Português (Brasil)', isDefault: true },
+  ];
+  assert.equal(resolvePreferredSubtitleTrackIndex(tracks, 'en'), 1);
+  assert.equal(resolvePreferredSubtitleTrackIndex(tracks, 'fr'), 0);
+  assert.equal(resolvePreferredSubtitleTrackIndex(tracks, 'pt'), 2);
+});
+
+test('subtitle label fallback uses complete normalized words and supports Japanese labels', () => {
+  const tracks = [
+    { language: 'und', label: 'Français', isDefault: true },
+    { language: '', label: '日本語' },
+  ];
+  assert.equal(resolvePreferredSubtitleTrackIndex(tracks, 'fr'), 0);
+  assert.equal(resolvePreferredSubtitleTrackIndex(tracks, 'ja'), 1);
+});
