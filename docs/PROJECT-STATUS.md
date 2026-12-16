@@ -302,15 +302,15 @@ La interfaz sigue siendo principalmente en español; la configuración de idioma
 - IPTV: fuentes de procedencia, derechos y disponibilidad regional verificadas.
 - Modo Cine reproducible: proveedor autorizado de películas/episodios y credenciales propias.
 
-## Validación y endurecimiento del PIN local — 16/12/2026
-- El commit `51c56edd4e9b7c2c53d554038747ff074ac565b9` implementó el cierre seguro para registros de PIN ausentes, válidos y dañados.
-- La primera validación de ese commit detectó dos fallos de prueba (regex sensible a mayúsculas y un caso que no eliminaba realmente el campo de bloqueo); no falló TypeScript ni ESLint.
-- El commit `bc6e378ee2434354a5fd68076c4e43ad3405574e` corrigió las pruebas. Sus tres workflows terminaron correctamente:
-  - Web/PWA: [49809412916](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49809412916) — 132/132 pruebas.
-  - Android: [49809412857](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49809412857) — 132/132 pruebas y APK Debug generado.
-  - Windows: [49809412990](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49809412990) — 132/132 pruebas e instalador 2.6.0 generado.
-- Windows validó API/HTML/JavaScript empaquetados, arranque Electron, actualización automatizada 2.5.9 → 2.6.0, conservación de localStorage, datos y puerto `51660`, segundo inicio y desinstalación. El instalador de CI mide 99.599.100 bytes y Authenticode informa `NotSigned`; no es una release comercial firmada.
-- Artefactos revisados: Web PWA (5.128.558 bytes), preview web (5.169.489 bytes), APK Debug dentro del ZIP (9.783.523 bytes; ZIP 9.310.668 bytes) e instalador Windows (99.599.100 bytes; ZIP 99.597.624 bytes). Los ZIP descargados superaron la prueba de integridad.
-- Este commit endurece el límite superior de `lockedUntil` y añade cobertura para marcas de bloqueo absurdamente futuras y JSON corrupto. Su validación CI queda pendiente hasta cerrar la siguiente tanda.
-- El PIN sigue siendo local por dispositivo. Esta protección no convierte localStorage en almacenamiento resistente a un usuario con acceso al perfil del dispositivo.
-- Pendientes físicos: instalación/actualización en la PC Windows del titular y pruebas reales en Android TV/TV Box. Samsung Tizen y LG webOS siguen pausados; Modo Cine permanece para el final.
+## Cierre de lote — 16/12/2026
+- Head validado: `0616bf23393060f7ac4da18c6a8277d7e1d20de7`.
+- Se reforzó la protección del PIN local: registro ausente/válido/dañado, validación de metadatos, límite de iteraciones PBKDF2, bloqueo temporal con vencimiento acotado y rechazo de JSON corrupto.
+- Los tres workflows del lote terminaron correctamente:
+  - Web/PWA: [49811286813](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49811286813) — 133/133 pruebas.
+  - Android: [49811286622](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49811286622) — 133/133 pruebas y APK Debug generado.
+  - Windows: [49811286559](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49811286559) — 133/133 pruebas e instalador 2.6.0 generado.
+- Windows verificó la API/HTML/JavaScript empaquetados, arranque Electron, actualización automatizada 2.5.9 → 2.6.0, conservación de datos y puerto `55655`, segundo inicio, instalación y desinstalación silenciosas. Instalador: 99.599.532 bytes; Authenticode: `NotSigned`.
+- Artefactos descargados y verificados: Web PWA (5.128.565 bytes), preview web (5.169.496 bytes), APK Debug (9.783.519 bytes; ZIP 9.310.654 bytes) e instalador Windows (99.599.532 bytes; ZIP 99.598.020 bytes). Los cuatro ZIP superaron `unzip -t`; APK y EXE se reconocieron con sus formatos esperados.
+- No quedaron ejecuciones activas o en cola al cerrar el lote.
+- El PIN continúa siendo local por dispositivo y no es resistente a un usuario con acceso al perfil del dispositivo. No se reintrodujeron cuentas, perfiles, MFA, notificaciones ni sincronización remota.
+- Pendientes: instalación y actualización física en la PC Windows del titular; pruebas reales de Android/Android TV/TV Box (D-pad, Back, foco, reproducción, audio, subtítulos, velocidad, suspensión/reanudación y redes inestables); repetir los ocho 404 de IPTV y verificar procedencia/derechos de cada fuente; firma comercial Windows y firma Android de distribución cuando existan credenciales. Samsung Tizen y LG webOS siguen pausados. Modo Cine queda para el final.
