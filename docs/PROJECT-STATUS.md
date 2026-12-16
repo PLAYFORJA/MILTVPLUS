@@ -1,9 +1,30 @@
 # Estado de MILTVPLUS
 
 **Última revisión del repositorio:** 16 de diciembre de 2026  
-**Último lote de CI completado:** commit `d4adca5af895cb282d9922d87e405d6f5ee61d70` (3/3 workflows correctos).  
-**Último commit de código validado:** `2e4993ea04f8e00f71000ca1b354de5ce86185cf`  
+**Último lote de CI completado:** commit `5ca11ac0bd06fe74ee4b66dda4866e7043fcb3eb` (3/3 workflows correctos).  
+**Último commit de código validado:** `5ca11ac0bd06fe74ee4b66dda4866e7043fcb3eb`  
 **Inventario de Git:** 172 archivos versionados en el árbol recursivo de `main` (172 blobs; 221 entradas incluyendo directorios; revisión del 16/12/2026).
+
+## Última tanda de código validada — commit 5ca11ac (16 de diciembre de 2026)
+
+Las tres ejecuciones automáticas terminaron con conclusión `success`; no quedaron ejecuciones activas ni en cola. Web/PWA, Android y Windows ejecutaron **135/135 pruebas (0 fallos)**. Se revisaron los jobs, pasos, logs y artefactos.
+
+| Plataforma | Run | Resultado |
+|---|---:|---|
+| Windows x64 | [49824819421](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49824819421) | Éxito: validación IPTV (273 listas y 4 señales destacadas), TypeScript, ESLint, 135/135 pruebas, build web, bundle Express local, instaladores fixture 2.5.9 y actual 2.6.0, smoke test de API empaquetada, actualización in-place 2.5.9 → 2.6.0 conservando datos/localStorage y origen local, segundo inicio y desinstalación NSIS. El instalador de CI quedó sin firma Authenticode comercial; publicación de release firmada omitida. |
+| Android | [49824819285](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49824819285) | Éxito: validación IPTV, TypeScript, ESLint, 135/135 pruebas, build web, sincronización Capacitor y APK Debug. Los pasos de release firmada APK/AAB fueron omitidos al no ser una etiqueta de release. |
+| Web/PWA | [49824819276](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49824819276) | Éxito: validación IPTV, TypeScript, ESLint, 135/135 pruebas, build PWA/Vercel, verificación de salida, smoke test Express y artefactos de preview. |
+
+### Artefactos de la tanda 5ca11ac
+
+- Windows `MILTVPLUS-Windows-x64-Installer`: ZIP de 99.597.032 bytes. El instalador de validación fue generado como `MILTVPLUS-Setup-2.6.0-x64.exe`; Authenticode: `NotSigned`.
+- Android `MILTVPLUS-debug.apk`: ZIP de 9.310.794 bytes. Es Debug, no release firmada.
+- Web/PWA `MILTVPLUS-web-PWA`: ZIP de 5.128.765 bytes.
+- Vista previa `MILTVPLUS-web-preview`: ZIP de 5.169.696 bytes.
+
+La prueba de actualización usó una fixture reproducible 2.5.9 construida en Windows Server 2025, no una release histórica distribuida. Instaló 2.5.9, sembró localStorage y preferencias de reproducción, actualizó in-place a 2.6.0, verificó el mismo origen local y la persistencia de los datos después de un segundo inicio, y desinstaló. El log confirmó el puerto local 54247. Esto no sustituye la prueba física en la PC Windows del titular.
+
+El cambio de código evita ejecutar dos derivaciones PBKDF2 al cambiar el PIN parental: `SettingsView` delega la verificación del PIN anterior a `setLocalParentalPin`, que conserva el bloqueo por intentos y el rechazo seguro de registros dañados.
 
 ## Última tanda documental validada — commit d4adca5 (16 de diciembre de 2026)
 
