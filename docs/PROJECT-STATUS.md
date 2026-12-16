@@ -1,9 +1,27 @@
 # Estado de MILTVPLUS
 
 **Última revisión del repositorio:** 16 de diciembre de 2026  
-**Último lote de CI completado:** commit `428d2c44ec16abbe48515f67d0d4c9fa596aab1e` (3/3 workflows correctos).  
-**Último commit de código validado:** `428d2c44ec16abbe48515f67d0d4c9fa596aab1e`  
-**Inventario de Git:** 171 archivos versionados en el árbol recursivo de `main` (revisión del 16/12/2026).
+**Último lote de CI completado:** commit `8e5e9c84ea3168503b8d809c2d929abb705d2444` (3/3 workflows correctos).  
+**Último commit de código validado:** `8e5e9c84ea3168503b8d809c2d929abb705d2444`  
+**Inventario de Git:** 171 archivos versionados en el árbol recursivo de `main` (171 blobs; 220 entradas incluyendo directorios; revisión del 16/12/2026).
+
+## Última tanda de código validada — commit 8e5e9c8 (16 de diciembre de 2026)
+
+Las tres ejecuciones automáticas terminaron con conclusión `success`; se revisaron los jobs, pasos, logs y artefactos. Las tres plataformas ejecutaron 128/128 pruebas (0 fallos). No quedaron ejecuciones activas ni en cola.
+
+| Plataforma | Run | Resultado |
+|---|---:|---|
+| Windows x64 | [49794479953](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49794479953) | Éxito: TypeScript, ESLint, 128/128 pruebas, build Electron, smoke test del runtime/API local, instalación y desinstalación NSIS. Instaló una fixture 2.5.9 y actualizó in-place a 2.6.0; conservó una marca de datos de usuario/localStorage y el origen local en el puerto 62115 durante el segundo inicio. Instalador Authenticode: **NotSigned**; job separado de publicación omitido. |
+| Web/PWA | [49794479836](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49794479836) | Éxito: TypeScript, ESLint, 128/128 pruebas, build PWA, validación de salida y smoke test de Express API 2.6.0. |
+| Android | [49794479821](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49794479821) | Éxito: TypeScript, ESLint, 128/128 pruebas, sincronización Capacitor y APK Debug generado. |
+
+### Artefactos de la tanda 8e5e9c8
+
+- Windows `MILTVPLUS-Windows-x64-Installer`: ZIP de 99.596.737 bytes; ejecutable NSIS `MILTVPLUS-Setup-2.6.0-x64.exe` de 99.598.463 bytes. Sin firma Authenticode.
+- Android `MILTVPLUS-debug.apk`: ZIP de 9.308.060 bytes. Es Debug, no release firmada.
+- Web/PWA: ZIP `MILTVPLUS-web-PWA` de 5.126.306 bytes y vista previa `MILTVPLUS-web-preview` de 5.167.237 bytes.
+
+El cambio de código agrega y aplica la selección de subtítulos guardada a las pistas nativas de `HTMLMediaElement`, reacciona a altas/bajas/cambios de pistas y prueba selección por idioma, fallback y desactivación. La prueba Windows fue automatizada en Windows Server 2025 y no sustituye la instalación y actualización en el equipo físico del titular ni en una TV Box real.
 
 ## Última tanda de código validada — commit 428d2c4 (16 de diciembre de 2026)
 
