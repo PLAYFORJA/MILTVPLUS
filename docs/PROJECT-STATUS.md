@@ -1,7 +1,8 @@
 # Estado de MILTVPLUS
 
 **Última revisión del repositorio:** 15 de diciembre de 2026  
-**Último commit validado por CI:** `fcdbc3c2b38829eaba70c991ee6cbac62ac98521`  
+**Último lote de CI completado antes de esta revisión:** `c7bdfbe014d059645ffb9314d9b6bae69b8da741` (3/3 workflows correctos).  
+**Último commit de código validado:** `fcdbc3c2b38829eaba70c991ee6cbac62ac98521`  
 **Inventario de Git:** 167 archivos versionados en el árbol recursivo de `main` (216 entradas contando directorios).
 
 ## Última tanda de CI — commit fcdbc3c (15 de diciembre de 2026)
@@ -15,7 +16,7 @@ Las cuatro ejecuciones asociadas al head actual de `main` terminaron con conclus
 | Web/PWA | [49676799645](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49676799645) | Éxito: TypeScript, ESLint, tests, build PWA, verificación de salida y smoke test de API Express. |
 | IPTV | [49676799782](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49676799782) | Éxito del workflow de comprobación de streams y decodificación FFmpeg; revisar el informe del artefacto para el resultado individual de cada señal. |
 
-Artefactos de esta tanda: instalador Windows x64 (99.593.752 bytes), APK Debug (9.306.596 bytes), paquetes Web/PWA (5.125.279 y 5.166.187 bytes) e informe IPTV (4.697 bytes). El instalador Windows no está firmado comercialmente y el APK es Debug; ninguno debe presentarse como release final.
+Los tamaños que informa Actions corresponden a los ZIP de artefactos, no al ejecutable o APK extraído. El instalador Windows de CI no está firmado comercialmente y el APK es Debug; ninguno debe presentarse como release final.
 
 ### Cambios del commit fcdbc3c
 
@@ -24,6 +25,27 @@ Artefactos de esta tanda: instalador Windows x64 (99.593.752 bytes), APK Debug (
 - La prueba de decodificación IPTV repite una sola vez un fallo temporal y registra el número de intentos; no convierte un fallo persistente en éxito.
 - Las pruebas automatizadas cubren la navegación espacial y la política de reintento.
 
+## Tanda de documentación — commit c7bdfbe (15 de diciembre de 2026)
+
+El commit actualizó únicamente el registro del proyecto. Sus tres workflows terminaron correctamente; no hubo ejecuciones pendientes al cerrar la tanda.
+
+| Plataforma | Run | Resultado |
+|---|---:|---|
+| Windows x64 | [49678350194](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49678350194) | Éxito: instalador anterior de prueba, instalador actual, verificación de archivos, API local empaquetada, HTML/JavaScript y arranque de Electron. |
+| Android | [49678350260](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49678350260) | Éxito: TypeScript, ESLint, tests, Capacitor y APK Debug. La release firmada quedó omitida por falta de secretos de firma. |
+| Web/PWA | [49678350385](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49678350385) | Éxito: TypeScript, ESLint, tests, build PWA, verificación de salida y smoke test de Express. |
+
+Artefactos ZIP publicados por esta tanda: Windows x64 99.593.764 bytes; Android Debug APK 9.306.600 bytes; Web/PWA 5.125.279 bytes y vista previa 5.166.187 bytes. Estos valores son tamaños de los ZIP descargables, no de los binarios extraídos. El instalador Windows sigue sin firma comercial y el APK es Debug.
+
+La prueba de Windows instaló la fixture 2.5.9 y luego validó la actualización a 2.6.0 conservando el perfil local de prueba. Esto no sustituye una actualización desde un instalador histórico realmente distribuido ni la prueba en la PC física del titular.
+
+### Resultado IPTV de la ejecución programada — 15/12/2026
+
+- Modo: scheduled-sample, no full_audit.
+- 15 listas consultadas; 40.883 entradas de directorio parseadas; 120 URLs únicas de directorio comprobadas.
+- Total: 124 comprobaciones: 91 pasaron, 7 fallaron y 26 quedaron inconclusas.
+- Las 4 señales destacadas pasaron la comprobación HLS; FFmpeg decodificó 5 segundos de cada una. No hubo reintentos.
+- Los fallos/inconclusos de la muestra pertenecen a entradas de directorios públicos y reflejan respuestas 404, 403/5xx, DNS/TLS o timeout. No retirar una fuente dinámica por un único resultado; la auditoría exhaustiva sigue pendiente.
 ## Última tanda validada — commit 55f5004
 
 Las cuatro ejecuciones que se dispararon por este commit finalizaron con conclusión `success`. No quedaron ejecuciones activas, en cola ni canceladas.
@@ -72,15 +94,15 @@ Los informes redactan las URLs: no exponen rutas, parámetros, fragmentos ni cre
 - **Android/Android TV/TV Box:** proyecto Capacitor con launcher Leanback; el workflow ordinario genera APK Debug. La navegación por control remoto dispone de pruebas de código, pero falta validación física con D-pad, Back, reproducción, suspensión/reanudación y redes inestables.
 - **Samsung Tizen y LG webOS:** pausados y fuera del alcance activo.
 - **Modo Cine:** catálogo de metadatos informativo. No simular reproducción sin proveedor independiente y autorizado; se mantiene como última etapa.
-- **IPTV:** existen listas globales, por país y categoría, más 4 señales destacadas. El control programado es una muestra, no una auditoría exhaustiva de todos los streams. Revalidar Canal 26 antes de tomar decisiones sobre esa fuente.
-- **Cuentas, perfiles, recuperación, MFA, notificaciones push y sincronización:** no están implementados en la versión actual. Favoritos, historial, preferencias, canales personalizados y PIN se guardan localmente.
+- **IPTV:** existen listas globales, por país y categoría, más 4 señales destacadas. El último muestreo revisó 15 listas, parseó 40.883 entradas y probó 120 streams únicos de directorios (91 pasaron, 7 fallaron y 26 quedaron inconclusos). Las 4 señales destacadas pasaron la comprobación y decodificaron 5 segundos con FFmpeg; Canal 26 aún debe repetirse en otra ejecución antes de declararlo estable. El muestreo no equivale a la auditoría exhaustiva.
+- **Cuentas, perfiles, inicio de sesión, recuperación, MFA, notificaciones y sincronización:** retirados de la aplicación por decisión del titular; no reintroducirlos. La limpieza de migración conserva la eliminación de datos heredados en instalaciones anteriores. Favoritos, historial, preferencias, canales personalizados y PIN se guardan localmente.
 
 La interfaz sigue siendo principalmente en español; la configuración de idioma no constituye todavía una traducción integral. Audio, subtítulos y calidad dependen de las pistas y variantes que ofrezca cada stream y del soporte del dispositivo.
 
 ## Pendientes reales — orden de trabajo
 
 ### 1. Android TV / control remoto
-- Cerrar el filtrado de foco de controles ocultos/deshabilitados y validar el D-pad en un Android TV/TV Box físico.
+- El filtrado de foco para controles ocultos/deshabilitados ya está implementado y probado en CI; falta validar el D-pad en un Android TV/TV Box físico.
 - Comprobar navegación entre sidebar, contenido, fichas, diálogos, reproductor y controles del sistema.
 - Verificar Back, suspensión/reanudación y Wi-Fi inestable.
 
