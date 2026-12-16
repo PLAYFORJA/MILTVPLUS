@@ -36,3 +36,22 @@ La ejecución completa se activa cuando el título del commit comienza con `audi
 
 ## Progressive media — respuesta acotada
 El control de archivos de video progresivo solicita `Range: bytes=0-2047` y conserva como máximo 2 KiB cuando el servidor ignora el rango. La respuesta confirma únicamente que los primeros bytes del archivo son accesibles; **no** confirma que el archivo completo se descargue, que su códec sea compatible ni que el reproductor lo pueda decodificar. La prueba de reproducción sigue siendo la decodificación FFmpeg de las señales destacadas y, para el resto, la prueba real en el dispositivo.
+
+## Auditoría exhaustiva completada — 16/12/2026
+
+La ejecución [49683776377](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49683776377) terminó correctamente en modo `exhaustive-all-directories`:
+
+- 273 listas únicas consultadas.
+- 50.159 entradas de canales procesadas.
+- 9.823 URLs únicas de directorios comprobadas y 4 señales destacadas (9.827 streams en total).
+- 7.107 pasaron, 746 fallaron y 1.974 quedaron inconclusas.
+- 66 listas estaban vacías y 205 no agregaron URLs nuevas por deduplicación.
+- Fallos: manifiesto 539, variante 84, segmento 123.
+- Inconclusos: manifiesto 996, petición 613, timeout 274, segmento 60, variante 31.
+- Las cuatro señales destacadas pasaron la comprobación HLS y FFmpeg decodificó cinco segundos de las cuatro, sin reintentos.
+
+El artefacto `MILTVPLUS-iptv-health-report` fue publicado (229.726 bytes). Las 746 fallas pertenecen a URLs de directorios y no deben provocar una eliminación automática: contrastar 404/410 repetidos y separar los fallos definitivos de bloqueos regionales o respuestas transitorias. Las cuatro señales destacadas permanecen aprobadas en esta ejecución.
+
+## Observabilidad y límites de ejecución
+
+El modo exhaustivo informa el avance cada diez listas y muestra un resumen compacto al finalizar. El detalle completo permanece en el artefacto JSON redactado, evitando volcar miles de registros al log de Actions. El workflow dispone de 120 minutos para permitir el crecimiento de las listas sin cortar una auditoría completa.

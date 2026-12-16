@@ -333,6 +333,9 @@ function installUpgradeSmokeProbe() {
             const legacyAppState = {
               ...expected.appState,
               account: expected.legacyAccount,
+              profiles: [{ id: 'legacy-profile', name: 'Perfil antiguo' }],
+              activeProfileId: 'legacy-profile',
+              currentProfile: { id: 'legacy-profile' },
               privacy: { ...expected.appState.privacy, twoFactorEnabled: false }
             };
             localStorage.setItem(appStateKey, JSON.stringify(legacyAppState));
@@ -346,6 +349,8 @@ function installUpgradeSmokeProbe() {
           const playback = readJson(playbackKey);
           const appStateChecks = {
             legacyAccountRemoved: !Object.prototype.hasOwnProperty.call(appState || {}, 'account'),
+            legacyProfilesRemoved: !['profiles', 'profile', 'activeProfileId', 'currentProfile', 'selectedProfile']
+              .some((key) => Object.prototype.hasOwnProperty.call(appState || {}, key)),
             legacyTwoFactorRemoved: !Object.prototype.hasOwnProperty.call(appState?.privacy || {}, 'twoFactorEnabled'),
             legacyNotificationsRemoved: localStorage.getItem(notificationKey) === null,
             parentalLockPreserved: appState?.privacy?.parentalLockEnabled === true,

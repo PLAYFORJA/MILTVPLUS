@@ -14,6 +14,7 @@ import {
 import { Channel } from '../types/tv';
 import { isValidStreamUrl, parseM3uPlaylist } from '../utils/m3uParser';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
+import { MAX_PLAYLIST_TEXT_BYTES, readResponseTextBounded } from '../utils/boundedResponseText';
 import { HlsPlayer } from './HlsPlayer';
 
 interface ZonaPrivadaViewProps {
@@ -112,6 +113,10 @@ export const ZonaPrivadaView: React.FC<ZonaPrivadaViewProps> = ({
     setManagerSuccess(null);
 
     const trimmed = m3uTextOrUrl.trim();
+    if (new TextEncoder().encode(trimmed).byteLength > MAX_PLAYLIST_TEXT_BYTES) {
+      setManagerError('El contenido M3U supera el límite de 5 MB.');
+      return;
+    }
     if (!trimmed) {
       setManagerError('Pegá una URL .m3u o contenido #EXTM3U.');
       return;
@@ -141,7 +146,7 @@ export const ZonaPrivadaView: React.FC<ZonaPrivadaViewProps> = ({
           res = await fetch(trimmed);
         }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        rawContent = await res.text();
+        rawContent = await readResponseTextBounded(res);
       } catch (err) {
         setIsLoadingM3u(false);
         setManagerError(err instanceof Error ? err.message : 'No se pudo descargar la lista .m3u privada.');
@@ -172,10 +177,19 @@ export const ZonaPrivadaView: React.FC<ZonaPrivadaViewProps> = ({
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const text = await file.text();
-    setMode('m3u');
-    setM3uTextOrUrl(text);
-    setManagerError(null);
+    if (file.size > MAX_PLAYLIST_TEXT_BYTES) {
+      setManagerError('El archivo M3U supera el límite de 5 MB.');
+      e.target.value = '';
+      return;
+    }
+    try {
+      const text = await file.text();
+      setMode('m3u');
+      setM3uTextOrUrl(text);
+      setManagerError(null);
+    } catch {
+      setManagerError('No se pudo leer el archivo M3U seleccionado.');
+    }
   };
 
   return (

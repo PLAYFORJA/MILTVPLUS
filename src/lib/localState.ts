@@ -54,10 +54,17 @@ export function cleanupLegacyLocalArtifacts(): void {
     if (previous) {
       const appState = { ...previous };
       delete appState.account;
+      delete appState.profiles;
+      delete appState.profile;
+      delete appState.activeProfileId;
+      delete appState.currentProfile;
+      delete appState.selectedProfile;
       const privacy = appState.privacy && typeof appState.privacy === 'object'
         ? { ...(appState.privacy as Record<string, unknown>) }
         : {};
       delete privacy.twoFactorEnabled;
+      // The +18 PIN gate is mandatory; old preferences must not turn it off.
+      privacy.parentalLockEnabled = true;
       appState.privacy = privacy;
       window.localStorage.setItem(APP_STORAGE_KEY, JSON.stringify(appState));
     }
@@ -124,7 +131,7 @@ export async function loadPersistedState(defaults: PersistedAppState): Promise<P
   delete privacy.twoFactorEnabled;
 
   return {
-    privacy: { ...defaults.privacy, ...privacy },
+    privacy: { ...defaults.privacy, ...privacy, parentalLockEnabled: true },
     appearance: { ...defaults.appearance, ...parsed.appearance },
     controls: { ...defaults.controls, ...parsed.controls },
     favorites: Array.isArray(parsed.favorites) ? parsed.favorites : defaults.favorites,
@@ -135,7 +142,10 @@ export async function loadPersistedState(defaults: PersistedAppState): Promise<P
 
 /** Saves app state locally only. */
 export async function savePersistedState(state: PersistedAppState): Promise<void> {
-  writeJson(APP_STORAGE_KEY, state);
+  writeJson(APP_STORAGE_KEY, {
+    ...state,
+    privacy: { ...state.privacy, parentalLockEnabled: true },
+  });
 }
 
 let playbackPrefsCache: PlaybackPreferences | null = null;

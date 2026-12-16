@@ -1,9 +1,37 @@
 # Estado de MILTVPLUS
 
-**Última revisión del repositorio:** 15 de diciembre de 2026  
-**Último lote de CI completado antes de esta revisión:** `c7bdfbe014d059645ffb9314d9b6bae69b8da741` (3/3 workflows correctos).  
-**Último commit de código validado:** `fcdbc3c2b38829eaba70c991ee6cbac62ac98521`  
-**Inventario de Git:** 167 archivos versionados en el árbol recursivo de `main` (216 entradas contando directorios).
+**Última revisión del repositorio:** 16 de diciembre de 2026  
+**Último lote de CI completado:** commit `4f7afd2d6945639b8146688c1a24a3a1f6a1983a` (4/4 workflows correctos).  
+**Último commit de código validado:** `4f7afd2d6945639b8146688c1a24a3a1f6a1983a`  
+**Inventario de Git:** 169 archivos versionados en el árbol recursivo de `main` (218 entradas contando directorios).
+
+## Última tanda validada — commit 4f7afd2 (16 de diciembre de 2026)
+
+Las cuatro ejecuciones terminaron con conclusión `success`; no quedaron ejecuciones activas ni en cola.
+
+| Plataforma | Run | Resultado |
+|---|---:|---|
+| Windows x64 | [49683776210](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49683776210) | Éxito: 120 pruebas, runtime y API local, instaladores NSIS 2.5.9 y 2.6.0, actualización 2.5.9 → 2.6.0 y persistencia de datos/puerto entre dos inicios. |
+| Android | [49683776265](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49683776265) | Éxito: 120 pruebas, sincronización Capacitor y APK Debug compilado. |
+| Web/PWA | [49683776360](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49683776360) | Éxito: 120 pruebas, build PWA, validación de salida y smoke test de API Express 2.6.0. |
+| IPTV exhaustivo | [49683776377](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49683776377) | Éxito: 273 listas, 50.159 entradas, 9.823 URLs únicas de directorios; 7.107 pasaron, 746 fallaron, 1.974 inconclusas; FFmpeg 4/4. |
+
+### Artefactos de esta tanda
+
+- Windows x64 Installer ZIP: 99.593.354 bytes. Ejecutable NSIS 2.6.0: 99.595.166 bytes. Authenticode: **NotSigned**.
+- Android Debug APK ZIP: 9.307.210 bytes. Es **Debug**, no release firmada.
+- Web/PWA ZIP: 5.125.688 bytes; vista previa: 5.166.619 bytes.
+- Informe IPTV: 229.726 bytes; contiene informes de salud y decodificación con URLs redactadas.
+
+La actualización Windows automatizada usó una fixture 2.5.9 generada durante CI, conservó una marca de localStorage y el puerto del servidor local, y verificó un segundo inicio en 2.6.0. Esto no sustituye una actualización desde una antigua release pública ni la prueba en la PC física del titular.
+
+### Resultado IPTV exhaustivo — 16/12/2026
+
+- 273 listas únicas; 50.159 entradas parseadas; 9.823 URLs únicas de directorios comprobadas y 4 señales destacadas.
+- 7.107 pasaron, 746 fallaron y 1.974 quedaron inconclusas; 66 listas vacías y 205 deduplicadas.
+- Fallos: manifiesto 539, variante 84, segmento 123. Inconclusos: manifiesto 996, petición 613, timeout 274, segmento 60, variante 31.
+- DW Español, CNA Noticias, Canal 26 y Canal 50 Morteros pasaron HLS y decodificaron cinco segundos con FFmpeg, sin reintentos.
+- No retirar fuentes de directorios por una única falla. Revisar 404/410 persistentes en ejecuciones separadas y conservar los resultados inconclusos como tales.
 
 ## Última tanda de CI — commit fcdbc3c (15 de diciembre de 2026)
 
@@ -94,7 +122,7 @@ Los informes redactan las URLs: no exponen rutas, parámetros, fragmentos ni cre
 - **Android/Android TV/TV Box:** proyecto Capacitor con launcher Leanback; el workflow ordinario genera APK Debug. La navegación por control remoto dispone de pruebas de código, pero falta validación física con D-pad, Back, reproducción, suspensión/reanudación y redes inestables.
 - **Samsung Tizen y LG webOS:** pausados y fuera del alcance activo.
 - **Modo Cine:** catálogo de metadatos informativo. No simular reproducción sin proveedor independiente y autorizado; se mantiene como última etapa.
-- **IPTV:** existen listas globales, por país y categoría, más 4 señales destacadas. El último muestreo revisó 15 listas, parseó 40.883 entradas y probó 120 streams únicos de directorios (91 pasaron, 7 fallaron y 26 quedaron inconclusos). Las 4 señales destacadas pasaron la comprobación y decodificaron 5 segundos con FFmpeg; Canal 26 aún debe repetirse en otra ejecución antes de declararlo estable. El muestreo no equivale a la auditoría exhaustiva.
+- **IPTV:** existen listas globales, por país y categoría, más 4 señales destacadas. La auditoría exhaustiva del 16/12/2026 revisó 273 listas, procesó 50.159 entradas y comprobó 9.823 URLs únicas de directorios (7.107 pasaron, 746 fallaron y 1.974 quedaron inconclusas). Las cuatro señales destacadas pasaron HLS y decodificaron cinco segundos con FFmpeg. Los fallos e inconclusos de directorios requieren contraste antes de retirar fuentes.
 - **Cuentas, perfiles, inicio de sesión, recuperación, MFA, notificaciones y sincronización:** retirados de la aplicación por decisión del titular; no reintroducirlos. La limpieza de migración conserva la eliminación de datos heredados en instalaciones anteriores. Favoritos, historial, preferencias, canales personalizados y PIN se guardan localmente.
 
 La interfaz sigue siendo principalmente en español; la configuración de idioma no constituye todavía una traducción integral. Audio, subtítulos y calidad dependen de las pistas y variantes que ofrezca cada stream y del soporte del dispositivo.
@@ -119,8 +147,8 @@ La interfaz sigue siendo principalmente en español; la configuración de idioma
 - Probar errores, reconexión, cambio de canal, salida/entrada de pantalla completa y suspensión/reanudación.
 
 ### 5. IPTV
-- Ejecutar auditoría exhaustiva de las listas configuradas, revisar el artefacto y separar fuentes pasadas, fallidas e inconclusas.
-- Repetir decodificación de Canal 26 en ejecuciones separadas. No retirar una fuente por una única falla.
+- Revisar los 746 fallos y 1.974 inconclusos del informe exhaustivo; contrastar 404/410 repetidos en ejecuciones separadas.
+- Mantener las cuatro señales destacadas aprobadas en la última decodificación; repetir pruebas periódicas para detectar regresiones.
 - Incorporar únicamente fuentes con procedencia y autorización verificadas; que una lista sea pública no demuestra derechos de retransmisión.
 
 ### 6. Web y producción

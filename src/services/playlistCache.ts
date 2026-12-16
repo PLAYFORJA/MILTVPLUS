@@ -3,6 +3,7 @@ import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 import { parseM3uPlaylist } from '../utils/m3uParser';
 import { classifyBrowserHttpStatus, type BrowserStreamHealth } from '../utils/iptvHealthStatus';
 import { classifyStreamUrl } from '../utils/streamClassification';
+import { readResponseTextBounded } from '../utils/boundedResponseText';
 
 const PLAYLIST_CACHE_TTL_MS = 5 * 60 * 1000;
 
@@ -45,7 +46,7 @@ async function fetchPlaylistText(url: string, signal?: AbortSignal): Promise<{ t
     }
     if (proxyRes) {
       if (proxyRes.ok) {
-        return { text: await proxyRes.text(), isEmptySource: false };
+        return { text: await readResponseTextBounded(proxyRes), isEmptySource: false };
       }
       if (proxyRes.status === 404) {
         return { text: '', isEmptySource: true };
@@ -63,7 +64,7 @@ async function fetchPlaylistText(url: string, signal?: AbortSignal): Promise<{ t
   if (!directRes.ok) {
     throw new Error(`HTTP ${directRes.status}`);
   }
-  return { text: await directRes.text(), isEmptySource: false };
+  return { text: await readResponseTextBounded(directRes), isEmptySource: false };
 }
 
 export async function fetchPlaylistChannelsCached(
@@ -185,7 +186,7 @@ async function probeHlsPlaylist(
     return 'unavailable';
   }
 
-  const playlistText = await response.text();
+  const playlistText = await readResponseTextBounded(response);
   if (!playlistText.trimStart().startsWith('#EXTM3U')) return 'unavailable';
 
   const references = getHlsMediaReferences(playlistText);

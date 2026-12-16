@@ -242,6 +242,7 @@ const featuredChecks = await mapWithConcurrency(FEATURED_PUBLIC_CHANNELS, CONCUR
 });
 results.push(...featuredChecks);
 
+let completedSources = 0;
 await mapWithConcurrency(uniqueSources, 2, async (source) => {
   try {
     const text = await fetchPlaylist(source.url);
@@ -297,6 +298,14 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
       playlistUrl: source.url,
       ...failure,
     });
+  } finally {
+    completedSources += 1;
+    if (FULL_AUDIT && (completedSources % 10 === 0 || completedSources === uniqueSources.length)) {
+      const completedStreamProbes = results.filter((entry) => entry.type === 'directory-channel').length;
+      console.log(
+        `[MILTVPLUS IPTV] Progress: ${completedSources}/${uniqueSources.length} playlists; ${directoryChannelsParsed} channels parsed; ${completedStreamProbes}/${uniqueDirectoryStreamsProbed} unique stream probes completed.`,
+      );
+    }
   }
 });
 
@@ -343,7 +352,12 @@ const report = {
 };
 
 await writeFile('iptv-health-report.json', JSON.stringify(report, null, 2));
-console.log(JSON.stringify(report, null, 2));
+console.log(
+  `[MILTVPLUS IPTV] ${report.auditMode} completed: ${report.playlistSourcesChecked} playlists; ${report.directoryChannelsParsed} channels parsed; ${report.uniqueDirectoryStreamsProbed} unique directory streams and ${report.featuredChecked} featured streams checked; ${report.passed} passed, ${report.failed} failed, ${report.inconclusive} inconclusive. Full redacted report saved to iptv-health-report.json.`,
+);
+console.log(
+  `[MILTVPLUS IPTV] Failure stages: ${JSON.stringify(report.failureBreakdown)}; inconclusive stages: ${JSON.stringify(report.inconclusiveBreakdown)}.`,
+);
 
 if (report.passed === 0 || (FEATURED_PUBLIC_CHANNELS.length > 0 && featuredPassed === 0)) {
   process.exitCode = 1;

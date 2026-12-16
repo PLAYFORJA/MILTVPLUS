@@ -29,6 +29,7 @@ test('upgrade smoke removes legacy account and notification data while preservin
   assert.ok(source.includes('miltvplus_playback_preferences_v1'));
   assert.ok(source.includes('miltvplus_notification_preferences_v1'));
   assert.ok(source.includes('legacyAccountRemoved:'));
+  assert.ok(source.includes('legacyProfilesRemoved:'));
   assert.ok(source.includes('legacyTwoFactorRemoved:'));
   assert.ok(source.includes('legacyNotificationsRemoved:'));
   assert.ok(source.includes('miltvplus_upgrade_smoke_initialized_v1'));
@@ -44,6 +45,7 @@ test('upgrade smoke removes legacy account and notification data while preservin
   assert.ok(!source.includes('notification-preferences-mismatch'));
   const localStateSource = readFileSync(new URL('../src/lib/localState.ts', import.meta.url), 'utf8');
   assert.ok(localStateSource.includes('delete appState.account'));
+  assert.ok(localStateSource.includes('delete appState.profiles'));
   assert.ok(localStateSource.includes('delete privacy.twoFactorEnabled'));
   assert.ok(localStateSource.includes('window.localStorage.removeItem(key)'));
   assert.ok(source.includes("mainWindow.webContents.once('did-finish-load', probe)"));

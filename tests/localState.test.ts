@@ -86,8 +86,11 @@ afterEach(() => {
 test('legacy cleanup removes account, MFA and push artifacts without deleting the parental PIN', () => {
   storage.setItem('miltvplus_app_state_v3', JSON.stringify({
     ...defaults,
-    account: { username: 'old-account' },
-    privacy: { ...defaults.privacy, twoFactorEnabled: true },
+    account: { username: 'old-account', profiles: [{ id: 'nested-legacy-profile' }] },
+    profiles: [{ id: 'legacy-profile', name: 'Perfil antiguo' }],
+    activeProfileId: 'legacy-profile',
+    currentProfile: { id: 'legacy-profile' },
+    privacy: { ...defaults.privacy, parentalLockEnabled: false, twoFactorEnabled: true },
     favorites: [{ id: 'saved-live', name: 'Canal', streamUrl: 'https://example.com/live.m3u8', group: 'Noticias' }],
   }));
   storage.setItem('sb-project-auth-token', 'legacy-session');
@@ -103,6 +106,9 @@ test('legacy cleanup removes account, MFA and push artifacts without deleting th
 
   const cleaned = JSON.parse(storage.getItem('miltvplus_app_state_v3') || 'null');
   assert.equal(Object.hasOwn(cleaned, 'account'), false);
+  assert.equal(Object.hasOwn(cleaned, 'profiles'), false);
+  assert.equal(Object.hasOwn(cleaned, 'activeProfileId'), false);
+  assert.equal(Object.hasOwn(cleaned, 'currentProfile'), false);
   assert.equal(Object.hasOwn(cleaned.privacy, 'twoFactorEnabled'), false);
   assert.equal(cleaned.privacy.parentalLockEnabled, true);
   assert.equal(cleaned.favorites[0].id, 'saved-live');
@@ -118,6 +124,23 @@ test('legacy cleanup removes account, MFA and push artifacts without deleting th
   }
   assert.equal(storage.getItem('miltvplus.parental-pin.v1'), 'salt:hash');
   assert.notEqual(storage.getItem('miltvplus_playback_preferences_v1'), null);
+});
+
+test('loads and saves the mandatory parental lock as enabled even when old state says disabled', async () => {
+  storage.setItem('miltvplus_app_state_v3', JSON.stringify({
+    ...defaults,
+    privacy: { ...defaults.privacy, parentalLockEnabled: false },
+  }));
+
+  const loaded = await loadPersistedState(defaults);
+  assert.equal(loaded.privacy.parentalLockEnabled, true);
+
+  await savePersistedState({
+    ...loaded,
+    privacy: { ...loaded.privacy, parentalLockEnabled: false },
+  });
+  const saved = JSON.parse(storage.getItem('miltvplus_app_state_v3') || 'null');
+  assert.equal(saved.privacy.parentalLockEnabled, true);
 });
 
 test('general reset clears app and playback preferences but preserves the +18 parental PIN', async () => {

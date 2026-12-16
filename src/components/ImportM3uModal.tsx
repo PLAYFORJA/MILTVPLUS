@@ -3,6 +3,7 @@ import { CheckCircle2, Link2, Loader2, X } from 'lucide-react';
 import { Channel } from '../types/tv';
 import { isValidStreamUrl, parseM3uPlaylist } from '../utils/m3uParser';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
+import { readResponseTextBounded } from '../utils/boundedResponseText';
 
 interface ImportM3uModalProps {
   onImportChannels: (channels: Channel[]) => void;
@@ -41,7 +42,7 @@ async function fetchPlaylistText(url: string): Promise<string> {
     response = await fetch(url);
   }
   if (!response.ok) throw new Error(`No se pudo descargar la lista (HTTP ${response.status}).`);
-  return response.text();
+  return readResponseTextBounded(response);
 }
 
 function createDirectChannel(url: string): Channel {
