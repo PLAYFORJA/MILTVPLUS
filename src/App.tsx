@@ -125,7 +125,8 @@ export function App() {
       ));
     };
     const startApplication = async () => {
-      await cleanupLegacyLocalArtifacts();
+      // The localStorage migration runs synchronously; Service Worker cleanup is best-effort and must not block startup.
+      void cleanupLegacyLocalArtifacts();
       updateActivity('runtime', 'running');
       setStartupStatus('Comprobando el entorno de ejecución…');
       const runtimeReady = typeof window !== 'undefined' && typeof document !== 'undefined' && typeof window.requestAnimationFrame === 'function';

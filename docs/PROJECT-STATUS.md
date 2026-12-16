@@ -1,9 +1,27 @@
 # Estado de MILTVPLUS
 
 **Última revisión del repositorio:** 16 de diciembre de 2026  
-**Último lote de CI completado:** commit `83d9336b35b53edb693349a4aa99b5931e60b699` (4/4 workflows correctos).  
+**Último lote de CI completado:** commit `fa6420b5f00f36e5e6f36c1f5a43a44f54878151` (3/3 workflows correctos).  
 **Último commit de código validado:** `83d9336b35b53edb693349a4aa99b5931e60b699`  
 **Inventario de Git:** 171 archivos versionados en el árbol recursivo de `main` (revisión del 16/12/2026).
+
+## Última tanda de documentación validada — commit fa6420b (16 de diciembre de 2026)
+
+Las tres ejecuciones disparadas por el commit terminaron con conclusión `success`; no quedó ninguna activa ni en cola.
+
+| Plataforma | Run | Resultado |
+|---|---:|---|
+| Windows x64 | [49694774630](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49694774630) | Éxito: runtime, API local empaquetada y prueba de actualización automatizada 2.5.9 → 2.6.0. Datos de usuario/localStorage y puerto local conservados en dos inicios. |
+| Android | [49694774519](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49694774519) | Éxito: suite automatizada, sincronización Capacitor y APK Debug generado. |
+| Web/PWA | [49694774517](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49694774517) | Éxito: suite automatizada, build PWA, salida verificada y smoke test de Express API 2.6.0. |
+
+### Artefactos de la tanda
+
+- Windows: `MILTVPLUS-Windows-x64-Installer`, ZIP de 99.594.229 bytes; ejecutable `MILTVPLUS-Setup-2.6.0-x64.exe` de 99.596.054 bytes. Authenticode: **NotSigned**.
+- Android: `MILTVPLUS-debug.apk`, ZIP de 9.308.022 bytes. Es Debug, no release firmada.
+- Web/PWA: `MILTVPLUS-web-PWA` de 5.126.287 bytes y `MILTVPLUS-web-preview` de 5.167.218 bytes.
+
+La prueba Windows instaló una fixture 2.5.9 y la actualizó in-place a 2.6.0, verificando la marca real de localStorage creada por la versión anterior, el puerto del servidor local y la persistencia después de un segundo inicio. Es una prueba automatizada en Windows Server 2025; no sustituye la instalación/actualización en la PC física del titular ni una actualización desde una release histórica realmente distribuida. La firma de distribución fue omitida y el instalador está sin firmar. El job separado de publicación Windows fue omitido.
 
 ## Última tanda validada — commit 83d9336 (16 de diciembre de 2026)
 
