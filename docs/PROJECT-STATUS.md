@@ -303,8 +303,9 @@ La interfaz sigue siendo principalmente en español; la configuración de idioma
 - Modo Cine reproducible: proveedor autorizado de películas/episodios y credenciales propias.
 
 ## Revisión de seguridad del PIN local — 16/12/2026
-- Se revisó el flujo de PIN parental en Web/PWA, Android y Windows, junto con las pruebas de almacenamiento local.
-- Se identificó que un registro JSON existente pero inválido podía tratarse como si no hubiera PIN configurado. Esto permitía volver a inicializar el PIN sin validar el anterior cuando los metadatos locales estaban dañados.
-- Se prepara una corrección de cierre seguro: distinguir entre registro ausente, válido y dañado; rechazar la sustitución de registros dañados; validar también los contadores de intentos y el vencimiento del bloqueo.
-- El PIN sigue siendo local por dispositivo. Esta protección evita la recuperación accidental desde un registro corrupto, pero no convierte localStorage en almacenamiento resistente a un usuario con acceso al perfil del dispositivo.
-- Tras publicar el cambio, ejecutar y revisar los workflows Web/PWA, Android y Windows en un único lote. Las pruebas físicas siguen pendientes.
+- El commit `51c56edd4e9b7c2c53d554038747ff074ac565b9` implementó el cierre seguro para registros de PIN ausentes, válidos y dañados, validando los metadatos de intentos y bloqueo.
+- La primera tanda CI de ese commit terminó en fallo en los tres workflows: Web `49808996163`, Android `49808996154` y Windows `49808996131`.
+- TypeScript y ESLint pasaron en las tres plataformas; las suites reportaron 130/132 pruebas. Los dos fallos estaban en las pruebas nuevas: una expresión regular sensible a mayúsculas y un caso que no eliminaba realmente los metadatos que pretendía corromper. Por eso los pasos de build y los artefactos se omitieron.
+- Este commit corrige las aserciones y prueba de forma explícita la ausencia de `failedAttempts` y `lockedUntil`, además de valores inválidos. La validación de las tres plataformas queda pendiente hasta el cierre del lote actual.
+- El PIN sigue siendo local por dispositivo. La protección evita reinicialización accidental desde un registro corrupto, pero localStorage no es resistente a un usuario con acceso al perfil del dispositivo.
+- Las pruebas físicas de Windows y Android TV/TV Box siguen pendientes.

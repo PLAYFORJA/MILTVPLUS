@@ -83,7 +83,7 @@ test('fails closed when the stored PIN hash has an unsafe PBKDF2 iteration count
   const status = await hasLocalParentalPin();
   assert.equal(status.configured, false);
   assert.match(status.error || '', /protección local está dañada/);
-  assert.match((await setLocalParentalPin('1357')).error || '', /no se permite reemplazar el PIN/);
+  assert.match((await setLocalParentalPin('1357')).error || '', /No se permite reemplazar el PIN/);
 
   const result = await verifyLocalParentalPin('2468');
   assert.equal(result.valid, false);
@@ -91,19 +91,33 @@ test('fails closed when the stored PIN hash has an unsafe PBKDF2 iteration count
 });
 
 test('fails closed when lockout metadata is missing or tampered', async () => {
-  for (const tampered of [
-    { failedAttempts: 0 },
-    { failedAttempts: 99, lockedUntil: 0 },
-    { failedAttempts: 0, lockedUntil: -1 },
-  ]) {
+  const tamperRecords: Array<(record: Record<string, unknown>) => Record<string, unknown>> = [
+    (record) => {
+      const copy = { ...record };
+      delete copy.failedAttempts;
+      return copy;
+    },
+    (record) => {
+      const copy = { ...record };
+      delete copy.lockedUntil;
+      return copy;
+    },
+    (record) => ({ ...record, failedAttempts: 99 }),
+    (record) => ({ ...record, lockedUntil: -1 }),
+  ];
+
+  for (const tamperRecord of tamperRecords) {
     storage.removeItem('miltvplus.parental-pin.v1');
     assert.deepEqual(await setLocalParentalPin('2468'), {});
-    const record = JSON.parse(storage.getItem('miltvplus.parental-pin.v1') || '{}');
-    storage.setItem('miltvplus.parental-pin.v1', JSON.stringify({ ...record, ...tampered }));
+    const record = JSON.parse(storage.getItem('miltvplus.parental-pin.v1') || '{}') as Record<string, unknown>;
+    storage.setItem('miltvplus.parental-pin.v1', JSON.stringify(tamperRecord(record)));
 
     const status = await hasLocalParentalPin();
     assert.equal(status.configured, false);
     assert.match(status.error || '', /protección local está dañada/);
-    assert.match((await setLocalParentalPin('1357')).error || '', /no se permite reemplazar el PIN/);
+    assert.match((await setLocalParentalPin('1357')).error || '', /No se permite reemplazar el PIN/);
+    const verification = await verifyLocalParentalPin('2468');
+    assert.equal(verification.valid, false);
+    assert.match(verification.error || '', /protección local está dañada/);
   }
 });
