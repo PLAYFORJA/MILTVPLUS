@@ -234,6 +234,8 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
       videoEl.addEventListener('loadedmetadata', syncNativeSubtitleTracks);
       videoEl.addEventListener('loadedmetadata', syncNativeAudioTracks);
       videoEl.textTracks.addEventListener('addtrack', syncNativeSubtitleTracks);
+      videoEl.textTracks.addEventListener('removetrack', syncNativeSubtitleTracks);
+      videoEl.textTracks.addEventListener('change', syncNativeSubtitleTracks);
       nativeAudioTrackList?.addEventListener?.('addtrack', syncNativeAudioTracks);
       nativeAudioTrackList?.addEventListener?.('removetrack', syncNativeAudioTracks);
       nativeAudioTrackList?.addEventListener?.('change', refreshNativeAudioTrackState);
@@ -258,6 +260,8 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
         videoEl.removeEventListener('loadedmetadata', syncNativeSubtitleTracks);
         videoEl.removeEventListener('loadedmetadata', syncNativeAudioTracks);
         videoEl.textTracks.removeEventListener('addtrack', syncNativeSubtitleTracks);
+        videoEl.textTracks.removeEventListener('removetrack', syncNativeSubtitleTracks);
+        videoEl.textTracks.removeEventListener('change', syncNativeSubtitleTracks);
         nativeAudioTrackList?.removeEventListener?.('addtrack', syncNativeAudioTracks);
         nativeAudioTrackList?.removeEventListener?.('removetrack', syncNativeAudioTracks);
         nativeAudioTrackList?.removeEventListener?.('change', refreshNativeAudioTrackState);
