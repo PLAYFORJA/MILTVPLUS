@@ -339,8 +339,13 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       selectedCountryName
     );
     if (loadedChannels.length > 0) {
+      // The Free-TV directory is merged with local channels; apply the same public-tier
+      // rule to both sources so premium-tagged entries cannot leak into the Mundo pill.
+      const pillLoadedChannels = activePill === 'Mundo'
+        ? loadedChannels.filter((channel) => matchesLiveTvCategory(channel, activePill))
+        : loadedChannels;
       const taggedLoaded = filterChannelsForCountryScope(
-        loadedChannels,
+        pillLoadedChannels,
         selectedCountryCode,
         selectedCountryName
       );

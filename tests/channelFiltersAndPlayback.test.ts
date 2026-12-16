@@ -127,6 +127,44 @@ test('matchesLiveTvCategory matches Cultura and Noticias cleanly', () => {
   assert.equal(matchesLiveTvCategory(newsCh, 'Noticias'), true);
 });
 
+
+
+test('Mundo / Free-TV excludes premium and VIP channels from local and imported catalog entries', () => {
+  const publicChannel: Channel = {
+    id: 'free-public',
+    name: 'Canal gratuito',
+    group: 'General',
+    tier: 'public',
+    streamUrl: 'https://a.test/free.m3u8',
+  };
+  const premiumTierChannel: Channel = {
+    id: 'premium-tier',
+    name: 'Canal premium',
+    group: 'General',
+    tier: 'premium',
+    streamUrl: 'https://a.test/premium-tier.m3u8',
+  };
+  const premiumGroupChannel: Channel = {
+    id: 'premium-group',
+    name: 'Canal VIP',
+    group: 'VIP',
+    streamUrl: 'https://a.test/vip.m3u8',
+  };
+  const ppvChannel: Channel = {
+    id: 'ppv',
+    name: 'Evento PPV',
+    group: 'Pay-TV / PPV',
+    streamUrl: 'https://a.test/ppv.m3u8',
+  };
+
+  assert.equal(matchesLiveTvCategory(publicChannel, 'Mundo'), true);
+  assert.equal(matchesLiveTvCategory(premiumTierChannel, 'Mundo'), false);
+  assert.equal(matchesLiveTvCategory(premiumGroupChannel, 'Mundo'), false);
+  assert.equal(matchesLiveTvCategory(ppvChannel, 'Mundo'), false);
+  assert.equal(matchesLiveTvCategory(publicChannel, 'Todos'), true);
+  assert.equal(matchesLiveTvCategory(publicChannel, 'Cargar listas M3U'), false);
+});
+
 test('getPlaybackEngineProfile tailors buffer and resolution limits per platform', () => {
   const smartTv: DeviceProfile = {
     kind: 'smart-tv',

@@ -209,6 +209,8 @@ export function matchesLiveTvCategory(channel: Channel, pillId: LiveTvPillId): b
   if (pillId === 'Clima') return group.includes('weather') || group.includes('clima') || group.includes('meteorolog');
   if (pillId === 'TV clásica') return group.includes('classic') || group.includes('clásic') || group.includes('retro') || group.includes('vintage');
   if (pillId === 'Autos') return group.includes('auto') || group.includes('motor') || group.includes('automóvil');
-  return true;
+  if (pillId === 'Mundo') return getChannelAccessTier(channel) === 'public';
+  if (pillId === 'Todos') return true;
+  return false;
 }
 
