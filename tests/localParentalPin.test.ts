@@ -67,6 +67,23 @@ test('temporarily blocks verification after five incorrect PIN attempts and unlo
   assert.equal(resetRecord.lockedUntil, 0);
 });
 
+test('counts concurrent incorrect PIN attempts and applies the lockout atomically', async () => {
+  assert.deepEqual(await setLocalParentalPin('2468'), {});
+
+  const attempts = await Promise.all(
+    Array.from({ length: 8 }, () => verifyLocalParentalPin('0000'))
+  );
+  assert.equal(attempts.every((result) => !result.valid), true);
+
+  const record = JSON.parse(storage.getItem('miltvplus.parental-pin.v1') || '{}');
+  assert.equal(record.failedAttempts, 0);
+  assert.ok(record.lockedUntil > Date.now(), 'five concurrent failures must activate the temporary lockout');
+
+  const correctPinWhileLocked = await verifyLocalParentalPin('2468');
+  assert.equal(correctPinWhileLocked.valid, false);
+  assert.match(correctPinWhileLocked.error || '', /Demasiados intentos/);
+});
+
 test('requires the current PIN to change an existing PIN and applies the same attempt protection', async () => {
   assert.deepEqual(await setLocalParentalPin('2468'), {});
   const rejected = await setLocalParentalPin('1357', '0000');
@@ -136,3 +153,5 @@ test('fails closed when the stored PIN record is malformed JSON', async () => {
   assert.equal(verification.valid, false);
   assert.match(verification.error || '', /protección local está dañada/);
 });
+
+

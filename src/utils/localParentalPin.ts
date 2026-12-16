@@ -81,6 +81,19 @@ function readRecordState(): PinRecordState {
     return { status: 'invalid' };
   }
 }
+
+function hasSameCredential(left: PinRecord, right: PinRecord): boolean {
+  return left.version === right.version
+    && left.salt === right.salt
+    && left.hash === right.hash
+    && left.iterations === right.iterations;
+}
+
+function getLockoutError(lockedUntil: number, now: number): string {
+  const remainingSeconds = Math.ceil((lockedUntil - now) / 1000);
+  return `Demasiados intentos. Esperá ${remainingSeconds} segundos antes de volver a intentar.`;
+}
+
 async function derivePinHash(pin: string, salt: Uint8Array, iterations: number): Promise<Uint8Array> {
   if (!globalThis.crypto?.subtle) throw new Error('Este dispositivo no ofrece almacenamiento criptográfico seguro para el PIN.');
   const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
@@ -130,8 +143,26 @@ export async function setLocalParentalPin(pin: string, currentPin = ''): Promise
         return { error: currentVerification.error || 'El PIN actual es incorrecto.' };
       }
     }
+
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const hash = await derivePinHash(pin, salt, ITERATIONS);
+
+    // PBKDF2 yields to the event loop. Re-read before committing so a concurrent
+    // verification or PIN change cannot be overwritten using a stale snapshot.
+    const latestState = readRecordState();
+    if (existingState.status === 'missing') {
+      if (latestState.status !== 'missing') {
+        return { error: 'El PIN se configuró en otra operación. No se sobrescribieron los cambios.' };
+      }
+    } else if (
+      latestState.status !== 'valid'
+      || !hasSameCredential(existingState.record, latestState.record)
+    ) {
+      return { error: 'El PIN cambió durante la operación. Volvé a verificar el PIN actual.' };
+    } else if (latestState.record.lockedUntil > Date.now()) {
+      return { error: getLockoutError(latestState.record.lockedUntil, Date.now()) };
+    }
+
     const record: PinRecord = {
       version: 1,
       salt: toBase64(salt),
@@ -161,26 +192,41 @@ export async function verifyLocalParentalPin(pin: string): Promise<{ valid: bool
 
     const now = Date.now();
     if (record.lockedUntil > now) {
-      const remainingSeconds = Math.ceil((record.lockedUntil - now) / 1000);
-      return {
-        valid: false,
-        error: `Demasiados intentos. Esperá ${remainingSeconds} segundos antes de volver a intentar.`,
-      };
+      return { valid: false, error: getLockoutError(record.lockedUntil, now) };
     }
 
     const candidate = await derivePinHash(pin, fromBase64(record.salt), record.iterations);
+
+    // Multiple PBKDF2 operations can finish in any order. Merge each result into
+    // the latest counters instead of writing the stale attempt count captured above.
+    // The read/check/write section below is synchronous, so attempts in this runtime
+    // cannot overwrite one another's failed-attempt updates.
+    const latestState = readRecordState();
+    if (
+      latestState.status !== 'valid'
+      || !hasSameCredential(record, latestState.record)
+    ) {
+      return { valid: false, error: 'El PIN cambió durante la verificación. Volvé a intentarlo.' };
+    }
+
+    const latestRecord = latestState.record;
+    const checkedAt = Date.now();
+    if (latestRecord.lockedUntil > checkedAt) {
+      return { valid: false, error: getLockoutError(latestRecord.lockedUntil, checkedAt) };
+    }
+
     if (equalBytes(candidate, fromBase64(record.hash))) {
-      if ((record.failedAttempts > 0 || record.lockedUntil > 0)
-        && !persistRecord({ ...record, failedAttempts: 0, lockedUntil: 0 })) {
+      if ((latestRecord.failedAttempts > 0 || latestRecord.lockedUntil > 0)
+        && !persistRecord({ ...latestRecord, failedAttempts: 0, lockedUntil: 0 })) {
         return { valid: false, error: 'No se pudo actualizar el estado de seguridad del PIN local.' };
       }
       return { valid: true };
     }
 
-    const failedAttempts = record.failedAttempts + 1;
+    const failedAttempts = latestRecord.failedAttempts + 1;
     const nextRecord: PinRecord = failedAttempts >= MAX_FAILED_ATTEMPTS
-      ? { ...record, failedAttempts: 0, lockedUntil: now + LOCKOUT_MS }
-      : { ...record, failedAttempts };
+      ? { ...latestRecord, failedAttempts: 0, lockedUntil: checkedAt + LOCKOUT_MS }
+      : { ...latestRecord, failedAttempts };
     if (!persistRecord(nextRecord)) {
       return { valid: false, error: 'No se pudo registrar el intento. La protección local permanece cerrada.' };
     }
