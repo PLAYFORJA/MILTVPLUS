@@ -504,3 +504,34 @@ Las tres ejecuciones de plataforma finalizaron con conclusión `success`. Se rev
 - Verificar disponibilidad real y derechos de las fuentes IPTV; no afirmar cobertura universal.
 - Confirmar dominio HTTPS propio y API pública estable para Web/PWA.
 - Samsung Tizen y LG webOS siguen pausados. Modo Cine permanece informativo y reservado para el final. No se reintroducen cuentas, perfiles, login, recuperación, MFA, push ni sincronización remota.
+
+## Cierre de validación — commit b6134e3 (16 de diciembre de 2026)
+
+El commit `b6134e3ad270b7d30166178c7e6117d8c48a03ff` corrigió una condición de carrera en la protección del PIN parental local. Después de cada derivación PBKDF2, la verificación vuelve a leer el registro y combina el intento con el contador más reciente; un intento paralelo ya no puede sobrescribir el contador de otro. Los cambios de PIN también verifican que el registro no haya sido reemplazado mientras se calculaba el nuevo hash. Se añadió una prueba con ocho verificaciones incorrectas simultáneas que exige activar el bloqueo temporal.
+
+Las tres ejecuciones automáticas terminaron con conclusión `success`; se revisaron jobs, pasos, logs y artefactos. Cada plataforma ejecutó **144/144 pruebas (0 fallos)**. No quedaron ejecuciones activas ni en cola.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [49919769289](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49919769289) | Éxito: catálogo IPTV (273 listas y 4 destacadas), TypeScript, ESLint, 144/144 pruebas, build PWA/Vercel, verificación de salida y smoke test Express API 2.6.0. |
+| Android | [49919769415](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49919769415) | Éxito: catálogo IPTV, TypeScript, ESLint, 144/144 pruebas, build web, sincronización Capacitor y APK Debug. Release APK/AAB firmado omitida porque no fue una etiqueta de release ni se configuró keystore de distribución. |
+| Windows x64 | [49919769554](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49919769554) | Éxito: catálogo IPTV, TypeScript, ESLint, 144/144 pruebas, Electron/API local, fixture 2.5.9, instalador 2.6.0, verificación API/HTML/JS y prueba NSIS de actualización/desinstalación. |
+
+### Artefactos de la tanda b6134e3
+
+- Windows `MILTVPLUS-Windows-x64-Installer`: artefacto ZIP de 99.598.820 bytes, SHA-256 `f9d9428260aa99f71de3e546b00b8ea83f1c65aa8b41ec60b060c5c5abc6b7eb`. El instalador generado `MILTVPLUS-Setup-2.6.0-x64.exe` mide 99.600.353 bytes. Authenticode: `NotSigned`; no es un instalador firmado comercialmente.
+- Android `MILTVPLUS-debug.apk`: artefacto ZIP de 9.311.226 bytes, SHA-256 `ff7bf95a5ca1ed1f7dc050d3e000fb52afc680616c88753aed7ea9ac7de573e7`. Es APK Debug, no release firmada.
+- Web/PWA `MILTVPLUS-web-PWA`: ZIP de 5.129.446 bytes, SHA-256 `6e35bc5b53a5196a4cb733901704e699762d0b7a57dbc54b9d10291ebc53ceca`.
+- Preview web `MILTVPLUS-web-preview`: ZIP de 5.170.377 bytes, SHA-256 `e2def22f50cb9c8ca56d574d009fcf0dd8cdb5d6e2c821876c596451a7c04b1b`.
+- La actualización Windows automatizada 2.5.9 → 2.6.0 conservó los datos de usuario y localStorage, mantuvo estable el origen local en el puerto `57881`, pasó un segundo inicio y la desinstalación NSIS. El smoke test comprobó la API local, HTML y JavaScript principal. Es una prueba automatizada en runner, no una instalación física en la PC del titular.
+- La auditoría IPTV dedicada no se disparó porque el cambio afectó la protección del PIN y sus pruebas, fuera de los filtros de ese workflow. La validación estructural de catálogo/parser sí se ejecutó en las tres plataformas; no equivale a comprobar la reproducción de cada fuente.
+- El PIN sigue siendo local por dispositivo y no protege frente a una persona con acceso al perfil del dispositivo. No se reintrodujeron cuentas, perfiles, login, recuperación, MFA, push ni sincronización remota.
+
+### Pendientes después de b6134e3
+
+- Instalar y probar físicamente Windows en la PC del titular.
+- Probar físicamente Android TV/TV Box con mando: foco en diálogos, D-pad, Back, reproducción, audio/subtítulos, velocidad, suspensión/reanudación y Wi-Fi inestable.
+- Firma Authenticode comercial y keystore Android persistente para releases de distribución.
+- Verificar disponibilidad real y derechos de las fuentes IPTV; no afirmar cobertura universal.
+- Confirmar dominio HTTPS estable y API pública para Web/PWA.
+- Samsung Tizen y LG webOS siguen pausados. Modo Cine sigue informativo y reservado para el final.

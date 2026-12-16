@@ -4,6 +4,7 @@ import { Channel } from '../types/tv';
 import { isValidStreamUrl, parseM3uPlaylist } from '../utils/m3uParser';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 import { readResponseTextBounded } from '../utils/boundedResponseText';
+import { decodeUriComponentSafely } from '../utils/validation';
 
 interface ImportM3uModalProps {
   onImportChannels: (channels: Channel[]) => void;
@@ -16,7 +17,7 @@ const STAGE_LABELS: Record<Exclude<ImportStage, 'idle' | 'complete'>, string> = 
   downloading: 'Descargando la lista desde la URL…',
   analyzing: 'Analizando el formato M3U / M3U8…',
   processing: 'Procesando canales, países y categorías…',
-  verifying: 'Verificando enlaces, duplicados y datos…',
+  verifying: 'Validando HTTPS, duplicados y metadatos…',
 };
 
 async function fetchPlaylistText(url: string): Promise<string> {
@@ -50,7 +51,7 @@ function createDirectChannel(url: string): Channel {
   const name = parsed.pathname.split('/').filter(Boolean).pop()?.replace(/\.(m3u8?|mp4|webm)$/i, '').replace(/[-_]/g, ' ') || 'Canal personalizado';
   return {
     id: `custom-${Date.now()}`,
-    name: decodeURIComponent(name).slice(0, 80),
+    name: decodeUriComponentSafely(name).slice(0, 80),
     country: 'Sin país',
     group: 'Canal individual',
     logoText: name.slice(0, 8),
@@ -149,7 +150,7 @@ export const ImportM3uModal: React.FC<ImportM3uModalProps> = ({ onImportChannels
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id="import-m3u-title" className="font-display text-lg font-bold text-white">Cargar listas M3U / M3U8</h2>
-            <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">Pegá la URL de tu lista. MILTVPLUS la analiza, organiza y verifica antes de agregar los canales.</p>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">Pegá la URL de tu lista. MILTVPLUS analiza el formato y los metadatos y valida HTTPS y duplicados antes de agregar los canales.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" disabled={isBusy} className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 disabled:opacity-40"><X className="h-4 w-4" /></button>
         </div>
@@ -159,7 +160,7 @@ export const ImportM3uModal: React.FC<ImportM3uModalProps> = ({ onImportChannels
             <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-400" />
             <div>
               <h3 className="font-display text-base font-bold text-white">Importación completada</h3>
-              <p className="mt-1 text-sm text-slate-300">{importedCount.toLocaleString('es-AR')} canales agregados. Se verificaron el formato, los enlaces HTTPS y los duplicados.</p>
+              <p className="mt-1 text-sm text-slate-300">{importedCount.toLocaleString('es-AR')} canales agregados. Se validaron el formato M3U, los enlaces HTTPS y los duplicados; esto no garantiza que cada señal esté emitiendo ni que pueda reproducirse en todos los dispositivos.</p>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-slate-800"><div className="h-full w-full rounded-full bg-gradient-to-r from-[#2589FF] to-[#00E5FF]" /></div>
             <button type="button" onClick={onClose} className="w-full rounded-xl miltv-active-btn px-5 py-3 text-sm font-semibold text-white">Listo</button>
