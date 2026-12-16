@@ -40,6 +40,7 @@ class MemoryStorage {
 }
 
 const originalWindowDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'window');
+const originalNavigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
 let storage: MemoryStorage;
 
 const defaults: PersistedAppState = {
@@ -83,7 +84,7 @@ afterEach(() => {
   }
 });
 
-test('legacy cleanup removes account, MFA and push artifacts without deleting the parental PIN', () => {
+test('legacy cleanup removes account, MFA and push artifacts without deleting the parental PIN', async () => {
   storage.setItem('miltvplus_app_state_v3', JSON.stringify({
     ...defaults,
     account: { username: 'old-account', profiles: [{ id: 'nested-legacy-profile' }] },
@@ -102,7 +103,7 @@ test('legacy cleanup removes account, MFA and push artifacts without deleting th
   storage.setItem('miltvplus_playback_preferences_v1', JSON.stringify(DEFAULT_PLAYBACK_PREFERENCES));
   storage.setItem('miltvplus.parental-pin.v1', 'salt:hash');
 
-  cleanupLegacyLocalArtifacts();
+  await cleanupLegacyLocalArtifacts();
 
   const cleaned = JSON.parse(storage.getItem('miltvplus_app_state_v3') || 'null');
   assert.equal(Object.hasOwn(cleaned, 'account'), false);
@@ -124,6 +125,57 @@ test('legacy cleanup removes account, MFA and push artifacts without deleting th
   }
   assert.equal(storage.getItem('miltvplus.parental-pin.v1'), 'salt:hash');
   assert.notEqual(storage.getItem('miltvplus_playback_preferences_v1'), null);
+});
+
+test('legacy cleanup leaves unrelated Service Worker push subscriptions untouched', async () => {
+  let legacySubscriptionLookups = 0;
+  let legacyUnsubscribes = 0;
+  let legacyUnregisters = 0;
+  let unrelatedSubscriptionLookups = 0;
+  let unrelatedUnregisters = 0;
+
+  const registrations = [
+    {
+      active: { scriptURL: 'https://miltvplus.test/push-sw.js' },
+      pushManager: {
+        getSubscription: async () => {
+          legacySubscriptionLookups += 1;
+          return { unsubscribe: async () => { legacyUnsubscribes += 1; return true; } };
+        },
+      },
+      unregister: async () => { legacyUnregisters += 1; return true; },
+    },
+    {
+      active: { scriptURL: 'https://miltvplus.test/other-feature-sw.js' },
+      pushManager: {
+        getSubscription: async () => {
+          unrelatedSubscriptionLookups += 1;
+          return { unsubscribe: async () => true };
+        },
+      },
+      unregister: async () => { unrelatedUnregisters += 1; return true; },
+    },
+  ] as unknown as ServiceWorkerRegistration[];
+
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: { serviceWorker: { getRegistrations: async () => registrations } },
+  });
+
+  try {
+    await cleanupLegacyLocalArtifacts();
+    assert.equal(legacySubscriptionLookups, 1);
+    assert.equal(legacyUnsubscribes, 1);
+    assert.equal(legacyUnregisters, 1);
+    assert.equal(unrelatedSubscriptionLookups, 0);
+    assert.equal(unrelatedUnregisters, 0);
+  } finally {
+    if (originalNavigatorDescriptor) {
+      Object.defineProperty(globalThis, 'navigator', originalNavigatorDescriptor);
+    } else {
+      Reflect.deleteProperty(globalThis, 'navigator');
+    }
+  }
 });
 
 test('loads and saves the mandatory parental lock as enabled even when old state says disabled', async () => {

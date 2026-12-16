@@ -229,6 +229,7 @@ const results: Array<Record<string, unknown>> = [];
 const checkedStreamUrls = new Set(FEATURED_PUBLIC_CHANNELS.map((channel) => channel.streamUrl));
 let directoryChannelsParsed = 0;
 let uniqueDirectoryStreamsProbed = 0;
+let completedDirectoryStreamProbes = 0;
 
 const featuredChecks = await mapWithConcurrency(FEATURED_PUBLIC_CHANNELS, CONCURRENCY, async (channel) => {
   const health = await probeStream(channel.streamUrl);
@@ -275,6 +276,7 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
     }
     const channelResults = await mapWithConcurrency(sample, CONCURRENCY, async (channel) => {
       const health = await probeStream(channel.streamUrl);
+      completedDirectoryStreamProbes += 1;
       return {
         type: 'directory-channel',
         source: source.label,
@@ -301,7 +303,7 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
   } finally {
     completedSources += 1;
     if (FULL_AUDIT && (completedSources % 10 === 0 || completedSources === uniqueSources.length)) {
-      const completedStreamProbes = results.filter((entry) => entry.type === 'directory-channel').length;
+      const completedStreamProbes = completedDirectoryStreamProbes;
       console.log(
         `[MILTVPLUS IPTV] Progress: ${completedSources}/${uniqueSources.length} playlists; ${directoryChannelsParsed} channels parsed; ${completedStreamProbes}/${uniqueDirectoryStreamsProbed} unique stream probes completed.`,
       );

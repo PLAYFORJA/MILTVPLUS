@@ -125,7 +125,7 @@ export function App() {
       ));
     };
     const startApplication = async () => {
-      cleanupLegacyLocalArtifacts();
+      await cleanupLegacyLocalArtifacts();
       updateActivity('runtime', 'running');
       setStartupStatus('Comprobando el entorno de ejecución…');
       const runtimeReady = typeof window !== 'undefined' && typeof document !== 'undefined' && typeof window.requestAnimationFrame === 'function';

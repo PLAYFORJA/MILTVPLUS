@@ -48,7 +48,7 @@ function writeJson(key: string, value: unknown): void {
  * Removes obsolete local state and remote subscriptions left by older installations.
  * Supported playback and offline application data is preserved.
  */
-export function cleanupLegacyLocalArtifacts(): void {
+export async function cleanupLegacyLocalArtifacts(): Promise<void> {
   try {
     const previous = readJson<Record<string, unknown>>(APP_STORAGE_KEY);
     if (previous) {
@@ -89,25 +89,42 @@ export function cleanupLegacyLocalArtifacts(): void {
     console.warn('[MILTVPLUS] No se pudo completar la limpieza de datos anteriores:', error);
   }
 
-  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-    void navigator.serviceWorker.getRegistrations().then(async (registrations) => {
-      for (const registration of registrations) {
-        const workerUrls = [
-          registration.active?.scriptURL,
-          registration.waiting?.scriptURL,
-          registration.installing?.scriptURL,
-        ].filter((url): url is string => Boolean(url));
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+
+  try {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    for (const registration of registrations) {
+      const workerUrls = [
+        registration.active?.scriptURL,
+        registration.waiting?.scriptURL,
+        registration.installing?.scriptURL,
+      ].filter((url): url is string => Boolean(url));
+      const isLegacyPushWorker = workerUrls.some((url) => {
         try {
-          const subscription = await registration.pushManager?.getSubscription();
-          if (subscription) await subscription.unsubscribe();
+          return new URL(url).pathname.endsWith('/push-sw.js');
         } catch {
-          // Continue removing legacy push state even when the browser refuses an unsubscribe.
+          return false;
         }
-        if (workerUrls.some((url) => url.includes('/push-sw.js'))) {
-          await registration.unregister();
-        }
+      });
+
+      // Never unsubscribe or unregister a Service Worker owned by another feature or site.
+      if (!isLegacyPushWorker) continue;
+
+      try {
+        const subscription = await registration.pushManager?.getSubscription();
+        if (subscription) await subscription.unsubscribe();
+      } catch {
+        // Continue removing the legacy worker even when the browser refuses an unsubscribe.
       }
-    }).catch(() => undefined);
+
+      try {
+        await registration.unregister();
+      } catch {
+        // A failed unregister must not prevent cleanup of the remaining legacy registrations.
+      }
+    }
+  } catch {
+    // Service Worker cleanup is best-effort; local data migration has already completed.
   }
 }
 
