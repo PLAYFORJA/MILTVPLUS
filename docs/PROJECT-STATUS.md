@@ -418,3 +418,34 @@ El commit `629159bd8585de14c74941da199d3451c0c594fe` corrigió el fixture M3U de
 - En IPTV, 2 resultados fallidos y 25 inconclusos requieren comprobación posterior; no retirar fuentes por respuestas regionales/temporales ni afirmar derechos de retransmisión por estar en listas públicas.
 - Web/PWA requiere confirmar dominio HTTPS estable y API pública en un navegador/dispositivo real.
 - Cuentas, perfiles, login, recuperación, MFA, push y sincronización siguen retirados según la instrucción del titular. Samsung Tizen y LG webOS siguen pausados. Modo Cine sigue informativo y queda para el final.
+
+
+## Cierre de validación — commit fe7cbc67 (16 de diciembre de 2026)
+
+El commit `fe7cbc6756f1e17bfafe88a4f8d3d36af558a780` corrigió la navegación espacial del mando: las flechas ahora quedan limitadas al diálogo visible superior y no pueden mover el foco a la pantalla de fondo. Se añadieron pruebas unitarias y de integración para diálogos visibles, ocultos y superpuestos.
+
+Las tres ejecuciones disparadas por el commit terminaron con conclusión `success`; se revisaron todos los jobs y pasos. No hubo pasos fallidos ni ejecuciones activas o en cola al cerrar la tanda.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Android | [49876323615](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49876323615) | Éxito: catálogo IPTV y parser, TypeScript, ESLint, 138/138 pruebas, build web, sincronización Capacitor y APK Debug. La release firmada APK/AAB quedó omitida (no fue una etiqueta de release ni se configuró keystore). |
+| Web/PWA | [49876323584](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49876323584) | Éxito: catálogo IPTV y parser, TypeScript, ESLint, 138/138 pruebas, build PWA/Vercel, verificación de salida, smoke test de API Express y dos artefactos web. |
+| Windows x64 | [49876323530](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/49876323530) | Éxito: catálogo IPTV y parser, TypeScript, ESLint, 138/138 pruebas, runtime Electron/API, fixture 2.5.9, instalador 2.6.0, actualización entre versiones, conservación de datos/origen, segundo inicio y desinstalación NSIS. El job de publicación de release quedó omitido porque no fue una etiqueta. |
+
+### Artefactos de la tanda fe7cbc67
+
+- Windows `MILTVPLUS-Windows-x64-Installer`: ZIP de 99.599.035 bytes; instalador `MILTVPLUS-Setup-2.6.0-x64.exe` de 99.600.520 bytes. Authenticode: `NotSigned`; no es un instalador firmado comercialmente.
+- Android `MILTVPLUS-debug.apk`: ZIP de 9.311.022 bytes; APK Debug extraída de 9.784.079 bytes. No es una release firmada para distribución.
+- Web/PWA `MILTVPLUS-web-PWA`: ZIP de 5.129.066 bytes; preview web: ZIP de 5.169.997 bytes.
+- La actualización Windows automatizada 2.5.9 → 2.6.0 conservó los datos de usuario y el almacenamiento Chromium, mantuvo estable el origen local en el puerto 54943, sobrevivió a un segundo inicio y superó la desinstalación silenciosa.
+- La auditoría IPTV no se disparó en esta tanda porque los cambios fueron de navegación y pruebas; las rutas modificadas no forman parte del filtro de ese workflow. No se cuenta como una ejecución IPTV ni como una nueva auditoría de señales.
+- Los 138 tests pasaron en Android, Web y Windows. El test de empaquetado Smart TV sigue pausado conforme al alcance (Samsung Tizen y LG webOS).
+
+### Pendientes después de fe7cbc67
+
+- Prueba física en la PC Windows del titular (instalación limpia y actualización sobre una instalación real).
+- Pruebas físicas Android/Android TV/TV Box con mando: foco en diálogos, D-pad, Back, reproducción, audio/subtítulos, velocidad, suspensión/reanudación y Wi-Fi inestable.
+- Firma Authenticode comercial y keystore Android persistente para releases de distribución.
+- Repetir los ocho 404 IPTV y verificar procedencia/derechos de cada fuente; no afirmar disponibilidad universal.
+- Confirmar dominio HTTPS estable y API pública para Web/PWA.
+- Samsung Tizen y LG webOS siguen pausados. Modo Cine sigue informativo y queda para el final. No se reintroducen cuentas, perfiles, login, recuperación, MFA, push ni sincronización remota.
