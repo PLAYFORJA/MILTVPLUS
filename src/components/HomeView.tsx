@@ -6,6 +6,9 @@ import { TarjetaAccesoRestringido } from './TarjetaAccesoRestringido';
 import cinemaBackdrop from '../assets/images/channel_cinema_backdrop_1796848328139.jpg';
 import newsBackdrop from '../assets/images/channel_news_studio_1796848327868.jpg';
 import sportsBackdrop from '../assets/images/hero_sports_stadium_1796848327618.jpg';
+import kidsBackdrop from '../assets/images/kids_category_backdrop.svg';
+import musicBackdrop from '../assets/images/music_category_backdrop.svg';
+import radioBackdrop from '../assets/images/radio_category_backdrop.svg';
 
 interface HomeViewProps {
   favoritesCount: number;
@@ -48,7 +51,7 @@ const HomeHero: React.FC<{
         <div className="home-v5-feature-points" aria-label="Secciones disponibles"><span><Tv aria-hidden="true" />Televisión</span><span><Radio aria-hidden="true" />Radio</span><span><Film aria-hidden="true" />Catálogos</span></div>
       </div>
       <aside className="home-v5-spotlight" aria-label="Señales destacadas">
-        <div className="home-v5-spotlight-heading"><div><span className="home-v5-section-kicker">ACCESO DIRECTO</span><h2>Señales destacadas</h2></div><span className="home-v5-spotlight-count">{channels.length}</span></div>
+        <div className="home-v5-spotlight-heading"><div><span className="home-v5-section-kicker">ACCESO DIRECTO</span><h2>Señales destacadas</h2></div><span className="home-v5-spotlight-count">{Math.min(channels.length, 4)}</span></div>
         {channels.length > 0 ? (
           <div className="home-v5-spotlight-list">
             {channels.slice(0, 4).map((channel, index) => (
@@ -75,9 +78,9 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
     { label: 'TV EN VIVO', detail: 'Señales, países y categorías', icon: Tv, action: onStartWatching, image: newsBackdrop },
     { label: 'MODO CINE', detail: 'Películas y series para descubrir', icon: Film, action: onOpenCine, image: cinemaBackdrop },
     { label: 'DEPORTES', detail: 'Señales y contenido deportivo', icon: Trophy, action: onOpenSports, image: sportsBackdrop },
-    { label: 'INFANTIL', detail: 'Un espacio para toda la familia', icon: Baby, action: onOpenKids, image: null },
-    { label: 'MÚSICA', detail: 'Canales y sonidos', icon: Music2, action: onOpenMusic, image: null },
-    { label: 'RADIOS', detail: 'Emisoras para escuchar', icon: AudioLines, action: onOpenRadio, image: null },
+    { label: 'INFANTIL', detail: 'Un espacio para toda la familia', icon: Baby, action: onOpenKids, image: kidsBackdrop },
+    { label: 'MÚSICA', detail: 'Canales y sonidos', icon: Music2, action: onOpenMusic, image: musicBackdrop },
+    { label: 'RADIOS', detail: 'Emisoras para escuchar', icon: AudioLines, action: onOpenRadio, image: radioBackdrop },
   ];
   return (
     <div className="home-experience-v5">

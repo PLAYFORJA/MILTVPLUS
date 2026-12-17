@@ -1,3 +1,29 @@
+## Cierre de validación — commit ad60ad6 (17 de diciembre de 2026)
+
+La rama `main` quedó en `ad60ad65e8b8b23e85ec3ce7473b359a639eaca1` con el primer lote de arte original por capas para las seis categorías de Inicio. El árbol Git completo se recuperó sin truncamiento: 178 archivos y 50 directorios.
+
+Las tres ejecuciones naturales de plataforma para este commit terminaron correctamente. Se inspeccionaron los jobs y todos sus pasos; no hubo pasos fallidos ni reintentos:
+
+- Web/PWA: [50169856207](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50169856207) — validación IPTV estructural, TypeScript, ESLint, suite automatizada, build PWA/Vercel, verificación de salida y smoke test de Express correctos. Artefactos: `MILTVPLUS-web-PWA` (5.132.980 bytes) y `MILTVPLUS-web-preview` (5.173.911 bytes).
+- Android: [50169856211](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50169856211) — validación IPTV, TypeScript, ESLint, pruebas, build web, sincronización Capacitor y APK Debug correctos. Artefacto `MILTVPLUS-debug.apk` (9.317.745 bytes). La compilación firmada APK/AAB quedó omitida: no fue una etiqueta de release.
+- Windows x64: [50169856050](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50169856050) — validaciones, fixture de instalador 2.5.9, instalador 2.6.0, verificación de archivos y smoke test de API local empaquetada correctos. Artefacto `MILTVPLUS-Windows-x64-Installer` (99.600.852 bytes). Authenticode: `NotSigned`; el job de publicación de release firmada quedó omitido por no tratarse de una etiqueta.
+
+La comprobación IPTV [50167723032](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50167723032) corresponde al commit anterior `e6bd580`, no a este lote de arte. Fue una muestra programada, no una auditoría exhaustiva: 15 listas, 40.751 entradas parseadas, 120 streams de directorios y 4 señales destacadas; 95 aprobados, 3 fallidos y 26 inconclusos. FFmpeg decodificó cinco segundos de las cuatro señales destacadas. El informe está disponible como artefacto `MILTVPLUS-iptv-health-report` (4.706 bytes). No se retiraron fuentes por fallos aislados.
+
+Al cierre de la revisión: 0 ejecuciones `queued` y 0 `in_progress`. Los artefactos de Android y Windows son paquetes de validación CI; no sustituyen la instalación física, la firma comercial ni las pruebas en Android TV/TV Box.
+
+### Pendientes confirmados después de ad60ad6
+
+- Instalar y probar Windows físicamente en la PC del titular; conseguir certificado Authenticode para distribución.
+- Probar Android TV/TV Box con mando, reproducción, audio/subtítulos, velocidad, suspensión/reanudación y redes inestables; conseguir keystore Android persistente para releases.
+- Auditar de forma exhaustiva las listas IPTV y revisar fallos repetidos sin eliminar fuentes por un único resultado.
+- No hay proveedor EPG ni búsqueda global implementados.
+- Cuentas, recuperación por correo, TOTP y entrega push real siguen sin backend/servicio verificado.
+- Modo Cine sigue informativo hasta disponer de proveedor de reproducción autorizado.
+- Samsung Tizen y LG webOS siguen pausados.
+
+---
+
 ## Cierre de validación — commit 0af28d7 (17 de diciembre de 2026): tanda correctiva no validada
 
 El commit 0af28d75d98cb818253e664c1fd9dac01d143548 corrigió la referencia a la tarjeta v5 en el test de reproducción, pero quedaron cuatro expectativas visuales heredadas de v4 en tests/brandIdentity.test.ts. Los tres workflows ejecutaron 164 pruebas: 160 pasaron y 4 fallaron por esos supuestos desactualizados.

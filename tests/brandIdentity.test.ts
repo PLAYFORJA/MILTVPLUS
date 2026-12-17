@@ -38,6 +38,22 @@ test('all six homepage destinations render their own layered original artwork', 
   }
 });
 
+
+test('all six homepage categories use local artwork and the spotlight count matches visible rows', () => {
+  const home = readFileSync('src/components/HomeView.tsx', 'utf8');
+  for (const asset of [
+    'channel_news_studio_1796848327868.jpg',
+    'channel_cinema_backdrop_1796848328139.jpg',
+    'hero_sports_stadium_1796848327618.jpg',
+    'kids_category_backdrop.svg',
+    'music_category_backdrop.svg',
+    'radio_category_backdrop.svg',
+  ]) assert.ok(home.includes(asset), 'Falta el fondo local de categoría ' + asset + '.');
+  assert.doesNotMatch(home, /image:\s*null/);
+  assert.match(home, /channels\.slice\(0, 4\)/);
+  assert.match(home, /Math\.min\(channels\.length, 4\)/);
+});
+
 test('the redesigned home uses horizontal editorial rails and keeps every destination reachable on mobile', () => {
   const home = readFileSync('src/components/HomeView.tsx', 'utf8');
   const sidebar = readFileSync('src/components/Sidebar.tsx', 'utf8');
@@ -130,6 +146,9 @@ test('Vite resolves the local home artwork from component imports', () => {
     'channel_news_studio_1796848327868.jpg',
     'channel_cinema_backdrop_1796848328139.jpg',
     'hero_sports_stadium_1796848327618.jpg',
+    'kids_category_backdrop.svg',
+    'music_category_backdrop.svg',
+    'radio_category_backdrop.svg',
   ]) assert.ok(home.includes("from '../assets/images/" + asset + "'"), 'Ruta de importación incorrecta para ' + asset + '.');
   assert.doesNotMatch(styles, /url\('\/assets\/images\//);
 });
