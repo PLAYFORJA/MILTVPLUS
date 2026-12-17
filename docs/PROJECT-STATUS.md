@@ -1,3 +1,13 @@
+## Corrección de estilos heredados — commit ebb11c7 (17 de diciembre de 2026)
+
+El commit `ebb11c7` retiró las clases v2/v3 de `HomeView.tsx`, pero dejó el bloque CSS `.home-experience-v3` y un selector `.home-category-v2` huérfano. La prueba `retired home visual v2/v3 hooks are removed` detecta esas referencias; por lo tanto, el lote no podía considerarse validado.
+
+**Incidencia de Actions:** se consultaron las ejecuciones por SHA mediante GitHub Actions REST. Para `ebb11c7e113c6d5848ba57a8fe653870750da6ab`, GitHub devolvió cero workflows y cero check-runs. El estado combinado del commit muestra únicamente Vercel `success` (despliegue completado); eso no sustituye TypeScript, ESLint, tests ni los tres builds. No se recibieron artefactos de Web/PWA, Android o Windows para este SHA. La ausencia quedó investigada y documentada; la causa de que los eventos `push` no generaran runs sigue pendiente de confirmación en la configuración de Actions.
+
+Este lote elimina el CSS v3 desconectado y el selector v2 huérfano. Conserva los estilos generales de navegación compartidos y añade la comprobación automatizada ya presente. La validación de esta corrección depende de que GitHub vuelva a ejecutar los workflows esperados.
+
+---
+
 ## Corrección de arranque — commit 971c4e9 (17 de diciembre de 2026)
 
 Se restauró la etiqueta accesible «Detalles de inicialización» para mantener compatibilidad con la prueba de marca, sin reintroducir el panel técnico visible.

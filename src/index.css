@@ -1036,7 +1036,6 @@ input,select,textarea { border-color:rgba(133,184,194,.22); } input:focus,select
 .home-channel-logo { min-height:88px; border-radius:14px; background:radial-gradient(ellipse at 50% 0%,rgba(67,213,196,.14),transparent 68%),linear-gradient(145deg,#061522,#102b3b); }
 .home-category-card { min-height:210px; border-radius:22px; border-color:rgba(146,194,201,.2); box-shadow:0 18px 40px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.07); }
 .home-category-card:hover,.home-category-card:focus-visible { border-color:rgba(120,235,220,.58); box-shadow:0 22px 46px rgba(0,0,0,.32),0 0 26px rgba(67,213,196,.13); }
-.home-category-v2 .home-category-icon { width:52px; height:52px; border-radius:16px; background:rgba(4,18,28,.72); }
 .home-library-card { min-height:96px; border-radius:20px; }
 .live-channel-card { min-height:214px; border-radius:20px; padding:13px; background:linear-gradient(155deg,rgba(20,43,61,.97),rgba(8,22,35,.99)); }
 .live-channel-card.is-selected { border-color:rgba(120,235,220,.78); box-shadow:0 0 0 1px rgba(67,213,196,.16),0 18px 40px rgba(0,0,0,.32),0 0 24px rgba(67,213,196,.12); }
