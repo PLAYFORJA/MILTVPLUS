@@ -1,3 +1,16 @@
+## Tanda editorial v4 — commit 2fdcc37 (17 de diciembre de 2026)
+
+Se activó el sistema visual Editorial v4 en Home y Layout, con jerarquía TV-first, navegación lateral y móvil refinada, tarjetas de categorías y canales más amplias, nuevos estados de foco accesibles y compatibilidad con movimiento reducido. Se añadió una prueba de identidad para verificar la activación del sistema.
+
+Las tres ejecuciones terminaron correctamente:
+- Web/PWA: [50090554897](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50090554897) — validación IPTV (273 fuentes, 4 señales destacadas), TypeScript, ESLint, suite automatizada y smoke test Express correctos; artefactos PWA (5.134.748 bytes) y vista previa (5.175.679 bytes).
+- Android Debug: [50090555105](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50090555105) — validaciones, pruebas, sincronización Capacitor y APK Debug correctos; artefacto (9.320.738 bytes). No es APK firmado de distribución.
+- Windows x64: [50090554852](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50090554852) — validaciones, pruebas, construcción de instaladores 2.5.9 y 2.6.0, actualización entre versiones con datos locales conservados, origen local persistente, arranque Electron, smoke test de API, instalación y desinstalación correctos; artefacto (99.601.689 bytes). Firma Authenticode: NotSigned.
+
+Se revisaron jobs, pasos, logs y artefactos. No quedaron ejecuciones activas ni en cola. La siguiente tanda mejora las imágenes reales de las tarjetas y unifica las secciones de TV, Cine, Radio y Favoritos.
+ 
+---
+
 ## Tanda de sistema visual y hero — commit 526180a (17 de diciembre de 2026)
 
 La quinta tanda separó el nuevo sistema de estilos en `src/styles/miltvplus-tv-design.css`, limpió los bloques añadidos de `src/index.css`, sustituyó el fondo genérico del hero por una composición gráfica original y añadió una variante visual explícita al reproductor para mantener el progreso rojo del reproductor privado. Se actualizaron las pruebas de marca y navegación.
