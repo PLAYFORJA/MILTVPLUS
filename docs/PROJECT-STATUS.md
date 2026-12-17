@@ -1,3 +1,17 @@
+## Tanda de arranque — commit 61ac934 (17 de diciembre de 2026)
+
+Se simplificó la pantalla de inicio: marca MILTVPLUS OFICIAL en primer plano, progreso real, estado actual y diagnósticos plegados.
+
+Las tres ejecuciones de este commit fallaron únicamente en una expectativa de texto heredada de la prueba de identidad: la prueba esperaba conservar literalmente la etiqueta «Detalles de inicialización», mientras la nueva interfaz la había renombrado como «Diagnóstico del dispositivo». TypeScript y ESLint pasaron; la suite detuvo los builds antes de generar artefactos. La corrección restaura la etiqueta comprobada sin cambiar el nuevo diseño ni el comportamiento de los detalles.
+
+- Web/PWA: [50096386882](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50096386882) — TypeScript/ESLint correctos; prueba de marca falló por la etiqueta anterior.
+- Android: [50096387126](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50096387126) — TypeScript/ESLint correctos; misma prueba fallida.
+- Windows: [50096387248](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50096387248) — TypeScript/ESLint correctos; misma prueba fallida.
+
+No se generaron artefactos en este lote. Se corrige el texto y se repiten los tres workflows en un nuevo commit único.
+
+---
+
 ## Tanda de corrección de arte — commit 448f8fe (17 de diciembre de 2026)
 
 Se corrigieron las tres rutas de imagen de categorías a referencias relativas dentro de `src/assets/images`. La suite nueva verifica que Vite pueda resolverlas.

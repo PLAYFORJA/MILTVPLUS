@@ -94,7 +94,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({
 
         <details className="startup-diagnostics startup-v4-diagnostics">
           <summary>
-            <span>Diagnóstico del dispositivo</span>
+            <span>Detalles de inicialización</span>
             <span>{settled}/{activities.length} etapas · {warningCount} avisos</span>
           </summary>
 
