@@ -1,3 +1,16 @@
+## Tanda de sistema visual y hero — commit 526180a (17 de diciembre de 2026)
+
+La quinta tanda separó el nuevo sistema de estilos en `src/styles/miltvplus-tv-design.css`, limpió los bloques añadidos de `src/index.css`, sustituyó el fondo genérico del hero por una composición gráfica original y añadió una variante visual explícita al reproductor para mantener el progreso rojo del reproductor privado. Se actualizaron las pruebas de marca y navegación.
+
+Las tres ejecuciones terminaron correctamente:
+- Web/PWA: [50081131355](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50081131355) — éxito en IPTV, TypeScript, ESLint, pruebas, compilación PWA, verificación y smoke test de API; artefactos `MILTVPLUS-web-PWA` (5.133.084 bytes) y `MILTVPLUS-web-preview` (5.174.015 bytes).
+- Android: [50081131195](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50081131195) — éxito en validaciones, pruebas, compilación y publicación del APK Debug (9.317.345 bytes).
+- Windows: [50081131114](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50081131114) — éxito en validaciones, pruebas, compilación de instaladores anterior y actual, verificación y smoke test de API local; artefacto x64 publicado (99.601.958 bytes).
+
+No quedaron ejecuciones queued ni in_progress. Se documenta por separado la matriz de capacidades y dependencias pendientes para no simular funciones que requieren proveedores reales.
+
+---
+
 ## Tanda de arranque y reproductor — commit 55416dc (17 de diciembre de 2026)
 
 La cuarta tanda sustituyó el panel inicial saturado por una pantalla de arranque cinematográfica, con progreso real, resumen del dispositivo y diagnóstico desplegable. También armonizó el progreso del reproductor con el aqua de MILTVPLUS. Los tres workflows terminaron correctamente:
