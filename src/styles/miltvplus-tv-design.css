@@ -637,33 +637,6 @@
 }
 
 
-/* Brand-led home hero: original MILTVPLUS artwork instead of unrelated stock imagery. */
-.home-hero-visual {
-  background:
-    radial-gradient(ellipse at 78% 18%, rgba(67,213,196,.2), transparent 34%),
-    radial-gradient(ellipse at 88% 82%, rgba(255,128,109,.09), transparent 28%),
-    radial-gradient(ellipse at 52% 48%, rgba(23,87,105,.32), transparent 50%),
-    linear-gradient(115deg, #061522 0%, #0c2b3c 48%, #07111d 100%);
-}
-.home-hero-visual::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  opacity: .38;
-  background:
-    linear-gradient(135deg, transparent 0 58%, rgba(120,235,220,.08) 58.2%, transparent 58.8%),
-    radial-gradient(circle at 82% 42%, transparent 0 110px, rgba(120,235,220,.12) 111px 112px, transparent 113px 150px, rgba(120,235,220,.08) 151px 152px, transparent 153px);
-}
-.miltv-player-premium:not([data-player-variant="crimson"]) [aria-label="Progreso de reproducción"] > div {
-  background: linear-gradient(90deg, #118c87, #43d5c4 58%, #b6fff4);
-  box-shadow: 0 0 16px rgba(67,213,196,.38);
-}
-.miltv-player-premium[data-player-variant="crimson"] [aria-label="Progreso de reproducción"] > div {
-  background: linear-gradient(90deg, #e11d48, #f43f5e 58%, #fda4af);
-  box-shadow: 0 0 16px rgba(244,63,94,.42);
-}
-
-
 /* MILTVPLUS Editorial System v4 — unified TV-first hierarchy and original visual language. */
 .miltvplus-design-v4 {
   --miltv-ink: #07111d;

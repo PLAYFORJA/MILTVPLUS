@@ -1,3 +1,16 @@
+## Corrección de arranque — commit 971c4e9 (17 de diciembre de 2026)
+
+Se restauró la etiqueta accesible «Detalles de inicialización» para mantener compatibilidad con la prueba de marca, sin reintroducir el panel técnico visible.
+
+Las tres ejecuciones terminaron correctamente:
+- Web/PWA: [50096876854](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50096876854) — validaciones, suite automatizada, compilación PWA, verificación y smoke test Express correctos; PWA (5.136.413 bytes), preview (5.177.344 bytes).
+- Android Debug: [50096876939](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50096876939) — validaciones, 28 archivos de prueba, sincronización Capacitor y APK Debug correctos (9.323.360 bytes).
+- Windows x64: [50096877058](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50096877058) — validaciones, 28 archivos de prueba, instaladores anterior y actual, actualización 2.5.9 → 2.6.0 con datos conservados, API empaquetada, instalación y desinstalación correctas; artefacto (99.603.507 bytes). Authenticode: NotSigned.
+
+No quedaron ejecuciones activas. La siguiente tanda elimina hooks CSS obsoletos de home v2/v3 y deja Editorial v4 como único sistema activo para Inicio.
+
+---
+
 ## Tanda de arranque — commit 61ac934 (17 de diciembre de 2026)
 
 Se simplificó la pantalla de inicio: marca MILTVPLUS OFICIAL en primer plano, progreso real, estado actual y diagnósticos plegados.

@@ -32,11 +32,11 @@ test('the redesigned home uses horizontal editorial rails and keeps every destin
   const home = readFileSync('src/components/HomeView.tsx', 'utf8');
   const sidebar = readFileSync('src/components/Sidebar.tsx', 'utf8');
   const styles = readFileSync('src/index.css', 'utf8') + readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
-  assert.match(home, /home-experience-v3/);
+  assert.match(home, /home-experience-v4/);
   assert.match(home, /home-channel-rail/);
   assert.match(home, /home-category-rail/);
-  assert.match(styles, /\.home-experience-v3 \.home-channel-card/);
-  assert.match(styles, /\.home-experience-v3 \.home-category-card/);
+  assert.match(styles, /\.home-experience-v4 \.home-channel-card/);
+  assert.match(styles, /\.home-experience-v4 \.home-category-card/);
   assert.match(sidebar, /\{MENU_ITEMS\.map\(item=>/);
   assert.doesNotMatch(sidebar, /MOBILE_MENU_ITEMS/);
 });
@@ -132,4 +132,16 @@ test('the startup screen prioritizes the MILTVPLUS brand and hides technical dia
   assert.doesNotMatch(startup, /<details[^>]+open/);
   assert.match(styles, /Startup v4 — branded TV splash first/);
   assert.match(styles, /startup-v4-device-hint/);
+});
+
+
+test('retired home visual v2/v3 hooks are removed from the active home and design stylesheet', () => {
+  const home = readFileSync('src/components/HomeView.tsx', 'utf8');
+  const styles = readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
+  const foundation = readFileSync('src/index.css', 'utf8');
+  assert.match(home, /home-experience-v4/);
+  assert.doesNotMatch(home, /home-experience-v3|home-category-v2|home-v2/);
+  assert.doesNotMatch(styles, /home-experience-v3/);
+  assert.doesNotMatch(foundation, /home-category-v2|\.home-v2/);
+  assert.match(styles, /MILTVPLUS Editorial System v4/);
 });

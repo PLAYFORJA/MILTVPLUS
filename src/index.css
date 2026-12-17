@@ -45,7 +45,7 @@ button,a,input,select,textarea { -webkit-tap-highlight-color:transparent; } butt
 .mobile-navigation button { color:#8ca4af; } .mobile-navigation button.is-active { color:#9ff4e8; background:rgba(62,202,189,.09); }
 main[data-main-viewport] { padding-bottom:34px; } main[data-main-viewport]>* { animation:miltv-enter 360ms cubic-bezier(.2,.75,.25,1) both; }
 @keyframes miltv-enter { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
-.home-v2 { isolation:isolate; } .home-hero { border-color:rgba(128,235,220,.25); background:#071522; box-shadow:0 28px 68px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.1); }
+.home-hero { border-color:rgba(128,235,220,.25); background:#071522; box-shadow:0 28px 68px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.1); }
 .home-hero-preview { box-shadow:0 24px 54px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.07); }
 .section-eyebrow { display:flex; align-items:center; gap:8px; color:#83e7db; font-size:9px; font-weight:900; letter-spacing:.22em; }
 .section-heading { margin-top:7px; color:var(--text-primary); font-family:var(--font-display); font-size:clamp(1.35rem,2.3vw,1.8rem); font-weight:850; letter-spacing:-.04em; }
@@ -54,8 +54,6 @@ main[data-main-viewport] { padding-bottom:34px; } main[data-main-viewport]>* { a
 .home-channel-card:hover { border-color:rgba(84,224,207,.42); box-shadow:0 18px 38px rgba(0,0,0,.28),0 0 22px rgba(67,213,196,.08); }
 .home-channel-logo { background:linear-gradient(145deg,#07121e,#102637); border:1px solid rgba(255,255,255,.055); }
 .home-empty-state { border-color:rgba(133,184,194,.2); background:rgba(10,27,42,.45); }
-.home-category-v2 { border-color:rgba(255,255,255,.12); box-shadow:0 16px 36px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.08); }
-.home-category-v2:hover { border-color:rgba(113,235,219,.48); box-shadow:0 22px 42px rgba(0,0,0,.3),0 0 24px rgba(67,213,196,.09); }
 .home-category-icon { border-color:rgba(144,239,225,.2); background:rgba(5,21,31,.6); box-shadow:inset 0 1px 0 rgba(255,255,255,.1); }
 .home-library-card { border-color:rgba(133,184,194,.14); background:linear-gradient(145deg,rgba(17,37,53,.94),rgba(9,24,38,.98)); }
 .home-library-card:hover { border-color:rgba(84,224,207,.38); box-shadow:0 14px 32px rgba(0,0,0,.2); }
