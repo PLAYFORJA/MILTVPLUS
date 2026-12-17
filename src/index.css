@@ -1236,3 +1236,148 @@ input,select,textarea { border-color:rgba(133,184,194,.22); } input:focus,select
   background: linear-gradient(145deg, #eaf3f3, #dcebed);
   border-color: rgba(27,104,111,.12);
 }
+
+
+/* Shared editorial rails for Live TV, category channels and on-demand titles. */
+.live-tv-filter-rail {
+  display: flex;
+  width: 100%;
+  gap: 10px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  padding: 2px 2px 12px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(83,190,183,.36) transparent;
+}
+.live-tv-filter-rail > button {
+  flex: 0 0 clamp(154px, 16vw, 198px);
+  min-height: 78px;
+  scroll-snap-align: start;
+}
+.live-tv-subcategory-rail {
+  width: auto;
+  max-width: 100%;
+}
+.live-channel-rail,
+.cine-poster-rail,
+.favorite-rail {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  padding: 3px 3px 15px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(83,190,183,.36) transparent;
+}
+.live-channel-rail > .live-channel-card {
+  flex: 0 0 clamp(190px, 18vw, 228px);
+  min-width: 0;
+  min-height: 238px;
+  border-radius: 21px;
+  padding: 13px;
+  scroll-snap-align: start;
+  background: linear-gradient(155deg, rgba(20,43,60,.98), rgba(7,20,33,.99));
+  box-shadow: 0 14px 34px rgba(0,0,0,.2), inset 0 1px 0 rgba(255,255,255,.045);
+}
+.live-channel-rail > .live-channel-card.is-selected {
+  border-color: rgba(120,235,220,.78) !important;
+  box-shadow: 0 0 0 1px rgba(67,213,196,.16), 0 18px 40px rgba(0,0,0,.3), 0 0 24px rgba(67,213,196,.12);
+}
+.live-channel-rail .live-channel-art {
+  min-height: 0;
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 50% 0%, rgba(67,213,196,.16), transparent 68%), linear-gradient(145deg,#061522,#102a3a);
+}
+.live-channel-rail .live-channel-status {
+  min-height: 40px;
+  align-items: center;
+}
+.cine-poster-rail > .cine-poster-card {
+  flex: 0 0 clamp(148px, 14vw, 188px);
+  min-width: 0;
+  border-radius: 20px;
+  padding: 9px;
+  scroll-snap-align: start;
+  background: linear-gradient(155deg, rgba(20,42,59,.97), rgba(8,21,34,.99));
+  box-shadow: 0 16px 36px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.05);
+}
+.cine-poster-rail > .cine-poster-card:hover,
+.cine-poster-rail > .cine-poster-card:focus-within {
+  transform: translateY(-4px);
+  border-color: rgba(120,235,220,.55);
+  box-shadow: 0 22px 42px rgba(0,0,0,.32), 0 0 22px rgba(67,213,196,.1);
+}
+.favorite-rail > .favorite-card {
+  flex: 0 0 clamp(290px, 30vw, 370px);
+  min-width: 0;
+  min-height: 112px;
+  scroll-snap-align: start;
+  border-radius: 20px;
+  background: linear-gradient(150deg, rgba(20,43,60,.97), rgba(8,21,34,.99));
+}
+.favorite-rail .favorite-card img {
+  width: 52px;
+  height: 66px;
+  border-color: rgba(120,213,207,.24);
+  object-fit: cover;
+}
+.favorite-rail .favorite-card > div:first-child > div:first-child {
+  background: radial-gradient(ellipse at 50% 0%, rgba(67,213,196,.13), transparent 70%), #0b1b2a;
+}
+.settings-premium-shell > .miltv-panel {
+  border-color: rgba(120,213,207,.24);
+  background:
+    radial-gradient(ellipse at 92% 0%, rgba(67,213,196,.09), transparent 34%),
+    linear-gradient(145deg, #10283a, #091725 78%);
+}
+.settings-premium-shell .miltv-card {
+  border-color: rgba(133,190,198,.17);
+  background: linear-gradient(145deg, rgba(22,48,65,.94), rgba(9,24,38,.98));
+}
+.settings-premium-shell .miltv-card:hover,
+.settings-premium-shell .miltv-card:focus-visible {
+  border-color: rgba(120,235,220,.48);
+  box-shadow: 0 18px 40px rgba(0,0,0,.25), 0 0 22px rgba(67,213,196,.08);
+}
+.settings-premium-shell h1,
+.settings-premium-shell h2,
+.settings-premium-shell h3 {
+  color: #f3fbfc;
+}
+.settings-premium-shell label {
+  color: #c1d3d8;
+}
+.settings-premium-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.settings-premium-shell select,
+.settings-premium-shell textarea {
+  background: #071725;
+  border-color: rgba(133,190,198,.2);
+}
+[data-screen-mode="light"] .live-channel-rail > .live-channel-card,
+[data-screen-mode="light"] .cine-poster-rail > .cine-poster-card,
+[data-screen-mode="light"] .favorite-rail > .favorite-card,
+[data-screen-mode="light"] .settings-premium-shell .miltv-card {
+  background: linear-gradient(150deg, #fff, #edf5f5);
+  border-color: rgba(27,104,111,.16);
+  box-shadow: 0 12px 30px rgba(27,52,61,.08);
+}
+[data-screen-mode="light"] .settings-premium-shell > .miltv-panel {
+  background: linear-gradient(145deg, #fff, #edf5f5);
+  border-color: rgba(27,104,111,.16);
+}
+[data-screen-mode="light"] .settings-premium-shell h1,
+[data-screen-mode="light"] .settings-premium-shell h2,
+[data-screen-mode="light"] .settings-premium-shell h3 {
+  color: #10232c;
+}
+@media (max-width: 767px) {
+  .live-tv-filter-rail > button { flex-basis: 152px; }
+  .live-channel-rail > .live-channel-card { flex-basis: 184px; min-height: 224px; }
+  .cine-poster-rail > .cine-poster-card { flex-basis: 150px; }
+  .favorite-rail > .favorite-card { flex-basis: min(86vw, 340px); }
+}

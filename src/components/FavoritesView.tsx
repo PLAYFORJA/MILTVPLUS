@@ -70,11 +70,11 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
           {favoriteGroups.map(([country, groupedFavorites]) => (
             <section key={country || 'all-favorites'} className="space-y-3">
               {groupByCountry && (
-                <h2 className="font-display text-sm font-bold uppercase tracking-wide text-[#e8cf98]">
+                <h2 className="font-display text-sm font-bold uppercase tracking-wide text-[var(--accent-cyan)]">
                   {country}
                 </h2>
               )}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="favorite-rail" role="region" aria-label="Canales y títulos favoritos">
           {groupedFavorites.map((ch) => {
             const isCine = isCineFavoriteChannel(ch);
             const isRadio = ch.group.toLowerCase().includes('radio');
@@ -92,13 +92,13 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
                       className="h-14 w-11 shrink-0 rounded-lg border border-white/15 object-cover"
                     />
                   ) : (
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#d7b56d]/20 bg-[#11151d] text-[#e8cf98]">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[var(--border-neon)]/20 bg-[var(--bg-card)] text-[var(--accent-cyan)]">
                       {isCine ? <Film className="h-5 w-5" /> : isRadio ? <Radio className="h-5 w-5" /> : <Tv className="h-5 w-5" />}
                     </div>
                   )}
 
                   <div className="min-w-0 flex-1">
-                    <span className="inline-block rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#e8cf98]">
+                    <span className="inline-block rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-cyan)]">
                       {isCine ? 'Modo Cine' : isRadio ? 'Radio en Vivo' : 'TV en Vivo'}
                     </span>
                     <p className="mt-1 truncate font-display text-sm font-bold text-[var(--text-primary)]">

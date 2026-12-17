@@ -551,7 +551,7 @@ export const CineView: React.FC<CineViewProps> = ({
               {!catalogCountryCode && (
                 <h2 className="border-b border-[var(--border-neon)]/60 pb-2 text-sm font-bold text-white">{country}</h2>
               )}
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+              <div className="cine-poster-rail" role="region" aria-label={`Títulos de ${country}`}>
                 {items.map((item) => (
                   <CinePosterCard
                     key={item.id}

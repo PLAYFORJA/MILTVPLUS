@@ -1,3 +1,15 @@
+## Tanda de navegación y pruebas — commit 9c7bd6f (17 de diciembre de 2026)
+
+La segunda tanda actualizó la prueba de navegación móvil para reflejar las nueve secciones desplazables y corrigió la semántica de las regiones de carrusel. Resultado: los tres workflows terminaron correctamente.
+
+- Web/PWA: [50074906270](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50074906270) — éxito; validación IPTV, TypeScript, ESLint, 154 pruebas, compilación PWA, verificación de archivos, smoke test de API y dos artefactos publicados.
+- Android: [50074905978](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50074905978) — éxito; validaciones y 154 pruebas aprobadas, compilación y publicación de `MILTVPLUS-debug.apk` (9.314.712 bytes).
+- Windows: [50074905989](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50074905989) — éxito; validaciones y 154 pruebas aprobadas, compilación del runtime, instalador anterior 2.5.9, instalador actual 2.6.0, verificación de archivos y smoke test de API local empaquetada; artefacto x64 publicado (99.600.567 bytes).
+
+Artefactos Web: `MILTVPLUS-web-preview` (5.172.199 bytes) y `MILTVPLUS-web-PWA` (5.131.268 bytes). No quedaron ejecuciones queued ni in_progress. La tanda siguiente extiende el patrón de carruseles a TV en Vivo, categorías, Modo Cine y Favoritos, y unifica el acabado visual de Configuración.
+
+---
+
 ## Tanda de rediseño visual — commit 1fd7f19 (17 de diciembre de 2026)
 
 La primera tanda reorganizó la portada en carruseles horizontales, actualizó las tarjetas panorámicas y amplió la navegación móvil para incluir Deportes, Infantil y Música. También ajustó el ancho de la navegación lateral, el ancho de lectura principal y la barra superior.

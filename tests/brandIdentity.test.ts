@@ -40,3 +40,18 @@ test('the redesigned home uses horizontal editorial rails and keeps every destin
   assert.match(sidebar, /\{MENU_ITEMS\.map\(item=>/);
   assert.doesNotMatch(sidebar, /MOBILE_MENU_ITEMS/);
 });
+
+
+test('Live TV, category channels and Cine use horizontal streaming rails', () => {
+  const live = readFileSync('src/components/LiveTvView.tsx', 'utf8');
+  const categories = readFileSync('src/components/CategoryChannelsView.tsx', 'utf8');
+  const cine = readFileSync('src/components/CineView.tsx', 'utf8');
+  const styles = readFileSync('src/index.css', 'utf8');
+  assert.match(live, /live-tv-filter-rail/);
+  assert.match(live, /live-channel-rail/);
+  assert.match(categories, /live-tv-filter-rail/);
+  assert.match(categories, /live-channel-rail/);
+  assert.match(cine, /cine-poster-rail/);
+  assert.match(styles, /\.live-channel-rail/);
+  assert.match(styles, /\.cine-poster-rail/);
+});

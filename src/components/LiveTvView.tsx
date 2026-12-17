@@ -433,7 +433,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
 
       {/* Live TV Category Filters & Country Selector */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
+        <div className="live-tv-filter-rail" role="region" aria-label="Filtros de televisión en vivo">
           {LIVE_TV_PILL_FILTERS.map((pill) => {
             const isActive = selectedPlaylist?.scope !== 'country' && activePill === pill.id;
             const visual = PILL_VISUALS[pill.id];
@@ -656,7 +656,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                 {selectedCountryCode === 'ALL' && (
                   <h2 className="border-b border-[var(--border-neon)]/60 pb-2 text-sm font-bold text-white">{country}</h2>
                 )}
-                <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
+                <div className="live-channel-rail" role="region" aria-label={`Canales de ${country}`}>
                   {channels.map((ch) => (
                     <LiveChannelCard
                       key={ch.id}
