@@ -33,7 +33,7 @@ const HomeHero: React.FC<{
   onStartWatching: () => void;
   onOpenFavorites: () => void;
 }> = ({ channels, onPlayChannel, onStartWatching, onOpenFavorites }) => (
-  <section className="home-hero relative isolate overflow-hidden rounded-[30px] border p-6 sm:p-8 lg:min-h-[370px] lg:p-10" aria-label="Bienvenida a MILTVPLUS">
+  <section className="home-hero relative isolate overflow-hidden rounded-[28px] border p-6 sm:p-8 lg:min-h-[390px] lg:p-10" aria-label="Bienvenida a MILTVPLUS">
     <img src={newsBackdrop} alt="" aria-hidden="true" className="absolute inset-0 -z-30 h-full w-full object-cover object-center" />
     <div aria-hidden="true" className="absolute inset-0 -z-20 bg-[linear-gradient(100deg,rgba(4,12,22,.98)_0%,rgba(4,14,25,.88)_48%,rgba(5,16,27,.35)_100%)]" />
     <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_82%_35%,rgba(54,218,200,.22),transparent_38%),linear-gradient(0deg,rgba(4,11,20,.62),transparent_50%)]" />
@@ -85,15 +85,15 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
     { label: 'RADIOS', detail: 'Emisoras de distintos lugares', icon: AudioLines, action: onOpenRadio, image: null, tone: 'from-[#5a3426] via-[#2a2026] to-[#07111c]' },
   ];
   return (
-    <div className="home-v2 space-y-9 pb-24 md:space-y-10 md:pb-8">
+    <div className="home-experience-v3 home-v2 space-y-8 pb-24 md:space-y-10 md:pb-8">
       <HomeHero channels={recommendedChannels} onPlayChannel={onPlayFeaturedChannel} onStartWatching={onStartWatching} onOpenFavorites={onOpenFavorites} />
       <section aria-label="Canales para descubrir" className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="section-eyebrow"><Sparkles className="h-3.5 w-3.5" /> SELECCIÓN MILTVPLUS</p><h2 className="section-heading">Canales para descubrir</h2><p className="section-description">Entrá directamente a una de las señales públicas destacadas.</p></div><button type="button" onClick={onStartWatching} className="tv-focus inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[.04] px-4 py-2 text-xs font-bold text-slate-200 transition hover:border-[#4ce0ca]/40 hover:text-white">Ver todos <ArrowRight className="h-3.5 w-3.5" /></button></div>
         {recommendedChannels.length > 0 ? (
-          <div className="home-channel-rail grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="home-channel-rail" role="list" aria-label="Señales destacadas">
             {recommendedChannels.slice(0,5).map(channel => (
-              <button key={channel.id} type="button" onClick={() => onPlayFeaturedChannel(channel)} className="home-channel-card tv-focus group min-w-0 rounded-2xl border p-3 text-left transition duration-200 hover:-translate-y-1">
-                <span className="home-channel-logo mb-3 flex h-20 items-center justify-center overflow-hidden rounded-xl p-3"><ChannelBrandMark channel={channel} /></span>
+              <button key={channel.id} type="button" onClick={() => onPlayFeaturedChannel(channel)} className="home-channel-card tv-focus group rounded-[22px] border p-3 text-left transition duration-300">
+                <span className="home-channel-logo mb-3 flex aspect-video w-full items-center justify-center overflow-hidden rounded-[16px] p-4"><ChannelBrandMark channel={channel} /></span>
                 <strong className="block truncate text-xs font-extrabold text-white">{channel.name}</strong><span className="mt-1 block truncate text-[10px] text-slate-400">{channel.country || channel.group}</span><span className="mt-3 inline-flex items-center gap-1 text-[10px] font-bold text-[#8deee0]">Abrir señal <ArrowRight className="h-3 w-3" /></span>
               </button>
             ))}
@@ -104,11 +104,11 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
       </section>
       <section aria-label="Explorar secciones" className="space-y-4">
         <div><p className="section-eyebrow"><Radio className="h-3.5 w-3.5" /> EXPLORÁ MILTVPLUS</p><h2 className="section-heading">Encontrá tu próximo destino</h2><p className="section-description">TV, cine, deportes, infantil, música y radio en espacios propios.</p></div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="home-category-rail" role="list" aria-label="Categorías para explorar">
           {categories.map((item,index) => {
             const Icon=item.icon;
             return (
-              <button key={item.label} type="button" onClick={item.action} aria-label={`Abrir ${item.label}: ${item.detail}`} data-category={item.label.toLowerCase().replaceAll(' ', '-')} className={`home-category-card home-category-v2 tv-focus group relative isolate flex min-h-[190px] overflow-hidden rounded-2xl border p-5 text-left transition duration-200 hover:-translate-y-1 sm:min-h-[205px] ${item.image ? '' : `bg-gradient-to-br ${item.tone}`}`}>
+              <button key={item.label} type="button" onClick={item.action} aria-label={`Abrir ${item.label}: ${item.detail}`} data-category={item.label.toLowerCase().replaceAll(' ', '-')} className={`home-category-card home-category-v2 tv-focus group relative isolate flex min-h-[235px] min-w-[240px] overflow-hidden rounded-[24px] border p-5 text-left transition duration-200 hover:-translate-y-1 sm:min-h-[250px] sm:min-w-[280px] ${item.image ? '' : `bg-gradient-to-br ${item.tone}`}`}>
                 {item.image && <img src={item.image} alt="" aria-hidden="true" loading="lazy" className="absolute inset-0 -z-20 h-full w-full object-cover transition duration-500 group-hover:scale-105" />}
                 <span aria-hidden="true" className={`absolute inset-0 -z-10 bg-gradient-to-br ${item.tone} opacity-90`} /><span aria-hidden="true" className="absolute -right-8 -top-10 -z-10 h-40 w-40 rounded-full border border-white/10 bg-white/[.04]" />
                 <span className="flex w-full flex-col justify-between gap-8"><span className="flex items-start justify-between"><span className="home-category-icon flex h-12 w-12 items-center justify-center rounded-xl border text-[#a8fff0]"><Icon className="h-6 w-6" /></span><span className="rounded-full border border-white/15 bg-black/20 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[.15em] text-white/80">0{index+1}</span></span><span><strong className="block font-display text-lg font-extrabold tracking-tight text-white">{item.label}</strong><span className="mt-1 block text-xs text-slate-200/85">{item.detail}</span><span className="mt-4 inline-flex items-center gap-2 text-[11px] font-extrabold text-[#a8fff0]">Explorar <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" /></span></span></span>

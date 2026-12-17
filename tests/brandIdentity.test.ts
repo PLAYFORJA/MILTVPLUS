@@ -26,3 +26,17 @@ test('the homepage exposes visual artwork hooks for every real destination', () 
     assert.ok(styles.includes(`.home-category-card[data-category="${destination}"]`), `Falta la identidad visual de ${destination}.`);
   }
 });
+
+
+test('the redesigned home uses horizontal editorial rails and keeps every destination reachable on mobile', () => {
+  const home = readFileSync('src/components/HomeView.tsx', 'utf8');
+  const sidebar = readFileSync('src/components/Sidebar.tsx', 'utf8');
+  const styles = readFileSync('src/index.css', 'utf8');
+  assert.match(home, /home-experience-v3/);
+  assert.match(home, /home-channel-rail/);
+  assert.match(home, /home-category-rail/);
+  assert.match(styles, /\.home-experience-v3 \.home-channel-card/);
+  assert.match(styles, /\.home-experience-v3 \.home-category-card/);
+  assert.match(sidebar, /\{MENU_ITEMS\.map\(item=>/);
+  assert.doesNotMatch(sidebar, /MOBILE_MENU_ITEMS/);
+});

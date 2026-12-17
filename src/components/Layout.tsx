@@ -85,7 +85,7 @@ export const Layout: React.FC<LayoutProps> = ({
         {remoteNavigationHints && (
           <div
             role="status"
-            className="mx-4 mt-2 rounded-xl border border-[var(--border-neon)]/60 bg-[#071534]/90 px-4 py-2 text-[10px] leading-relaxed text-[var(--text-secondary)] sm:mx-7"
+            className="mx-4 mt-2 rounded-xl border border-[var(--border-neon)]/60 bg-[var(--bg-panel)]/95 px-4 py-2 text-[10px] leading-relaxed text-[var(--text-secondary)] sm:mx-7"
           >
             <span className="font-bold text-[var(--accent-cyan)]">CONTROL REMOTO:</span>
             {' '}Flechas para mover el foco · Enter para seleccionar · En TV en Vivo, CH+ / CH− o Page Up / Page Down para cambiar de canal.
@@ -96,7 +96,7 @@ export const Layout: React.FC<LayoutProps> = ({
           data-main-viewport
           tabIndex={-1}
           onKeyDown={handleMainRemoteKeyDown}
-          className="mx-auto w-full max-w-[1360px] flex-1 px-4 pt-2 sm:px-7"
+          className="mx-auto w-full max-w-[1600px] flex-1 px-4 pt-3 sm:px-7 lg:px-9"
         >
           {children}
         </main>
