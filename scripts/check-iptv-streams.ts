@@ -259,7 +259,7 @@ function pickTeleonlineSample<T extends { countryCode?: string; tvgId?: string }
   return selected.slice(0, SAMPLE_PER_SOURCE);
 }
 
-const PREVIOUSLY_FAILED_CHANNEL_MATCHERS = ['6pr', '6tvtelugu', '7tvjerez'];
+const PREVIOUSLY_FAILED_CHANNEL_MATCHERS = ['6pr', '6tvtelugu', '7tvjerez', 'abaitv', '7news', '7smusic', '7xmusic'];
 
 function isPreviouslyFailedChannel(channel: { name: string }): boolean {
   const normalizedName = normalizeGlobalSearchText(channel.name).replace(/[^a-z0-9]/g, '');

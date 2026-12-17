@@ -84,7 +84,7 @@ https://cdn.example.com/live/https-logo.m3u8
   assert.equal(parsed[2]?.logoUrl, 'https://cdn.example.com/secure.png');
 });
 
-test('parseM3uPlaylist suppresses only streams with repeated 404 and preserves regionally inconclusive sources', () => {
+test('parseM3uPlaylist suppresses only repeatedly confirmed unavailable URLs and preserves unconfirmed sources', () => {
   const confirmedUnavailableUrls = [
     'https://streamyes.alsolnet.com/azaharesfm/live/playlist.m3u8',
     'https://fe.tring.al/delta/105/out/u/1200_1.m3u8',
@@ -94,20 +94,34 @@ test('parseM3uPlaylist suppresses only streams with repeated 404 and preserves r
     'https://video1.getstreamhosting.com:1936/8306/8306/playlist.m3u8',
     'https://streamtv.cmediahosthosting.net:3836/live/myafroculturelive.m3u8',
     'https://s5.mexside.net:1936/clientetv/clientetv/playlist.m3u8',
+    'https://6prlive.akamaized.net/hls/live/2033806/6PR/index.m3u8',
+    'https://streaming004.gestec-video.com/hls/7TVJEREZ.m3u8',
+    'https://abaitv-stream.qazcdn.com/abaitv/abaitv/playlist.m3u8',
   ];
   const regionallyInconclusiveUrls = [
     'https://live1.mediadesk.al/cnatvlive.m3u8',
     'https://directes-tv-cat.3catdirectes.cat/live-content/oca1-hls/master.m3u8',
     'https://deb10stream.duckdns.org/hls/stream.m3u8',
   ];
+  // Single-sample failures stay visible until two consecutive scheduled audits confirm them.
+  const notYetConfirmedUrls = [
+    'https://mumbai-edge.smartplaytv.in/6TVTelugu/index.m3u8',
+    'https://sscsott.com/7news/live/index.m3u8',
+    'https://cdn.pishow.tv/ott/live/1257/master.m3u8',
+    'https://7xshreeshyam.akamaized.net/7XPunjabi/index.m3u8',
+  ];
   const sampleM3u = [
     '#EXTM3U',
     ...confirmedUnavailableUrls.flatMap((url, index) => [
-      `#EXTINF:-1 group-title="Fuentes confirmadas",Fuente 404 ${index + 1}`,
+      `#EXTINF:-1 group-title="Fuentes confirmadas",Fuente no disponible ${index + 1}`,
       url,
     ]),
     ...regionallyInconclusiveUrls.flatMap((url, index) => [
       `#EXTINF:-1 group-title="Fuentes regionales",Fuente no concluyente ${index + 1}`,
+      url,
+    ]),
+    ...notYetConfirmedUrls.flatMap((url, index) => [
+      `#EXTINF:-1 group-title="Fuentes con fallo aislado",Fuente pendiente de revalidación ${index + 1}`,
       url,
     ]),
     '#EXTINF:-1 group-title="Noticias",Fuente nueva',
@@ -117,7 +131,7 @@ test('parseM3uPlaylist suppresses only streams with repeated 404 and preserves r
   const parsed = parseM3uPlaylist(sampleM3u);
   assert.deepEqual(
     parsed.map((channel) => channel.streamUrl),
-    [...regionallyInconclusiveUrls, 'https://cdn.example.com/live/available.m3u8'],
+    [...regionallyInconclusiveUrls, ...notYetConfirmedUrls, 'https://cdn.example.com/live/available.m3u8'],
   );
 });
 

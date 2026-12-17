@@ -1,3 +1,36 @@
+## Cierre de validación — commit 6b5835d (17 de diciembre de 2026)
+
+La rama `main` quedó en `6b5835dfccb7b664eb0ae415b55b8ac92fce28a9`. Este lote añadió búsqueda global sobre los canales cargados, el catálogo TMDB cuando está configurado y el directorio RadioBrowser. La búsqueda se abre desde la barra superior, el menú lateral y el atajo `Ctrl+K`.
+
+Las cuatro ejecuciones naturales terminaron con conclusión `success`; se revisaron todos los jobs, pasos y artefactos:
+
+- Web/PWA: [50179040976](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50179040976) — TypeScript, ESLint, pruebas, build PWA/Vercel, verificación de archivos y smoke test Express correctos. Artefactos ZIP: `MILTVPLUS-web-PWA` (5.140.734 bytes) y `MILTVPLUS-web-preview` (5.181.695 bytes).
+- Android: [50179041050](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50179041050) — validaciones, build web, sincronización Capacitor y APK Debug correctos. Artefacto ZIP `MILTVPLUS-debug.apk` (9.327.177 bytes; APK interno: 9.801.385 bytes). La etapa de release firmada se omitió porque este evento fue un push, no una etiqueta de release; la disponibilidad del keystore no se evaluó.
+- IPTV: [50179041094](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50179041094) — muestra de fuentes y decodificación correctas como ejecución. Artefacto `MILTVPLUS-iptv-health-report` (5.021 bytes).
+- Windows x64: [50179041032](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50179041032) — fixture de actualización 2.5.9, instalador 2.6.0, verificación de archivos, smoke test de API local empaquetada y upload correctos. Artefacto ZIP `MILTVPLUS-Windows-x64-Installer` (99.605.859 bytes; instalador interno: 99.607.233 bytes). La etapa de publicación de release se omitió porque este evento fue un push, no una etiqueta de release.
+
+### Resultado de la muestra IPTV del commit
+
+- 16 listas consultadas; 41.235 entradas parseadas; 128 streams únicos de directorios y 4 señales destacadas (132 pruebas).
+- 96 pasaron, 7 fallaron y 29 quedaron inconclusas.
+- Las cuatro señales destacadas decodificaron cinco segundos de vídeo (4/4).
+- Los fallos incluyeron 6PR, Abai TV y 7TV Jerez, además de 6 TV Telugu, 7 News, 7S Music y 7X Music. La muestra no fue una auditoría exhaustiva de todas las listas.
+
+### Pendientes de producto
+
+- Prueba física de instalación y actualización Windows en el equipo del titular; certificado Authenticode para distribución.
+- Pruebas físicas Android/Android TV/TV Box con mando, reproducción, audio/subtítulos, velocidad, suspensión y reanudación.
+- EPG real: aún no hay proveedor ni programación conectada.
+- Cuentas, recuperación por correo, TOTP y push real necesitan infraestructura/servicios verificados.
+- Modo Cine sigue informativo hasta disponer de proveedor de reproducción autorizado.
+- Samsung Tizen y LG webOS permanecen pausados.
+
+### Cambios de la tanda actual (pendientes de CI)
+
+Se retiran únicamente las URLs exactas de 6PR, 7TV Jerez y Abai TV después de comprobar el mismo fallo en dos muestras programadas consecutivas. No se bloquean nombres completos ni otras URLs alternativas. 6 TV Telugu, 7 News, 7S Music y 7X Music permanecen en el catálogo hasta completar la revalidación; se añaden a la muestra dirigida para no confundir un fallo aislado con una fuente definitivamente caída.
+
+---
+
 ## Cierre de validación — commit f73025b (17 de diciembre de 2026)
 
 La rama `main` quedó en `f73025b19a43220f1ad9a967aabed5da97384eeb`. Este lote corrigió la prioridad de país en listas M3U con banderas y sufijos EPG ambiguos; añadió pruebas para `ETBD.TV` y `TVE.Internacional.fr`, y amplió la muestra programada para incluir dos casos de conflicto.

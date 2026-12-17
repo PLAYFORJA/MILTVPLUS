@@ -2,8 +2,8 @@ import { Channel } from '../types/tv';
 import { getCountryName, resolveCountryCode } from '../data/countries';
 import { classifyStreamUrl } from './streamClassification';
 
-// URLs con HTTP 404 confirmado en dos auditorías programadas consecutivas.
-// Las nuevas confirmaciones son del 16/12/2026; Azahares ya estaba confirmada desde el 13/12/2026.
+// URLs con 404 repetido o manifiesto inválido confirmado en dos auditorías programadas consecutivas.
+// Confirmaciones del 16/12/2026 y 17/12/2026; Azahares ya estaba confirmada desde el 13/12/2026.
 // Se excluyen solo direcciones exactas; 403, errores TLS, timeouts y fallos regionales siguen visibles.
 const CONFIRMED_UNAVAILABLE_STREAM_URLS = new Set([
   'https://streamyes.alsolnet.com/azaharesfm/live/playlist.m3u8',
@@ -14,6 +14,9 @@ const CONFIRMED_UNAVAILABLE_STREAM_URLS = new Set([
   'https://video1.getstreamhosting.com:1936/8306/8306/playlist.m3u8',
   'https://streamtv.cmediahosthosting.net:3836/live/myafroculturelive.m3u8',
   'https://s5.mexside.net:1936/clientetv/clientetv/playlist.m3u8',
+  'https://6prlive.akamaized.net/hls/live/2033806/6PR/index.m3u8',
+  'https://streaming004.gestec-video.com/hls/7TVJEREZ.m3u8',
+  'https://abaitv-stream.qazcdn.com/abaitv/abaitv/playlist.m3u8',
 ]);
 
 function isConfirmedUnavailableStream(rawUrl: string): boolean {

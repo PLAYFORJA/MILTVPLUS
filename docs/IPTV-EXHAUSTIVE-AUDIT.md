@@ -1,5 +1,24 @@
 # Auditoría exhaustiva de IPTV
 
+## Muestras del 17/12/2026 y mantenimiento de fuentes
+
+La ejecución programada [50058022320](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50058022320) consultó 15 listas, parseó 40.751 entradas y comprobó 120 streams de directorios más 4 señales destacadas: 95 pasaron, 4 fallaron y 25 quedaron inconclusos.
+
+La siguiente ejecución programada [50167723032](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50167723032) volvió a consultar 15 listas y 120 streams de directorios más 4 señales destacadas: 95 pasaron, 3 fallaron y 26 quedaron inconclusos. En ambas muestras fallaron las mismas tres fuentes:
+
+- 6PR (Australia): HTTP 404 al cargar la variante HLS.
+- 7TV Jerez (España): HTTP 404 en el manifiesto.
+- Abai TV (Kazajistán): respuesta que no contiene un manifiesto HLS válido.
+
+La muestra posterior asociada al commit [6b5835d](https://github.com/PLAYFORJA/MILTVPLUS/commit/6b5835dfccb7b664eb0ae415b55b8ac92fce28a9), ejecución [50179041094](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50179041094), volvió a encontrar esas tres fuentes y detectó cuatro fallos adicionales: 6 TV Telugu, 7 News, 7S Music y 7X Music. En total: 16 listas, 41.235 entradas parseadas, 128 streams únicos de directorios más 4 destacadas, 96 aprobados, 7 fallidos y 29 inconclusos. FFmpeg decodificó cinco segundos de las cuatro señales destacadas.
+
+El mantenimiento aplica un criterio conservador:
+
+- Se excluyen solo las tres URLs exactas confirmadas en dos muestras programadas consecutivas; no se bloquean nombres de canales ni posibles URLs alternativas.
+- 6 TV Telugu, 7 News, 7S Music y 7X Music no se eliminan todavía: no fallaron en las dos muestras programadas consecutivas. Se añaden a las revalidaciones dirigidas de próximas muestras.
+- Si una URL cambia, el nombre del canal seguirá entrando en las comprobaciones dirigidas; un nuevo stream no se hereda como fallido por compartir el nombre.
+
+
 ## Alcance
 El modo exhaustivo recorre todas las listas configuradas en `GLOBAL_PLAYLISTS`, `COUNTRY_PLAYLISTS` y `CATEGORY_PLAYLISTS`. Deduplica las URLs de streams antes de probarlas, para no volver a comprobar la misma señal por aparecer en varias listas.
 
