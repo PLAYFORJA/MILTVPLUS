@@ -5,14 +5,14 @@ import { BrandLogo } from './BrandLogo';
 import { getRemoteFocusableElements } from '../utils/tvSpatialNavigation';
 
 interface SidebarProps { activeTab: NavTab; onSelectTab: (tab: NavTab) => void; }
-const MENU_ITEMS: { id: NavTab; label: string; mobileLabel: string; icon: React.ComponentType<{ className?: string }>; description: string; group: 'explore' | 'library' }[] = [
-  { id: 'inicio', label: 'Inicio', mobileLabel: 'Inicio', icon: Home, description: 'Tu portada', group: 'explore' },
+const MENU_ITEMS: { id: NavTab; label: string; mobileLabel: string; icon: React.ComponentType<{ className?: string }>; description: string; group: 'home' | 'explore' | 'library' }[] = [
+  { id: 'inicio', label: 'Inicio', mobileLabel: 'Inicio', icon: Home, description: 'Tu pantalla principal', group: 'home' },
   { id: 'tv', label: 'TV en Vivo', mobileLabel: 'En vivo', icon: Tv, description: 'Canales y señales', group: 'explore' },
+  { id: 'cine', label: 'Modo Cine', mobileLabel: 'Cine', icon: Film, description: 'Películas y series', group: 'explore' },
   { id: 'deportes', label: 'Deportes', mobileLabel: 'Deportes', icon: Trophy, description: 'Señales deportivas', group: 'explore' },
   { id: 'infantil', label: 'Infantil', mobileLabel: 'Infantil', icon: Baby, description: 'Canales para toda la familia', group: 'explore' },
   { id: 'musica', label: 'Música', mobileLabel: 'Música', icon: Music2, description: 'Canales musicales', group: 'explore' },
   { id: 'radios', label: 'Radios', mobileLabel: 'Radio', icon: AudioLines, description: 'Emisoras en directo', group: 'explore' },
-  { id: 'cine', label: 'Modo Cine', mobileLabel: 'Cine', icon: Film, description: 'Catálogo para descubrir', group: 'explore' },
   { id: 'favoritos', label: 'Favoritos', mobileLabel: 'Guardados', icon: Star, description: 'Tu biblioteca local', group: 'library' },
   { id: 'config', label: 'Configuración', mobileLabel: 'Ajustes', icon: Settings, description: 'Preferencias y privacidad', group: 'library' },
 ];
@@ -43,7 +43,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab }) => {
             {MENU_ITEMS.map((item,index) => {
               const Icon=item.icon, active=activeTab===item.id, showGroup=index===0 || item.group!==MENU_ITEMS[index-1].group;
               return <React.Fragment key={item.id}>
-                {showGroup && <p className={`sidebar-group-label ${index>0?'pt-6':'pt-1'}`}>{item.group==='explore'?'DESCUBRIR':'TU ESPACIO'}</p>}
+                {showGroup && <p className={`sidebar-group-label ${index>0?'pt-6':'pt-1'}`}>{item.group==='home'?'INICIO':item.group==='explore'?'DESCUBRIR':'TU ESPACIO'}</p>}
                 <button ref={element=>{btnRefs.current[index]=element;}} type="button" aria-current={active?'page':undefined} aria-label={item.label} title={item.description} onClick={()=>onSelectTab(item.id)} onKeyDown={e=>handleKeyDown(index,e)} className={`sidebar-nav-item tv-focus group relative flex min-h-[50px] w-full items-center gap-3 rounded-xl border px-2.5 py-2 text-left transition ${active?'is-active':''}`}>
                   <span className="sidebar-nav-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"><Icon className="h-[19px] w-[19px]" aria-hidden="true" /></span>
                   <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-extrabold">{item.label}</span><span className="mt-0.5 block truncate text-[10px] text-slate-500">{item.description}</span></span>

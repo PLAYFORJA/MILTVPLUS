@@ -509,8 +509,8 @@
 }
 
 
-/* MILTVPLUS Editorial System v4 — unified TV-first hierarchy and original visual language. */
-.miltvplus-design-v4 {
+/* MILTVPLUS Live Interface v5 — streamlined TV-first navigation and original visual language. */
+.miltvplus-design-v5 {
   --miltv-ink: #07111d;
   --miltv-panel: #0d1d2c;
   --miltv-panel-raised: #132b3b;
@@ -522,14 +522,14 @@
     radial-gradient(ellipse at 78% 0%, rgba(28, 111, 116, .13), transparent 34rem),
     linear-gradient(155deg, #07111d 0%, #091a29 54%, #06111d 100%);
 }
-.miltvplus-design-v4 [data-sidebar] {
+.miltvplus-design-v5 [data-sidebar] {
   width: 252px;
   padding: 22px 14px;
   border-color: rgba(139, 193, 201, .12);
   background: linear-gradient(180deg, #0b1c2b 0%, #081522 55%, #07121e 100%);
   box-shadow: 16px 0 42px rgba(0,0,0,.12);
 }
-.miltvplus-design-v4 .sidebar-brand {
+.miltvplus-design-v5 .sidebar-brand {
   padding: 18px 14px;
   border-radius: 24px;
   border-color: rgba(112, 226, 211, .2);
@@ -538,8 +538,8 @@
     linear-gradient(145deg, #142e40, #0a1a29 76%);
   box-shadow: 0 18px 40px rgba(0,0,0,.2), inset 0 1px rgba(255,255,255,.06);
 }
-.miltvplus-design-v4 .sidebar-group-label { padding: 18px 12px 8px; color: #718d9b; letter-spacing: .2em; }
-.miltvplus-design-v4 .sidebar-nav-item {
+.miltvplus-design-v5 .sidebar-group-label { padding: 18px 12px 8px; color: #718d9b; letter-spacing: .2em; }
+.miltvplus-design-v5 .sidebar-nav-item {
   min-height: 54px;
   margin-block: 3px;
   padding: 6px 10px;
@@ -547,326 +547,177 @@
   border-radius: 15px;
   color: #a4b8c3;
 }
-.miltvplus-design-v4 .sidebar-nav-item:hover {
+.miltvplus-design-v5 .sidebar-nav-item:hover {
   border-color: rgba(255,255,255,.075);
   background: rgba(255,255,255,.045);
   color: #f6fbfc;
 }
-.miltvplus-design-v4 .sidebar-nav-item.is-active {
+.miltvplus-design-v5 .sidebar-nav-item.is-active {
   border-color: rgba(103,225,210,.22);
   background: linear-gradient(105deg, rgba(40,178,166,.2), rgba(19,66,79,.18) 70%, rgba(10,27,40,.1));
   box-shadow: inset 3px 0 #65e0d0, 0 8px 24px rgba(0,0,0,.12);
 }
-.miltvplus-design-v4 .sidebar-nav-item.is-active .sidebar-nav-icon {
+.miltvplus-design-v5 .sidebar-nav-item.is-active .sidebar-nav-icon {
   color: #052321;
   background: linear-gradient(145deg, #8bf0df, #37bdb2);
   box-shadow: 0 7px 20px rgba(54,196,180,.2);
 }
-.miltvplus-design-v4 .sidebar-nav-icon { width: 38px; height: 38px; border-radius: 12px; }
-.miltvplus-design-v4 .sidebar-footer {
+.miltvplus-design-v5 .sidebar-nav-icon { width: 38px; height: 38px; border-radius: 12px; }
+.miltvplus-design-v5 .sidebar-footer {
   border: 1px solid var(--miltv-line);
   border-radius: 16px;
   background: linear-gradient(145deg, rgba(20,43,58,.72), rgba(9,23,36,.8));
 }
-.miltvplus-design-v4 .miltv-topbar {
+.miltvplus-design-v5 .miltv-topbar {
   min-height: 76px;
   border-bottom: 1px solid rgba(141,194,202,.12);
   background: rgba(7,17,29,.82);
   box-shadow: 0 10px 32px rgba(0,0,0,.12);
 }
-.miltvplus-design-v4 .topbar-clock {
+.miltvplus-design-v5 .topbar-clock {
   border-color: var(--miltv-line);
   border-radius: 14px;
   background: rgba(18,42,57,.68);
 }
-.miltvplus-design-v4 main[data-main-viewport] { max-width: 1720px; padding: 22px clamp(18px, 3vw, 44px) 40px; }
-.miltvplus-design-v4 .mobile-navigation {
+.miltvplus-design-v5 main[data-main-viewport] { max-width: 1720px; padding: 22px clamp(18px, 3vw, 44px) 40px; }
+.miltvplus-design-v5 .mobile-navigation {
   min-height: 76px;
   border-top: 1px solid rgba(112,226,211,.2);
   background: rgba(7,17,29,.96);
   box-shadow: 0 -18px 44px rgba(0,0,0,.36);
   backdrop-filter: blur(22px);
 }
-.miltvplus-design-v4 .mobile-navigation button { min-width: 60px; color: #91a8b5; }
-.miltvplus-design-v4 .mobile-navigation button.is-active {
+.miltvplus-design-v5 .mobile-navigation button { min-width: 60px; color: #91a8b5; }
+.miltvplus-design-v5 .mobile-navigation button.is-active {
   color: #a9fff1;
   background: linear-gradient(180deg, rgba(73,208,193,.16), rgba(73,208,193,.035));
 }
-.miltvplus-design-v4 .mobile-navigation button.is-active::before {
+.miltvplus-design-v5 .mobile-navigation button.is-active::before {
   position: absolute; top: 0; left: 28%; right: 28%; height: 2px; border-radius: 9px;
   background: var(--miltv-aqua); content: "";
 }
-.home-experience-v4 { display: flex; flex-direction: column; gap: clamp(30px, 4vw, 48px); }
-.home-experience-v4 .home-hero {
-  min-height: 410px;
-  padding: clamp(24px, 4vw, 54px);
-  border: 1px solid rgba(122,225,213,.24);
-  border-radius: 30px;
-  background: #091a28;
-  box-shadow: 0 34px 86px rgba(0,0,0,.34), inset 0 1px rgba(255,255,255,.07);
-}
-.home-experience-v4 .home-hero-visual {
-  background:
-    radial-gradient(ellipse at 78% 22%, rgba(77,224,206,.25), transparent 30%),
-    radial-gradient(ellipse at 90% 88%, rgba(255,146,125,.15), transparent 30%),
-    linear-gradient(125deg, #071522 0%, #10364a 50%, #0a1b2b 100%);
-}
-.home-experience-v4 .home-hero-preview {
-  border: 1px solid rgba(170,220,220,.19);
-  border-radius: 22px;
-  background: linear-gradient(150deg, rgba(9,29,44,.94), rgba(5,17,28,.96));
-  box-shadow: 0 22px 56px rgba(0,0,0,.3), inset 0 1px rgba(255,255,255,.06);
-}
-.home-experience-v4 .home-channel-rail,
-.home-experience-v4 .home-category-rail {
-  display: flex; gap: 16px; width: 100%; overflow-x: auto; padding: 5px 3px 16px;
-  overscroll-behavior-inline: contain; scroll-snap-type: x mandatory; scrollbar-width: thin;
-  scrollbar-color: rgba(101,224,208,.38) transparent;
-}
-.home-experience-v4 .home-channel-card {
-  flex: 0 0 clamp(210px, 21vw, 258px);
-  min-height: 246px;
-  padding: 14px;
-  border: 1px solid var(--miltv-line);
-  border-radius: 20px;
-  background: linear-gradient(155deg, #183548, #0b1d2c 78%);
-  box-shadow: 0 16px 36px rgba(0,0,0,.23), inset 0 1px rgba(255,255,255,.045);
-  scroll-snap-align: start;
-}
-.home-experience-v4 .home-channel-card:hover,
-.home-experience-v4 .home-channel-card:focus-visible {
-  transform: translateY(-4px);
-  border-color: var(--miltv-line-strong);
-  box-shadow: 0 24px 46px rgba(0,0,0,.32), 0 0 24px rgba(65,207,190,.1);
-}
-.home-experience-v4 .home-channel-logo {
-  aspect-ratio: 16/9; min-height: 0; border: 1px solid rgba(153,209,211,.13);
-  border-radius: 15px;
-  background: radial-gradient(ellipse at 50% 0%, rgba(84,218,201,.18), transparent 68%), #071622;
-}
-.home-experience-v4 .home-category-card {
-  flex: 0 0 clamp(270px, 27vw, 340px);
-  min-width: 0; min-height: 238px;
-  border: 1px solid rgba(177,213,216,.18);
-  border-radius: 23px;
-  background: #10283a;
-  box-shadow: 0 18px 42px rgba(0,0,0,.27), inset 0 1px rgba(255,255,255,.07);
-  scroll-snap-align: start;
-  transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
-}
-.home-experience-v4 .home-category-card::before {
-  opacity: .92;
-  background:
-    radial-gradient(ellipse at 78% 18%, rgba(255,255,255,.2), transparent 30%),
-    radial-gradient(ellipse at 88% 100%, rgba(0,0,0,.58), transparent 55%),
-    linear-gradient(135deg, rgba(7,20,32,.05), rgba(4,13,23,.78));
-  transform: scale(1);
-}
-.home-experience-v4 .home-category-card::after {
-  position: absolute; z-index: -5; content: ""; width: 190px; height: 190px;
-  right: -34px; top: -42px; border: 1px solid rgba(255,255,255,.18); border-radius: 42%;
-  background: linear-gradient(145deg, rgba(255,255,255,.11), rgba(255,255,255,0));
-  transform: rotate(24deg);
-}
-.home-experience-v4 .home-category-card[data-category="tv-en-vivo"] { background: linear-gradient(135deg,#11616a,#0b293b 72%); }
-.home-experience-v4 .home-category-card[data-category="modo-cine"] { background: linear-gradient(135deg,#684052,#211d39 72%); }
-.home-experience-v4 .home-category-card[data-category="deportes"] { background: linear-gradient(135deg,#386747,#142b30 72%); }
-.home-experience-v4 .home-category-card[data-category="infantil"] { background: linear-gradient(135deg,#39718d,#182c4d 72%); }
-.home-experience-v4 .home-category-card[data-category="música"] { background: linear-gradient(135deg,#684c86,#28213f 72%); }
-.home-experience-v4 .home-category-card[data-category="radios"] { background: linear-gradient(135deg,#986044,#392a36 72%); }
-.home-experience-v4 .home-category-card:hover,
-.home-experience-v4 .home-category-card:focus-visible {
-  transform: translateY(-5px);
-  border-color: rgba(151,244,230,.58);
-  box-shadow: 0 26px 54px rgba(0,0,0,.36), 0 0 28px rgba(67,213,196,.13);
-}
-.home-experience-v4 .home-category-icon {
-  width: 56px; height: 56px; border-radius: 17px;
-  border: 1px solid rgba(221,255,249,.27);
-  background: rgba(4,19,29,.5);
-  color: #c1fff4;
-  box-shadow: 0 10px 24px rgba(0,0,0,.2), inset 0 1px rgba(255,255,255,.13);
-  backdrop-filter: blur(12px);
-}
-.home-experience-v4 .home-library-card {
-  min-height: 116px; padding: 22px;
-  border: 1px solid var(--miltv-line); border-radius: 20px;
-  background: linear-gradient(145deg, #173448, #0b1c2b);
-  box-shadow: 0 14px 34px rgba(0,0,0,.2), inset 0 1px rgba(255,255,255,.05);
-}
-.home-experience-v4 .home-library-card:hover { border-color: var(--miltv-line-strong); transform: translateY(-2px); }
-.home-experience-v4 .section-heading { color: #f5fbfc; font-size: clamp(1.2rem, 2vw, 1.65rem); letter-spacing: -.035em; }
-.home-experience-v4 .section-description { color: #91a9b5; }
-.miltvplus-design-v4 .tv-focus:focus-visible,
-.miltvplus-design-v4 button:focus-visible,
-.miltvplus-design-v4 a:focus-visible,
-.miltvplus-design-v4 input:focus-visible,
-.miltvplus-design-v4 select:focus-visible {
+.miltvplus-design-v5 .tv-focus:focus-visible,
+.miltvplus-design-v5 button:focus-visible,
+.miltvplus-design-v5 a:focus-visible,
+.miltvplus-design-v5 input:focus-visible,
+.miltvplus-design-v5 select:focus-visible {
   outline: 3px solid #9bfff0; outline-offset: 3px;
 }
-.miltvplus-design-v4 .miltv-panel,
-.miltvplus-design-v4 .miltv-card {
+.miltvplus-design-v5 .miltv-panel,
+.miltvplus-design-v5 .miltv-card {
   border-color: var(--miltv-line);
   box-shadow: 0 16px 38px rgba(0,0,0,.2), inset 0 1px rgba(255,255,255,.035);
 }
-.miltvplus-design-v4 .miltv-panel { background: linear-gradient(145deg, rgba(17,39,55,.96), rgba(8,22,35,.98)); }
-.miltvplus-design-v4 .miltv-card { background: linear-gradient(145deg, rgba(21,47,64,.95), rgba(9,24,38,.99)); }
-.miltvplus-design-v4 .startup-experience {
+.miltvplus-design-v5 .miltv-panel { background: linear-gradient(145deg, rgba(17,39,55,.96), rgba(8,22,35,.98)); }
+.miltvplus-design-v5 .miltv-card { background: linear-gradient(145deg, rgba(21,47,64,.95), rgba(9,24,38,.99)); }
+.miltvplus-design-v5 .startup-experience {
   background:
     radial-gradient(ellipse at 15% 8%, rgba(75,218,202,.19), transparent 34%),
     radial-gradient(ellipse at 92% 92%, rgba(255,146,125,.1), transparent 34%),
     linear-gradient(145deg,#06121f,#0c293b 55%,#06121f);
 }
-.miltvplus-design-v4 .startup-experience-panel {
+.miltvplus-design-v5 .startup-experience-panel {
   border-color: rgba(130,230,218,.26);
   border-radius: 30px;
   background: linear-gradient(145deg, rgba(16,43,59,.97), rgba(6,19,31,.985));
   box-shadow: 0 34px 100px rgba(0,0,0,.5), inset 0 1px rgba(255,255,255,.08);
 }
-@media (max-width: 767px) {
-  .miltvplus-design-v4 [data-sidebar] { display: none; }
-  .miltvplus-design-v4 main[data-main-viewport] { padding: 14px 14px 94px; }
-  .miltvplus-design-v4 .miltv-topbar { min-height: 68px; padding-inline: 16px; }
-  .home-experience-v4 { gap: 28px; }
-  .home-experience-v4 .home-hero { min-height: 0; padding: 22px 18px; border-radius: 23px; }
-  .home-experience-v4 .home-hero > div.grid { min-height: 0; gap: 22px; }
-  .home-experience-v4 .home-channel-card { flex-basis: 205px; min-height: 220px; }
-  .home-experience-v4 .home-category-card { flex-basis: min(82vw, 310px); min-height: 220px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .home-experience-v4 .home-channel-card,
-  .home-experience-v4 .home-category-card,
-  .home-experience-v4 .home-library-card { transition: none !important; }
-}
 
 
-/* Editorial v4 — richer artwork, consistent destination cards and TV focus. */
-.home-experience-v4 .home-category-card[data-category="tv-en-vivo"]::before {
-  background-image:
-    linear-gradient(180deg, rgba(5,17,29,.08) 0%, rgba(5,17,29,.36) 46%, rgba(5,17,29,.94) 100%),
-    url('../assets/images/channel_news_studio_1796848327868.jpg');
-  background-size: cover;
-  background-position: center;
-  opacity: .98;
-}
-.home-experience-v4 .home-category-card[data-category="modo-cine"]::before {
-  background-image:
-    linear-gradient(180deg, rgba(5,17,29,.04) 0%, rgba(5,17,29,.34) 45%, rgba(5,17,29,.94) 100%),
-    url('../assets/images/channel_cinema_backdrop_1796848328139.jpg');
-  background-size: cover;
-  background-position: center;
-  opacity: .98;
-}
-.home-experience-v4 .home-category-card[data-category="deportes"]::before {
-  background-image:
-    linear-gradient(180deg, rgba(5,17,29,.05) 0%, rgba(5,17,29,.32) 44%, rgba(5,17,29,.94) 100%),
-    url('../assets/images/hero_sports_stadium_1796848327618.jpg');
-  background-size: cover;
-  background-position: center;
-  opacity: .98;
-}
-.home-experience-v4 .home-category-card[data-category="infantil"]::before {
-  background-image: radial-gradient(ellipse at 76% 20%,rgba(255,215,120,.28),transparent 32%),radial-gradient(circle at 84% 55%,rgba(255,255,255,.14) 0 7%,transparent 7.5%),linear-gradient(145deg,#1b5471,#152b4b 66%,#091a2a);
-}
-.home-experience-v4 .home-category-card[data-category="música"]::before {
-  background-image: radial-gradient(ellipse at 80% 20%,rgba(235,139,255,.3),transparent 30%),repeating-radial-gradient(circle at 83% 42%,transparent 0 17px,rgba(236,185,255,.14) 18px 20px,transparent 21px 32px),linear-gradient(145deg,#5a397c,#292344 68%,#10182a);
-}
-.home-experience-v4 .home-category-card[data-category="radios"]::before {
-  background-image: radial-gradient(ellipse at 78% 20%,rgba(255,194,128,.32),transparent 31%),repeating-radial-gradient(circle at 80% 46%,transparent 0 14px,rgba(255,205,154,.15) 15px 17px,transparent 18px 28px),linear-gradient(145deg,#85533f,#39283a 70%,#101827);
-}
-.miltvplus-design-v4 .live-tv-filter-rail {
+
+.miltvplus-design-v5 .live-tv-filter-rail {
   display:flex; gap:10px; overflow-x:auto; padding:5px 2px 12px;
   scrollbar-width:thin; scrollbar-color:rgba(101,224,208,.35) transparent;
 }
-.miltvplus-design-v4 .live-tv-filter-rail button {
+.miltvplus-design-v5 .live-tv-filter-rail button {
   min-height:42px; padding-inline:17px; border-radius:999px;
   border:1px solid rgba(150,195,205,.18);
   background:linear-gradient(145deg,rgba(22,48,65,.88),rgba(9,24,38,.94));
   color:#a8bec7; white-space:nowrap; transition:background 180ms ease,border-color 180ms ease,transform 180ms ease;
 }
-.miltvplus-design-v4 .live-tv-filter-rail button[aria-pressed="true"],
-.miltvplus-design-v4 .live-tv-filter-rail button.is-active {
+.miltvplus-design-v5 .live-tv-filter-rail button[aria-pressed="true"],
+.miltvplus-design-v5 .live-tv-filter-rail button.is-active {
   color:#062521; border-color:rgba(154,255,240,.76);
   background:linear-gradient(110deg,#8df0df,#42cbbb);
   box-shadow:0 8px 24px rgba(45,193,179,.2);
 }
-.miltvplus-design-v4 .live-channel-rail {
+.miltvplus-design-v5 .live-channel-rail {
   display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));
   gap:16px; align-items:stretch;
 }
-.miltvplus-design-v4 .live-channel-card {
+.miltvplus-design-v5 .live-channel-card {
   min-height:250px; padding:14px; border-radius:20px;
   border:1px solid rgba(150,195,205,.17);
   background:linear-gradient(155deg,#17364a,#0a1c2b 78%);
   box-shadow:0 15px 36px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.045);
 }
-.miltvplus-design-v4 .live-channel-card:hover,
-.miltvplus-design-v4 .live-channel-card:focus-within {
+.miltvplus-design-v5 .live-channel-card:hover,
+.miltvplus-design-v5 .live-channel-card:focus-within {
   transform:translateY(-4px); border-color:rgba(101,224,208,.5);
   box-shadow:0 23px 48px rgba(0,0,0,.32),0 0 22px rgba(65,207,190,.1);
 }
-.miltvplus-design-v4 .live-channel-card.is-selected {
+.miltvplus-design-v5 .live-channel-card.is-selected {
   border-color:#78e9d9;
   box-shadow:0 0 0 1px rgba(101,224,208,.24),0 20px 44px rgba(0,0,0,.3);
 }
-.miltvplus-design-v4 .live-channel-art {
+.miltvplus-design-v5 .live-channel-art {
   min-height:112px; border-radius:15px; border:1px solid rgba(151,213,211,.15);
   background:radial-gradient(ellipse at 50% 0%,rgba(101,224,208,.16),transparent 68%),#071724;
 }
-.miltvplus-design-v4 .live-channel-status { color:#91aab5; }
-.miltvplus-design-v4 .cine-featured-hero {
+.miltvplus-design-v5 .live-channel-status { color:#91aab5; }
+.miltvplus-design-v5 .cine-featured-hero {
   overflow:hidden; border:1px solid rgba(101,224,208,.22); border-radius:26px;
   background:radial-gradient(ellipse at 86% 0%,rgba(101,224,208,.14),transparent 34%),linear-gradient(145deg,#142f43,#081827);
   box-shadow:0 24px 60px rgba(0,0,0,.3);
 }
-.miltvplus-design-v4 .cine-poster-rail {
+.miltvplus-design-v5 .cine-poster-rail {
   display:grid; grid-auto-flow:column; grid-auto-columns:minmax(160px,190px);
   gap:16px; overflow-x:auto; padding:5px 3px 16px; scroll-snap-type:x mandatory;
 }
-.miltvplus-design-v4 .cine-poster-card {
+.miltvplus-design-v5 .cine-poster-card {
   overflow:hidden; border:1px solid rgba(150,195,205,.16); border-radius:18px;
   background:linear-gradient(155deg,#18364a,#091b2b);
   box-shadow:0 15px 34px rgba(0,0,0,.25); scroll-snap-align:start;
 }
-.miltvplus-design-v4 .cine-poster-card img {
+.miltvplus-design-v5 .cine-poster-card img {
   transition:transform 240ms ease,filter 240ms ease;
 }
-.miltvplus-design-v4 .cine-poster-card:hover img,
-.miltvplus-design-v4 .cine-poster-card:focus-within img { transform:scale(1.045); filter:saturate(1.08); }
-.miltvplus-design-v4 .favorites-hero {
+.miltvplus-design-v5 .cine-poster-card:hover img,
+.miltvplus-design-v5 .cine-poster-card:focus-within img { transform:scale(1.045); filter:saturate(1.08); }
+.miltvplus-design-v5 .favorites-hero {
   border:1px solid rgba(101,224,208,.2); border-radius:24px;
   background:radial-gradient(ellipse at 90% 0%,rgba(101,224,208,.15),transparent 38%),linear-gradient(145deg,#17364a,#091b2a);
 }
-.miltvplus-design-v4 .favorite-card {
+.miltvplus-design-v5 .favorite-card {
   min-height:116px; border:1px solid rgba(150,195,205,.16); border-radius:18px;
   background:linear-gradient(145deg,#17364a,#091b2a);
   box-shadow:0 13px 30px rgba(0,0,0,.22);
 }
-.miltvplus-design-v4 .radio-hero {
+.miltvplus-design-v5 .radio-hero {
   border:1px solid rgba(101,224,208,.22); border-radius:24px;
   background:radial-gradient(ellipse at 90% 0%,rgba(101,224,208,.15),transparent 38%),linear-gradient(145deg,#17364a,#091b2a);
 }
-.miltvplus-design-v4 .radio-station-card {
+.miltvplus-design-v5 .radio-station-card {
   min-height:116px; border:1px solid rgba(150,195,205,.16); border-radius:18px;
   background:linear-gradient(145deg,#17364a,#091b2a);
   box-shadow:0 13px 30px rgba(0,0,0,.22);
 }
-.miltvplus-design-v4 .radio-station-mark {
+.miltvplus-design-v5 .radio-station-mark {
   width:58px; height:58px; border-radius:15px;
   background:radial-gradient(ellipse at 50% 0%,rgba(101,224,208,.2),transparent 72%),#071724;
   border:1px solid rgba(101,224,208,.18);
 }
-.miltvplus-design-v4 .settings-premium-shell > .miltv-panel {
+.miltvplus-design-v5 .settings-premium-shell > .miltv-panel {
   border-color:rgba(101,224,208,.22);
   background:radial-gradient(ellipse at 92% 0%,rgba(101,224,208,.1),transparent 35%),linear-gradient(145deg,#142e41,#091a29);
 }
 @media (min-width: 1280px) {
-  .miltvplus-design-v4 .live-channel-rail { grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:18px; }
+  .miltvplus-design-v5 .live-channel-rail { grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:18px; }
 }
 @media (max-width: 767px) {
-  .miltvplus-design-v4 .live-channel-rail { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
-  .miltvplus-design-v4 .live-channel-card { min-height:214px; padding:10px; }
-  .miltvplus-design-v4 .cine-poster-rail { grid-auto-columns:minmax(138px,42vw); gap:12px; }
+  .miltvplus-design-v5 .live-channel-rail { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .miltvplus-design-v5 .live-channel-card { min-height:214px; padding:10px; }
+  .miltvplus-design-v5 .cine-poster-rail { grid-auto-columns:minmax(138px,42vw); gap:12px; }
 }
 
 
@@ -960,3 +811,134 @@
 @media (prefers-reduced-motion:reduce) {
   .startup-v4 .startup-progress-fill { transition:none; }
 }
+
+
+
+/* MILTVPLUS Live Interface v5 — original TV-first home and accessible channel navigation. */
+.miltvplus-design-v5 { --miltv-ink:#080f1c; --miltv-panel:#101b2b; --miltv-line:rgba(151,178,202,.16); --miltv-aqua:#65dfcf; background:radial-gradient(ellipse at 70% -12%,rgba(43,154,151,.11),transparent 34rem),#080f1c; }
+.miltvplus-design-v5 [data-sidebar] { width:238px; min-height:100vh; padding:20px 12px; border-color:rgba(151,178,202,.12); background:#090f1b; box-shadow:8px 0 30px rgba(0,0,0,.12); }
+.miltvplus-design-v5 .sidebar-brand { display:flex; flex-direction:column; align-items:center; gap:10px; margin:0 2px 22px; padding:17px 12px 15px; border:1px solid rgba(151,178,202,.14); border-radius:17px; background:#0e1928; box-shadow:none; }
+.miltvplus-design-v5 .sidebar-brand p { color:#8195a9; font-size:9px; font-weight:700; letter-spacing:.11em; text-transform:uppercase; }
+.miltvplus-design-v5 .sidebar-nav-item { min-height:48px; margin-block:2px; padding:6px 10px; border:1px solid transparent; border-radius:12px; color:#9aacc0; }
+.miltvplus-design-v5 .sidebar-nav-item:hover { border-color:rgba(151,178,202,.12); background:#111d2d; color:#f3f7fb; }
+.miltvplus-design-v5 .sidebar-nav-item.is-active { border-color:rgba(101,223,207,.2); background:linear-gradient(90deg,rgba(43,169,160,.18),rgba(20,59,70,.18)); color:#f7fbfd; box-shadow:inset 3px 0 #65dfcf; }
+.miltvplus-design-v5 .sidebar-nav-icon { width:36px; height:36px; border-radius:10px; background:#142235; color:#8fa3b8; }
+.miltvplus-design-v5 .sidebar-nav-item.is-active .sidebar-nav-icon { background:#65dfcf; color:#071b1a; }
+.miltvplus-design-v5 .sidebar-footer { border:1px solid rgba(151,178,202,.12); border-radius:13px; background:#0d1827; }
+.miltvplus-design-v5 .miltv-topbar { min-height:70px; border-bottom:1px solid rgba(151,178,202,.11); background:rgba(8,15,28,.94); box-shadow:none; }
+.miltvplus-design-v5 .topbar-clock { border-color:rgba(151,178,202,.16); border-radius:10px; background:#111d2d; }
+.miltvplus-design-v5 main[data-main-viewport] { max-width:1780px; padding:22px clamp(18px,2.8vw,40px) 40px; }
+.miltvplus-design-v5 .mobile-navigation { min-height:70px; gap:3px; border-top:1px solid rgba(151,178,202,.16); background:#080f1c; box-shadow:0 -10px 28px rgba(0,0,0,.22); backdrop-filter:none; }
+.miltvplus-design-v5 .mobile-navigation button { min-width:58px; flex:0 0 auto; padding:7px 9px; border-radius:10px; color:#8497ad; }
+.miltvplus-design-v5 .mobile-navigation button.is-active { border:1px solid rgba(101,223,207,.15); color:#8ff3e6; background:rgba(101,223,207,.09); }
+.miltvplus-design-v5 .tv-focus:focus-visible,.miltvplus-design-v5 button:focus-visible,.miltvplus-design-v5 a:focus-visible,.miltvplus-design-v5 input:focus-visible,.miltvplus-design-v5 select:focus-visible { outline:3px solid #9bfff0; outline-offset:3px; box-shadow:none; }
+.home-experience-v5 { display:flex; flex-direction:column; gap:clamp(28px,3.2vw,42px); padding-bottom:24px; }
+.home-v5-hero { position:relative; isolation:isolate; overflow:hidden; min-height:410px; border:1px solid rgba(151,178,202,.18); border-radius:22px; background:#101b2b; box-shadow:0 22px 54px rgba(0,0,0,.22); }
+.home-v5-hero-backdrop { position:absolute; z-index:-2; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 42%; opacity:.62; filter:saturate(.78); }
+.home-v5-hero-shade { position:absolute; z-index:-1; inset:0; background:linear-gradient(90deg,rgba(6,12,23,.98) 0%,rgba(6,12,23,.92) 39%,rgba(6,12,23,.72) 67%,rgba(6,12,23,.8) 100%),linear-gradient(0deg,rgba(6,12,23,.72),transparent 55%); }
+.home-v5-hero-grid { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(290px,.72fr); align-items:center; gap:clamp(24px,4vw,54px); min-height:410px; padding:clamp(24px,3.6vw,48px); }
+.home-v5-hero-copy { max-width:650px; }
+.home-v5-kicker { display:inline-flex; align-items:center; gap:9px; padding:8px 11px; border:1px solid rgba(101,223,207,.25); border-radius:999px; color:#b1fff4; background:rgba(7,29,36,.72); font-size:9px; font-weight:900; letter-spacing:.17em; }
+.home-v5-kicker-mark { width:7px; height:7px; border-radius:50%; background:#65dfcf; box-shadow:0 0 0 4px rgba(101,223,207,.12); }
+.home-v5-overline { margin-top:26px; color:#89e8dc; font-size:10px; font-weight:850; letter-spacing:.2em; }
+.home-v5-hero-copy h1 { max-width:600px; margin-top:12px; color:#fff; font-family:var(--font-display); font-size:clamp(2.4rem,4.3vw,4.2rem); font-weight:900; line-height:.98; letter-spacing:-.065em; }
+.home-v5-hero-copy h1 span { color:#78e5d7; }
+.home-v5-intro { max-width:540px; margin-top:18px; color:#c0cbd7; font-size:13px; line-height:1.8; }
+.home-v5-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:26px; }
+.home-v5-primary-action,.home-v5-secondary-action { display:inline-flex; min-height:46px; align-items:center; justify-content:center; gap:9px; padding:0 16px; border:1px solid transparent; border-radius:11px; font-size:11px; font-weight:850; }
+.home-v5-primary-action { color:#071c1b; background:#65dfcf; }
+.home-v5-primary-action:hover { background:#8aeee1; }
+.home-v5-secondary-action { color:#e2eaf1; border-color:rgba(218,232,244,.18); background:rgba(14,27,43,.72); }
+.home-v5-secondary-action:hover { border-color:rgba(101,223,207,.34); }
+.home-v5-feature-points { display:flex; flex-wrap:wrap; gap:17px; margin-top:26px; color:#9aabbd; font-size:10px; font-weight:700; }
+.home-v5-feature-points span { display:inline-flex; align-items:center; gap:6px; }
+.home-v5-feature-points svg { width:14px; height:14px; color:#75dcca; }
+.home-v5-spotlight { min-width:0; padding:17px; border:1px solid rgba(190,211,226,.16); border-radius:16px; background:rgba(7,16,29,.88); box-shadow:0 14px 34px rgba(0,0,0,.22); }
+.home-v5-spotlight-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:13px; }
+.home-v5-section-kicker { display:inline-flex; align-items:center; gap:7px; color:#78ddcf; font-size:9px; font-weight:900; letter-spacing:.16em; }
+.home-v5-section-kicker svg { width:13px; height:13px; }
+.home-v5-spotlight-heading h2 { margin-top:5px; color:#f5f8fb; font-size:16px; font-weight:850; letter-spacing:-.025em; }
+.home-v5-spotlight-count { display:grid; min-width:30px; height:30px; place-items:center; border:1px solid rgba(101,223,207,.18); border-radius:9px; color:#a4f8ec; background:rgba(101,223,207,.08); font-size:10px; font-weight:900; }
+.home-v5-spotlight-list { display:flex; flex-direction:column; gap:7px; }
+.home-v5-spotlight-item { display:flex; min-width:0; align-items:center; gap:10px; width:100%; padding:9px; border:1px solid rgba(190,211,226,.09); border-radius:11px; color:#edf4f8; text-align:left; background:#111e2f; }
+.home-v5-spotlight-item:hover { border-color:rgba(101,223,207,.34); background:#17283b; }
+.home-v5-spotlight-mark { display:grid; width:54px; height:40px; flex:0 0 54px; place-items:center; overflow:hidden; border-radius:8px; background:#091321; }
+.home-v5-spotlight-mark .channel-brand-image { max-width:46px; max-height:30px; }
+.home-v5-spotlight-mark .channel-brand-fallback { flex-direction:row; gap:4px; }
+.home-v5-spotlight-mark .channel-brand-fallback-symbol { width:14px; height:14px; }
+.home-v5-spotlight-mark .channel-brand-fallback-symbol svg { width:11px; height:11px; }
+.home-v5-spotlight-mark .channel-brand-fallback-text { font-size:8px; }
+.home-v5-spotlight-copy { display:flex; min-width:0; flex:1; flex-direction:column; gap:3px; }
+.home-v5-spotlight-copy strong { overflow:hidden; color:#f5f8fb; font-size:10px; font-weight:850; text-overflow:ellipsis; white-space:nowrap; }
+.home-v5-spotlight-copy span { overflow:hidden; color:#8799ad; font-size:9px; text-overflow:ellipsis; white-space:nowrap; }
+.home-v5-spotlight-number { color:#61758b; font-family:var(--font-mono); font-size:9px; }
+.home-v5-spotlight-arrow { width:14px; height:14px; color:#79ddcf; }
+.home-v5-spotlight-empty { display:flex; min-height:160px; flex-direction:column; align-items:center; justify-content:center; gap:9px; padding:16px; border:1px dashed rgba(190,211,226,.17); border-radius:11px; color:#a9b7c5; text-align:center; }
+.home-v5-spotlight-empty svg { width:24px; height:24px; color:#6fdacb; }
+.home-v5-spotlight-empty strong { color:#f0f5f8; font-size:11px; }
+.home-v5-spotlight-empty span { max-width:230px; font-size:9px; line-height:1.6; }
+.home-v5-spotlight-footer { display:flex; align-items:center; justify-content:space-between; width:100%; margin-top:11px; padding:9px 2px 0; color:#a5f0e6; font-size:9px; font-weight:850; }
+.home-v5-spotlight-footer svg { width:13px; height:13px; }
+.home-v5-section { display:flex; flex-direction:column; gap:15px; }
+.home-v5-section-heading h2 { margin-top:7px; color:#f4f8fb; font-family:var(--font-display); font-size:clamp(1.28rem,2vw,1.75rem); font-weight:900; letter-spacing:-.045em; }
+.home-v5-section-heading p { margin-top:5px; color:#899bb0; font-size:11px; line-height:1.6; }
+.home-v5-category-rail { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(220px,1fr); gap:13px; overflow-x:auto; padding:2px 2px 13px; overscroll-behavior-inline:contain; scroll-snap-type:x mandatory; scrollbar-width:thin; scrollbar-color:rgba(101,223,207,.25) transparent; }
+.home-v5-category-card { position:relative; isolation:isolate; display:flex; min-width:0; min-height:208px; flex-direction:column; justify-content:space-between; overflow:hidden; padding:16px; border:1px solid rgba(151,178,202,.16); border-radius:15px; color:#f5f8fb; text-align:left; background:#142235; scroll-snap-align:start; }
+.home-v5-category-card:hover { border-color:rgba(101,223,207,.4); box-shadow:0 15px 30px rgba(0,0,0,.19); }
+.home-v5-category-image { position:absolute; z-index:-2; inset:0; width:100%; height:100%; object-fit:cover; opacity:.62; }
+.home-v5-category-shade { position:absolute; z-index:-1; inset:0; background:linear-gradient(180deg,rgba(7,15,27,.2),rgba(7,15,27,.96)); }
+.home-v5-category-card[data-category="tv-en-vivo"] { background:#123a42; }
+.home-v5-category-card[data-category="modo-cine"] { background:#33253e; }
+.home-v5-category-card[data-category="deportes"] { background:#213c35; }
+.home-v5-category-card[data-category="infantil"] { background:radial-gradient(circle at 80% 25%,rgba(255,220,137,.22),transparent 23%),linear-gradient(135deg,#224e66,#172946); }
+.home-v5-category-card[data-category="música"] { background:radial-gradient(ellipse at 80% 10%,rgba(223,150,255,.24),transparent 28%),linear-gradient(135deg,#4c3869,#24203c 70%); }
+.home-v5-category-card[data-category="radios"] { background:radial-gradient(circle at 78% 40%,rgba(106,208,201,.25),transparent 28%),linear-gradient(135deg,#31535a,#182538 72%); }
+.home-v5-category-top { display:flex; align-items:flex-start; justify-content:space-between; }
+.home-v5-category-icon { display:grid; width:42px; height:42px; place-items:center; border:1px solid rgba(229,243,247,.2); border-radius:11px; color:#e3fff9; background:rgba(6,17,28,.54); }
+.home-v5-category-icon svg { width:20px; height:20px; }
+.home-v5-category-arrow { width:17px; height:17px; color:rgba(236,246,250,.84); }
+.home-v5-category-copy { display:flex; flex-direction:column; gap:5px; }
+.home-v5-category-copy strong { color:#fff; font-family:var(--font-display); font-size:15px; font-weight:900; letter-spacing:-.02em; }
+.home-v5-category-copy span { color:#cfdae4; font-size:10px; line-height:1.5; }
+.home-v5-category-copy em { margin-top:7px; color:#9ff3e8; font-size:9px; font-style:normal; font-weight:900; }
+.home-v5-library-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.home-v5-library-card { display:flex; min-width:0; min-height:94px; align-items:center; gap:13px; padding:15px; border:1px solid rgba(151,178,202,.14); border-radius:14px; color:#f1f5f8; text-align:left; background:#101b2b; }
+.home-v5-library-card:hover { border-color:rgba(101,223,207,.32); }
+.home-v5-library-icon { display:grid; width:42px; height:42px; flex:0 0 42px; place-items:center; border-radius:11px; color:#75ddcf; background:rgba(101,223,207,.1); }
+.home-v5-library-icon svg { width:19px; height:19px; }
+.home-v5-library-copy { display:flex; min-width:0; flex:1; flex-direction:column; gap:4px; }
+.home-v5-library-copy strong { color:#f4f8fb; font-size:11px; font-weight:850; }
+.home-v5-library-copy span { color:#899bb0; font-size:9px; line-height:1.5; }
+.home-v5-library-arrow { width:17px; height:17px; flex:0 0 17px; color:#7bded1; }
+.home-v5-parental-section { overflow:hidden; border-radius:15px; }
+.home-v5-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-top:16px; border-top:1px solid rgba(151,178,202,.12); color:#708399; font-size:9px; }
+.home-v5-footer button { display:inline-flex; align-items:center; gap:6px; color:#a9bbc9; font-size:9px; font-weight:800; }
+.home-v5-footer button:hover { color:#a4f5e9; }
+.home-v5-footer button svg { width:13px; height:13px; }
+.channel-brand-image { max-width:138px; max-height:58px; width:auto; height:auto; object-fit:contain; }
+.channel-brand-fallback { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px; color:#c8fff6; }
+.channel-brand-fallback-symbol { display:grid; width:34px; height:34px; place-items:center; border:1px solid rgba(101,223,207,.24); border-radius:10px; color:#69dfd0; background:rgba(101,223,207,.08); }
+.channel-brand-fallback-symbol svg { width:18px; height:18px; }
+.channel-brand-fallback-text { max-width:100%; overflow:hidden; color:#e8f6f5; font-family:var(--font-display); font-size:12px; font-weight:900; letter-spacing:.07em; text-overflow:ellipsis; white-space:nowrap; }
+[data-screen-mode="light"] .home-v5-section-heading h2,[data-screen-mode="light"] .home-v5-library-copy strong { color:#132438; }
+[data-screen-mode="light"] .home-v5-section-heading p,[data-screen-mode="light"] .home-v5-library-copy span { color:#617286; }
+[data-screen-mode="light"] .home-v5-library-card { border-color:rgba(39,69,91,.14); background:#fff; }
+@media (max-width:1100px) { .home-v5-hero-grid { grid-template-columns:minmax(0,1fr) minmax(270px,.8fr); gap:22px; padding:24px; } .home-v5-category-rail { grid-auto-columns:minmax(210px,31vw); } }
+@media (max-width:860px) { .home-v5-hero-grid { grid-template-columns:1fr; } .home-v5-hero,.home-v5-hero-grid { min-height:0; } }
+@media (max-width:767px) {
+  .miltvplus-design-v5 [data-sidebar] { display:none; }
+  .miltvplus-design-v5 main[data-main-viewport] { padding:14px 14px 94px; }
+  .miltvplus-design-v5 .miltv-topbar { min-height:66px; padding-inline:14px; }
+  .home-experience-v5 { gap:28px; }
+  .home-v5-hero { border-radius:18px; }
+  .home-v5-hero-grid { gap:21px; padding:20px 16px; }
+  .home-v5-overline { margin-top:20px; }
+  .home-v5-hero-copy h1 { font-size:clamp(2.35rem,10vw,3.3rem); }
+  .home-v5-intro { font-size:12px; }
+  .home-v5-spotlight { padding:13px; }
+  .home-v5-category-rail { grid-auto-columns:minmax(220px,78vw); gap:10px; }
+  .home-v5-category-card { min-height:194px; padding:14px; }
+  .home-v5-library-grid { grid-template-columns:1fr; }
+  .home-v5-footer { align-items:flex-start; flex-direction:column; }
+}
+@media (prefers-reduced-motion:reduce) { .home-v5-primary-action,.home-v5-secondary-action { transition:none !important; } }

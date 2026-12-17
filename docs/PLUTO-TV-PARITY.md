@@ -1,10 +1,10 @@
 # MILTVPLUS OFICIAL — matriz de experiencia y capacidades
 
-Esta matriz toma como referencia patrones de navegación de plataformas de TV gratuitas, pero mantiene marca, interfaz y recursos propios de MILTVPLUS. No se copian logotipos, arte ni contenido de Pluto TV.
+Esta matriz toma como referencia patrones generales de TV gratuita —portada centrada en contenido, navegación por secciones, carruseles y acceso directo a canales—, pero mantiene marca, interfaz y recursos propios de MILTVPLUS. No se copian logotipos, arte, contenido ni estructura propietaria de Pluto TV.
 
 ## Estado de la experiencia
 
-**Interfaz activa:** Editorial System v4, publicada como sistema TV-first para Web/PWA, Windows y Android/Android TV. La portada y el layout usan Editorial v4 como único sistema activo; se retiraron las clases v2/v3 del componente y se elimina el CSS heredado que quedó desconectado. La validación de este ajuste debe confirmarse en CI. La capa editorial incluye arte local original para TV en Vivo, Cine y Deportes y acabados coherentes para canales, pósteres, radios y favoritos. Las rutas de las imágenes se resolvieron y se verificaron en los tres builds. La pantalla de arranque prioriza marca y progreso real, con diagnósticos técnicos plegados. Se conserva el rótulo accesible «Detalles de inicialización» para mantener compatibilidad con las pruebas de identidad. La validación visual física sigue pendiente.
+**Interfaz activa:** MILTVPLUS Live Interface v5, una experiencia TV-first original para Web/PWA, Windows y Android/Android TV. Inicio prioriza señales configuradas y categorías disponibles. La navegación agrupa Inicio, descubrimiento y biblioteca; las tarjetas comparten jerarquía, contraste y foco. Los canales sin logo reciben una marca MILTVPLUS, nunca un logotipo comercial inventado. Se retiran la portada promocional y sus adornos v4. La revisión visual en hardware sigue pendiente.
 
 | Área | Estado verificado en el repositorio | Próximo paso real |
 |---|---|---|
@@ -30,13 +30,13 @@ Esta matriz toma como referencia patrones de navegación de plataformas de TV gr
 
 ## Dirección visual vigente
 
-- Identidad original MILTVPLUS: azul medianoche, aqua/turquesa y acentos coral.
-- Portada editorial con carruseles horizontales y tarjetas panorámicas.
-- TV en Vivo y categorías con carruseles de señales reales.
-- Modo Cine con pósteres y fichas de catálogo.
-- Reproductor con controles y colores consistentes.
-- Inicio de marca simplificado, con progreso real y diagnósticos disponibles bajo demanda.
-- Navegación móvil desplazable con acceso a todas las secciones.
+- Identidad MILTVPLUS: tinta azul noche y aqua/turquesa como acento funcional; coral solo en estados puntuales.
+- Inicio TV-first con arte local, señales configuradas y categorías reales.
+- Canales con logos de su fuente o fallback de marca MILTVPLUS.
+- Navegación lateral agrupada y navegación móvil desplazable; acceso con mando, teclado y tacto.
+- Contraste, foco visible, movimiento reducido y menos efectos para equipos modestos.
+- TV en Vivo y Cine conservan sus rails; Favoritos, Radio y Configuración mantienen superficies coherentes.
+- Arranque con progreso real y diagnósticos plegados.
 
 ## Alcance de plataformas
 

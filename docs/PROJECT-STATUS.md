@@ -1,3 +1,19 @@
+## Cierre de validación — commit 68022b7 (17 de diciembre de 2026)
+
+El commit 68022b7974dc072403216b179f55d4f4ddf24120 retiró el bloque CSS v3 desconectado de Inicio y eliminó el selector v2 obsoleto. Las tres ejecuciones reales terminaron correctamente; se revisaron jobs, pasos, logs y artefactos.
+
+- Web/PWA: [50111915410](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50111915410) — catálogo IPTV, TypeScript, ESLint, 162 pruebas / 0 fallos, build PWA y smoke test Express correctos. Artefactos: PWA (5.135.643 bytes) y preview (5.176.574 bytes).
+- Android Debug: [50111915496](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50111915496) — 162 pruebas / 0 fallos, build web, sincronización Capacitor y APK Debug correctos (9.322.224 bytes). No es APK/AAB firmado de distribución.
+- Windows x64: [50111915519](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50111915519) — 162 pruebas / 0 fallos, Electron/API, actualización 2.5.9 → 2.6.0 con datos y localStorage conservados, segundo inicio, origen local estable, instalación y desinstalación correctos. ZIP: 99.604.159 bytes; instalador: 99.605.327 bytes. Authenticode: NotSigned.
+- La prueba Windows fue automatizada en el runner; no sustituye una prueba física en el equipo del titular. No se realizaron pruebas físicas de Android TV/TV Box.
+- Al cierre: 0 ejecuciones queued y 0 in_progress.
+
+## Nueva dirección visual — MILTVPLUS Live Interface v5
+
+Se sustituye la portada promocional por una pantalla TV-first: acceso directo a señales configuradas, categorías con identidad propia, fallback original MILTVPLUS para señales sin logo, navegación reorganizada y tarjetas más legibles. Se retira la antigua capa visual de portada v4 y los logotipos de reserva que simulaban marcas comerciales. Esta tanda queda pendiente de CI y de revisión visual en dispositivos reales.
+
+---
+
 ## Corrección de estilos heredados — commit ebb11c7 (17 de diciembre de 2026)
 
 El commit `ebb11c7` retiró las clases v2/v3 de `HomeView.tsx`, pero dejó el bloque CSS `.home-experience-v3` y un selector `.home-category-v2` huérfano. La prueba `retired home visual v2/v3 hooks are removed` detecta esas referencias; por lo tanto, el lote no podía considerarse validado.

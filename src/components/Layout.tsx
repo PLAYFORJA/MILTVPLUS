@@ -74,7 +74,7 @@ export const Layout: React.FC<LayoutProps> = ({
   }, [activeTab, deviceProfile.isTv, deviceProfile.kind]);
 
   return (
-    <div className="miltvplus-design-v4 miltv-bg flex min-h-screen w-full text-[var(--text-primary)]" data-device-kind={deviceProfile.kind} data-performance-mode={deviceProfile.performanceMode}>
+    <div className="miltvplus-design-v5 miltv-bg flex min-h-screen w-full text-[var(--text-primary)]" data-device-kind={deviceProfile.kind} data-performance-mode={deviceProfile.performanceMode}>
       <Sidebar activeTab={activeTab} onSelectTab={onSelectTab} />
 
       <div className="flex min-w-0 flex-1 flex-col">
