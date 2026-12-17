@@ -27,6 +27,17 @@ test('the homepage exposes original artwork hooks for every real destination', (
   }
 });
 
+
+test('all six homepage destinations render their own layered original artwork', () => {
+  const home = readFileSync('src/components/HomeView.tsx', 'utf8');
+  const styles = readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
+  assert.match(home, /home-v5-category-art/);
+  assert.match(home, /data-art=\{item\.label\.toLowerCase\(\)\.replaceAll\(' ', '-'\)\}/);
+  for (const destination of ['tv-en-vivo', 'modo-cine', 'deportes', 'infantil', 'música', 'radios']) {
+    assert.ok(styles.includes('.home-v5-category-art[data-art="' + destination + '"]'), 'Falta el arte de portada para ' + destination + '.');
+  }
+});
+
 test('the redesigned home uses horizontal editorial rails and keeps every destination reachable on mobile', () => {
   const home = readFileSync('src/components/HomeView.tsx', 'utf8');
   const sidebar = readFileSync('src/components/Sidebar.tsx', 'utf8');

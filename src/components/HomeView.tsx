@@ -91,6 +91,7 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
               <button key={item.label} type="button" onClick={item.action} aria-label={'Abrir ' + item.label + ': ' + item.detail} data-category={item.label.toLowerCase().replaceAll(' ', '-')} className="home-v5-category-card tv-focus">
                 {item.image && <img className="home-v5-category-image" src={item.image} alt="" aria-hidden="true" loading="lazy" decoding="async" />}
                 <span className="home-v5-category-shade" aria-hidden="true" />
+                <span className="home-v5-category-art" data-art={item.label.toLowerCase().replaceAll(' ', '-')} aria-hidden="true" />
                 <span className="home-v5-category-top"><span className="home-v5-category-icon"><Icon aria-hidden="true" /></span><ArrowRight className="home-v5-category-arrow" aria-hidden="true" /></span>
                 <span className="home-v5-category-copy"><strong>{item.label}</strong><span>{item.detail}</span><em>Explorar sección</em></span>
               </button>
