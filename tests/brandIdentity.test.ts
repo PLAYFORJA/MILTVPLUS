@@ -106,3 +106,14 @@ test('editorial v4 uses local artwork and coherent TV, Cine, radio and favorites
     '.radio-station-card', '.settings-premium-shell',
   ]) assert.ok(styles.includes(selector), `Falta el acabado visual ${selector}.`);
 });
+
+
+test('editorial artwork uses resolvable Vite source-relative asset paths', () => {
+  const styles = readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
+  for (const asset of [
+    'channel_news_studio_1796848327868.jpg',
+    'channel_cinema_backdrop_1796848328139.jpg',
+    'hero_sports_stadium_1796848327618.jpg',
+  ]) assert.ok(styles.includes(`url('../assets/images/${asset}')`), `Ruta no resoluble para ${asset}.`);
+  assert.doesNotMatch(styles, /url\('\/assets\/images\//);
+});

@@ -899,7 +899,7 @@
 .home-experience-v4 .home-category-card[data-category="tv-en-vivo"]::before {
   background-image:
     linear-gradient(180deg, rgba(5,17,29,.08) 0%, rgba(5,17,29,.36) 46%, rgba(5,17,29,.94) 100%),
-    url('/assets/images/channel_news_studio_1796848327868.jpg');
+    url('../assets/images/channel_news_studio_1796848327868.jpg');
   background-size: cover;
   background-position: center;
   opacity: .98;
@@ -907,7 +907,7 @@
 .home-experience-v4 .home-category-card[data-category="modo-cine"]::before {
   background-image:
     linear-gradient(180deg, rgba(5,17,29,.04) 0%, rgba(5,17,29,.34) 45%, rgba(5,17,29,.94) 100%),
-    url('/assets/images/channel_cinema_backdrop_1796848328139.jpg');
+    url('../assets/images/channel_cinema_backdrop_1796848328139.jpg');
   background-size: cover;
   background-position: center;
   opacity: .98;
@@ -915,7 +915,7 @@
 .home-experience-v4 .home-category-card[data-category="deportes"]::before {
   background-image:
     linear-gradient(180deg, rgba(5,17,29,.05) 0%, rgba(5,17,29,.32) 44%, rgba(5,17,29,.94) 100%),
-    url('/assets/images/hero_sports_stadium_1796848327618.jpg');
+    url('../assets/images/hero_sports_stadium_1796848327618.jpg');
   background-size: cover;
   background-position: center;
   opacity: .98;

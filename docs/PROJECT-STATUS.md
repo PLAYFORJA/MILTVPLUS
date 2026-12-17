@@ -1,3 +1,16 @@
+## Tanda de arte editorial — commit 3f6ac78 (17 de diciembre de 2026)
+
+Se amplió el sistema v4 con tarjetas más ricas para TV en Vivo, Cine, Deportes, Infantil, Música y Radios, además de acabados para filtros, canales, pósteres, Favoritos, Radios y Configuración.
+
+Resultados de las tres ejecuciones:
+- Web/PWA: [50092876934](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50092876934) — todos los pasos correctos; artefactos PWA (5.135.736 bytes) y vista previa (5.176.667 bytes).
+- Android Debug: [50092876911](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50092876911) — pruebas, sincronización Capacitor y APK Debug correctos; artefacto (9.322.320 bytes). Sin firma de distribución.
+- Windows x64: [50092877011](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50092877011) — validaciones, instaladores 2.5.9 y 2.6.0, actualización entre versiones, persistencia local, smoke test, instalación y desinstalación correctos; artefacto (99.602.998 bytes). Authenticode: NotSigned.
+
+La revisión de logs detectó tres rutas CSS de imágenes que Vite no pudo resolver durante la compilación. El workflow terminó correctamente, pero esas imágenes podían no mostrarse. Se corrigen en el lote siguiente mediante rutas relativas a `src/assets/images` y se añade una prueba para evitar regresiones.
+
+---
+
 ## Tanda editorial v4 — commit 2fdcc37 (17 de diciembre de 2026)
 
 Se activó el sistema visual Editorial v4 en Home y Layout, con jerarquía TV-first, navegación lateral y móvil refinada, tarjetas de categorías y canales más amplias, nuevos estados de foco accesibles y compatibilidad con movimiento reducido. Se añadió una prueba de identidad para verificar la activación del sistema.
