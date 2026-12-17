@@ -1,3 +1,14 @@
+## Tanda de TV en Vivo y catálogo — commit 0ca74e0 (17 de diciembre de 2026)
+
+La tercera tanda llevó los carruseles horizontales a TV en Vivo, filtros, categorías, Modo Cine y Favoritos, y unificó el acabado visual de Configuración. Las tres ejecuciones terminaron correctamente:
+- Web/PWA: [50076710674](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50076710674) — éxito en IPTV, TypeScript, ESLint, pruebas, compilación PWA, verificación de archivos, smoke test de API y publicación de artefactos.
+- Android: [50076710680](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50076710680) — éxito en todas las validaciones, pruebas, compilación y publicación del APK Debug (9.315.352 bytes).
+- Windows x64: [50076710561](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50076710561) — éxito en todas las validaciones, pruebas, compilación del instalador anterior y actual, verificación del paquete y smoke test de API; instalador x64 publicado (99.601.538 bytes).
+
+Artefactos Web: `MILTVPLUS-web-preview` (5.172.693 bytes) y `MILTVPLUS-web-PWA` (5.131.762 bytes). No quedaron ejecuciones queued ni in_progress. La siguiente tanda simplifica visualmente el inicio con una pantalla cinematográfica que conserva los diagnósticos reales bajo demanda y armoniza los controles del reproductor con la identidad turquesa de MILTVPLUS.
+
+---
+
 ## Tanda de navegación y pruebas — commit 9c7bd6f (17 de diciembre de 2026)
 
 La segunda tanda actualizó la prueba de navegación móvil para reflejar las nueve secciones desplazables y corrigió la semántica de las regiones de carrusel. Resultado: los tres workflows terminaron correctamente.

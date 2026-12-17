@@ -55,3 +55,15 @@ test('Live TV, category channels and Cine use horizontal streaming rails', () =>
   assert.match(styles, /\.live-channel-rail/);
   assert.match(styles, /\.cine-poster-rail/);
 });
+
+
+test('startup and player surfaces use the original MILTVPLUS cinematic aqua identity', () => {
+  const startup = readFileSync('src/components/StartupScreen.tsx', 'utf8');
+  const player = readFileSync('src/components/HlsPlayer.tsx', 'utf8');
+  const styles = readFileSync('src/index.css', 'utf8');
+  assert.match(startup, /startup-experience-panel/);
+  assert.match(startup, /Detalles de inicialización/);
+  assert.match(styles, /\.startup-experience-panel/);
+  assert.match(styles, /\.miltv-player-premium/);
+  assert.match(player, /from-\[#118c87\] via-\[#43d5c4\] to-\[#b6fff4\]/);
+});

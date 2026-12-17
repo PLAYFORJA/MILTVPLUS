@@ -781,7 +781,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   const progressGradient =
     variant === 'crimson'
       ? 'from-rose-600 to-pink-500 shadow-[0_0_12px_rgba(244,63,94,0.85)]'
-      : 'from-[#9d793e] via-[#d7b56d] to-[#f0d99e] shadow-[0_0_14px_rgba(215,181,109,0.42)]';
+      : 'from-[#118c87] via-[#43d5c4] to-[#b6fff4] shadow-[0_0_14px_rgba(67,213,196,0.42)]';
 
   return (
     <div

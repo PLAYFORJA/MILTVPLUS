@@ -1,7 +1,21 @@
 import React from 'react';
 import type { StartupActivity } from '../utils/startupActivities';
 import { BrandLogo } from './BrandLogo';
-import { Activity, CheckCircle2, Circle, Cpu, Database, HardDrive, Layers3, Loader2, MonitorSmartphone, ShieldCheck, Wifi, WifiOff, Zap } from 'lucide-react';
+import {
+  Activity,
+  CheckCircle2,
+  Circle,
+  Cpu,
+  Database,
+  HardDrive,
+  Layers3,
+  Loader2,
+  MonitorSmartphone,
+  ShieldCheck,
+  Wifi,
+  WifiOff,
+  Zap,
+} from 'lucide-react';
 
 interface StartupScreenProps {
   activities: StartupActivity[];
@@ -10,61 +24,127 @@ interface StartupScreenProps {
   performanceLabel: string;
   connectionLabel: string;
 }
+
 const activityIcons: Record<string, React.ElementType> = {
-  runtime: Activity, device: MonitorSmartphone, performance: Cpu, storage: HardDrive,
-  preferences: Database, screens: Layers3, connectivity: Wifi, ready: Zap,
+  runtime: Activity,
+  device: MonitorSmartphone,
+  performance: Cpu,
+  storage: HardDrive,
+  preferences: Database,
+  screens: Layers3,
+  connectivity: Wifi,
+  ready: Zap,
 };
-export const StartupScreen: React.FC<StartupScreenProps> = ({ activities, status, deviceLabel, performanceLabel, connectionLabel }) => {
+
+export const StartupScreen: React.FC<StartupScreenProps> = ({
+  activities,
+  status,
+  deviceLabel,
+  performanceLabel,
+  connectionLabel,
+}) => {
   const settled = activities.filter((item) => item.status === 'done' || item.status === 'warning').length;
   const progress = activities.length ? Math.round((settled / activities.length) * 100) : 0;
   const activeActivity = activities.find((item) => item.status === 'running');
   const warningCount = activities.filter((item) => item.status === 'warning').length;
+
   return (
-    <main className="miltv-bg startup-ultra min-h-screen px-4 py-8 text-white sm:px-6 sm:py-12" aria-live="polite">
-      <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-5xl items-center">
-        <section className="startup-ultra-panel w-full overflow-hidden rounded-[30px] border p-5 sm:p-8 lg:p-10">
-          <header className="mb-8 flex flex-col items-center text-center">
-            <div className="startup-ultra-logo mb-5 flex min-h-24 min-w-28 items-center justify-center rounded-[23px] border px-3 py-2"><BrandLogo compact /></div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.36em] text-[#a8fff0]">Sistema de inicialización</p>
-            <h1 className="mt-3 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Preparando tu experiencia</h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300">Comprobamos el dispositivo, recuperamos tus preferencias y preparamos los módulos de MILTVPLUS. Cada etapa cambia cuando su tarea termina.</p>
-          </header>
-          <div className="startup-ultra-status mb-4 flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#43d5c4]/30 bg-[#43d5c4]/10 text-[#c1fff4]">{activeActivity ? <Loader2 className="h-5 w-5 animate-spin" /> : <Activity className="h-5 w-5" />}</span>
-              <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#43d5c4]">Actividad actual</p>
-                <p className="mt-1 truncate text-sm font-semibold text-white">{activeActivity?.label || status}</p>
-                <p className="mt-1 text-xs text-slate-400">{status}</p>
-              </div>
+    <main className="startup-experience" aria-live="polite">
+      <div className="startup-ambient startup-ambient-a" aria-hidden="true" />
+      <div className="startup-ambient startup-ambient-b" aria-hidden="true" />
+      <section className="startup-experience-panel">
+        <header className="startup-experience-header">
+          <div className="startup-brand-frame">
+            <BrandLogo />
+          </div>
+          <p className="startup-eyebrow">TU PLATAFORMA DE ENTRETENIMIENTO</p>
+          <h1>Tu televisión, a tu manera.</h1>
+          <p className="startup-intro">
+            Estamos preparando MILTVPLUS para tu dispositivo. En breve vas a poder seguir
+            disfrutando de tus canales y contenidos.
+          </p>
+        </header>
+
+        <div className="startup-current">
+          <div className="startup-current-copy">
+            <span className="startup-current-icon">
+              {activeActivity ? <Loader2 className="h-5 w-5 animate-spin" /> : <Activity className="h-5 w-5" />}
+            </span>
+            <div className="min-w-0">
+              <p className="startup-current-label">Preparando tu experiencia</p>
+              <p className="startup-current-status">{activeActivity?.label || status}</p>
+              <p className="startup-current-detail">{status}</p>
             </div>
-            <div className="flex items-end gap-2 sm:flex-col sm:items-end sm:gap-0">
-              <strong className="font-display text-4xl font-black tabular-nums text-[#c1fff4]">{progress}%</strong>
-              <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">{settled} de {activities.length} etapas</span>
-            </div>
           </div>
-          <div className="startup-ultra-track mb-7 h-2.5 overflow-hidden rounded-full" role="progressbar" aria-label="Etapas reales completadas" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
-            <div className="startup-ultra-fill h-full rounded-full transition-[width] duration-300" style={{ width: `${progress}%` }} />
+          <strong className="startup-progress-value">{progress}%</strong>
+        </div>
+
+        <div
+          className="startup-progress-track"
+          role="progressbar"
+          aria-label="Etapas reales completadas"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progress}
+        >
+          <div className="startup-progress-fill" style={{ width: `${progress}%` }} />
+        </div>
+
+        <div className="startup-device-grid">
+          <div className="startup-device-card">
+            <MonitorSmartphone aria-hidden="true" />
+            <span>DISPOSITIVO</span>
+            <strong>{deviceLabel}</strong>
           </div>
-          <div className="mb-7 grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="startup-ultra-stat rounded-2xl border p-3.5"><MonitorSmartphone className="mb-2 h-4 w-4 text-[#a8fff0]" /><p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Dispositivo</p><p className="mt-1 text-xs font-semibold leading-5 text-slate-100">{deviceLabel}</p></div>
-            <div className="startup-ultra-stat rounded-2xl border p-3.5"><Cpu className="mb-2 h-4 w-4 text-[#a8fff0]" /><p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Rendimiento</p><p className="mt-1 text-xs font-semibold leading-5 text-slate-100">{performanceLabel}</p></div>
-            <div className="startup-ultra-stat rounded-2xl border p-3.5">{connectionLabel === 'Sin conexión' ? <WifiOff className="mb-2 h-4 w-4 text-amber-300" /> : <Wifi className="mb-2 h-4 w-4 text-[#a8fff0]" />}<p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Red</p><p className="mt-1 text-xs font-semibold leading-5 text-slate-100">{connectionLabel}</p></div>
+          <div className="startup-device-card">
+            <Cpu aria-hidden="true" />
+            <span>RENDIMIENTO</span>
+            <strong>{performanceLabel}</strong>
           </div>
-          <div className="mb-3 flex items-center justify-between"><h2 className="text-xs font-bold uppercase tracking-[0.22em] text-[#a8fff0]">Registro de actividades</h2><span className="text-[10px] font-semibold text-slate-500">{warningCount ? `${warningCount} aviso(s)` : 'Diagnóstico en vivo'}</span></div>
-          <ol className="startup-ultra-activities grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="startup-device-card">
+            {connectionLabel === 'Sin conexión' ? <WifiOff aria-hidden="true" /> : <Wifi aria-hidden="true" />}
+            <span>CONEXIÓN</span>
+            <strong>{connectionLabel}</strong>
+          </div>
+        </div>
+
+        <details className="startup-diagnostics">
+          <summary>
+            <span>Detalles de inicialización</span>
+            <span>{settled} de {activities.length} etapas · {warningCount} avisos</span>
+          </summary>
+          <ol className="startup-activity-list">
             {activities.map((item, index) => {
               const Icon = activityIcons[item.id] || Circle;
-              const isDone = item.status === 'done', isWarning = item.status === 'warning', isRunning = item.status === 'running';
-              return <li key={item.id} className={`startup-ultra-activity flex min-w-0 items-start gap-3 rounded-xl border p-3 ${isRunning ? 'is-running' : ''} ${isDone ? 'is-done' : ''} ${isWarning ? 'is-warning' : ''}`}>
-                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border">{isDone ? <CheckCircle2 className="h-4 w-4" /> : isWarning ? <WifiOff className="h-4 w-4" /> : isRunning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Icon className="h-4 w-4" />}</span>
-                <div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-slate-100">{String(index + 1).padStart(2, '0')}. {item.label}</p><span className="shrink-0 text-[9px] font-bold uppercase tracking-wider">{isDone ? 'Listo' : isWarning ? 'Aviso' : isRunning ? 'En curso' : 'Pendiente'}</span></div><p className="mt-1 text-[11px] leading-4 text-slate-400">{item.detail}</p></div>
-              </li>;
+              const isDone = item.status === 'done';
+              const isWarning = item.status === 'warning';
+              const isRunning = item.status === 'running';
+              return (
+                <li
+                  key={item.id}
+                  className={`startup-activity-item ${isRunning ? 'is-running' : ''} ${isDone ? 'is-done' : ''} ${isWarning ? 'is-warning' : ''}`}
+                >
+                  <span className="startup-activity-icon">
+                    {isDone ? <CheckCircle2 /> : isWarning ? <WifiOff /> : isRunning ? <Loader2 className="animate-spin" /> : <Icon />}
+                  </span>
+                  <span className="startup-activity-copy">
+                    <strong>{String(index + 1).padStart(2, '0')}. {item.label}</strong>
+                    <span>{item.detail}</span>
+                  </span>
+                  <span className="startup-activity-state">
+                    {isDone ? 'LISTO' : isWarning ? 'AVISO' : isRunning ? 'EN CURSO' : 'PENDIENTE'}
+                  </span>
+                </li>
+              );
             })}
           </ol>
-          <footer className="mt-6 flex items-center justify-center gap-2 text-center text-[10px] text-slate-500"><ShieldCheck className="h-3.5 w-3.5 text-[#43d5c4]" />El inicio refleja las tareas que realmente se van completando.</footer>
-        </section>
-      </div>
+        </details>
+
+        <footer className="startup-experience-footer">
+          <ShieldCheck aria-hidden="true" />
+          <span>Inicio verificado · MILTVPLUS OFICIAL</span>
+        </footer>
+      </section>
     </main>
   );
 };
