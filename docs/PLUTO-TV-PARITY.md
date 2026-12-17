@@ -4,6 +4,8 @@ Esta matriz toma como referencia patrones de navegación de plataformas de TV gr
 
 ## Estado de la experiencia
 
+**Interfaz activa:** Editorial System v4, publicada como una capa unificada de diseño TV-first para Web/PWA, Windows y Android/Android TV. Reorganiza jerarquía, contraste, navegación, tarjetas y estados de foco sin alterar las fuentes de contenido ni simular programación. La validación visual física sigue pendiente.
+
 | Área | Estado verificado en el repositorio | Próximo paso real |
 |---|---|---|
 | Inicio | Hero de marca, carruseles de señales, categorías, biblioteca y privacidad. | Validación visual en equipos físicos y ajuste con capturas reales. |

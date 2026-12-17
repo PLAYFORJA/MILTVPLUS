@@ -85,7 +85,7 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
     { label: 'RADIOS', detail: 'Emisoras de distintos lugares', icon: AudioLines, action: onOpenRadio, image: null, tone: 'from-[#5a3426] via-[#2a2026] to-[#07111c]' },
   ];
   return (
-    <div className="home-experience-v3 home-v2 space-y-8 pb-24 md:space-y-10 md:pb-8">
+    <div className="home-experience-v4 home-experience-v3 home-v2 space-y-8 pb-24 md:space-y-10 md:pb-8">
       <HomeHero channels={recommendedChannels} onPlayChannel={onPlayFeaturedChannel} onStartWatching={onStartWatching} onOpenFavorites={onOpenFavorites} />
       <section aria-label="Canales para descubrir" className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="section-eyebrow"><Sparkles className="h-3.5 w-3.5" /> SELECCIÓN MILTVPLUS</p><h2 className="section-heading">Canales para descubrir</h2><p className="section-description">Entrá directamente a una de las señales públicas destacadas.</p></div><button type="button" onClick={onStartWatching} className="tv-focus inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[.04] px-4 py-2 text-xs font-bold text-slate-200 transition hover:border-[#4ce0ca]/40 hover:text-white">Ver todos <ArrowRight className="h-3.5 w-3.5" /></button></div>

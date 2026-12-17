@@ -75,3 +75,19 @@ test('the original homepage hero uses brand artwork rather than a generic news-s
   assert.match(home, /home-hero-visual/);
   assert.match(styles, /\.home-hero-visual/);
 });
+
+
+test('MILTVPLUS editorial v4 is the active TV-first visual system', () => {
+  const home = readFileSync('src/components/HomeView.tsx', 'utf8');
+  const layout = readFileSync('src/components/Layout.tsx', 'utf8');
+  const styles = readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
+  assert.match(home, /home-experience-v4/);
+  assert.match(layout, /miltvplus-design-v4/);
+  assert.match(styles, /MILTVPLUS Editorial System v4/);
+  assert.match(styles, /home-experience-v4 \.home-category-card/);
+  assert.match(styles, /home-experience-v4 \.home-channel-card/);
+  assert.match(styles, /prefers-reduced-motion/);
+  for (const destination of ['tv-en-vivo', 'modo-cine', 'deportes', 'infantil', 'música', 'radios']) {
+    assert.ok(styles.includes(`data-category="${destination}"`), `Falta el tratamiento visual de ${destination}.`);
+  }
+});
