@@ -120,3 +120,40 @@ test('parseM3uPlaylist suppresses only streams with repeated 404 and preserves r
     [...regionallyInconclusiveUrls, 'https://cdn.example.com/live/available.m3u8'],
   );
 });
+
+
+test('curated M3U sources preserve EPG identifiers and infer countries from flag-prefixed groups', () => {
+  const parsed = parseM3uPlaylist([
+    '#EXTM3U',
+    '#EXTINF:-1 tvg-id="Canal.26.ar" tvg-name="Canal 26" group-title="🇦🇷 Argentina General",Canal 26',
+    'https://cdn.example.com/ar/canal26/index.m3u8',
+    '#EXTINF:-1 tvg-id="La.1.es" tvg-name="La 1" group-title="🇪🇸 España",La 1',
+    'https://cdn.example.com/es/la1/index.m3u8',
+    '#EXTINF:-1 group-title="🌐 Temáticos Musicales",Música Global',
+    'https://cdn.example.com/music/live.m3u8',
+    '#EXTINF:-1 group-title="🇦🇷 Argentina",Página HTML',
+    'https://cdn.example.com/ar/player/index.html',
+    '#EXTINF:-1 group-title="🇦🇷 Argentina",MPEG DASH',
+    'https://cdn.example.com/ar/manifest.mpd',
+    '#EXTINF:-1 group-title="🇦🇷 Argentina",Sin extensión',
+    'https://cdn.example.com/ar/live',
+    '#EXTINF:-1 group-title="🇦🇷 Argentina",HTTP no seguro',
+    'http://cdn.example.com/ar/live/index.m3u8',
+  ].join('\n'), 'General', 'Sin país', {
+    countryFromGroupTitle: true,
+    requireM3u8Extension: true,
+  });
+
+  assert.equal(parsed.length, 3, 'Solo deben quedar streams HTTPS con extensión .m3u8.');
+  assert.equal(parsed[0]?.countryCode, 'AR');
+  assert.equal(parsed[0]?.country, 'Argentina');
+  assert.equal(parsed[0]?.group, 'General');
+  assert.equal(parsed[0]?.tvgId, 'Canal.26.ar');
+  assert.equal(parsed[0]?.tvgName, 'Canal 26');
+  assert.equal(parsed[1]?.countryCode, 'ES');
+  assert.equal(parsed[1]?.country, 'España');
+  assert.equal(parsed[1]?.tvgId, 'La.1.es');
+  assert.equal(parsed[2]?.countryCode, undefined);
+  assert.equal(parsed[2]?.group, '🌐 Temáticos Musicales');
+  assert.equal(parsed[2]?.country, 'Sin país');
+});

@@ -94,7 +94,10 @@ export async function fetchPlaylistChannelsCached(
         playlistCache.set(cacheKey, entry);
         return { status: 'empty' as const, channels: [] };
       }
-      const parsed = parseM3uPlaylist(text, fallbackGroup, fallbackCountry);
+      const parsed = parseM3uPlaylist(text, fallbackGroup, fallbackCountry, {
+        countryFromGroupTitle: source.countryFromGroupTitle,
+        requireM3u8Extension: source.requireM3u8Extension,
+      });
       const status: 'ok' | 'empty' = parsed.length > 0 ? 'ok' : 'empty';
       playlistCache.set(cacheKey, {
         expiresAt: Date.now() + PLAYLIST_CACHE_TTL_MS,

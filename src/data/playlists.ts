@@ -63,6 +63,8 @@ export const GLOBAL_PLAYLISTS: PlaylistSource[] = [
   { id: 'free-tv', label: 'Free-TV (Alta Calidad)', url: 'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8', scope: 'global' },
   { id: 'world-all', label: 'Todos los canales mundiales', url: 'https://iptv-org.github.io/iptv/index.m3u', scope: 'global' },
   { id: 'world-country', label: 'Agrupadas por país', url: 'https://iptv-org.github.io/iptv/index.country.m3u', scope: 'global' },
+  // Curated public directory; the parser keeps only HTTPS .m3u8 streams and maps flag-prefixed countries.
+  { id: 'teleonline-open-tv', label: 'Teleonline · Canales abiertos', url: 'https://teleonline.github.io/listas/tv.m3u8', scope: 'global', countryFromGroupTitle: true, requireM3u8Extension: true },
   { id: 'world-category', label: 'Agrupadas por categoría', url: 'https://iptv-org.github.io/iptv/index.category.m3u', scope: 'global' },
   { id: 'world-language', label: 'Agrupadas por idioma', url: 'https://iptv-org.github.io/iptv/index.language.m3u', scope: 'global' },
 ];

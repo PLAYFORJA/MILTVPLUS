@@ -216,6 +216,35 @@ async function probeStream(rawUrl: string): Promise<AuditedProbeResult> {
 
 // Normal scheduled checks stay bounded. A manually requested full audit traverses
 // every configured global, country and category directory.
+function pickTeleonlineSample<T extends { countryCode?: string }>(channels: T[]): T[] {
+  const preferredCountryCodes = ['AR', 'MX', 'CO', 'CL', 'BR', 'PE', 'ES', 'US'];
+  const selected: T[] = [];
+  const seenCountryCodes = new Set<string>();
+
+  for (const countryCode of preferredCountryCodes) {
+    const channel = channels.find((item) => item.countryCode?.toUpperCase() === countryCode);
+    if (channel && !selected.includes(channel)) {
+      selected.push(channel);
+      seenCountryCodes.add(countryCode);
+    }
+    if (selected.length >= SAMPLE_PER_SOURCE) return selected.slice(0, SAMPLE_PER_SOURCE);
+  }
+
+  for (const channel of channels) {
+    if (selected.length >= SAMPLE_PER_SOURCE) break;
+    const countryCode = channel.countryCode?.toUpperCase();
+    if (countryCode && seenCountryCodes.has(countryCode)) continue;
+    if (countryCode) seenCountryCodes.add(countryCode);
+    selected.push(channel);
+  }
+
+  for (const channel of channels) {
+    if (selected.length >= SAMPLE_PER_SOURCE) break;
+    if (!selected.includes(channel)) selected.push(channel);
+  }
+  return selected.slice(0, SAMPLE_PER_SOURCE);
+}
+
 const selectedSources = FULL_AUDIT
   ? [...GLOBAL_PLAYLISTS, ...COUNTRY_PLAYLISTS, ...CATEGORY_PLAYLISTS]
   : [
@@ -249,12 +278,19 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
     const text = await fetchPlaylist(source.url);
     const fallbackGroup = source.scope === 'category' ? source.label : 'Otros';
     const fallbackCountry = source.scope === 'country' ? source.label : 'Global';
-    const channels = parseM3uPlaylist(text, fallbackGroup, fallbackCountry).filter((channel) => channel.streamUrl);
+    const channels = parseM3uPlaylist(text, fallbackGroup, fallbackCountry, {
+      countryFromGroupTitle: source.countryFromGroupTitle,
+      requireM3u8Extension: source.requireM3u8Extension,
+    }).filter((channel) => channel.streamUrl);
     directoryChannelsParsed += channels.length;
     // The full audit checks every unique URL across all directories; the normal
     // scheduled run retains its small sample to avoid excessive external traffic.
     const unseenChannels = channels.filter((channel) => !checkedStreamUrls.has(channel.streamUrl));
-    const sample = FULL_AUDIT ? unseenChannels : unseenChannels.slice(0, SAMPLE_PER_SOURCE);
+    const sample = FULL_AUDIT
+      ? unseenChannels
+      : source.id === 'teleonline-open-tv'
+        ? pickTeleonlineSample(unseenChannels)
+        : unseenChannels.slice(0, SAMPLE_PER_SOURCE);
     for (const channel of sample) checkedStreamUrls.add(channel.streamUrl);
     uniqueDirectoryStreamsProbed += sample.length;
     if (sample.length === 0) {

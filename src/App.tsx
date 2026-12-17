@@ -28,7 +28,7 @@ import {
   type PersistedAppState,
   savePersistedState,
 } from './lib/localState';
-import { Channel, NavTab, SettingsSubView } from './types/tv';
+import type { Channel, NavTab, PlaylistSource, SettingsSubView } from './types/tv';
 import { shouldRecordSharedWatchHistory } from './utils/watchHistoryPrivacy';
 import { hasLocalParentalPin, setLocalParentalPin, verifyLocalParentalPin } from './utils/localParentalPin';
 
@@ -322,10 +322,14 @@ export function App() {
     : COUNTRY_PLAYLISTS.find((country) => country.id.toUpperCase() === selectedCountryCode)?.label || state.controls.country;
 
   useEffect(() => {
-    const source = selectedCountryCode === 'ALL'
+    const countrySource = selectedCountryCode === 'ALL'
       ? GLOBAL_PLAYLISTS.find((playlist) => playlist.id === 'world-country')
       : COUNTRY_PLAYLISTS.find((country) => country.id.toUpperCase() === selectedCountryCode);
-    if (!source) {
+    const curatedSource = GLOBAL_PLAYLISTS.find((playlist) => playlist.id === 'teleonline-open-tv');
+    const sources = [countrySource, curatedSource].filter(
+      (source): source is PlaylistSource => source !== undefined
+    );
+    if (sources.length === 0) {
       setCountryPlaylistChannels([]);
       setCountryPlaylistLoading(false);
       return;
@@ -333,10 +337,38 @@ export function App() {
     const controller = new AbortController();
     setCountryPlaylistLoading(true);
     setCountryPlaylistChannels([]);
-    void fetchPlaylistChannelsCached(source, controller.signal)
-      .then((result) => {
+    void Promise.all(sources.map(async (source) => {
+      try {
+        return await fetchPlaylistChannelsCached(source, controller.signal);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') throw error;
+        console.warn(`[MILTVPLUS] No se pudo cargar la lista ${source.label}:`, error);
+        return { status: 'empty' as const, channels: [] as Channel[], fromCache: false };
+      }
+    }))
+      .then((results) => {
         if (controller.signal.aborted) return;
-        setCountryPlaylistChannels(result.channels.filter((channel) => !channel.isAdult));
+        const merged = new Map<string, Channel>();
+        for (const result of results) {
+          for (const channel of result.channels) {
+            const key = channel.streamUrl.split('#')[0].trim();
+            if (!key) continue;
+            const existing = merged.get(key);
+            if (!existing) {
+              merged.set(key, channel);
+              continue;
+            }
+            merged.set(key, {
+              ...existing,
+              tvgId: existing.tvgId || channel.tvgId,
+              tvgName: existing.tvgName || channel.tvgName,
+              logoUrl: existing.logoUrl || channel.logoUrl,
+              countryCode: existing.countryCode || channel.countryCode,
+              country: existing.countryCode ? existing.country : channel.country || existing.country,
+            });
+          }
+        }
+        setCountryPlaylistChannels([...merged.values()].filter((channel) => !channel.isAdult));
       })
       .catch((error) => {
         if (error instanceof DOMException && error.name === 'AbortError') return;

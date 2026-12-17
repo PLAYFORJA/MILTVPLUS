@@ -12,6 +12,12 @@ assert.ok(GLOBAL_PLAYLISTS.length >= 3, 'Deben existir varias listas globales.')
 assert.ok(COUNTRY_PLAYLISTS.length >= 150, 'El directorio debe cubrir una base amplia de países.');
 assert.ok(CATEGORY_PLAYLISTS.length >= 10, 'El directorio debe cubrir varias categorías.');
 
+const teleonlineSource = GLOBAL_PLAYLISTS.find((source) => source.id === 'teleonline-open-tv');
+assert.ok(teleonlineSource, 'Debe existir la fuente curada Teleonline.');
+assert.equal(teleonlineSource.countryFromGroupTitle, true, 'Teleonline debe resolver países desde group-title.');
+assert.equal(teleonlineSource.requireM3u8Extension, true, 'Teleonline debe aceptar solo URLs .m3u8 directas.');
+assert.equal(new URL(teleonlineSource.url).hostname, 'teleonline.github.io');
+
 const ids = new Set<string>();
 const urls = new Set<string>();
 for (const source of sources) {

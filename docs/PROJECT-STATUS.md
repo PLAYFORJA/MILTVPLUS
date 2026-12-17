@@ -1,3 +1,36 @@
+## Cierre de validación — commit 1607f2e (17 de diciembre de 2026)
+
+La rama `main` quedó en `1607f2e80209de9d745fcc623ff66a32d9e67930`. Este lote completó tres mejoras visibles de Inicio: fondos SVG originales para Infantil, Música y Radios (las seis categorías tienen ahora arte local), y contador de señales destacadas limitado a las cuatro tarjetas que realmente se muestran. El árbol pasó de 178 a 181 archivos y conserva 50 directorios.
+
+Las tres ejecuciones naturales de plataforma terminaron con conclusión `success`; se revisaron jobs y pasos. No hubo fallos, reintentos ni cancelaciones:
+
+- Web/PWA: [50172621678](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50172621678) — catálogo IPTV, TypeScript, ESLint, pruebas, build PWA/Vercel, verificación y smoke test Express correctos. Artefactos: `MILTVPLUS-web-PWA` (5.134.866 bytes) y `MILTVPLUS-web-preview` (5.175.797 bytes).
+- Android: [50172621703](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50172621703) — catálogo IPTV, TypeScript, ESLint, pruebas, build web, sincronización Capacitor y APK Debug correctos. Artefacto `MILTVPLUS-debug.apk` (9.321.191 bytes). La release APK/AAB firmada quedó omitida porque no fue una etiqueta de release ni se configuró keystore.
+- Windows x64: [50172621776](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50172621776) — validaciones, fixture 2.5.9, instalador 2.6.0, verificación de archivos, smoke test de API local empaquetada y upload correctos. Artefacto `MILTVPLUS-Windows-x64-Installer` (99.602.732 bytes). Authenticode: `NotSigned`; la publicación firmada quedó omitida.
+
+No se disparó una cuarta ejecución IPTV: este commit solo cambió arte de Inicio y pruebas visuales, fuera de los filtros del workflow de salud. No se creó una ejecución artificial para completar una cuota. Al cierre: 0 ejecuciones `queued` y 0 `in_progress`.
+
+### Pendientes confirmados después de 1607f2e
+
+- Instalar y probar Windows físicamente en la PC del titular; conseguir certificado Authenticode para distribución.
+- Probar Android TV/TV Box físicamente con mando, reproducción, audio/subtítulos, velocidad, suspensión/reanudación y redes inestables; conseguir keystore Android persistente para releases.
+- Ampliar la validación IPTV: la muestra programada anterior (run [50167723032](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50167723032), commit anterior `e6bd580`) cubrió 15 listas y 120 streams de directorios, no todas las listas ni todos los países.
+- EPG: aún no hay una guía de programación conectada ni una pantalla EPG. Las nuevas mejoras de catálogo deben conservar `tvg-id`/`tvg-name` para preparar la vinculación.
+- Cuentas, recuperación por correo, TOTP y entrega push real siguen sin backend/servicio verificado.
+- Modo Cine sigue informativo hasta disponer de proveedor de reproducción autorizado.
+- Samsung Tizen y LG webOS siguen pausados.
+
+### Fuente adicional integrada en esta tanda — validación CI pendiente
+
+Se añadió `teleonline-open-tv`, una lista M3U mantenida por [Teleonline](https://github.com/teleonline/listas). En la copia inspeccionada el 17/12/2026 había 531 registros HTTPS `.m3u8`, 484 URLs únicas y 195 registros con `tvg-id`; el contenido cambia upstream y esos números no son una garantía de disponibilidad.
+
+MILTVPLUS conserva solo URLs HTTPS con extensión directa `.m3u8` para esta fuente, descarta HTTP, DASH, páginas y endpoints sin extensión, deduplica URLs y mapea países desde grupos con bandera o `tvg-id`. También conserva `tvg-id` y `tvg-name` para una futura guía EPG. La selección de país combina su lista IPTV-org con esta fuente curada; «Todos los países» combina el directorio mundial con Teleonline.
+
+El README del proveedor declara que su selección procede de fuentes oficiales/autorizadas y que deben respetarse restricciones regionales; es una declaración del tercero, no una verificación independiente de cada señal. El workflow IPTV de este commit muestrea ocho países (prioriza Argentina, México, Colombia, Chile, Brasil, Perú, España y Estados Unidos). Esa muestra no equivale a comprobar los 484 streams.
+
+---
+
+
 ## Cierre de validación — commit ad60ad6 (17 de diciembre de 2026)
 
 La rama `main` quedó en `ad60ad65e8b8b23e85ec3ce7473b359a639eaca1` con el primer lote de arte original por capas para las seis categorías de Inicio. El árbol Git completo se recuperó sin truncamiento: 178 archivos y 50 directorios.

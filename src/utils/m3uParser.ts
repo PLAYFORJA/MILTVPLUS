@@ -49,10 +49,24 @@ export function extractCountryCodeFromTvgId(tvgId?: string): string | undefined 
   return match ? resolveCountryCode(match[1]) : undefined;
 }
 
+export interface M3uParseOptions {
+  countryFromGroupTitle?: boolean;
+  requireM3u8Extension?: boolean;
+}
+
+function normalizeGroupCountry(value: string): string {
+  return value
+    .trim()
+    .replace(/^[^\p{L}\p{N}]+/u, '')
+    .replace(/\s+general$/i, '')
+    .trim();
+}
+
 export function parseM3uPlaylist(
   content: string,
   fallbackGroup = 'En Vivo',
-  fallbackCountry = 'Sin país'
+  fallbackCountry = 'Sin país',
+  options: M3uParseOptions = {}
 ): Channel[] {
   const lines = content.split(/\r?\n/);
   const channels: Channel[] = [];
@@ -66,6 +80,8 @@ export function parseM3uPlaylist(
     logoUrl?: string;
     isAdult: boolean;
     requiresExternalHeaders: boolean;
+    tvgId?: string;
+    tvgName?: string;
   } | null = null;
 
   let index = 1;
@@ -83,10 +99,19 @@ export function parseM3uPlaylist(
       const groupMatch = line.match(/group-title="([^"]*)"/i);
       const countryMatch = line.match(/tvg-country="([^"]*)"/i);
       const idMatch = line.match(/tvg-id="([^"]*)"/i);
+      const tvgNameMatch = line.match(/tvg-name="([^"]*)"/i);
       const logoMatch = line.match(/tvg-logo="([^"]*)"/i);
 
       const rawGroup = groupMatch?.[1]?.trim();
-      const group = !rawGroup || rawGroup.toLowerCase() === 'undefined' ? fallbackGroup : rawGroup;
+      const groupCountry = options.countryFromGroupTitle && rawGroup
+        ? normalizeGroupCountry(rawGroup)
+        : undefined;
+      const groupCountryCode = groupCountry ? resolveCountryCode(groupCountry) : undefined;
+      const group = groupCountryCode
+        ? fallbackGroup
+        : !rawGroup || rawGroup.toLowerCase() === 'undefined'
+          ? fallbackGroup
+          : rawGroup;
       const lower = `${group} ${name}`.toLowerCase();
       const isAdult =
         lower.includes('xxx') ||
@@ -99,11 +124,14 @@ export function parseM3uPlaylist(
       const safeLogo = rawLogo && isValidLogoUrl(rawLogo) ? rawLogo : undefined;
       const rawCountryAttr = countryMatch?.[1]?.trim();
       const inferredCode = resolveCountryCode(rawCountryAttr) || extractCountryCodeFromTvgId(idMatch?.[1]);
+      const countryCode = inferredCode ?? groupCountryCode ?? resolvedFallbackCode;
       const country = inferredCode
         ? getCountryName(inferredCode, normalizedFallbackCountry)
-        : rawCountryAttr
-          ? getCountryName(rawCountryAttr, normalizedFallbackCountry)
-          : normalizedFallbackCountry;
+        : groupCountryCode
+          ? getCountryName(groupCountryCode, normalizedFallbackCountry)
+          : rawCountryAttr
+            ? getCountryName(rawCountryAttr, normalizedFallbackCountry)
+            : normalizedFallbackCountry;
 
       const tierMatch = line.match(/tvg-tier="([^"]*)"/i);
       const rawTier = tierMatch?.[1]?.trim().toLowerCase();
@@ -115,7 +143,9 @@ export function parseM3uPlaylist(
         name: name || `Canal ${index}`,
         group,
         country,
-        countryCode: inferredCode ?? resolvedFallbackCode,
+        countryCode,
+        tvgId: idMatch?.[1]?.trim() || undefined,
+        tvgName: tvgNameMatch?.[1]?.trim() || undefined,
         tier: isExplicitPremium ? 'premium' : 'public',
         logoUrl: safeLogo,
         isAdult,
@@ -128,7 +158,8 @@ export function parseM3uPlaylist(
     } else if (!line.startsWith('#')) {
       const streamUrl = line;
       const classification = classifyStreamUrl(streamUrl, { requireHttps: true });
-      if (!classification.playable || pendingMeta?.requiresExternalHeaders || isConfirmedUnavailableStream(streamUrl)) {
+      const hasRequiredM3u8Extension = !options.requireM3u8Extension || /\.m3u8(?:[?#]|$)/i.test(streamUrl);
+      if (!classification.playable || !hasRequiredM3u8Extension || pendingMeta?.requiresExternalHeaders || isConfirmedUnavailableStream(streamUrl)) {
         pendingMeta = null;
         continue;
       }
@@ -154,6 +185,8 @@ export function parseM3uPlaylist(
         group: pendingMeta?.group || fallbackGroup,
         country: pendingMeta?.country || normalizedFallbackCountry,
         countryCode: pendingMeta?.countryCode ?? resolvedFallbackCode,
+        tvgId: pendingMeta?.tvgId,
+        tvgName: pendingMeta?.tvgName,
         tier: pendingMeta?.tier ?? 'public',
         logoUrl: pendingMeta?.logoUrl,
         logoText: name.slice(0, 10),

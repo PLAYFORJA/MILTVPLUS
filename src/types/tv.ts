@@ -54,6 +54,10 @@ export interface Channel {
   group: string;
   country?: string;
   countryCode?: string;
+  /** Original EPG identifier from the upstream M3U metadata. */
+  tvgId?: string;
+  /** Original display name used by EPG providers. */
+  tvgName?: string;
   tier?: 'public' | 'premium';
   logoText?: string;
   logoUrl?: string;
@@ -70,6 +74,10 @@ export interface PlaylistSource {
   label: string;
   url: string;
   scope: 'global' | 'country' | 'category';
+  /** Infer country from flag-prefixed group-title values used by curated sources. */
+  countryFromGroupTitle?: boolean;
+  /** Keep only direct HLS playlist URLs ending in .m3u8. */
+  requireM3u8Extension?: boolean;
 }
 
 export interface WatchHistoryEntry {
