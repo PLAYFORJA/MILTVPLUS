@@ -8,6 +8,6 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({compact=false}) => (
       <path d="M29 52V25l19 18 19-18v27" fill="none" stroke="url(#miltvplus-mark)" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M43 32l17 11-17 11z" fill="#f4fffd" opacity=".96" /><circle cx="74" cy="18" r="4" fill="#ff806d" />
     </svg>
-    <div className={\`mt-1 whitespace-nowrap font-display font-black leading-none tracking-[-.055em] \${compact?'text-base':'text-xl'}\`}><span className="text-white">MILTV</span><span className="text-[#78e5d7]">PLUS</span></div>
+    <div className={`mt-1 whitespace-nowrap font-display font-black leading-none tracking-[-.055em] ${compact?'text-base':'text-xl'}`}><span className="text-white">MILTV</span><span className="text-[#78e5d7]">PLUS</span></div>
   </div>
 );

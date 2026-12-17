@@ -1,3 +1,17 @@
+## Cierre de la tanda de diseño 8483742 — 17 de diciembre de 2026
+
+El commit `848374245af81a36585b463263008d05d7f71bba` publicó la primera renovación de Inicio, navegación, cabecera, marca y sistema visual. Las tres ejecuciones naturales de plataforma terminaron; ninguna produjo artefactos porque falló la validación TypeScript:
+
+| Plataforma | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50063145662](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50063145662) | Falló en TypeScript; ESLint, pruebas y build omitidos. |
+| Android | [50063145631](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50063145631) | Falló en TypeScript; pruebas y compilación APK omitidas. |
+| Windows x64 | [50063145617](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50063145617) | Falló en TypeScript; pruebas, empaquetado y smoke test omitidos. |
+
+El diagnóstico común fue la conservación de barras invertidas delante de delimitadores de plantillas JSX en `HomeView.tsx`, `Sidebar.tsx` y `BrandLogo.tsx`. El origen fue la serialización de las cadenas fuente al crear los archivos. No hubo reintentos, cancelaciones ni artefactos de plataforma. La corrección de esos delimitadores y su validación CI se incluyen en la tanda siguiente; hasta que las tres plataformas pasen, el rediseño no se considera validado.
+
+---
+
 ## Rediseño de experiencia visual MILTVPLUS — tanda en validación
 
 Se inicia una renovación de la portada, navegación y lenguaje visual para construir una experiencia de televisión más editorial y clara, inspirada en patrones generales de descubrimiento de servicios FAST/CTV, sin copiar marca, recursos ni pantallas de Pluto TV. La dirección visual propia de MILTVPLUS utiliza fondos tinta azul profunda, superficies en capas, acentos aqua y coral, iconografía coherente y tarjetas de contenido con jerarquía clara.
