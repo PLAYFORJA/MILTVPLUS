@@ -1,3 +1,16 @@
+## Tanda de rediseño visual — commit 1fd7f19 (17 de diciembre de 2026)
+
+La primera tanda reorganizó la portada en carruseles horizontales, actualizó las tarjetas panorámicas y amplió la navegación móvil para incluir Deportes, Infantil y Música. También ajustó el ancho de la navegación lateral, el ancho de lectura principal y la barra superior.
+
+Las tres ejecuciones naturales del commit terminaron; ninguna generó artefactos porque la suite se detuvo en una expectativa obsoleta:
+- Web/PWA: [50074412069](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50074412069) — 153/154 pruebas; falló la expectativa de navegación móvil.
+- Android: [50074411346](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50074411346) — 153/154 pruebas; mismo fallo.
+- Windows x64: [50074411967](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50074411967) — 153/154 pruebas; mismo fallo.
+
+En las tres plataformas, IPTV, TypeScript y ESLint pasaron. El fallo estaba en `tests/sidebarRemoteNavigation.test.ts`, que exigía el antiguo filtro `MOBILE_MENU_ITEMS`. La navegación ampliada es intencional: ahora las nueve secciones son accesibles desde una barra móvil desplazable. La siguiente tanda actualiza la prueba para validar el comportamiento nuevo y ajusta la semántica de los carruseles de Inicio. No se reintentaron workflows ni se generaron artefactos.
+
+---
+
 ## Reconciliación de las tandas de rediseño — 17 de diciembre de 2026
 
 ### Commit `8483742` — primera publicación visual

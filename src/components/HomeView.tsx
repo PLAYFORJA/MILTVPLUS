@@ -90,7 +90,7 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
       <section aria-label="Canales para descubrir" className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="section-eyebrow"><Sparkles className="h-3.5 w-3.5" /> SELECCIÓN MILTVPLUS</p><h2 className="section-heading">Canales para descubrir</h2><p className="section-description">Entrá directamente a una de las señales públicas destacadas.</p></div><button type="button" onClick={onStartWatching} className="tv-focus inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[.04] px-4 py-2 text-xs font-bold text-slate-200 transition hover:border-[#4ce0ca]/40 hover:text-white">Ver todos <ArrowRight className="h-3.5 w-3.5" /></button></div>
         {recommendedChannels.length > 0 ? (
-          <div className="home-channel-rail" role="list" aria-label="Señales destacadas">
+          <div className="home-channel-rail" role="region" aria-label="Señales destacadas">
             {recommendedChannels.slice(0,5).map(channel => (
               <button key={channel.id} type="button" onClick={() => onPlayFeaturedChannel(channel)} className="home-channel-card tv-focus group rounded-[22px] border p-3 text-left transition duration-300">
                 <span className="home-channel-logo mb-3 flex aspect-video w-full items-center justify-center overflow-hidden rounded-[16px] p-4"><ChannelBrandMark channel={channel} /></span>
@@ -104,7 +104,7 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
       </section>
       <section aria-label="Explorar secciones" className="space-y-4">
         <div><p className="section-eyebrow"><Radio className="h-3.5 w-3.5" /> EXPLORÁ MILTVPLUS</p><h2 className="section-heading">Encontrá tu próximo destino</h2><p className="section-description">TV, cine, deportes, infantil, música y radio en espacios propios.</p></div>
-        <div className="home-category-rail" role="list" aria-label="Categorías para explorar">
+        <div className="home-category-rail" role="region" aria-label="Categorías para explorar">
           {categories.map((item,index) => {
             const Icon=item.icon;
             return (
