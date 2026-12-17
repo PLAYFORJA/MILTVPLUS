@@ -34,7 +34,6 @@ const HomeHero: React.FC<{
   onOpenFavorites: () => void;
 }> = ({ channels, onPlayChannel, onStartWatching, onOpenFavorites }) => (
   <section className="home-v5-hero" aria-label="Portada de MILTVPLUS">
-    <img className="home-v5-hero-backdrop" src={newsBackdrop} alt="" aria-hidden="true" loading="eager" decoding="async" />
     <div className="home-v5-hero-shade" aria-hidden="true" />
     <div className="home-v5-hero-grid">
       <div className="home-v5-hero-copy">

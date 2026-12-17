@@ -17,16 +17,15 @@ test('MILTVPLUS brand assets use the original midnight, aqua and coral identity'
   assert.match(html, /theme-color" content="#07111D"/i);
 });
 
-test('the homepage exposes visual artwork hooks for every real destination', () => {
+test('the homepage exposes original artwork hooks for every real destination', () => {
   const home = readFileSync('src/components/HomeView.tsx', 'utf8');
   const styles = readFileSync('src/index.css', 'utf8') + readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
-  assert.match(home, /home-category-card/);
+  assert.match(home, /home-v5-category-card/);
   assert.match(home, /data-category=\{item\.label\.toLowerCase\(\)\.replaceAll\(' ', '-'\)\}/);
   for (const destination of ['tv-en-vivo', 'modo-cine', 'deportes', 'infantil', 'música', 'radios']) {
-    assert.ok(styles.includes(`.home-v5-category-card[data-category="${destination}"]`), `Falta la identidad visual de ${destination}.`);
+    assert.ok(styles.includes('.home-v5-category-card[data-category="' + destination + '"]'), 'Falta la identidad visual de ' + destination + '.');
   }
 });
-
 
 test('the redesigned home uses horizontal editorial rails and keeps every destination reachable on mobile', () => {
   const home = readFileSync('src/components/HomeView.tsx', 'utf8');
@@ -35,12 +34,12 @@ test('the redesigned home uses horizontal editorial rails and keeps every destin
   assert.match(home, /home-experience-v5/);
   assert.match(home, /home-v5-spotlight-list/);
   assert.match(home, /home-v5-category-rail/);
-  assert.match(styles, /\.home-experience-v5 \.home-channel-card/);
-  assert.match(styles, /\.home-experience-v5 \.home-v5-category-card/);
+  assert.match(styles, /\.home-v5-spotlight-item/);
+  assert.match(styles, /\.home-v5-category-card/);
   assert.match(sidebar, /\{MENU_ITEMS\.map\(item=>/);
-  assert.doesNotMatch(sidebar, /MOBILE_MENU_ITEMS/);
+  assert.match(sidebar, /group: 'home'/);
+  assert.match(sidebar, /mobile-navigation/);
 });
-
 
 test('Live TV, category channels and Cine use horizontal streaming rails', () => {
   const live = readFileSync('src/components/LiveTvView.tsx', 'utf8');
@@ -72,13 +71,15 @@ test('startup and player surfaces use the original MILTVPLUS cinematic aqua iden
 });
 
 
-test('the original homepage hero uses brand artwork rather than a generic news-studio image', () => {
+test('the homepage hero uses original MILTVPLUS signal artwork instead of a generic photo', () => {
   const home = readFileSync('src/components/HomeView.tsx', 'utf8');
   const styles = readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
-  assert.match(home, /home-hero-visual/);
-  assert.match(styles, /\.home-v5-hero-backdrop/);
+  assert.match(home, /home-v5-hero/);
+  assert.doesNotMatch(home, /home-v5-hero-backdrop/);
+  assert.match(styles, /\.home-v5-hero::before/);
+  assert.match(styles, /repeating-radial-gradient/);
+  assert.match(styles, /linear-gradient\(135deg,#0b2535/);
 });
-
 
 test('MILTVPLUS Live Interface v5 is the active TV-first visual system', () => {
   const home = readFileSync('src/components/HomeView.tsx', 'utf8');
@@ -87,14 +88,13 @@ test('MILTVPLUS Live Interface v5 is the active TV-first visual system', () => {
   assert.match(home, /home-experience-v5/);
   assert.match(layout, /miltvplus-design-v5/);
   assert.match(styles, /MILTVPLUS Live Interface v5/);
-  assert.match(styles, /home-experience-v5 \.home-v5-category-card/);
-  assert.match(styles, /home-experience-v5 \.home-channel-card/);
+  assert.match(styles, /\.home-v5-category-card/);
+  assert.match(styles, /\.home-v5-spotlight-item/);
   assert.match(styles, /prefers-reduced-motion/);
   for (const destination of ['tv-en-vivo', 'modo-cine', 'deportes', 'infantil', 'música', 'radios']) {
-    assert.ok(styles.includes(`data-category="${destination}"`), `Falta el tratamiento visual de ${destination}.`);
+    assert.ok(styles.includes('data-category="' + destination + '"'), 'Falta el tratamiento visual de ' + destination + '.');
   }
 });
-
 
 test('Live Interface v5 uses local artwork and coherent TV, Cine, radio and favorites card systems', () => {
   const home = readFileSync('src/components/HomeView.tsx', 'utf8');

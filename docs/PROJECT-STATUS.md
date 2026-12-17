@@ -1,3 +1,19 @@
+## Cierre de validación — commit 0af28d7 (17 de diciembre de 2026): tanda correctiva no validada
+
+El commit 0af28d75d98cb818253e664c1fd9dac01d143548 corrigió la referencia a la tarjeta v5 en el test de reproducción, pero quedaron cuatro expectativas visuales heredadas de v4 en tests/brandIdentity.test.ts. Los tres workflows ejecutaron 164 pruebas: 160 pasaron y 4 fallaron por esos supuestos desactualizados.
+
+- Web/PWA: [50128854054](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50128854054) — catálogo IPTV, TypeScript y ESLint correctos; 164 tests, 160 pass, 4 fail. Build PWA y uploads omitidos.
+- Android Debug: [50128854071](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50128854071) — catálogo IPTV, TypeScript y ESLint correctos; 164 tests, 160 pass, 4 fail. Build web, APK y uploads omitidos.
+- Windows x64: [50128854343](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50128854343) — catálogo IPTV, TypeScript y ESLint correctos; 164 tests, 160 pass, 4 fail. Empaquetado Electron/NSIS y upload omitidos; publicación release omitida.
+- Fallaron exactamente cuatro pruebas: arte de destino esperaba home-category-card; carruseles esperaban .home-experience-v5 .home-channel-card; hero esperaba home-hero-visual; la matriz v5 esperaba selectores CSS anidados bajo clases inexistentes. La implementación v5 y sus selectores actuales son los que están activos.
+- No se generaron artefactos. Los tres runs terminaron con failure; no quedan ejecuciones activas o en cola.
+
+## Ajuste visual y de regresión — nueva tanda
+
+El hero deja de utilizar la fotografía genérica de estudio y pasa a una composición abstracta original de MILTVPLUS, con gradientes nocturnos y anillos de señal. Las fotografías locales se reservan para las tarjetas de categoría. Se migran las cuatro expectativas visuales heredadas a selectores reales v5, sin reintroducir clases retiradas.
+
+---
+
 ## Corrección preparada — suite de regresión de MILTVPLUS Live Interface v5
 
 Los runs de la primera tanda v5 fallaron por una aserción de tests/channelFiltersAndPlayback.test.ts que aún exigía home-category-card. La clase fue retirada intencionalmente y la nueva tarjeta activa es home-v5-category-card. Se actualiza el test para cargar también miltvplus-tv-design.css, donde está el nuevo selector.
