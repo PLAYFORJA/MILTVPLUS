@@ -123,7 +123,12 @@ export function parseM3uPlaylist(
       const rawLogo = logoMatch?.[1]?.trim();
       const safeLogo = rawLogo && isValidLogoUrl(rawLogo) ? rawLogo : undefined;
       const rawCountryAttr = countryMatch?.[1]?.trim();
-      const inferredCode = resolveCountryCode(rawCountryAttr) || extractCountryCodeFromTvgId(idMatch?.[1]);
+      const countryAttributeCode = resolveCountryCode(rawCountryAttr);
+      const tvgIdCountryCode = extractCountryCodeFromTvgId(idMatch?.[1]);
+      // A flagged group is more reliable than a two-letter tvg-id suffix (for example, ETBD.TV belongs to España).
+      const inferredCode = countryAttributeCode
+        ?? (options.countryFromGroupTitle ? groupCountryCode : undefined)
+        ?? tvgIdCountryCode;
       const countryCode = inferredCode ?? groupCountryCode ?? resolvedFallbackCode;
       const country = inferredCode
         ? getCountryName(inferredCode, normalizedFallbackCountry)

@@ -216,14 +216,27 @@ async function probeStream(rawUrl: string): Promise<AuditedProbeResult> {
 
 // Normal scheduled checks stay bounded. A manually requested full audit traverses
 // every configured global, country and category directory.
-function pickTeleonlineSample<T extends { countryCode?: string }>(channels: T[]): T[] {
-  const preferredCountryCodes = ['AR', 'MX', 'CO', 'CL', 'BR', 'PE', 'ES', 'US'];
+function pickTeleonlineSample<T extends { countryCode?: string; tvgId?: string }>(channels: T[]): T[] {
   const selected: T[] = [];
   const seenCountryCodes = new Set<string>();
+  const mismatchedTvgIds = channels.filter((channel) => {
+    const suffix = channel.tvgId?.match(/\.([a-z]{2})$/i)?.[1]?.toUpperCase();
+    return Boolean(suffix && channel.countryCode && suffix !== channel.countryCode.toUpperCase());
+  });
 
+  // Exercise ambiguous EPG suffixes on every scheduled sample, not only the first Spanish channels.
+  for (const channel of mismatchedTvgIds.slice(0, 2)) {
+    selected.push(channel);
+    if (channel.countryCode) seenCountryCodes.add(channel.countryCode.toUpperCase());
+  }
+
+  const preferredCountryCodes = ['AR', 'MX', 'CO', 'CL', 'BR', 'PE', 'US', 'FR'];
   for (const countryCode of preferredCountryCodes) {
-    const channel = channels.find((item) => item.countryCode?.toUpperCase() === countryCode);
-    if (channel && !selected.includes(channel)) {
+    if (seenCountryCodes.has(countryCode)) continue;
+    const channel = channels.find((item) =>
+      item.countryCode?.toUpperCase() === countryCode && !selected.includes(item)
+    );
+    if (channel) {
       selected.push(channel);
       seenCountryCodes.add(countryCode);
     }

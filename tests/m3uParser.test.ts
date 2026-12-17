@@ -157,3 +157,25 @@ test('curated M3U sources preserve EPG identifiers and infer countries from flag
   assert.equal(parsed[2]?.group, '🌐 Temáticos Musicales');
   assert.equal(parsed[2]?.country, 'Sin país');
 });
+
+
+test('flagged group country overrides ambiguous two-letter tvg-id suffixes', () => {
+  const parsed = parseM3uPlaylist([
+    '#EXTM3U',
+    '#EXTINF:-1 tvg-id="ETBD.TV" tvg-name="ETB Deportes" group-title="🇪🇸 España",ETB Deportes',
+    'https://cdn.example.com/es/etb/index.m3u8',
+    '#EXTINF:-1 tvg-id="TVE.Internacional.fr" tvg-name="TVE Europa" group-title="🇪🇸 España",TVE Europa',
+    'https://cdn.example.com/es/tve-europa/index.m3u8',
+  ].join('\n'), 'General', 'Sin país', {
+    countryFromGroupTitle: true,
+    requireM3u8Extension: true,
+  });
+
+  assert.equal(parsed.length, 2);
+  assert.equal(parsed[0]?.tvgId, 'ETBD.TV');
+  assert.equal(parsed[0]?.countryCode, 'ES');
+  assert.equal(parsed[0]?.country, 'España');
+  assert.equal(parsed[1]?.tvgId, 'TVE.Internacional.fr');
+  assert.equal(parsed[1]?.countryCode, 'ES');
+  assert.equal(parsed[1]?.country, 'España');
+});

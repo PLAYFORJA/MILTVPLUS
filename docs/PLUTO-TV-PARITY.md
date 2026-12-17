@@ -9,10 +9,10 @@ Esta matriz toma como referencia patrones generales de TV gratuita —portada ce
 | Área | Estado verificado en el repositorio | Próximo paso real |
 |---|---|---|
 | Inicio | Hero de marca, carruseles de señales, categorías, biblioteca y privacidad. | Validación visual en equipos físicos y ajuste con capturas reales. |
-| TV en Vivo | Canales por listas, países y categorías; búsqueda local; favoritos; comprobación de accesibilidad; reproductor HLS. | Prueba de reproducción en diferentes redes y dispositivos. |
+| TV en Vivo | Canales por listas, países y categorías; fuente curada Teleonline; deduplicación; metadatos `tvg-id`/`tvg-name`; búsqueda local; favoritos; comprobación de accesibilidad; reproductor HLS. | Prueba de reproducción en diferentes redes y dispositivos; validar clasificación de país en IDs ambiguos. |
 | Navegación Android TV | Compatibilidad Leanback, foco y navegación espacial por control remoto. | Prueba de uso prolongado con mando físico. |
 | Modo Cine | Catálogo y fichas informativas basadas en TMDB; búsqueda y filtros. | Proveedor de reproducción autorizado antes de habilitar reproducción bajo demanda. |
-| Guía de programación (EPG) | No se encontró proveedor EPG, endpoint de programación ni modelo de horarios/programas en el código inspeccionado. | Integrar una fuente EPG autorizada y validar correspondencia de canales antes de mostrar horarios. |
+| Guía de programación (EPG) | No hay proveedor EPG, endpoint de programación ni modelo de horarios/programas. Se conservan `tvg-id` y `tvg-name` de M3U para una futura vinculación. | Integrar una fuente EPG autorizada y validar correspondencia de canales antes de mostrar horarios. |
 | Búsqueda global | Hay búsquedas locales en TV en Vivo y Modo Cine; no hay una búsqueda global de toda la aplicación. | Diseñar búsqueda unificada sobre datos reales. |
 | Radio | Servicio de emisoras y reproducción de streams. | Verificar estabilidad y metadatos de emisoras. |
 | Favoritos | Biblioteca local de señales y títulos guardados. | Validar persistencia entre reinicios y actualización. |

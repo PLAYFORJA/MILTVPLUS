@@ -1,3 +1,30 @@
+## Cierre de validación — commit 44f8708 (17 de diciembre de 2026)
+
+La rama `main` quedó en `44f8708267b08cefebe0f71a198a785cc0f10c1a`. Este lote añadió la fuente curada `teleonline-open-tv`, conservó `tvg-id`/`tvg-name`, combinó la lista mundial o la lista del país con Teleonline y aplicó deduplicación por URL. Se mantuvo la regla de no presentar como funcional un stream que no haya sido comprobado.
+
+Las cuatro ejecuciones naturales del commit terminaron con conclusión `success`; se revisaron jobs, pasos y artefactos:
+
+- Web/PWA: [50174475162](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50174475162) — TypeScript, ESLint, pruebas, validación de catálogo IPTV, build PWA/Vercel y smoke test correctos. Artefactos: `MILTVPLUS-web-PWA` (5.135.357 bytes) y `MILTVPLUS-web-preview` (5.176.288 bytes).
+- Android: [50174475151](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50174475151) — TypeScript, ESLint, pruebas, build web, sincronización Capacitor y APK Debug correctos. Artefacto `MILTVPLUS-debug.apk` (9.321.828 bytes). No se generó release firmada porque no era una etiqueta de release ni había keystore configurado.
+- IPTV: [50174475117](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50174475117) — validación de fuentes, parseo y muestra programada correctos. Artefacto `MILTVPLUS-iptv-health-report` (4.985 bytes).
+- Windows x64: [50174475116](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50174475116) — fixture 2.5.9, instalador 2.6.0, verificación, actualización con persistencia de datos, reinicio y smoke test de API local correctos. Artefacto `MILTVPLUS-Windows-x64-Installer` (99.601.983 bytes). Authenticode: `NotSigned`; la publicación firmada quedó omitida.
+
+### Resultado de la muestra IPTV de este commit
+
+- 16 listas consultadas; 41.235 entradas de canales procesadas; 128 streams de directorios comprobados y 4 señales destacadas: 132 pruebas en total.
+- 98 aprobados, 4 fallidos y 30 inconclusos. Las cuatro señales destacadas decodificaron cinco segundos de vídeo (4/4).
+- En Teleonline: 3 señales aprobadas, 5 inconclusas por HTTP 403 y ningún fallo confirmado en las ocho señales muestreadas.
+- Los cuatro 404 de otras listas fueron Wan Luo TV (Uganda, segmento), 6PR (Australia, variante), 6 TV Telugu (India, manifiesto) y 7TV Jerez (España, manifiesto). No se eliminan fuentes por una sola muestra; se requiere revalidación.
+- Los 30 inconclusos se distribuyeron entre manifiesto (12), solicitud (10), timeout (6) y segmento (2).
+
+### Corrección de clasificación de país en curso
+
+La revisión de la M3U de Teleonline detectó 117 registros HTTPS `.m3u8` (de 531) cuyo sufijo de dos letras en `tvg-id` contradice el grupo con bandera; por ejemplo, `ETBD.TV` y `TVE.Internacional.fr` pertenecen al grupo España. El sufijo no debe imponerse al país explícito del grupo. Este lote da prioridad al país del grupo para esta fuente, agrega pruebas de regresión y hace que la próxima muestra IPTV incluya deliberadamente casos con sufijos conflictivos.
+
+Al cierre de este lote: 0 ejecuciones `queued` y 0 `in_progress`. La muestra es programada, no una auditoría exhaustiva de todos los streams.
+
+---
+
 ## Cierre de validación — commit 1607f2e (17 de diciembre de 2026)
 
 La rama `main` quedó en `1607f2e80209de9d745fcc623ff66a32d9e67930`. Este lote completó tres mejoras visibles de Inicio: fondos SVG originales para Infantil, Música y Radios (las seis categorías tienen ahora arte local), y contador de señales destacadas limitado a las cuatro tarjetas que realmente se muestran. El árbol pasó de 178 a 181 archivos y conserva 50 directorios.
@@ -20,13 +47,13 @@ No se disparó una cuarta ejecución IPTV: este commit solo cambió arte de Inic
 - Modo Cine sigue informativo hasta disponer de proveedor de reproducción autorizado.
 - Samsung Tizen y LG webOS siguen pausados.
 
-### Fuente adicional integrada en esta tanda — validación CI pendiente
+### Fuente adicional integrada y validada parcialmente
 
 Se añadió `teleonline-open-tv`, una lista M3U mantenida por [Teleonline](https://github.com/teleonline/listas). En la copia inspeccionada el 17/12/2026 había 531 registros HTTPS `.m3u8`, 484 URLs únicas y 195 registros con `tvg-id`; el contenido cambia upstream y esos números no son una garantía de disponibilidad.
 
 MILTVPLUS conserva solo URLs HTTPS con extensión directa `.m3u8` para esta fuente, descarta HTTP, DASH, páginas y endpoints sin extensión, deduplica URLs y mapea países desde grupos con bandera o `tvg-id`. También conserva `tvg-id` y `tvg-name` para una futura guía EPG. La selección de país combina su lista IPTV-org con esta fuente curada; «Todos los países» combina el directorio mundial con Teleonline.
 
-El README del proveedor declara que su selección procede de fuentes oficiales/autorizadas y que deben respetarse restricciones regionales; es una declaración del tercero, no una verificación independiente de cada señal. El workflow IPTV de este commit muestrea ocho países (prioriza Argentina, México, Colombia, Chile, Brasil, Perú, España y Estados Unidos). Esa muestra no equivale a comprobar los 484 streams.
+El README del proveedor declara que su selección procede de fuentes oficiales/autorizadas y que deben respetarse restricciones regionales; es una declaración del tercero, no una verificación independiente de cada señal. El workflow IPTV de este commit muestreó ocho señales de distintos países: tres respondieron correctamente y cinco quedaron inconclusas por HTTP 403. La muestra no equivale a comprobar los 484 streams. La revisión posterior detectó 117 sufijos de país ambiguos frente al grupo con bandera; la corrección se incorpora en esta tanda.
 
 ---
 
