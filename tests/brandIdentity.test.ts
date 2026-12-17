@@ -62,8 +62,11 @@ test('startup and player surfaces use the original MILTVPLUS cinematic aqua iden
   const player = readFileSync('src/components/HlsPlayer.tsx', 'utf8');
   const styles = readFileSync('src/index.css', 'utf8') + readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
   assert.match(startup, /startup-experience-panel/);
+  assert.match(startup, /startup-v4/);
   assert.match(startup, /Detalles de inicialización/);
   assert.match(styles, /\.startup-experience-panel/);
+  assert.match(styles, /\.startup-v4-panel/);
+  assert.match(styles, /\.startup-v4-diagnostics/);
   assert.match(styles, /\.miltv-player-premium/);
   assert.match(player, /from-\[#118c87\] via-\[#43d5c4\] to-\[#b6fff4\]/);
 });
@@ -116,4 +119,17 @@ test('editorial artwork uses resolvable Vite source-relative asset paths', () =>
     'hero_sports_stadium_1796848327618.jpg',
   ]) assert.ok(styles.includes(`url('../assets/images/${asset}')`), `Ruta no resoluble para ${asset}.`);
   assert.doesNotMatch(styles, /url\('\/assets\/images\//);
+});
+
+
+test('the startup screen prioritizes the MILTVPLUS brand and hides technical diagnostics by default', () => {
+  const startup = readFileSync('src/components/StartupScreen.tsx', 'utf8');
+  const styles = readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
+  assert.match(startup, /startup-v4-brand/);
+  assert.match(startup, /MILTVPLUS OFICIAL/);
+  assert.match(startup, /role="progressbar"/);
+  assert.match(startup, /<details className="startup-diagnostics startup-v4-diagnostics">/);
+  assert.doesNotMatch(startup, /<details[^>]+open/);
+  assert.match(styles, /Startup v4 — branded TV splash first/);
+  assert.match(styles, /startup-v4-device-hint/);
 });

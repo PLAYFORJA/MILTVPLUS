@@ -49,70 +49,73 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({
   const warningCount = activities.filter((item) => item.status === 'warning').length;
 
   return (
-    <main className="startup-experience" aria-live="polite">
+    <main className="startup-experience startup-v4" aria-live="polite">
       <div className="startup-ambient startup-ambient-a" aria-hidden="true" />
       <div className="startup-ambient startup-ambient-b" aria-hidden="true" />
-      <section className="startup-experience-panel">
-        <header className="startup-experience-header">
-          <div className="startup-brand-frame">
+      <section className="startup-experience-panel startup-v4-panel" aria-label="Inicio de MILTVPLUS">
+        <header className="startup-experience-header startup-v4-brand">
+          <div className="startup-brand-frame startup-v4-mark">
             <BrandLogo />
           </div>
-          <p className="startup-eyebrow">TU PLATAFORMA DE ENTRETENIMIENTO</p>
-          <h1>Tu televisión, a tu manera.</h1>
+          <p className="startup-eyebrow">MILTVPLUS OFICIAL</p>
+          <h1>Tu televisión.<span>A tu manera.</span></h1>
           <p className="startup-intro">
-            Estamos preparando MILTVPLUS para tu dispositivo. En breve vas a poder seguir
-            disfrutando de tus canales y contenidos.
+            Canales en vivo, entretenimiento y radio. Estamos preparando tu experiencia.
           </p>
         </header>
 
-        <div className="startup-current">
-          <div className="startup-current-copy">
-            <span className="startup-current-icon">
-              {activeActivity ? <Loader2 className="h-5 w-5 animate-spin" /> : <Activity className="h-5 w-5" />}
-            </span>
-            <div className="min-w-0">
-              <p className="startup-current-label">Preparando tu experiencia</p>
-              <p className="startup-current-status">{activeActivity?.label || status}</p>
-              <p className="startup-current-detail">{status}</p>
+        <section className="startup-v4-progress" aria-label="Progreso de inicio">
+          <div className="startup-current">
+            <div className="startup-current-copy">
+              <span className="startup-current-icon">
+                {activeActivity ? <Loader2 className="h-5 w-5 animate-spin" /> : <Activity className="h-5 w-5" />}
+              </span>
+              <div className="min-w-0">
+                <p className="startup-current-label">INICIANDO TU TELEVISIÓN</p>
+                <p className="startup-current-status">{activeActivity?.label || status}</p>
+                <p className="startup-current-detail">{status}</p>
+              </div>
+            </div>
+            <strong className="startup-progress-value">{progress}%</strong>
+          </div>
+
+          <div
+            className="startup-progress-track"
+            role="progressbar"
+            aria-label="Etapas reales completadas"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress}
+          >
+            <div className="startup-progress-fill" style={{ width: `${progress}%` }} />
+          </div>
+          <p className="startup-v4-device-hint">Preparando para {deviceLabel}</p>
+        </section>
+
+        <details className="startup-diagnostics startup-v4-diagnostics">
+          <summary>
+            <span>Diagnóstico del dispositivo</span>
+            <span>{settled}/{activities.length} etapas · {warningCount} avisos</span>
+          </summary>
+
+          <div className="startup-device-grid">
+            <div className="startup-device-card">
+              <MonitorSmartphone aria-hidden="true" />
+              <span>DISPOSITIVO</span>
+              <strong>{deviceLabel}</strong>
+            </div>
+            <div className="startup-device-card">
+              <Cpu aria-hidden="true" />
+              <span>RENDIMIENTO</span>
+              <strong>{performanceLabel}</strong>
+            </div>
+            <div className="startup-device-card">
+              {connectionLabel === 'Sin conexión' ? <WifiOff aria-hidden="true" /> : <Wifi aria-hidden="true" />}
+              <span>CONEXIÓN</span>
+              <strong>{connectionLabel}</strong>
             </div>
           </div>
-          <strong className="startup-progress-value">{progress}%</strong>
-        </div>
 
-        <div
-          className="startup-progress-track"
-          role="progressbar"
-          aria-label="Etapas reales completadas"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={progress}
-        >
-          <div className="startup-progress-fill" style={{ width: `${progress}%` }} />
-        </div>
-
-        <div className="startup-device-grid">
-          <div className="startup-device-card">
-            <MonitorSmartphone aria-hidden="true" />
-            <span>DISPOSITIVO</span>
-            <strong>{deviceLabel}</strong>
-          </div>
-          <div className="startup-device-card">
-            <Cpu aria-hidden="true" />
-            <span>RENDIMIENTO</span>
-            <strong>{performanceLabel}</strong>
-          </div>
-          <div className="startup-device-card">
-            {connectionLabel === 'Sin conexión' ? <WifiOff aria-hidden="true" /> : <Wifi aria-hidden="true" />}
-            <span>CONEXIÓN</span>
-            <strong>{connectionLabel}</strong>
-          </div>
-        </div>
-
-        <details className="startup-diagnostics">
-          <summary>
-            <span>Detalles de inicialización</span>
-            <span>{settled} de {activities.length} etapas · {warningCount} avisos</span>
-          </summary>
           <ol className="startup-activity-list">
             {activities.map((item, index) => {
               const Icon = activityIcons[item.id] || Circle;
@@ -140,9 +143,9 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({
           </ol>
         </details>
 
-        <footer className="startup-experience-footer">
+        <footer className="startup-experience-footer startup-v4-footer">
           <ShieldCheck aria-hidden="true" />
-          <span>Inicio verificado · MILTVPLUS OFICIAL</span>
+          <span>Una experiencia original de MILTVPLUS</span>
         </footer>
       </section>
     </main>

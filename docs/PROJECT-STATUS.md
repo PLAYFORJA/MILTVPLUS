@@ -1,3 +1,16 @@
+## Tanda de corrección de arte — commit 448f8fe (17 de diciembre de 2026)
+
+Se corrigieron las tres rutas de imagen de categorías a referencias relativas dentro de `src/assets/images`. La suite nueva verifica que Vite pueda resolverlas.
+
+Resultados de las ejecuciones:
+- Web/PWA: [50094658827](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50094658827) — todos los pasos correctos; PWA (5.135.772 bytes) y preview (5.176.703 bytes).
+- Android Debug: [50094658886](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50094658886) — TypeScript, ESLint, 28 archivos de prueba, sincronización y APK Debug correctos (9.322.347 bytes).
+- Windows x64: [50094658876](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50094658876) — validaciones, 28 archivos de prueba, instaladores 2.5.9 y 2.6.0, actualización con datos conservados, API empaquetada, instalación y desinstalación correctas; artefacto (99.604.390 bytes). Authenticode: NotSigned.
+
+Se revisaron jobs, pasos, logs y artefactos. No quedaron ejecuciones activas. Las imágenes locales se resolvieron correctamente y desaparecieron los avisos de rutas sin resolver. El próximo lote simplifica el arranque visible y mantiene los diagnósticos técnicos bajo demanda.
+
+---
+
 ## Tanda de arte editorial — commit 3f6ac78 (17 de diciembre de 2026)
 
 Se amplió el sistema v4 con tarjetas más ricas para TV en Vivo, Cine, Deportes, Infantil, Música y Radios, además de acabados para filtros, canales, pósteres, Favoritos, Radios y Configuración.
