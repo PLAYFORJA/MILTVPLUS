@@ -7,6 +7,7 @@ import {
   GLOBAL_PLAYLISTS,
 } from '../src/data/playlists.ts';
 import { parseM3uPlaylist } from '../src/utils/m3uParser.ts';
+import { normalizeGlobalSearchText } from '../src/utils/globalSearch.ts';
 import { classifyStreamUrl } from '../src/utils/streamClassification.ts';
 import { classifyIptvAuditStatus, type IptvAuditStatus } from '../src/utils/iptvHealthStatus.ts';
 import {
@@ -258,6 +259,24 @@ function pickTeleonlineSample<T extends { countryCode?: string; tvgId?: string }
   return selected.slice(0, SAMPLE_PER_SOURCE);
 }
 
+const PREVIOUSLY_FAILED_CHANNEL_MATCHERS = ['6pr', '6tvtelugu', '7tvjerez'];
+
+function isPreviouslyFailedChannel(channel: { name: string }): boolean {
+  const normalizedName = normalizeGlobalSearchText(channel.name).replace(/[^a-z0-9]/g, '');
+  return PREVIOUSLY_FAILED_CHANNEL_MATCHERS.some((matcher) => normalizedName.includes(matcher));
+}
+
+function pickDirectorySample<T extends { name: string; streamUrl: string }>(channels: T[]): T[] {
+  const targetedRechecks = channels.filter(isPreviouslyFailedChannel);
+  const candidates = [...targetedRechecks, ...channels.slice(0, SAMPLE_PER_SOURCE)];
+  const unique = new Map<string, T>();
+  for (const channel of candidates) {
+    const key = channel.streamUrl.split('#')[0].trim();
+    if (key && !unique.has(key)) unique.set(key, channel);
+  }
+  return [...unique.values()].slice(0, SAMPLE_PER_SOURCE);
+}
+
 const selectedSources = FULL_AUDIT
   ? [...GLOBAL_PLAYLISTS, ...COUNTRY_PLAYLISTS, ...CATEGORY_PLAYLISTS]
   : [
@@ -303,7 +322,11 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
       ? unseenChannels
       : source.id === 'teleonline-open-tv'
         ? pickTeleonlineSample(unseenChannels)
-        : unseenChannels.slice(0, SAMPLE_PER_SOURCE);
+        : pickDirectorySample(unseenChannels);
+    const targetedRechecks = sample.filter(isPreviouslyFailedChannel).map((channel) => channel.name);
+    if (targetedRechecks.length > 0) {
+      console.log(`[MILTVPLUS IPTV] Rechecking previously failed streams: ${targetedRechecks.join(', ')}`);
+    }
     for (const channel of sample) checkedStreamUrls.add(channel.streamUrl);
     uniqueDirectoryStreamsProbed += sample.length;
     if (sample.length === 0) {

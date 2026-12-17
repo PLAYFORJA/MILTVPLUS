@@ -1,3 +1,38 @@
+## Cierre de validación — commit f73025b (17 de diciembre de 2026)
+
+La rama `main` quedó en `f73025b19a43220f1ad9a967aabed5da97384eeb`. Este lote corrigió la prioridad de país en listas M3U con banderas y sufijos EPG ambiguos; añadió pruebas para `ETBD.TV` y `TVE.Internacional.fr`, y amplió la muestra programada para incluir dos casos de conflicto.
+
+Las cuatro ejecuciones naturales terminaron con conclusión `success`; se revisaron jobs, pasos y artefactos:
+
+- Web/PWA: [50175989931](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50175989931) — TypeScript, ESLint, pruebas, build PWA/Vercel y smoke test correctos. Artefactos: `MILTVPLUS-web-PWA` (5.135.384 bytes) y `MILTVPLUS-web-preview` (5.176.315 bytes).
+- Android: [50175989866](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50175989866) — TypeScript, ESLint, pruebas, build web, sincronización Capacitor y APK Debug correctos. Artefacto `MILTVPLUS-debug.apk` (9.321.814 bytes). No se generó release firmada por falta de etiqueta de release/keystore.
+- IPTV: [50175990024](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50175990024) — validación de fuentes, parseo, muestra y decodificación correctos. Artefacto `MILTVPLUS-iptv-health-report` (4.959 bytes).
+- Windows x64: [50175990058](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50175990058) — fixture 2.5.9, instalador 2.6.0, verificación, actualización con persistencia y smoke test de API local correctos. Artefacto `MILTVPLUS-Windows-x64-Installer` (99.603.200 bytes). Authenticode: `NotSigned`; la publicación firmada quedó omitida.
+
+### Resultado IPTV después de corregir países
+
+- 16 listas; 41.235 entradas parseadas; 128 streams de directorios y 4 señales destacadas comprobadas.
+- 101 aprobados, 3 fallidos y 28 inconclusos. Las cuatro señales destacadas decodificaron cinco segundos de vídeo (4/4).
+- En Teleonline: cinco señales aprobadas y tres inconclusas por HTTP 403; ningún fallo confirmado en la muestra.
+- ETB Deportes quedó correctamente clasificado como España y aprobó la prueba de reproducción. La muestra también verificó Argentina, México, Colombia, Perú, Estados Unidos y Francia.
+- Los tres fallos restantes son 6PR, 6 TV Telugu y 7TV Jerez. No se eliminan fuentes por una sola muestra; esta tanda los vuelve a incluir deliberadamente para confirmar si el fallo persiste.
+
+Las cuatro ejecuciones terminaron y no quedan ejecuciones `queued` ni `in_progress`. La muestra programada no equivale a una auditoría exhaustiva de los 41.235 registros.
+
+### Pendientes de producto
+
+- Probar físicamente Windows y Android TV/TV Box; firmar los instaladores cuando existan certificados y keystore.
+- Integrar EPG real: aún no hay proveedor ni agenda de horarios.
+- Cuentas, recuperación por correo, TOTP y push real necesitan infraestructura verificable.
+- Modo Cine necesita proveedor autorizado de reproducción.
+- Samsung Tizen y LG webOS permanecen pausados.
+
+### Cambios de la tanda actual (pendientes de CI)
+
+Esta tanda incorpora una búsqueda global sobre el catálogo TV cargado, el catálogo TMDB de Modo Cine cuando está configurado y el directorio RadioBrowser. Incluye acceso desde la barra superior, el menú lateral para control remoto y el atajo `Ctrl+K`. También revalida automáticamente los tres canales que fallaron en la muestra anterior.
+
+---
+
 ## Cierre de validación — commit 44f8708 (17 de diciembre de 2026)
 
 La rama `main` quedó en `44f8708267b08cefebe0f71a198a785cc0f10c1a`. Este lote añadió la fuente curada `teleonline-open-tv`, conservó `tvg-id`/`tvg-name`, combinó la lista mundial o la lista del país con Teleonline y aplicó deduplicación por URL. Se mantuvo la regla de no presentar como funcional un stream que no haya sido comprobado.
@@ -17,9 +52,9 @@ Las cuatro ejecuciones naturales del commit terminaron con conclusión `success`
 - Los cuatro 404 de otras listas fueron Wan Luo TV (Uganda, segmento), 6PR (Australia, variante), 6 TV Telugu (India, manifiesto) y 7TV Jerez (España, manifiesto). No se eliminan fuentes por una sola muestra; se requiere revalidación.
 - Los 30 inconclusos se distribuyeron entre manifiesto (12), solicitud (10), timeout (6) y segmento (2).
 
-### Corrección de clasificación de país en curso
+### Corrección de clasificación de país verificada en f73025b
 
-La revisión de la M3U de Teleonline detectó 117 registros HTTPS `.m3u8` (de 531) cuyo sufijo de dos letras en `tvg-id` contradice el grupo con bandera; por ejemplo, `ETBD.TV` y `TVE.Internacional.fr` pertenecen al grupo España. El sufijo no debe imponerse al país explícito del grupo. Este lote da prioridad al país del grupo para esta fuente, agrega pruebas de regresión y hace que la próxima muestra IPTV incluya deliberadamente casos con sufijos conflictivos.
+La revisión de la M3U de Teleonline detectó 117 registros HTTPS `.m3u8` (de 531) cuyo sufijo de dos letras en `tvg-id` contradice el grupo con bandera; por ejemplo, `ETBD.TV` y `TVE.Internacional.fr` pertenecen al grupo España. El commit `f73025b` dio prioridad al país explícito del grupo y añadió pruebas de regresión. El informe posterior confirmó que ETB Deportes aparece como España; la próxima muestra incluye casos conflictivos para vigilar futuras regresiones.
 
 Al cierre de este lote: 0 ejecuciones `queued` y 0 `in_progress`. La muestra es programada, no una auditoría exhaustiva de todos los streams.
 

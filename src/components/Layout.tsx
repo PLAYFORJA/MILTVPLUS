@@ -48,9 +48,11 @@ const handleMainRemoteKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
   }
 };
 
+// Global search is exposed in the top bar and the remote-friendly sidebar.
 interface LayoutProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
+  onOpenSearch: () => void;
   pageTitle?: string;
   remoteNavigationHints: boolean;
   deviceProfile: DeviceProfile;
@@ -60,6 +62,7 @@ interface LayoutProps {
 export const Layout: React.FC<LayoutProps> = ({
   activeTab,
   onSelectTab,
+  onOpenSearch,
   pageTitle,
   remoteNavigationHints,
   deviceProfile,
@@ -75,11 +78,12 @@ export const Layout: React.FC<LayoutProps> = ({
 
   return (
     <div className="miltvplus-design-v5 miltv-bg flex min-h-screen w-full text-[var(--text-primary)]" data-device-kind={deviceProfile.kind} data-performance-mode={deviceProfile.performanceMode}>
-      <Sidebar activeTab={activeTab} onSelectTab={onSelectTab} />
+      <Sidebar activeTab={activeTab} onSelectTab={onSelectTab} onOpenSearch={onOpenSearch} />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <TopUtilityBar
           pageTitle={pageTitle}
+          onOpenSearch={onOpenSearch}
         />
 
         {remoteNavigationHints && (

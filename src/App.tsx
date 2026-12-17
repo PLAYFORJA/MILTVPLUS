@@ -7,6 +7,7 @@ import { detectDeviceProfile, type DeviceProfile } from './utils/deviceProfile';
 const CategoryChannelsView = lazy(() => import('./components/CategoryChannelsView').then((module) => ({ default: module.CategoryChannelsView })));
 const CineView = lazy(() => import('./components/CineView').then((module) => ({ default: module.CineView })));
 const FavoritesView = lazy(() => import('./components/FavoritesView').then((module) => ({ default: module.FavoritesView })));
+const GlobalSearchModal = lazy(() => import('./components/GlobalSearchModal'));
 const HomeView = lazy(() => import('./components/HomeView').then((module) => ({ default: module.HomeView })));
 const ImportM3uModal = lazy(() => import('./components/ImportM3uModal').then((module) => ({ default: module.ImportM3uModal })));
 const LiveTvView = lazy(() => import('./components/LiveTvView').then((module) => ({ default: module.LiveTvView })));
@@ -28,7 +29,8 @@ import {
   type PersistedAppState,
   savePersistedState,
 } from './lib/localState';
-import type { Channel, NavTab, PlaylistSource, SettingsSubView } from './types/tv';
+import type { Channel, CineItem, NavTab, PlaylistSource, SettingsSubView } from './types/tv';
+import type { RadioStation } from './services/radioService';
 import { shouldRecordSharedWatchHistory } from './utils/watchHistoryPrivacy';
 import { hasLocalParentalPin, setLocalParentalPin, verifyLocalParentalPin } from './utils/localParentalPin';
 
@@ -59,6 +61,7 @@ const DEFAULT_PERSISTED_STATE: PersistedAppState = {
 
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('inicio');
+  const [isGlobalSearchOpen, setIsGlobalSearchOpen] = useState(false);
   const [settingsSubView, setSettingsSubView] = useState<SettingsSubView>('menu');
   const [tvInitialGroup, setTvInitialGroup] = useState<string | null>(null);
   const [cineInitialCategory, setCineInitialCategory] = useState<string | null>(null);
@@ -80,6 +83,17 @@ export function App() {
   const [startupComplete, setStartupComplete] = useState(false);
   const stateRef = useRef(state);
   const prevActiveTabRef = useRef<NavTab>(activeTab);
+
+  useEffect(() => {
+    const handleGlobalSearchShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setIsGlobalSearchOpen(true);
+      }
+    };
+    window.addEventListener('keydown', handleGlobalSearchShortcut);
+    return () => window.removeEventListener('keydown', handleGlobalSearchShortcut);
+  }, []);
 
   // Automatically re-lock Zona Privada (+18) whenever the user exits it via any route.
   useEffect(() => {
@@ -460,6 +474,57 @@ export function App() {
     }));
   }, []);
 
+  const handleOpenGlobalSearch = useCallback(() => setIsGlobalSearchOpen(true), []);
+  const handleCloseGlobalSearch = useCallback(() => setIsGlobalSearchOpen(false), []);
+
+  const handleGlobalSearchOpenChannel = useCallback((channel: Channel) => {
+    if (/radio|emisora|audio/i.test(channel.group)) {
+      setRadioInitialStation({
+        ...channel,
+        id: channel.id.startsWith('radio-') ? channel.id : `radio-${channel.id}`,
+      });
+      setActiveTab('radios');
+      return;
+    }
+    setActiveTab('tv');
+    handlePlayChannel(channel);
+  }, [handlePlayChannel]);
+
+  const handleGlobalSearchOpenCineItem = useCallback((item: CineItem) => {
+    const cineChannel: Channel = {
+      id: `cine-${item.id}`,
+      name: item.title,
+      streamUrl: item.streamUrl,
+      group: item.kind,
+      country: item.availableCountryName || item.originCountry || 'Global',
+      countryCode: item.availableCountryCode || item.originCountryCode,
+      logoUrl: item.posterUrl || item.backdropUrl,
+      description: item.synopsis,
+      isAdult: Boolean(item.isAdult),
+      tier: 'public',
+      cineItem: item,
+    };
+    setCineInitialFavorite(cineChannel);
+    setCineInitialCategory('Todo');
+    setActiveTab('cine');
+  }, []);
+
+  const handleGlobalSearchOpenRadioStation = useCallback((station: RadioStation) => {
+    const radioChannel: Channel = {
+      id: `radio-${station.stationuuid}`,
+      name: station.name,
+      streamUrl: station.url,
+      group: `Radio · ${(station.tags || []).slice(0, 2).join(', ') || 'General'}`,
+      country: station.country || 'Global',
+      countryCode: station.countrycode || undefined,
+      logoUrl: station.favicon || undefined,
+      isAdult: false,
+      tier: 'public',
+    };
+    setRadioInitialStation(radioChannel);
+    setActiveTab('radios');
+  }, []);
+
   const handleAddCustomChannels = useCallback((channels: Channel[]) => {
     if (channels.length === 0) return;
     setState((prev) => {
@@ -551,6 +616,7 @@ export function App() {
       <Layout
         activeTab={activeTab}
         deviceProfile={deviceProfile}
+        onOpenSearch={handleOpenGlobalSearch}
         onSelectTab={(tab) => {
           if (tab === 'zona-privada') {
             openZonaPrivadaWithGate();
@@ -734,6 +800,17 @@ export function App() {
             }}
             isAdultUnlocked={isAdultUnlocked}
             onToggleAdultLockSession={() => setIsAdultUnlocked(false)}
+          />
+        )}
+        {isGlobalSearchOpen && (
+          <GlobalSearchModal
+            channels={appChannels}
+            countryCode={selectedCountryCode === 'ALL' ? undefined : selectedCountryCode}
+            countryLabel={selectedCountryName}
+            onClose={handleCloseGlobalSearch}
+            onOpenChannel={handleGlobalSearchOpenChannel}
+            onOpenCineItem={handleGlobalSearchOpenCineItem}
+            onOpenRadioStation={handleGlobalSearchOpenRadioStation}
           />
         )}
       </Layout>
