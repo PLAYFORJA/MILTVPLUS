@@ -21,7 +21,7 @@ import { filterChannelsForCountryScope } from './utils/channelFilters';
 import { canEnterPrivateZone, shouldLockPrivateSessionOnNavigation } from './utils/privateSessionGuard';
 import { resolveRemoteBackAction } from './utils/remoteBackNavigation';
 import { resolveScreenModePreference } from './utils/appearancePreferences';
-import { fetchPlaylistChannelsCached } from './services/playlistCache';
+import { clearPlaylistCache, fetchPlaylistChannelsCached } from './services/playlistCache';
 import {
   cleanupLegacyLocalArtifacts,
   resetLocalPersistedState,
@@ -33,6 +33,7 @@ import type { Channel, CineItem, NavTab, PlaylistSource, SettingsSubView } from 
 import type { RadioStation } from './services/radioService';
 import { shouldRecordSharedWatchHistory } from './utils/watchHistoryPrivacy';
 import { hasLocalParentalPin, setLocalParentalPin, verifyLocalParentalPin } from './utils/localParentalPin';
+import { resolvePlaylistDirectoryStatus, type PlaylistDirectoryStatus } from './utils/playlistLoadStatus';
 
 const DEFAULT_PERSISTED_STATE: PersistedAppState = {
   privacy: {
@@ -71,6 +72,9 @@ export function App() {
   const [state, setState] = useState<PersistedAppState>(DEFAULT_PERSISTED_STATE);
   const [countryPlaylistChannels, setCountryPlaylistChannels] = useState<Channel[]>([]);
   const [countryPlaylistLoading, setCountryPlaylistLoading] = useState(false);
+  const [countryPlaylistStatus, setCountryPlaylistStatus] = useState<PlaylistDirectoryStatus>('loading');
+  const [countryPlaylistError, setCountryPlaylistError] = useState<string | null>(null);
+  const [countryPlaylistRetryToken, setCountryPlaylistRetryToken] = useState(0);
   const [hydrated, setHydrated] = useState(false);
 
   const [activeChannel, setActiveChannel] = useState<Channel | null>(FEATURED_PUBLIC_CHANNELS[0]);
@@ -343,25 +347,55 @@ export function App() {
     const sources = [countrySource, curatedSource].filter(
       (source): source is PlaylistSource => source !== undefined
     );
-    if (sources.length === 0) {
-      setCountryPlaylistChannels([]);
-      setCountryPlaylistLoading(false);
-      return;
-    }
     const controller = new AbortController();
     setCountryPlaylistLoading(true);
+    setCountryPlaylistStatus('loading');
+    setCountryPlaylistError(null);
     setCountryPlaylistChannels([]);
+
+    if (sources.length === 0) {
+      setCountryPlaylistLoading(false);
+      setCountryPlaylistStatus('error');
+      setCountryPlaylistError(`No hay un directorio configurado para ${selectedCountryName}.`);
+      return () => controller.abort();
+    }
+
     void Promise.all(sources.map(async (source) => {
       try {
-        return await fetchPlaylistChannelsCached(source, controller.signal);
+        const result = await fetchPlaylistChannelsCached(source, controller.signal);
+        return { sourceId: source.id, channels: result.channels, error: null as unknown };
       } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') throw error;
         console.warn(`[MILTVPLUS] No se pudo cargar la lista ${source.label}:`, error);
-        return { status: 'empty' as const, channels: [] as Channel[], fromCache: false };
+        return { sourceId: source.id, channels: [] as Channel[], error };
       }
     }))
       .then((results) => {
         if (controller.signal.aborted) return;
+        const primaryResult = results.find((result) => result.sourceId === countrySource?.id);
+        const curatedResult = results.find((result) => result.sourceId === curatedSource?.id);
+        const countryChannelsCount = primaryResult?.channels.filter((channel) => !channel.isAdult).length ?? 0;
+        const curatedChannelsCount = curatedResult?.channels.filter((channel) => !channel.isAdult).length ?? 0;
+        const countrySourceFailed = !countrySource || Boolean(primaryResult?.error);
+        const status = resolvePlaylistDirectoryStatus({
+          loading: false,
+          countryChannelsCount,
+          curatedChannelsCount,
+          countrySourceFailed,
+        });
+        setCountryPlaylistStatus(status);
+        setCountryPlaylistError(
+          status === 'error'
+            ? `No se pudo cargar el directorio de ${selectedCountryName}. Por ahora siguen disponibles las señales destacadas.`
+            : status === 'partial'
+              ? countrySourceFailed
+                ? `No se pudo cargar el directorio principal de ${selectedCountryName}; se muestran las listas alternativas disponibles.`
+                : `El directorio de ${selectedCountryName} no devolvió señales compatibles; se muestran listas alternativas.`
+              : status === 'empty'
+                ? `No se encontraron señales compatibles en el directorio de ${selectedCountryName}.`
+                : null
+        );
+
         const merged = new Map<string, Channel>();
         for (const result of results) {
           for (const channel of result.channels) {
@@ -386,18 +420,34 @@ export function App() {
       })
       .catch((error) => {
         if (error instanceof DOMException && error.name === 'AbortError') return;
-        if (!controller.signal.aborted) setCountryPlaylistChannels([]);
+        if (!controller.signal.aborted) {
+          setCountryPlaylistChannels([]);
+          setCountryPlaylistStatus('error');
+          setCountryPlaylistError(`No se pudo consultar el directorio de ${selectedCountryName}.`);
+        }
       })
       .finally(() => {
         if (!controller.signal.aborted) setCountryPlaylistLoading(false);
       });
     return () => controller.abort();
-  }, [selectedCountryCode]);
+  }, [selectedCountryCode, selectedCountryName, countryPlaylistRetryToken]);
 
   const appChannels = useMemo(() => {
     const combined = [...countryPlaylistChannels, ...allBaseChannels];
     return filterChannelsForCountryScope(combined, selectedCountryCode, selectedCountryName);
   }, [allBaseChannels, countryPlaylistChannels, selectedCountryCode, selectedCountryName]);
+
+  const availableHomeChannels = useMemo(
+    () => appChannels.filter((channel) => !channel.isAdult),
+    [appChannels]
+  );
+
+  const handleRetryCountryPlaylist = useCallback(() => {
+    clearPlaylistCache();
+    setCountryPlaylistStatus('loading');
+    setCountryPlaylistError(null);
+    setCountryPlaylistRetryToken((previous) => previous + 1);
+  }, []);
 
   const handleSelectCountry = useCallback((country: string) => {
     const nextCode = country === 'Todos los países' ? 'ALL' : resolveCountryCode(country);
@@ -641,6 +691,12 @@ export function App() {
           <HomeView
             favoritesCount={state.favorites.length}
             recommendedChannels={recommendedChannels}
+            availableChannels={availableHomeChannels}
+            selectedCountryName={selectedCountryName}
+            countryDirectoryChannelCount={countryPlaylistChannels.length}
+            countryDirectoryStatus={countryPlaylistStatus}
+            countryDirectoryError={countryPlaylistError}
+            onRetryCountryDirectory={handleRetryCountryPlaylist}
             onPlayFeaturedChannel={(channel) => {
               handlePlayChannel(channel);
               setActiveTab('tv');
@@ -682,6 +738,9 @@ export function App() {
             selectedCountryCode={selectedCountryCode}
             selectedCountryName={selectedCountryName}
             isCountryLoading={countryPlaylistLoading}
+            countryDirectoryStatus={countryPlaylistStatus}
+            countryDirectoryError={countryPlaylistError}
+            onRetryCountryDirectory={handleRetryCountryPlaylist}
             onCountryChange={handleSelectCountry}
             activeChannel={activeChannel}
             favoriteIds={favoriteIds}

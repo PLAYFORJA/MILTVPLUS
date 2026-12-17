@@ -109,6 +109,7 @@ test('parseM3uPlaylist suppresses only repeatedly confirmed unavailable URLs and
     'https://sscsott.com/7news/live/index.m3u8',
     'https://cdn.pishow.tv/ott/live/1257/master.m3u8',
     'https://7xshreeshyam.akamaized.net/7XPunjabi/index.m3u8',
+    'https://fs.uplink.kz/abai_tv/mono.m3u8?token=onlinetv',
   ];
   const sampleM3u = [
     '#EXTM3U',

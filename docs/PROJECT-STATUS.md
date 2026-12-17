@@ -1,3 +1,24 @@
+## Cierre de validación — commit 097503f (17 de diciembre de 2026)
+
+La tanda `097503f739e93cc8abfc97529d0996e437e0a905` terminó con 4/4 workflows exitosos; no se inició otra tanda hasta cerrar Windows y revisar todos los artefactos.
+
+- Web/PWA: [50181285983](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50181285983) — build, pruebas, PWA y smoke test correctos. Artefactos ZIP: `MILTVPLUS-web-PWA` (5.140.771 bytes) y `MILTVPLUS-web-preview` (5.181.732 bytes).
+- Android: [50181285870](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50181285870) — pruebas y APK Debug correctos. Artefacto ZIP: 9.327.210 bytes; APK interno: 9.801.457 bytes. No se encontró una URL pública de API embebida en el bundle; las comprobaciones de API para release se omitieron por ser un push y no una etiqueta. Por tanto, endpoints de backend como catálogo Cine y consulta remota de versión no quedan validados en este APK.
+- IPTV: [50181285828](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50181285828) — artefacto de informe: 4.967 bytes; 16 listas consultadas, 41.220 entradas parseadas, 128 streams únicos de directorios más 4 destacadas; 99 pasaron, 4 fallaron y 29 quedaron inconclusos. Las tres URLs exactas retiradas en la tanda anterior ya no aparecen como fallidas. 7S Music y 7X Music pasaron su revalidación; 6 TV Telugu, 7 News, TV27 News y Adult Swim Robot Chicken requieren seguimiento. El matcher anterior produjo falsos positivos con nombres que contenían `24x7`; esta tanda corrige la comparación por tokens.
+- Windows x64: [50181285991](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50181285991) — actualización de fixture 2.5.9 a 2.6.0, verificación del instalador, smoke test de API local y persistencia de datos correctos. Artefacto ZIP: 99.607.557 bytes; instalador interno: 99.608.967 bytes. La firma comercial no está configurada; el instalador de CI no es una release firmada.
+
+### Alcance vigente
+
+Por decisión explícita del titular del 16/12/2026, cuentas, perfiles, login, recuperación por correo, MFA/TOTP, sincronización de cuentas y notificaciones/push están retirados. No deben reintroducirse ni marcarse como pendientes sin una nueva instrucción explícita. Las menciones a estas funciones en cierres anteriores son históricas y quedan supersedidas. La persistencia admitida es local: favoritos, historial, canales, PIN y preferencias.
+
+El catálogo Cine puede obtener metadatos de TMDB y dispone de fallback informativo Apple iTunes/TVMaze en el backend. La reproducción bajo demanda sigue pendiente de un proveedor autorizado y permanece para el final. EPG real también sigue sin proveedor. Samsung Tizen y LG webOS continúan pausados.
+
+### Hallazgos de Inicio y directorio
+
+Las seis categorías de Inicio ya tienen arte local y la prueba de marca lo verifica. El hero usa arte original CSS, no una foto genérica. El acceso directo de portada muestra cuatro señales; el directorio dinámico se carga aparte. En el código anterior, los errores de carga se absorbían como listas vacías y no se mostraba una advertencia, por lo que podían quedar visibles solo las señales destacadas. Esta tanda añade estado de carga/error, reintento y un rail con señales adicionales reales, sin inventar canales.
+
+---
+
 ## Cierre de validación — commit 6b5835d (17 de diciembre de 2026)
 
 La rama `main` quedó en `6b5835dfccb7b664eb0ae415b55b8ac92fce28a9`. Este lote añadió búsqueda global sobre los canales cargados, el catálogo TMDB cuando está configurado y el directorio RadioBrowser. La búsqueda se abre desde la barra superior, el menú lateral y el atajo `Ctrl+K`.

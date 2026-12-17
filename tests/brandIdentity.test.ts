@@ -193,3 +193,19 @@ test('v5 light appearance retains a light canvas without removing branded dark c
   assert.match(styles, /\.home-v5-spotlight/);
   assert.match(styles, /\.home-v5-library-card/);
 });
+
+test('home exposes additional country channels and a visible retry when the directory fails', () => {
+  const app = readFileSync('src/App.tsx', 'utf8');
+  const home = readFileSync('src/components/HomeView.tsx', 'utf8');
+  const live = readFileSync('src/components/LiveTvView.tsx', 'utf8');
+  const styles = readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
+  assert.match(app, /countryPlaylistError/);
+  assert.match(app, /clearPlaylistCache/);
+  assert.match(home, /home-v5-channel-rail/);
+  assert.match(home, /availableChannels/);
+  assert.match(home, /onRetryCountryDirectory/);
+  assert.match(live, /countryDirectoryError/);
+  assert.match(live, /onRetryCountryDirectory/);
+  assert.match(styles, /\.home-v5-channel-card/);
+  assert.match(styles, /\.home-v5-directory-warning/);
+});

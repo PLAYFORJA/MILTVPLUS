@@ -1,5 +1,18 @@
 # Auditoría exhaustiva de IPTV
 
+## Muestra de validación del commit 097503f — 17/12/2026
+
+Ejecución [50181285828](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50181285828): 16 listas consultadas, 41.220 entradas de directorio parseadas, 128 streams únicos de directorios y 4 señales destacadas (132 pruebas); 99 pasaron, 4 fallaron y 29 quedaron inconclusos.
+
+Resultado del saneamiento anterior:
+- 6PR, 7TV Jerez y la URL de manifiesto inválido de Abai TV ya no aparecen como fallos; el parser excluye solo esas direcciones exactas.
+- La URL alternativa de Abai TV se conserva y sigue siendo elegible para revalidación.
+- 7S Music y 7X Music pasaron la comprobación dirigida y salen de la lista prioritaria.
+- 6 TV Telugu, 7 News, TV27 News y Adult Swim Robot Chicken fallaron en esta muestra. No se eliminan por una sola observación; se mantienen en seguimiento.
+- El matcher anterior usaba coincidencias por subcadena y confundía `7 News` con `JK 24x7 News`. Esta tanda cambia a secuencias de tokens completas, añade un caso específico para TV27 News y conserva Adult Swim Robot Chicken como revalidación, no como bloqueo.
+- Esta tanda dispara una auditoría exhaustiva con el mensaje `audit: full IPTV audit`, para inspeccionar cada stream único de los directorios públicos configurados.
+
+
 ## Muestras del 17/12/2026 y mantenimiento de fuentes
 
 La ejecución programada [50058022320](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50058022320) consultó 15 listas, parseó 40.751 entradas y comprobó 120 streams de directorios más 4 señales destacadas: 95 pasaron, 4 fallaron y 25 quedaron inconclusos.

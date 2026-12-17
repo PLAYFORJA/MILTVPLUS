@@ -1,6 +1,7 @@
 import React from 'react';
-import { ArrowRight, AudioLines, Baby, ChevronRight, Film, Info, Music2, Play, Radio, ShieldCheck, Sparkles, Star, Trophy, Tv } from 'lucide-react';
+import { AlertTriangle, ArrowRight, AudioLines, Baby, ChevronRight, Film, Info, Loader2, Music2, Play, Radio, RefreshCw, ShieldCheck, Sparkles, Star, Trophy, Tv } from 'lucide-react';
 import { Channel } from '../types/tv';
+import type { PlaylistDirectoryStatus } from '../utils/playlistLoadStatus';
 import { ChannelBrandMark } from './ChannelBrandMark';
 import { TarjetaAccesoRestringido } from './TarjetaAccesoRestringido';
 import cinemaBackdrop from '../assets/images/channel_cinema_backdrop_1796848328139.jpg';
@@ -13,6 +14,12 @@ import radioBackdrop from '../assets/images/radio_category_backdrop.svg';
 interface HomeViewProps {
   favoritesCount: number;
   recommendedChannels: Channel[];
+  availableChannels: Channel[];
+  selectedCountryName: string;
+  countryDirectoryChannelCount: number;
+  countryDirectoryStatus: PlaylistDirectoryStatus;
+  countryDirectoryError: string | null;
+  onRetryCountryDirectory: () => void;
   onPlayFeaturedChannel: (channel: Channel) => void;
   onOpenCine: () => void;
   onOpenSports: () => void;
@@ -69,8 +76,70 @@ const HomeHero: React.FC<{
   </section>
 );
 
+const HomeChannelDirectory: React.FC<{
+  spotlightChannels: Channel[];
+  availableChannels: Channel[];
+  selectedCountryName: string;
+  channelCount: number;
+  status: PlaylistDirectoryStatus;
+  error: string | null;
+  onRetry: () => void;
+  onPlayChannel: (channel: Channel) => void;
+  onOpenAll: () => void;
+}> = ({ spotlightChannels, availableChannels, selectedCountryName, channelCount, status, error, onRetry, onPlayChannel, onOpenAll }) => {
+  const spotlightIds = new Set(spotlightChannels.slice(0, 4).map((channel) => channel.id));
+  const additionalChannels = availableChannels
+    .filter((channel) => !channel.isAdult && !spotlightIds.has(channel.id))
+    .slice(0, 8);
+  const directoryLabel = selectedCountryName === 'Todos los países' ? 'del mundo' : `de ${selectedCountryName}`;
+
+  return (
+    <section className="home-v5-channel-section" aria-label={`Más canales ${directoryLabel}`}>
+      <div className="home-v5-channel-heading">
+        <div>
+          <span className="home-v5-section-kicker">DIRECTORIO EN VIVO</span>
+          <h2>Más señales {directoryLabel}</h2>
+          <p>{channelCount} señales de directorio cargadas · {availableChannels.length} señales visibles en total.</p>
+        </div>
+        <button type="button" onClick={onOpenAll} className="home-v5-channel-all tv-focus">Ver catálogo completo <ArrowRight aria-hidden="true" /></button>
+      </div>
+
+      {status === 'loading' && (
+        <div className="home-v5-directory-status" role="status" aria-live="polite">
+          <Loader2 className="animate-spin" aria-hidden="true" />
+          <span>Consultando las listas de {selectedCountryName}…</span>
+        </div>
+      )}
+
+      {(status === 'partial' || status === 'empty' || status === 'error') && (
+        <div className="home-v5-directory-status home-v5-directory-warning" role="status" aria-live="polite">
+          <AlertTriangle aria-hidden="true" />
+          <span>{error || `No se pudo completar el directorio de ${selectedCountryName}.`}</span>
+          <button type="button" onClick={onRetry} className="tv-focus"><RefreshCw aria-hidden="true" />Reintentar</button>
+        </div>
+      )}
+
+      {additionalChannels.length > 0 ? (
+        <div className="home-v5-channel-rail" role="region" aria-label={`Más señales disponibles ${directoryLabel}`}>
+          {additionalChannels.map((channel) => (
+            <button key={channel.id} type="button" onClick={() => onPlayChannel(channel)} className="home-v5-channel-card tv-focus">
+              <span className="home-v5-channel-mark"><ChannelBrandMark channel={channel} /></span>
+              <span className="home-v5-channel-copy"><strong>{channel.name}</strong><span>{channel.country || channel.group || 'Señal en vivo'}</span></span>
+              <ArrowRight className="home-v5-channel-arrow" aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      ) : status === 'ready' ? (
+        <div className="home-v5-channel-empty"><Tv aria-hidden="true" /><span>Estas son todas las señales compatibles cargadas para esta selección.</span></div>
+      ) : null}
+    </section>
+  );
+};
+
 export const HomeView: React.FC<HomeViewProps> = React.memo(({
-  favoritesCount, recommendedChannels, onPlayFeaturedChannel, onOpenCine, onOpenSports, onOpenKids, onOpenMusic, onOpenRadio,
+  favoritesCount, recommendedChannels, availableChannels, selectedCountryName, countryDirectoryChannelCount,
+  countryDirectoryStatus, countryDirectoryError, onRetryCountryDirectory,
+  onPlayFeaturedChannel, onOpenCine, onOpenSports, onOpenKids, onOpenMusic, onOpenRadio,
   parentalLockEnabled, isAdultUnlocked, privateCount, onStartWatching, onMoreInfo, onOpenFavorites, onOpenPrivacyControls,
   onOpenZonaPrivada, onLockAdultSession,
 }) => {
@@ -85,6 +154,17 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
   return (
     <div className="home-experience-v5">
       <HomeHero channels={recommendedChannels} onPlayChannel={onPlayFeaturedChannel} onStartWatching={onStartWatching} onOpenFavorites={onOpenFavorites} />
+      <HomeChannelDirectory
+        spotlightChannels={recommendedChannels}
+        availableChannels={availableChannels}
+        selectedCountryName={selectedCountryName}
+        channelCount={countryDirectoryChannelCount}
+        status={countryDirectoryStatus}
+        error={countryDirectoryError}
+        onRetry={onRetryCountryDirectory}
+        onPlayChannel={onPlayFeaturedChannel}
+        onOpenAll={onStartWatching}
+      />
       <section className="home-v5-section" aria-label="Explorar secciones">
         <div className="home-v5-section-heading"><div><span className="home-v5-section-kicker"><Sparkles aria-hidden="true" />DESCUBRÍ MILTVPLUS</span><h2>Explorá por categoría</h2><p>Entrá directamente a cada espacio de entretenimiento.</p></div></div>
         <div className="home-v5-category-rail" role="region" aria-label="Categorías de MILTVPLUS">

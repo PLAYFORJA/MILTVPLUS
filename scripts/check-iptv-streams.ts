@@ -7,7 +7,7 @@ import {
   GLOBAL_PLAYLISTS,
 } from '../src/data/playlists.ts';
 import { parseM3uPlaylist } from '../src/utils/m3uParser.ts';
-import { normalizeGlobalSearchText } from '../src/utils/globalSearch.ts';
+import { isTargetedIptvRecheckChannel } from '../src/utils/iptvChannelMatchers.ts';
 import { classifyStreamUrl } from '../src/utils/streamClassification.ts';
 import { classifyIptvAuditStatus, type IptvAuditStatus } from '../src/utils/iptvHealthStatus.ts';
 import {
@@ -259,15 +259,8 @@ function pickTeleonlineSample<T extends { countryCode?: string; tvgId?: string }
   return selected.slice(0, SAMPLE_PER_SOURCE);
 }
 
-const PREVIOUSLY_FAILED_CHANNEL_MATCHERS = ['6pr', '6tvtelugu', '7tvjerez', 'abaitv', '7news', '7smusic', '7xmusic'];
-
-function isPreviouslyFailedChannel(channel: { name: string }): boolean {
-  const normalizedName = normalizeGlobalSearchText(channel.name).replace(/[^a-z0-9]/g, '');
-  return PREVIOUSLY_FAILED_CHANNEL_MATCHERS.some((matcher) => normalizedName.includes(matcher));
-}
-
 function pickDirectorySample<T extends { name: string; streamUrl: string }>(channels: T[]): T[] {
-  const targetedRechecks = channels.filter(isPreviouslyFailedChannel);
+  const targetedRechecks = channels.filter((channel) => isTargetedIptvRecheckChannel(channel.name));
   const candidates = [...targetedRechecks, ...channels.slice(0, SAMPLE_PER_SOURCE)];
   const unique = new Map<string, T>();
   for (const channel of candidates) {

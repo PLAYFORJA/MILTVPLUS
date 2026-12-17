@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Briefcase, CarFront, ChefHat, Clapperboard, Cloud, FileVideo, FlaskConical, Globe, GraduationCap, Laugh, ListPlus, Loader2, Newspaper, Plane, RefreshCw, Search, Star, Tv } from 'lucide-react';
+import { AlertTriangle, BookOpen, Briefcase, CarFront, ChefHat, Clapperboard, Cloud, FileVideo, FlaskConical, Globe, GraduationCap, Laugh, ListPlus, Loader2, Newspaper, Plane, RefreshCw, Search, Star, Tv } from 'lucide-react';
 import {
   CATEGORY_PLAYLISTS,
   COUNTRY_PLAYLISTS,
@@ -23,6 +23,7 @@ import {
   fetchPlaylistChannelsCached,
 } from '../services/playlistCache';
 import type { DeviceProfile } from '../utils/deviceProfile';
+import type { PlaylistDirectoryStatus } from '../utils/playlistLoadStatus';
 import { ChannelBrandMark } from './ChannelBrandMark';
 import { HlsPlayer } from './HlsPlayer';
 
@@ -62,6 +63,9 @@ interface LiveTvViewProps {
   selectedCountryCode: string;
   selectedCountryName: string;
   isCountryLoading: boolean;
+  countryDirectoryStatus: PlaylistDirectoryStatus;
+  countryDirectoryError: string | null;
+  onRetryCountryDirectory: () => void;
   onCountryChange: (country: string) => void;
 }
 
@@ -180,6 +184,9 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   selectedCountryCode,
   selectedCountryName,
   isCountryLoading,
+  countryDirectoryStatus,
+  countryDirectoryError,
+  onRetryCountryDirectory,
   onCountryChange,
 }) => {
   const [activePill, setActivePill] = useState<LiveTvPillId>('Todos');
@@ -621,11 +628,26 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
         </div>
       )}
 
+      {!selectedPlaylist && (countryDirectoryStatus === 'partial' || countryDirectoryStatus === 'empty' || countryDirectoryStatus === 'error') && (
+        <div className="miltv-panel flex flex-col gap-3 rounded-2xl border border-amber-400/25 bg-amber-950/15 p-4 sm:flex-row sm:items-center sm:justify-between" role="status" aria-live="polite">
+          <div className="flex min-w-0 items-start gap-3">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" aria-hidden="true" />
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-amber-100">Directorio de {selectedCountryName}</p>
+              <p className="mt-1 text-xs leading-relaxed text-amber-100/80">{countryDirectoryError || 'No se pudo completar la carga del directorio. Las señales destacadas siguen disponibles.'}</p>
+            </div>
+          </div>
+          <button type="button" onClick={onRetryCountryDirectory} className="tv-focus inline-flex shrink-0 items-center justify-center gap-2 rounded-full border border-amber-200/30 px-4 py-2 text-xs font-bold text-amber-100 hover:bg-amber-200/10">
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />Reintentar
+          </button>
+        </div>
+      )}
+
       {/* Channel Grid */}
       {isLoadingPlaylist || isCountryLoading ? (
         <div className="miltv-panel flex items-center justify-center gap-3 rounded-2xl p-12 text-sm text-white">
           <Loader2 className="h-5 w-5 animate-spin text-[var(--accent-cyan)]" />
-          <span>Cargando canales desde {selectedPlaylist?.label}...</span>
+          <span>{isLoadingPlaylist ? `Cargando canales desde ${selectedPlaylist?.label || 'la lista seleccionada'}...` : `Cargando canales de ${selectedCountryName}...`}</span>
         </div>
       ) : displayedChannels.length === 0 ? (
         <div className="miltv-panel flex flex-col items-center justify-center rounded-2xl p-12 text-center">
