@@ -1,3 +1,13 @@
+## Rediseño de experiencia visual MILTVPLUS — tanda en validación
+
+Se inicia una renovación de la portada, navegación y lenguaje visual para construir una experiencia de televisión más editorial y clara, inspirada en patrones generales de descubrimiento de servicios FAST/CTV, sin copiar marca, recursos ni pantallas de Pluto TV. La dirección visual propia de MILTVPLUS utiliza fondos tinta azul profunda, superficies en capas, acentos aqua y coral, iconografía coherente y tarjetas de contenido con jerarquía clara.
+
+Alcance de esta tanda: portada de Inicio, navegación lateral y móvil, cabecera, marca SVG y base visual CSS; se conserva el comportamiento real de las secciones, el control remoto, los datos locales y los flujos existentes. Las comprobaciones de Web/PWA, Windows y Android quedan pendientes de las ejecuciones naturales del commit. No se fuerzan workflows adicionales.
+
+**Criterio de aceptación:** revisar las tres compilaciones y pruebas, comprobar la portada responsive y la navegación por mando/teclado en un dispositivo real. La renovación visual es progresiva: las pantallas internas se unificarán en tandas posteriores sin introducir datos, proveedores ni funciones ficticias.
+
+---
+
 # Estado de MILTVPLUS
 
 ## Última validación de CI — commit documental 28651a0 (16 de diciembre de 2026)

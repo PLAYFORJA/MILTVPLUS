@@ -1,5 +1,6 @@
 import React from 'react';
 import type { StartupActivity } from '../utils/startupActivities';
+import { BrandLogo } from './BrandLogo';
 import { Activity, CheckCircle2, Circle, Cpu, Database, HardDrive, Layers3, Loader2, MonitorSmartphone, ShieldCheck, Wifi, WifiOff, Zap } from 'lucide-react';
 
 interface StartupScreenProps {
@@ -23,9 +24,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ activities, status
       <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-5xl items-center">
         <section className="startup-ultra-panel w-full overflow-hidden rounded-[30px] border p-5 sm:p-8 lg:p-10">
           <header className="mb-8 flex flex-col items-center text-center">
-            <div className="startup-ultra-logo mb-5 flex h-20 w-20 items-center justify-center rounded-[23px] border">
-              <span className="font-display text-[21px] font-black italic tracking-tight">MILTV<span>PLUS</span></span>
-            </div>
+            <div className="startup-ultra-logo mb-5 flex min-h-24 min-w-28 items-center justify-center rounded-[23px] border px-3 py-2"><BrandLogo compact /></div>
             <p className="text-[10px] font-bold uppercase tracking-[0.36em] text-[#e7c98f]">Sistema de inicialización</p>
             <h1 className="mt-3 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Preparando tu experiencia</h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300">Comprobamos el dispositivo, recuperamos tus preferencias y preparamos los módulos de MILTVPLUS. Cada etapa cambia cuando su tarea termina.</p>

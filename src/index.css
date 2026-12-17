@@ -1,369 +1,80 @@
 @import "tailwindcss";
+@theme { --font-display: "Outfit", system-ui, sans-serif; --font-sans: "Plus Jakarta Sans", system-ui, sans-serif; --font-mono: "JetBrains Mono", ui-monospace, monospace; }
 
-@theme {
-  --font-display: "Outfit", system-ui, sans-serif;
-  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
-}
-
+/* MILTVPLUS visual foundation — midnight ink, aqua glass and coral accents. */
 :root {
-  --bg-canvas: #040b1a;
-  --bg-canvas-radial: radial-gradient(circle at 65% 20%, rgba(0, 163, 255, 0.16), transparent 55%),
-    radial-gradient(circle at 18% 82%, rgba(37, 137, 255, 0.14), transparent 50%);
-  --bg-panel: rgba(7, 20, 48, 0.72);
-  --bg-panel-solid: #071430;
-  --bg-card: rgba(9, 25, 60, 0.68);
-  --border-neon: rgba(0, 163, 255, 0.65);
-  --border-subtle: rgba(0, 163, 255, 0.28);
-  --accent: #2589ff;
-  --accent-bright: #00a3ff;
-  --accent-cyan: #00d4ff;
-  --glow-panel: 0 0 22px rgba(0, 163, 255, 0.22), inset 0 0 18px rgba(0, 163, 255, 0.08);
-  --glow-active: 0 0 24px rgba(37, 137, 255, 0.6), 0 0 8px rgba(0, 212, 255, 0.45);
-  --text-primary: #f8fafc;
-  --text-secondary: #94b3d8;
+  color-scheme: dark;
+  --bg-canvas:#07111d; --bg-canvas-radial:radial-gradient(ellipse at 82% 0%,rgba(52,205,190,.12),transparent 42%),radial-gradient(ellipse at 0% 85%,rgba(54,112,145,.12),transparent 44%);
+  --bg-panel:rgba(13,27,42,.94); --bg-panel-solid:#0a1725; --bg-card:rgba(17,36,53,.9);
+  --border-neon:rgba(79,220,202,.58); --border-subtle:rgba(154,190,202,.16);
+  --accent:#159d98; --accent-bright:#43d5c4; --accent-cyan:#a8fff0; --accent-coral:#ff806d;
+  --text-primary:#f5fbfc; --text-secondary:#9ab0bd;
+  --glow-panel:0 18px 48px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.045);
+  --glow-active:0 0 0 1px rgba(83,229,210,.16),0 8px 26px rgba(38,190,176,.18);
+  --premium-ink:#07111d; --premium-surface:rgba(13,27,42,.94); --premium-gold:#43d5c4; --premium-gold-soft:rgba(67,213,196,.16); --premium-line:rgba(120,213,207,.18); --premium-shadow:0 22px 58px rgba(0,0,0,.32);
 }
-
-[data-theme="morado"] {
-  --bg-canvas: #090418;
-  --bg-canvas-radial: radial-gradient(circle at 65% 20%, rgba(168, 85, 247, 0.2), transparent 55%),
-    radial-gradient(circle at 18% 82%, rgba(192, 38, 211, 0.14), transparent 50%);
-  --bg-panel: rgba(24, 10, 52, 0.74);
-  --bg-panel-solid: #180a34;
-  --bg-card: rgba(31, 13, 66, 0.68);
-  --border-neon: rgba(168, 85, 247, 0.72);
-  --border-subtle: rgba(168, 85, 247, 0.3);
-  --accent: #8b5cf6;
-  --accent-bright: #a855f7;
-  --accent-cyan: #e879f9;
-  --glow-panel: 0 0 22px rgba(168, 85, 247, 0.24), inset 0 0 18px rgba(168, 85, 247, 0.08);
-  --glow-active: 0 0 24px rgba(139, 92, 246, 0.65), 0 0 8px rgba(232, 121, 249, 0.45);
-}
-
-[data-theme="oscuro"] {
-  --bg-canvas: #07090e;
-  --bg-canvas-radial: radial-gradient(circle at 65% 20%, rgba(245, 158, 11, 0.13), transparent 55%),
-    radial-gradient(circle at 18% 82%, rgba(100, 116, 139, 0.12), transparent 50%);
-  --bg-panel: rgba(15, 19, 28, 0.84);
-  --bg-panel-solid: #0f131c;
-  --bg-card: rgba(20, 26, 38, 0.78);
-  --border-neon: rgba(245, 158, 11, 0.62);
-  --border-subtle: rgba(148, 163, 184, 0.28);
-  --accent: #d97706;
-  --accent-bright: #f59e0b;
-  --accent-cyan: #fbbf24;
-  --glow-panel: 0 0 20px rgba(245, 158, 11, 0.16), inset 0 0 16px rgba(245, 158, 11, 0.06);
-  --glow-active: 0 0 22px rgba(217, 119, 6, 0.52), 0 0 8px rgba(251, 191, 36, 0.35);
-}
-
-[data-screen-mode="light"] {
-  --bg-canvas: #eaf1fb;
-  --bg-canvas-radial: radial-gradient(circle at 65% 20%, rgba(37, 137, 255, 0.14), transparent 55%),
-    radial-gradient(circle at 18% 82%, rgba(0, 163, 255, 0.1), transparent 50%);
-  --bg-panel: rgba(255, 255, 255, 0.86);
-  --bg-panel-solid: #ffffff;
-  --bg-card: rgba(241, 246, 255, 0.9);
-  --border-neon: rgba(37, 137, 255, 0.7);
-  --border-subtle: rgba(37, 137, 255, 0.25);
-  --text-primary: #0a162e;
-  --text-secondary: #3b557a;
-}
-
-[data-effects="off"] {
-  --glow-panel: none;
-  --glow-active: none;
-}
-
-[data-font-size="normal"] { font-size: 16px; }
-[data-font-size="large"] { font-size: 17.5px; }
-[data-font-size="xlarge"] { font-size: 19px; }
-
-@layer base {
-  html, body {
-    font-family: var(--font-sans);
-    background-color: var(--bg-canvas);
-    color: var(--text-primary);
-    min-height: 100vh;
-  }
-  h1, h2, h3, .font-display { font-family: var(--font-display); }
-}
-
-.miltv-bg {
-  background-color: var(--bg-canvas);
-  background-image: var(--bg-canvas-radial);
-}
-.miltv-panel {
-  background: var(--bg-panel);
-  border: 1.5px solid var(--border-neon);
-  box-shadow: var(--glow-panel);
-  backdrop-filter: blur(10px);
-}
-.miltv-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  box-shadow: var(--glow-panel);
-}
-.miltv-grid-card { content-visibility: auto; contain-intrinsic-size: auto 220px; }
-.miltv-card:hover, .miltv-card:focus-visible { border-color: var(--border-neon); }
-.miltv-active-btn {
-  background: linear-gradient(100deg, var(--accent) 0%, var(--accent-bright) 100%);
-  box-shadow: var(--glow-active);
-  color: #fff;
-}
-[data-effects="off"] .miltv-panel, [data-effects="off"] .miltv-card { backdrop-filter: none; }
-[data-effects="off"] * { transition-duration: 0ms !important; animation: none !important; }
-.tv-focus:focus-visible, button:focus-visible, a:focus-visible, input:focus-visible,
-select:focus-visible, textarea:focus-visible {
-  outline: 2.5px solid var(--accent-cyan);
-  outline-offset: 2px;
-  box-shadow: var(--glow-active);
-}
-.tabular-nums { font-variant-numeric: tabular-nums; }
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: rgba(4, 11, 26, 0.6); }
-::-webkit-scrollbar-thumb { background: rgba(0, 163, 255, 0.35); border-radius: 999px; }
-
-/* Low-power profile: preserve the visual identity while avoiding expensive blur. */
-[data-performance-mode="lite"] .miltv-panel,
-[data-performance-mode="lite"] .miltv-card {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-[data-performance-mode="lite"] .miltv-panel { box-shadow: 0 0 10px rgba(0, 163, 255, 0.12); }
-[data-performance-mode="lite"] .miltv-card { box-shadow: 0 0 8px rgba(0, 163, 255, 0.08); }
-
-/* MILTVPLUS — premium visual system */
-:root {
-  --accent: #b99755;
-  --accent-bright: #d7b56d;
-  --accent-cyan: #e8cf98;
-  --border-neon: rgba(215, 181, 109, 0.58);
-  --border-subtle: rgba(215, 181, 109, 0.2);
-  --text-secondary: #b8b0a1;
-  --glow-panel: 0 0 22px rgba(215, 181, 109, 0.12), inset 0 0 18px rgba(215, 181, 109, 0.045);
-  --glow-active: 0 0 22px rgba(215, 181, 109, 0.32), 0 0 8px rgba(215, 181, 109, 0.2);
-  --premium-ink: #07090d;
-  --premium-surface: rgba(17, 21, 29, 0.92);
-  --premium-gold: #d7b56d;
-  --premium-gold-soft: rgba(215, 181, 109, 0.2);
-  --premium-line: rgba(215, 181, 109, 0.22);
-  --premium-shadow: 0 24px 70px rgba(0, 0, 0, 0.34);
-}
-
-html { scroll-behavior: smooth; }
-body {
-  letter-spacing: -0.012em;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-}
-button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
-button { touch-action: manipulation; }
-::selection { background: rgba(215, 181, 109, 0.32); color: #fff; }
-
-.miltv-bg {
-  background-image:
-    radial-gradient(ellipse at 78% -12%, rgba(215, 181, 109, 0.095), transparent 42%),
-    radial-gradient(ellipse at 0% 100%, rgba(70, 89, 119, 0.12), transparent 48%),
-    linear-gradient(145deg, #080a0f 0%, #0b0e14 52%, #080a0f 100%);
-  background-attachment: fixed;
-}
-
-.miltv-panel {
-  border: 1px solid var(--premium-line);
-  border-radius: 22px;
-  background: linear-gradient(145deg, rgba(24, 28, 37, 0.94), rgba(12, 15, 21, 0.94));
-  box-shadow: var(--premium-shadow), inset 0 1px 0 rgba(255,255,255,0.055);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-}
-
-.miltv-card {
-  border: 1px solid rgba(255,255,255,0.09);
-  border-radius: 17px;
-  background: linear-gradient(145deg, rgba(28, 33, 43, 0.88), rgba(15, 19, 27, 0.94));
-  box-shadow: 0 12px 34px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.045);
-  transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease, background 180ms ease;
-}
-.miltv-card:hover, .miltv-card:focus-visible {
-  border-color: rgba(215,181,109,0.52);
-  box-shadow: 0 18px 42px rgba(0,0,0,0.32), 0 0 0 1px rgba(215,181,109,0.08);
-}
-
-.miltv-active-btn {
-  background: linear-gradient(110deg, #9d793e 0%, #d7b56d 54%, #f0d99e 100%);
-  color: #17130c;
-  box-shadow: 0 8px 26px rgba(190, 148, 74, 0.24), inset 0 1px 0 rgba(255,255,255,0.34);
-  font-weight: 800;
-}
-.miltv-active-btn svg { color: #21190c; }
-
-[data-sidebar] {
-  position: relative;
-  border-right: 1px solid rgba(215,181,109,0.16) !important;
-  background: linear-gradient(180deg, rgba(18,21,28,0.98), rgba(9,11,16,0.98)) !important;
-  box-shadow: 16px 0 48px rgba(0,0,0,0.16);
-}
-[data-sidebar] > div:first-child > button:first-child {
-  padding: 12px;
-  border: 1px solid rgba(215,181,109,0.17);
-  border-radius: 20px;
-  background: linear-gradient(145deg, rgba(255,255,255,0.055), rgba(255,255,255,0.012));
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 12px 30px rgba(0,0,0,0.22);
-}
-[data-sidebar] nav button {
-  min-height: 48px;
-  border: 1px solid transparent;
-  border-radius: 14px;
-  letter-spacing: 0.005em;
-}
-[data-sidebar] nav button[aria-current="page"] {
-  border-color: rgba(255,231,177,0.24);
-}
-[data-sidebar] nav button:not([aria-current="page"]):hover {
-  border-color: rgba(255,255,255,0.08);
-  background: rgba(255,255,255,0.045);
-}
-
-main[data-main-viewport] { padding-bottom: 32px; }
-main[data-main-viewport] > * { animation: premium-enter 420ms cubic-bezier(.2,.75,.25,1) both; }
-@keyframes premium-enter {
-  from { opacity: 0; transform: translateY(7px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-section[aria-label="Destacado principal"] {
-  min-height: clamp(270px, 31vw, 390px);
-  border-color: rgba(226,194,125,0.38);
-  border-radius: 26px;
-  box-shadow: 0 28px 72px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.16);
-}
-section[aria-label="Destacado principal"] h1 {
-  font-size: clamp(2.7rem, 6vw, 4.8rem);
-  line-height: 0.98;
-  letter-spacing: -0.055em;
-  text-shadow: 0 8px 34px rgba(0,0,0,0.45);
-}
-section[aria-label="Destacado principal"] p { text-shadow: 0 2px 14px rgba(0,0,0,0.38); }
-section[aria-label="Destacado principal"] button:first-child {
-  min-height: 46px;
-  padding-inline: 24px;
-  border: 1px solid rgba(255,235,190,0.38);
-}
-section[aria-label="Destacado principal"] button:nth-child(2) {
-  min-height: 46px;
-  border-color: rgba(255,255,255,0.32);
-  background: rgba(8,10,14,0.42);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-}
-
-section[aria-label="Explorá el entretenimiento"] > div:last-child > button {
-  min-height: 205px;
-  border: 1px solid rgba(255,255,255,0.13);
-  border-radius: 21px;
-  box-shadow: 0 16px 36px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.12);
-  transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
-}
-section[aria-label="Explorá el entretenimiento"] > div:last-child > button:hover {
-  transform: translateY(-4px);
-  border-color: rgba(232,203,145,0.58);
-  box-shadow: 0 24px 48px rgba(0,0,0,0.36), 0 0 24px rgba(215,181,109,0.1);
-}
-section[aria-label="Explorá el entretenimiento"] > div:last-child > button > span:first-of-type > span:first-child {
-  width: 54px;
-  height: 54px;
-  border-radius: 17px;
-  border-color: rgba(255,255,255,0.28);
-  background: linear-gradient(145deg, rgba(255,255,255,0.19), rgba(0,0,0,0.36));
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 8px 22px rgba(0,0,0,0.26);
-}
-
-[data-sidebar] ~ div header,
-header:has(button[aria-label*="Cuenta"]) {
-  border-color: rgba(215,181,109,0.12);
-}
-input, select, textarea {
-  border-color: rgba(255,255,255,0.14);
-}
-input:focus, select:focus, textarea:focus {
-  border-color: rgba(215,181,109,0.7) !important;
-  box-shadow: 0 0 0 3px rgba(215,181,109,0.12) !important;
-}
-button:not(.miltv-active-btn):not([aria-current="page"]):focus-visible,
-a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline-color: #e6c987;
-  box-shadow: 0 0 0 3px rgba(215,181,109,0.16);
-}
-
-[data-screen-mode="light"] .miltv-bg {
-  background-image: radial-gradient(ellipse at 78% -12%, rgba(184,139,55,0.10), transparent 42%),
-    linear-gradient(145deg, #f4f2ec 0%, #e9edf3 100%);
-}
-[data-screen-mode="light"] .miltv-panel {
-  background: linear-gradient(145deg, rgba(255,255,255,0.96), rgba(246,247,249,0.96));
-  border-color: rgba(151,119,57,0.25);
-  box-shadow: 0 18px 46px rgba(27,36,49,0.1), inset 0 1px 0 #fff;
-}
-[data-screen-mode="light"] .miltv-card {
-  background: linear-gradient(145deg, #fff, #f3f5f8);
-  border-color: rgba(35,48,65,0.12);
-  box-shadow: 0 10px 26px rgba(27,36,49,0.08);
-}
-[data-screen-mode="light"] [data-sidebar] {
-  background: linear-gradient(180deg, #fff, #f2f3f5) !important;
-}
-[data-screen-mode="light"] [data-sidebar] nav button:not([aria-current="page"]) {
-  color: #475569;
-}
-
-@media (max-width: 767px) {
-  .miltv-bg { background-attachment: scroll; }
-  main[data-main-viewport] { padding-inline: 14px; }
-  section[aria-label="Destacado principal"] { min-height: 310px; padding: 22px; }
-  section[aria-label="Explorá el entretenimiento"] > div:last-child > button { min-height: 168px; }
-  nav[aria-label="Navegación móvil"] {
-    border-top: 1px solid rgba(215,181,109,0.28) !important;
-    background: rgba(12,15,21,0.96) !important;
-    box-shadow: 0 -12px 36px rgba(0,0,0,0.28);
-    padding-bottom: max(8px, env(safe-area-inset-bottom));
-  }
-  nav[aria-label="Navegación móvil"] button { border-radius: 12px; min-width: 48px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
-}
-[data-performance-mode="lite"] .miltv-panel,
-[data-performance-mode="lite"] .miltv-card,
-[data-performance-mode="lite"] section[aria-label="Destacado principal"] button:nth-child(2) {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-[data-performance-mode="lite"] .miltv-panel,
-[data-performance-mode="lite"] .miltv-card { box-shadow: 0 8px 22px rgba(0,0,0,0.18); }
-[data-effects="off"] main[data-main-viewport] > * { animation: none; }
-
-
-/* Premium component finishing: remove legacy electric-blue surfaces from core screens. */
-.miltv-grid-card {
-  border-color: rgba(215,181,109,0.18) !important;
-  background: linear-gradient(150deg, rgba(27,30,37,0.96), rgba(12,14,19,0.98));
-  box-shadow: 0 14px 34px rgba(0,0,0,0.24), inset 0 1px 0 rgba(255,255,255,0.045);
-}
-.miltv-grid-card:hover, .miltv-grid-card:focus-within {
-  border-color: rgba(215,181,109,0.52) !important;
-  box-shadow: 0 18px 42px rgba(0,0,0,0.34), 0 0 22px rgba(215,181,109,0.09);
-}
-[data-main-viewport] h1, [data-main-viewport] h2 { letter-spacing: -0.025em; }
-[data-main-viewport] input, [data-main-viewport] select, [data-main-viewport] textarea {
-  border-color: rgba(215,181,109,0.2);
-  border-radius: 12px;
-}
-[data-main-viewport] button:not(.miltv-active-btn):hover {
-  border-color: rgba(215,181,109,0.32);
-}
-@media (max-width: 767px) {
-  header { padding-top: max(12px, env(safe-area-inset-top)); }
-}
+[data-theme="oscuro"] { --bg-canvas:#07111d; --bg-canvas-radial:radial-gradient(ellipse at 82% 0%,rgba(52,205,190,.12),transparent 42%),radial-gradient(ellipse at 0% 85%,rgba(54,112,145,.12),transparent 44%); --bg-panel:rgba(13,27,42,.94); --bg-panel-solid:#0a1725; --bg-card:rgba(17,36,53,.9); --border-neon:rgba(79,220,202,.58); --border-subtle:rgba(154,190,202,.16); --accent:#159d98; --accent-bright:#43d5c4; --accent-cyan:#a8fff0; --text-primary:#f5fbfc; --text-secondary:#9ab0bd; }
+[data-theme="morado"] { --bg-canvas:#100b20; --bg-canvas-radial:radial-gradient(ellipse at 82% 0%,rgba(180,119,255,.16),transparent 42%),radial-gradient(ellipse at 0% 85%,rgba(255,104,173,.1),transparent 44%); --bg-panel:rgba(27,20,48,.94); --bg-panel-solid:#17112b; --bg-card:rgba(38,28,64,.9); --border-neon:rgba(198,155,255,.56); --border-subtle:rgba(198,155,255,.17); --accent:#9665df; --accent-bright:#c29aff; --accent-cyan:#f0d7ff; }
+[data-screen-mode="light"] { color-scheme:light; --bg-canvas:#edf4f5; --bg-canvas-radial:radial-gradient(ellipse at 82% 0%,rgba(34,178,166,.1),transparent 42%),linear-gradient(140deg,#f4f8f8,#e8eff2); --bg-panel:rgba(255,255,255,.94); --bg-panel-solid:#f7fbfb; --bg-card:rgba(255,255,255,.94); --border-neon:rgba(24,155,147,.42); --border-subtle:rgba(30,78,91,.13); --accent:#137f7b; --accent-bright:#169e96; --accent-cyan:#087c78; --text-primary:#10232c; --text-secondary:#526b76; }
+[data-effects="off"] { --glow-panel:none; --glow-active:none; }
+[data-font-size="normal"] { font-size:16px; } [data-font-size="large"] { font-size:17.5px; } [data-font-size="xlarge"] { font-size:19px; }
+@layer base { html,body { min-height:100vh; background-color:var(--bg-canvas); color:var(--text-primary); font-family:var(--font-sans); } h1,h2,h3,.font-display { font-family:var(--font-display); } }
+html { scroll-behavior:smooth; } body { letter-spacing:-.012em; -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
+button,a,input,select,textarea { -webkit-tap-highlight-color:transparent; } button { touch-action:manipulation; }
+::selection { background:rgba(67,213,196,.3); color:#fff; }
+.miltv-bg { min-height:100vh; background-color:var(--bg-canvas); background-image:var(--bg-canvas-radial),linear-gradient(145deg,#07111d 0%,#091725 55%,#07111d 100%); background-attachment:fixed; }
+.miltv-panel { border:1px solid var(--premium-line); border-radius:22px; background:linear-gradient(145deg,rgba(17,35,51,.96),rgba(9,22,35,.97)); box-shadow:var(--premium-shadow),inset 0 1px 0 rgba(255,255,255,.045); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); }
+.miltv-card { border:1px solid var(--border-subtle); border-radius:17px; background:linear-gradient(145deg,rgba(20,42,59,.92),rgba(11,27,42,.96)); box-shadow:0 12px 30px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.035); transition:border-color 180ms ease,transform 180ms ease,box-shadow 180ms ease; }
+.miltv-card:hover,.miltv-card:focus-visible { border-color:var(--border-neon); box-shadow:0 16px 38px rgba(0,0,0,.28),0 0 20px rgba(67,213,196,.08); }
+.miltv-grid-card { content-visibility:auto; contain-intrinsic-size:auto 220px; border-color:var(--border-subtle)!important; background:linear-gradient(150deg,rgba(20,42,59,.96),rgba(9,23,36,.98)); box-shadow:0 12px 28px rgba(0,0,0,.2); }
+.miltv-grid-card:hover,.miltv-grid-card:focus-within { border-color:var(--border-neon)!important; box-shadow:0 18px 38px rgba(0,0,0,.3),0 0 20px rgba(67,213,196,.1); }
+.miltv-active-btn { background:linear-gradient(110deg,#118c87 0%,#37c9b9 58%,#78ead9 100%); color:#04211f; box-shadow:0 8px 24px rgba(33,190,177,.2),inset 0 1px 0 rgba(255,255,255,.32); font-weight:850; }
+.miltv-active-btn svg { color:#04211f; }
+.tv-focus:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible { outline:2.5px solid var(--accent-cyan); outline-offset:3px; box-shadow:var(--glow-active); }
+.tabular-nums { font-variant-numeric:tabular-nums; } ::-webkit-scrollbar { width:7px; height:7px; } ::-webkit-scrollbar-track { background:rgba(3,12,20,.5); } ::-webkit-scrollbar-thumb { background:rgba(92,178,179,.38); border-radius:999px; }
+[data-sidebar] { position:relative; border-right:1px solid rgba(120,213,207,.13)!important; background:linear-gradient(180deg,#0b1b2a 0%,#081522 100%)!important; box-shadow:12px 0 42px rgba(0,0,0,.18); }
+.sidebar-brand { border:1px solid rgba(120,213,207,.14); background:linear-gradient(145deg,rgba(25,49,64,.85),rgba(10,25,39,.94)); box-shadow:inset 0 1px 0 rgba(255,255,255,.045),0 14px 34px rgba(0,0,0,.18); }
+.sidebar-group-label { padding-inline:12px; color:#6f8995; font-size:9px; font-weight:900; letter-spacing:.2em; }
+.sidebar-nav-item { border-color:transparent; color:#93aab6; } .sidebar-nav-item:hover { border-color:rgba(255,255,255,.08); background:rgba(255,255,255,.035); color:#f4fbfc; }
+.sidebar-nav-item.is-active { border-color:rgba(87,224,208,.22); background:linear-gradient(100deg,rgba(29,165,157,.2),rgba(20,73,84,.14) 60%,transparent); color:#f5fbfc; box-shadow:inset 3px 0 0 #53dfcf; }
+.sidebar-nav-item.is-active .sidebar-nav-icon { background:linear-gradient(145deg,#159d98,#37c9b9); color:#052320; box-shadow:0 7px 18px rgba(33,190,177,.16); }
+.sidebar-nav-icon { background:rgba(255,255,255,.045); color:#91aab5; } .sidebar-active-dot { background:#76eadb; box-shadow:0 0 10px rgba(83,223,207,.8); }
+.sidebar-footer { border:1px solid rgba(120,213,207,.12); background:rgba(255,255,255,.025); }
+.miltv-topbar { border-bottom:1px solid rgba(120,213,207,.09); background:rgba(7,17,29,.28); } .topbar-clock { border-color:rgba(120,213,207,.14); background:rgba(15,35,49,.55); }
+.mobile-navigation { border-top:1px solid rgba(120,213,207,.2); background:rgba(7,17,29,.97); box-shadow:0 -12px 36px rgba(0,0,0,.32); backdrop-filter:blur(18px); }
+.mobile-navigation button { color:#8ca4af; } .mobile-navigation button.is-active { color:#9ff4e8; background:rgba(62,202,189,.09); }
+main[data-main-viewport] { padding-bottom:34px; } main[data-main-viewport]>* { animation:miltv-enter 360ms cubic-bezier(.2,.75,.25,1) both; }
+@keyframes miltv-enter { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+.home-v2 { isolation:isolate; } .home-hero { border-color:rgba(128,235,220,.25); background:#071522; box-shadow:0 28px 68px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.1); }
+.home-hero-preview { box-shadow:0 24px 54px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.07); }
+.section-eyebrow { display:flex; align-items:center; gap:8px; color:#83e7db; font-size:9px; font-weight:900; letter-spacing:.22em; }
+.section-heading { margin-top:7px; color:var(--text-primary); font-family:var(--font-display); font-size:clamp(1.35rem,2.3vw,1.8rem); font-weight:850; letter-spacing:-.04em; }
+.section-description { margin-top:4px; color:var(--text-secondary); font-size:11px; line-height:1.6; }
+.home-channel-card { border-color:rgba(133,184,194,.13); background:linear-gradient(150deg,rgba(18,39,55,.96),rgba(9,24,38,.98)); box-shadow:0 12px 30px rgba(0,0,0,.18); }
+.home-channel-card:hover { border-color:rgba(84,224,207,.42); box-shadow:0 18px 38px rgba(0,0,0,.28),0 0 22px rgba(67,213,196,.08); }
+.home-channel-logo { background:linear-gradient(145deg,#07121e,#102637); border:1px solid rgba(255,255,255,.055); }
+.home-empty-state { border-color:rgba(133,184,194,.2); background:rgba(10,27,42,.45); }
+.home-category-v2 { border-color:rgba(255,255,255,.12); box-shadow:0 16px 36px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.08); }
+.home-category-v2:hover { border-color:rgba(113,235,219,.48); box-shadow:0 22px 42px rgba(0,0,0,.3),0 0 24px rgba(67,213,196,.09); }
+.home-category-icon { border-color:rgba(144,239,225,.2); background:rgba(5,21,31,.6); box-shadow:inset 0 1px 0 rgba(255,255,255,.1); }
+.home-library-card { border-color:rgba(133,184,194,.14); background:linear-gradient(145deg,rgba(17,37,53,.94),rgba(9,24,38,.98)); }
+.home-library-card:hover { border-color:rgba(84,224,207,.38); box-shadow:0 14px 32px rgba(0,0,0,.2); }
+input,select,textarea { border-color:rgba(133,184,194,.22); } input:focus,select:focus,textarea:focus { border-color:rgba(67,213,196,.7)!important; box-shadow:0 0 0 3px rgba(67,213,196,.12)!important; }
+[data-main-viewport] h1,[data-main-viewport] h2 { letter-spacing:-.025em; } [data-main-viewport] button:not(.miltv-active-btn):hover { border-color:rgba(84,224,207,.32); }
+[data-main-viewport] [class*="text-[#a8fff0]"],[data-main-viewport] [class*="text-[#43d5c4]"] { color:var(--accent-cyan)!important; }
+[data-main-viewport] [class*="border-[#43d5c4]"] { border-color:var(--border-subtle)!important; } [data-main-viewport] [class*="bg-[#43d5c4]"] { background-color:rgba(67,213,196,.14)!important; }
+[data-screen-mode="light"] .miltv-bg { background-image:var(--bg-canvas-radial),linear-gradient(145deg,#f4f8f8,#e7eff1); }
+[data-screen-mode="light"] .miltv-panel { background:linear-gradient(145deg,rgba(255,255,255,.97),rgba(244,249,249,.97)); border-color:rgba(20,125,122,.18); box-shadow:0 18px 46px rgba(27,36,49,.09),inset 0 1px 0 #fff; }
+[data-screen-mode="light"] .miltv-card,[data-screen-mode="light"] .miltv-grid-card { background:linear-gradient(145deg,#fff,#f2f7f7); border-color:rgba(30,78,91,.12)!important; box-shadow:0 10px 26px rgba(27,36,49,.07); }
+[data-screen-mode="light"] [data-sidebar] { background:linear-gradient(180deg,#fff,#f0f6f6)!important; } [data-screen-mode="light"] .sidebar-nav-item { color:#526b76; } [data-screen-mode="light"] .sidebar-nav-item.is-active { color:#12363a; }
+[data-screen-mode="light"] .sidebar-brand,[data-screen-mode="light"] .sidebar-footer { background:rgba(255,255,255,.85); } [data-screen-mode="light"] .miltv-topbar { background:rgba(255,255,255,.48); border-color:rgba(30,78,91,.1); }
+[data-screen-mode="light"] .topbar-clock { background:rgba(255,255,255,.8); } [data-screen-mode="light"] .mobile-navigation { background:rgba(247,251,251,.97); }
+[data-screen-mode="light"] .home-channel-card,[data-screen-mode="light"] .home-library-card { background:linear-gradient(145deg,#fff,#f1f7f7); } [data-screen-mode="light"] .home-channel-card strong,[data-screen-mode="light"] .home-library-card strong { color:#10232c; } [data-screen-mode="light"] .home-channel-logo { background:#eaf2f3; }
+[data-effects="off"] .miltv-panel,[data-effects="off"] .miltv-card { backdrop-filter:none; -webkit-backdrop-filter:none; } [data-effects="off"] * { transition-duration:0ms!important; animation:none!important; }
+[data-performance-mode="lite"] .miltv-panel,[data-performance-mode="lite"] .miltv-card,[data-performance-mode="lite"] .home-hero-preview { backdrop-filter:none; -webkit-backdrop-filter:none; }
+[data-performance-mode="lite"] .miltv-panel,[data-performance-mode="lite"] .miltv-card { box-shadow:0 8px 22px rgba(0,0,0,.18); } [data-effects="off"] main[data-main-viewport]>* { animation:none; }
+@media(max-width:767px) { .miltv-bg { background-attachment:scroll; } main[data-main-viewport] { padding-inline:14px; padding-bottom:86px; } .miltv-topbar { min-height:68px; padding-top:max(10px,env(safe-area-inset-top)); } .home-hero { border-radius:22px; } .home-hero-preview { max-width:100%; } }
+@media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important; } }
 
 
 /* MILTVPLUS premium finishing — settings, account security and player controls. */
@@ -371,39 +82,39 @@ a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visib
   isolation: isolate;
 }
 .settings-premium-shell > .miltv-panel {
-  border-color: rgba(215,181,109,0.30);
+  border-color: rgba(67,213,196,0.30);
   background:
-    radial-gradient(ellipse at 92% 0%, rgba(215,181,109,0.075), transparent 34%),
+    radial-gradient(ellipse at 92% 0%, rgba(67,213,196,0.075), transparent 34%),
     linear-gradient(145deg, rgba(23,27,35,0.97), rgba(10,13,19,0.98));
 }
 .settings-premium-shell .miltv-card {
-  border-color: rgba(215,181,109,0.19);
+  border-color: rgba(67,213,196,0.19);
   background: linear-gradient(145deg, rgba(29,32,39,0.88), rgba(15,18,24,0.96));
   box-shadow: 0 12px 30px rgba(0,0,0,0.19), inset 0 1px 0 rgba(255,255,255,0.035);
 }
 .settings-premium-shell .miltv-card:focus-within,
 .settings-premium-shell .miltv-card:hover {
-  border-color: rgba(215,181,109,0.42);
+  border-color: rgba(67,213,196,0.42);
 }
 .settings-premium-shell h1,
 .settings-premium-shell h2,
 .settings-premium-shell h3 {
-  color: #f5ead2;
+  color: #e9fffb;
 }
 .settings-premium-shell label {
-  color: #d3c7ad;
+  color: #b5cbd0;
 }
 .settings-premium-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 .settings-premium-shell select,
 .settings-premium-shell textarea {
-  color: #f8f4eb;
+  color: #f5fbfc;
   background: linear-gradient(145deg, #11151d, #0b0e13);
-  border: 1px solid rgba(215,181,109,0.24);
+  border: 1px solid rgba(67,213,196,0.24);
   border-radius: 12px;
 }
 .settings-premium-shell input::placeholder,
 .settings-premium-shell textarea::placeholder {
-  color: #827d72;
+  color: #8299a3;
 }
 .settings-premium-shell input:disabled,
 .settings-premium-shell select:disabled,
@@ -412,22 +123,22 @@ a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visib
   filter: saturate(0.55);
 }
 .settings-premium-shell [role="switch"][aria-checked="true"] {
-  border-color: #e8cf98 !important;
-  background: linear-gradient(100deg, #9d793e, #d7b56d) !important;
-  box-shadow: 0 0 18px rgba(215,181,109,0.22) !important;
+  border-color: #a8fff0 !important;
+  background: linear-gradient(100deg, #9d793e, #43d5c4) !important;
+  box-shadow: 0 0 18px rgba(67,213,196,0.22) !important;
 }
 .settings-premium-shell [role="switch"] > span {
   box-shadow: 0 2px 6px rgba(0,0,0,0.35);
 }
 .settings-premium-shell details {
-  border-color: rgba(215,181,109,0.19);
+  border-color: rgba(67,213,196,0.19);
 }
 .settings-premium-shell details[open] {
-  border-color: rgba(215,181,109,0.48);
-  box-shadow: 0 14px 34px rgba(0,0,0,0.22), 0 0 20px rgba(215,181,109,0.07);
+  border-color: rgba(67,213,196,0.48);
+  box-shadow: 0 14px 34px rgba(0,0,0,0.22), 0 0 20px rgba(67,213,196,0.07);
 }
 .settings-premium-shell summary:focus-visible {
-  outline-color: #e8cf98;
+  outline-color: #a8fff0;
 }
 .settings-premium-shell svg {
   flex-shrink: 0;
@@ -436,16 +147,16 @@ a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visib
   color: #1c160b;
 }
 .mfa-premium-panel {
-  border-color: rgba(215,181,109,0.28);
+  border-color: rgba(67,213,196,0.28);
   background:
-    radial-gradient(ellipse at 100% 0%, rgba(215,181,109,0.075), transparent 42%),
+    radial-gradient(ellipse at 100% 0%, rgba(67,213,196,0.075), transparent 42%),
     linear-gradient(145deg, rgba(25,29,37,0.96), rgba(12,15,21,0.98));
 }
 .miltv-player-premium {
-  border: 1px solid rgba(215,181,109,0.32);
+  border: 1px solid rgba(67,213,196,0.32);
   border-radius: 22px;
   background: #07090d;
-  box-shadow: 0 28px 72px rgba(0,0,0,0.42), 0 0 28px rgba(215,181,109,0.075);
+  box-shadow: 0 28px 72px rgba(0,0,0,0.42), 0 0 28px rgba(67,213,196,0.075);
 }
 .miltv-player-premium > div:first-child {
   background: #05070b;
@@ -453,7 +164,7 @@ a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visib
 .miltv-player-premium select {
   color: #f7edda;
   background: rgba(12,15,21,0.94);
-  border: 1px solid rgba(215,181,109,0.35);
+  border: 1px solid rgba(67,213,196,0.35);
   border-radius: 9px;
   min-height: 32px;
 }
@@ -461,17 +172,17 @@ a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visib
   transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 .miltv-player-premium button:hover:not(:disabled) {
-  border-color: rgba(232,207,152,0.68);
-  box-shadow: 0 0 14px rgba(215,181,109,0.12);
+  border-color: rgba(168,255,240,0.68);
+  box-shadow: 0 0 14px rgba(67,213,196,0.12);
 }
 .miltv-player-premium button:focus-visible,
 .miltv-player-premium select:focus-visible,
 .miltv-player-premium input:focus-visible {
-  outline: 2px solid #e8cf98;
+  outline: 2px solid #a8fff0;
   outline-offset: 3px;
 }
 .miltv-player-premium input[type="range"] {
-  accent-color: #d7b56d;
+  accent-color: #43d5c4;
 }
 .miltv-player-premium [aria-label="Progreso de reproducción"] {
   height: 6px;
@@ -479,8 +190,8 @@ a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visib
   box-shadow: inset 0 1px 2px rgba(0,0,0,0.35);
 }
 .miltv-player-premium [aria-label="Progreso de reproducción"] > div {
-  background-image: linear-gradient(90deg, #9d793e, #d7b56d 58%, #f0d99e);
-  box-shadow: 0 0 13px rgba(215,181,109,0.38);
+  background-image: linear-gradient(90deg, #9d793e, #43d5c4 58%, #c1fff4);
+  box-shadow: 0 0 13px rgba(67,213,196,0.38);
 }
 @media (max-width: 640px) {
   .settings-premium-shell > .miltv-panel {
@@ -511,18 +222,18 @@ a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visib
 [data-device-kind="smart-tv"] input:focus-visible,
 [data-device-kind="android-tv-box"] select:focus-visible,
 [data-device-kind="smart-tv"] select:focus-visible {
-  outline: 3px solid #f0d99e;
+  outline: 3px solid #c1fff4;
   outline-offset: 4px;
-  box-shadow: 0 0 0 2px rgba(8,10,14,0.96), 0 0 0 6px rgba(215,181,109,0.30), 0 0 24px rgba(215,181,109,0.28);
+  box-shadow: 0 0 0 2px rgba(8,10,14,0.96), 0 0 0 6px rgba(67,213,196,0.30), 0 0 24px rgba(67,213,196,0.28);
 }
 [data-device-kind="android-tv-box"] .miltv-grid-card:has(:focus-visible),
 [data-device-kind="smart-tv"] .miltv-grid-card:has(:focus-visible) {
-  border-color: rgba(240,217,158,0.82) !important;
-  box-shadow: 0 0 0 1px rgba(215,181,109,0.28), 0 16px 38px rgba(0,0,0,0.36), 0 0 22px rgba(215,181,109,0.17) !important;
+  border-color: rgba(193,255,244,0.82) !important;
+  box-shadow: 0 0 0 1px rgba(67,213,196,0.28), 0 16px 38px rgba(0,0,0,0.36), 0 0 22px rgba(67,213,196,0.17) !important;
 }
 [data-device-kind="android-tv-box"] .miltv-grid-card:focus-within,
 [data-device-kind="smart-tv"] .miltv-grid-card:focus-within {
-  border-color: rgba(240,217,158,0.62);
+  border-color: rgba(193,255,244,0.62);
 }
 [data-device-kind="android-tv-box"] [data-sidebar] nav button,
 [data-device-kind="smart-tv"] [data-sidebar] nav button {
@@ -557,24 +268,24 @@ a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visib
 /* Premium finish for secondary experiences and dialogs. */
 .radio-premium-shell .miltv-panel,
 .radio-premium-shell .miltv-card {
-  border-color: rgba(215,181,109,0.24);
+  border-color: rgba(67,213,196,0.24);
   background: linear-gradient(145deg, rgba(27,30,37,0.94), rgba(11,14,19,0.97));
   box-shadow: 0 16px 38px rgba(0,0,0,0.24), inset 0 1px 0 rgba(255,255,255,0.035);
 }
 .radio-premium-shell h1,
 .radio-premium-shell h2,
 .radio-premium-shell h3 {
-  color: #f5ead2;
+  color: #e9fffb;
 }
 .radio-premium-shell button:not(:disabled):hover,
 .radio-premium-shell a:hover {
-  border-color: rgba(232,207,152,0.62);
-  box-shadow: 0 0 16px rgba(215,181,109,0.12);
+  border-color: rgba(168,255,240,0.62);
+  box-shadow: 0 0 16px rgba(67,213,196,0.12);
 }
 .radio-premium-shell button:focus-visible,
 .radio-premium-shell input:focus-visible,
 .radio-premium-shell select:focus-visible {
-  outline: 2px solid #e8cf98;
+  outline: 2px solid #a8fff0;
   outline-offset: 3px;
 }
 .m3u-premium-overlay,
@@ -583,77 +294,77 @@ a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visib
 }
 .m3u-premium-dialog,
 .cine-premium-dialog {
-  border: 1px solid rgba(215,181,109,0.34);
+  border: 1px solid rgba(67,213,196,0.34);
   background:
-    radial-gradient(ellipse at 92% 0%, rgba(215,181,109,0.085), transparent 38%),
+    radial-gradient(ellipse at 92% 0%, rgba(67,213,196,0.085), transparent 38%),
     linear-gradient(145deg, #191d25, #090c11 78%);
-  box-shadow: 0 32px 90px rgba(0,0,0,0.62), 0 0 34px rgba(215,181,109,0.10);
+  box-shadow: 0 32px 90px rgba(0,0,0,0.62), 0 0 34px rgba(67,213,196,0.10);
 }
 .m3u-premium-dialog h2,
 .m3u-premium-dialog h3,
 .cine-premium-dialog h1,
 .cine-premium-dialog h2,
 .cine-premium-dialog h3 {
-  color: #f5ead2;
+  color: #e9fffb;
 }
 .m3u-premium-dialog input:not([type="checkbox"]),
 .m3u-premium-dialog select,
 .m3u-premium-dialog textarea {
-  border-color: rgba(215,181,109,0.30);
+  border-color: rgba(67,213,196,0.30);
   background: #0c1016;
-  color: #f8f4eb;
+  color: #f5fbfc;
 }
 .m3u-premium-dialog button:focus-visible,
 .m3u-premium-dialog input:focus-visible,
 .cine-premium-dialog button:focus-visible,
 .cine-premium-dialog a:focus-visible {
-  outline: 2px solid #e8cf98;
+  outline: 2px solid #a8fff0;
   outline-offset: 3px;
 }
 .cine-premium-dialog .miltv-panel {
-  border-color: rgba(215,181,109,0.23);
+  border-color: rgba(67,213,196,0.23);
   box-shadow: 0 14px 34px rgba(0,0,0,0.28);
 }
 .cine-premium-dialog [class*="text-cyan"],
 .cine-premium-dialog [class*="text-sky"] {
-  color: #e8cf98;
+  color: #a8fff0;
 }
 .cine-premium-dialog [class*="border-cyan"],
 .cine-premium-dialog [class*="border-sky"] {
-  border-color: rgba(215,181,109,0.36);
+  border-color: rgba(67,213,196,0.36);
 }
 .private-premium-shell > div:first-child {
-  border-color: rgba(215,181,109,0.42);
+  border-color: rgba(67,213,196,0.42);
   background:
-    radial-gradient(ellipse at 100% 0%, rgba(215,181,109,0.10), transparent 44%),
+    radial-gradient(ellipse at 100% 0%, rgba(67,213,196,0.10), transparent 44%),
     linear-gradient(120deg, #21151a, #171219 55%, #0c0d12);
   box-shadow: 0 18px 42px rgba(0,0,0,0.30), inset 0 1px 0 rgba(255,255,255,0.04);
 }
 .private-premium-shell .miltv-card,
 .private-premium-shell .miltv-panel {
-  border-color: rgba(215,181,109,0.22);
+  border-color: rgba(67,213,196,0.22);
   background: linear-gradient(145deg, rgba(27,25,30,0.94), rgba(12,13,18,0.98));
 }
 .private-premium-shell h1,
 .private-premium-shell h2,
 .private-premium-shell h3 {
-  color: #f5ead2;
+  color: #e9fffb;
 }
 .private-premium-shell input:not([type="checkbox"]),
 .private-premium-shell select,
 .private-premium-shell textarea {
-  border-color: rgba(215,181,109,0.27);
+  border-color: rgba(67,213,196,0.27);
   background: #0d1016;
-  color: #f8f4eb;
+  color: #f5fbfc;
 }
 .private-premium-shell button:focus-visible,
 .private-premium-shell input:focus-visible,
 .private-premium-shell select:focus-visible {
-  outline: 2px solid #e8cf98;
+  outline: 2px solid #a8fff0;
   outline-offset: 3px;
 }
 .private-premium-shell button:not(:disabled):hover {
-  border-color: rgba(232,207,152,0.62);
+  border-color: rgba(168,255,240,0.62);
 }
 @media (max-width: 640px) {
   .m3u-premium-dialog { padding: 18px; border-radius: 20px; }
@@ -689,7 +400,7 @@ a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visib
   box-shadow: 0 34px 100px rgba(0,0,0,0.72), 0 0 48px rgba(190,123,62,0.12), inset 0 1px 0 rgba(255,255,255,0.06);
 }
 .pin-premium-emblem {
-  color: #f0d7a8;
+  color: #b6fff4;
   border: 1px solid rgba(232,201,138,0.48);
   background: linear-gradient(145deg, rgba(125,42,59,0.82), rgba(50,22,31,0.92));
   box-shadow: 0 12px 28px rgba(0,0,0,0.32), 0 0 24px rgba(210,157,86,0.14);
@@ -715,7 +426,7 @@ a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visib
 }
 .pin-premium-primary {
   color: #24170d;
-  background: linear-gradient(110deg, #b88a4d, #f0d7a8 52%, #c99b5b);
+  background: linear-gradient(110deg, #b88a4d, #b6fff4 52%, #c99b5b);
   border: 1px solid rgba(255,232,185,0.66);
   box-shadow: 0 12px 28px rgba(0,0,0,0.30), 0 0 22px rgba(210,157,86,0.17), inset 0 1px 0 rgba(255,255,255,0.42);
   transition: filter 150ms ease, transform 150ms ease, box-shadow 150ms ease;
@@ -736,7 +447,7 @@ a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visib
 }
 .pin-premium-dialog button:focus-visible,
 .pin-premium-dialog input:focus-visible {
-  outline: 2px solid #f0d7a8;
+  outline: 2px solid #b6fff4;
   outline-offset: 3px;
 }
 .private-premium-shell .miltv-card {
@@ -751,7 +462,7 @@ a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visib
 }
 .private-premium-shell [role="tablist"],
 .private-premium-shell .rounded-xl.border {
-  border-color: rgba(215,181,109,0.24);
+  border-color: rgba(67,213,196,0.24);
 }
 .private-premium-shell button:not(:disabled) {
   transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, filter 150ms ease;
@@ -759,7 +470,7 @@ a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visib
 .private-premium-shell button:focus-visible,
 .private-premium-shell input:focus-visible,
 .private-premium-shell textarea:focus-visible {
-  outline: 2px solid #f0d7a8;
+  outline: 2px solid #b6fff4;
   outline-offset: 3px;
 }
 @media (max-width: 640px) {
@@ -779,7 +490,7 @@ a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visib
 :root {
   --ultra-obsidian: #07080d;
   --ultra-graphite: #11141c;
-  --ultra-champagne: #efd6a3;
+  --ultra-champagne: #b6fff4;
   --ultra-gold: #c9a45e;
   --ultra-platinum: #f6f0e4;
   --ultra-shadow: 0 24px 58px rgba(0,0,0,.42), 0 7px 18px rgba(0,0,0,.26);
@@ -1045,7 +756,7 @@ a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visib
 .startup-ultra-activity { border-color:rgba(255,255,255,.075); background:linear-gradient(145deg,rgba(27,29,36,.9),rgba(13,15,21,.96)); box-shadow:inset 0 1px 0 rgba(255,255,255,.035); }
 .startup-ultra-activity > span { border-color:rgba(225,193,137,.15); background:rgba(201,164,94,.06); color:#9b8d74; }
 .startup-ultra-activity.is-running { border-color:rgba(239,214,163,.52); background:linear-gradient(145deg,rgba(57,45,29,.55),rgba(19,18,19,.96)); box-shadow:0 0 22px rgba(201,164,94,.09),inset 0 1px 0 rgba(255,255,255,.07); }
-.startup-ultra-activity.is-running > span,.startup-ultra-activity.is-running > div > div > span { color:#f0d7a8; }
+.startup-ultra-activity.is-running > span,.startup-ultra-activity.is-running > div > div > span { color:#b6fff4; }
 .startup-ultra-activity.is-done > span,.startup-ultra-activity.is-done > div > div > span { color:#9bd6ad; }
 .startup-ultra-activity.is-warning { border-color:rgba(226,174,95,.28); }
 .startup-ultra-activity.is-warning > span,.startup-ultra-activity.is-warning > div > div > span { color:#e8bd73; }
