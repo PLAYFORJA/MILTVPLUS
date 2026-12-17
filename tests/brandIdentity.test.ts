@@ -201,6 +201,7 @@ test('home exposes additional country channels and a visible retry when the dire
   const styles = readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
   assert.match(app, /countryPlaylistError/);
   assert.match(app, /clearPlaylistCache/);
+  assert.match(app, /const countrySourceFailed = !countrySource \|\| !primaryResult \|\| Boolean\(primaryResult\.error\)/);
   assert.match(home, /home-v5-channel-rail/);
   assert.match(home, /availableChannels/);
   assert.match(home, /onRetryCountryDirectory/);

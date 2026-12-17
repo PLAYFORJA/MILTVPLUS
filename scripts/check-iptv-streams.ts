@@ -316,7 +316,7 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
       : source.id === 'teleonline-open-tv'
         ? pickTeleonlineSample(unseenChannels)
         : pickDirectorySample(unseenChannels);
-    const targetedRechecks = sample.filter(isPreviouslyFailedChannel).map((channel) => channel.name);
+    const targetedRechecks = sample.filter((channel) => isTargetedIptvRecheckChannel(channel.name)).map((channel) => channel.name);
     if (targetedRechecks.length > 0) {
       console.log(`[MILTVPLUS IPTV] Rechecking previously failed streams: ${targetedRechecks.join(', ')}`);
     }
@@ -354,6 +354,7 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
     });
     results.push(...channelResults);
   } catch (error) {
+    if (error instanceof ReferenceError) throw error;
     const failure = withHealthStatus({
       ok: false,
       stage: 'playlist',
@@ -375,6 +376,12 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
     }
   }
 });
+
+if (FULL_AUDIT && directoryChannelsParsed > 0 && uniqueDirectoryStreamsProbed === 0) {
+  throw new Error(
+    `[MILTVPLUS IPTV] Refusing to report a successful exhaustive audit: parsed ${directoryChannelsParsed} channel entries but selected zero directory stream URLs for probing.`,
+  );
+}
 
 const failureBreakdown: Record<string, number> = {};
 const inconclusiveBreakdown: Record<string, number> = {};

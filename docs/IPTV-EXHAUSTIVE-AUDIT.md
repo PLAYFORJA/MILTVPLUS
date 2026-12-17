@@ -1,5 +1,18 @@
 # Auditoría exhaustiva de IPTV
 
+## Auditoría del commit 2455303 — resultado inválido pese a estado verde
+
+La ejecución [50185023778](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50185023778) terminó con conclusión GitHub `success`, pero el informe `iptv-health-report.json` no acredita una auditoría de streams: recorrió 274 listas y parseó 50.433 entradas, seleccionó 0 streams únicos de directorio para comprobar, comprobó únicamente las 4 señales destacadas y registró 213 errores de procesamiento en etapa `playlist`. El detalle de error fue `isPreviouslyFailedChannel is not defined`.
+
+Esto es un fallo del script, no 213 streams confirmados como caídos. La ejecución no se considera válida y no debe usarse para eliminar canales ni afirmar disponibilidad. La siguiente tanda:
+- Reemplaza la referencia residual por `isTargetedIptvRecheckChannel(channel.name)`.
+- Propaga `ReferenceError` en vez de convertir un defecto de código en un fallo de fuente.
+- Rechaza una auditoría exhaustiva que haya parseado entradas pero no haya seleccionado ningún stream de directorio.
+- Añade una prueba que verifica el cableado del matcher y la protección de cero probes.
+
+La comprobación de streams de directorio será HTTP/manifiesto/segmento según la etapa reportada; la decodificación FFmpeg de cinco segundos de esta workflow se aplica a las cuatro señales destacadas, no a cada canal del directorio.
+
+
 ## Muestra de validación del commit 097503f — 17/12/2026
 
 Ejecución [50181285828](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50181285828): 16 listas consultadas, 41.220 entradas de directorio parseadas, 128 streams únicos de directorios y 4 señales destacadas (132 pruebas); 99 pasaron, 4 fallaron y 29 quedaron inconclusos.

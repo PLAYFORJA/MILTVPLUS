@@ -1,3 +1,21 @@
+## Cierre de validación — commit 2455303 (17 de diciembre de 2026)
+
+La tanda tuvo cuatro ejecuciones reales y todas terminaron. No se generaron artefactos Web, Android ni Windows.
+
+- Web/PWA: [50185023747](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50185023747) — falló en la validación TypeScript por la referencia eliminada `isPreviouslyFailedChannel` en `scripts/check-iptv-streams.ts:319`. Sin artefacto.
+- Android: [50185023745](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50185023745) — mismo error de TypeScript. Sin APK/artefacto.
+- Windows x64: [50185023660](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50185023660) — mismo error de TypeScript. Sin instalador/artefacto.
+- IPTV: [50185023778](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50185023778) — GitHub informó `success`, pero el informe [adjunto a la ejecución](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50185023778) demuestra que la auditoría no fue válida: 274 listas recorridas, 50.433 entradas parseadas, 0 streams de directorio comprobados, 4 señales destacadas comprobadas y 213 errores de procesamiento. El error registrado fue `isPreviouslyFailedChannel is not defined`. El workflow quedó verde porque el error se convirtió en un fallo por lista y no existía una protección contra cero comprobaciones.
+- Conclusión: el commit `2455303` no está validado ni es distribuible. La nueva fila de Inicio y los avisos de directorio están en el código, pero todavía no han pasado compilación/CI.
+
+La siguiente tanda corrige la referencia residual, hace que los errores internos `ReferenceError` detengan la auditoría, añade una protección que impide reportar éxito con cero streams comprobados y una prueba de integración estática para evitar la regresión. Se volverá a ejecutar la auditoría completa.
+
+### Corrección del estado de Cine
+
+El catálogo activo está conectado a TMDB mediante `/api/tmdb/catalog`; si no hay credenciales TMDB en el servidor, la ruta informa que no está configurado. `src/server/cineRegional.ts` contiene código de iTunes/TVMaze, pero no está conectado a `server.ts` ni a la ruta de catálogo: no es un fallback operativo. Android tampoco tiene una URL pública de API embebida en el APK validado anteriormente. El Modo Cine sigue siendo informativo y permanece para el final, hasta contar con un proveedor de reproducción autorizado.
+
+---
+
 ## Cierre de validación — commit 097503f (17 de diciembre de 2026)
 
 La tanda `097503f739e93cc8abfc97529d0996e437e0a905` terminó con 4/4 workflows exitosos; no se inició otra tanda hasta cerrar Windows y revisar todos los artefactos.
@@ -11,11 +29,11 @@ La tanda `097503f739e93cc8abfc97529d0996e437e0a905` terminó con 4/4 workflows e
 
 Por decisión explícita del titular del 16/12/2026, cuentas, perfiles, login, recuperación por correo, MFA/TOTP, sincronización de cuentas y notificaciones/push están retirados. No deben reintroducirse ni marcarse como pendientes sin una nueva instrucción explícita. Las menciones a estas funciones en cierres anteriores son históricas y quedan supersedidas. La persistencia admitida es local: favoritos, historial, canales, PIN y preferencias.
 
-El catálogo Cine puede obtener metadatos de TMDB y dispone de fallback informativo Apple iTunes/TVMaze en el backend. La reproducción bajo demanda sigue pendiente de un proveedor autorizado y permanece para el final. EPG real también sigue sin proveedor. Samsung Tizen y LG webOS continúan pausados.
+El catálogo Cine depende de TMDB cuando el servidor tiene credenciales configuradas. El módulo regional iTunes/TVMaze existe, pero no está conectado a la ruta activa y no constituye un fallback operativo. La reproducción bajo demanda sigue pendiente de un proveedor autorizado y permanece para el final. EPG real también sigue sin proveedor. Samsung Tizen y LG webOS continúan pausados.
 
 ### Hallazgos de Inicio y directorio
 
-Las seis categorías de Inicio ya tienen arte local y la prueba de marca lo verifica. El hero usa arte original CSS, no una foto genérica. El acceso directo de portada muestra cuatro señales; el directorio dinámico se carga aparte. En el código anterior, los errores de carga se absorbían como listas vacías y no se mostraba una advertencia, por lo que podían quedar visibles solo las señales destacadas. Esta tanda añade estado de carga/error, reintento y un rail con señales adicionales reales, sin inventar canales.
+Las seis categorías de Inicio ya tienen arte local y la prueba de marca lo verifica. El hero usa arte original CSS, no una foto genérica. El acceso directo de portada muestra cuatro señales; el directorio dinámico se carga aparte. En el código anterior, los errores de carga se absorbían como listas vacías y no se mostraba una advertencia, por lo que podían quedar visibles solo las señales destacadas. El commit 2455303 incorpora estado de carga/error, reintento y un rail con señales adicionales reales; queda pendiente de validación porque la compilación de esa tanda se detuvo por el error documentado arriba.
 
 ---
 

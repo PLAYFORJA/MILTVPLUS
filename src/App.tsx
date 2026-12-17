@@ -376,7 +376,7 @@ export function App() {
         const curatedResult = results.find((result) => result.sourceId === curatedSource?.id);
         const countryChannelsCount = primaryResult?.channels.filter((channel) => !channel.isAdult).length ?? 0;
         const curatedChannelsCount = curatedResult?.channels.filter((channel) => !channel.isAdult).length ?? 0;
-        const countrySourceFailed = !countrySource || Boolean(primaryResult?.error);
+        const countrySourceFailed = !countrySource || !primaryResult || Boolean(primaryResult.error);
         const status = resolvePlaylistDirectoryStatus({
           loading: false,
           countryChannelsCount,
