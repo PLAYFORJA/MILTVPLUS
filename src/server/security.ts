@@ -47,6 +47,13 @@ export function isPrivateIpAddress(ip: string): boolean {
   return true;
 }
 
+export class RequestTimeoutError extends Error {
+  constructor(timeoutMs: number) {
+    super(`REQUEST_TIMED_OUT_${timeoutMs}_MS`);
+    this.name = 'RequestTimeoutError';
+  }
+}
+
 export interface LookupResult {
   address: string;
   family: number;
@@ -57,9 +64,26 @@ export type DnsLookupFn = (hostname: string) => Promise<LookupResult[]>;
 const defaultDnsLookup: DnsLookupFn = (hostname: string) =>
   dns.lookup(hostname, { all: true });
 
+async function lookupWithTimeout(
+  lookup: DnsLookupFn,
+  hostname: string,
+  timeoutMs: number,
+): Promise<LookupResult[]> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new RequestTimeoutError(timeoutMs)), Math.max(1, timeoutMs));
+  });
+
+  try {
+    return await Promise.race([lookup(hostname), timeout]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 export async function assertSafePublicHttpUrl(
   rawUrl: string,
-  options: { requireHttps?: boolean; lookupFn?: DnsLookupFn } = {}
+  options: { requireHttps?: boolean; lookupFn?: DnsLookupFn; timeoutMs?: number } = {}
 ): Promise<SafeLookupTarget> {
   const parsed = new URL(rawUrl);
   if (options.requireHttps) {
@@ -98,7 +122,7 @@ export async function assertSafePublicHttpUrl(
   }
 
   const lookup = options.lookupFn || defaultDnsLookup;
-  const records = await lookup(host);
+  const records = await lookupWithTimeout(lookup, host, options.timeoutMs ?? DEFAULT_FETCH_TIMEOUT_MS);
   if (!records || records.length === 0) {
     throw new Error('DNS_RESOLUTION_EMPTY');
   }
@@ -118,13 +142,6 @@ export class PayloadTooLargeError extends Error {
   constructor(limitBytes: number) {
     super(`RESPONSE_EXCEEDS_${limitBytes}_BYTES`);
     this.name = 'PayloadTooLargeError';
-  }
-}
-
-export class RequestTimeoutError extends Error {
-  constructor(timeoutMs: number) {
-    super(`REQUEST_TIMED_OUT_${timeoutMs}_MS`);
-    this.name = 'RequestTimeoutError';
   }
 }
 
@@ -153,7 +170,11 @@ export function executePinnedRequest(
   truncateResponse = false
 ): Promise<{ status: number; headers: Record<string, string>; body: Buffer }> {
   return new Promise((resolve, reject) => {
-    const remainingMs = Math.max(100, deadlineAt - Date.now());
+    const remainingMs = deadlineAt - Date.now();
+    if (remainingMs <= 0) {
+      reject(new RequestTimeoutError(timeoutMs));
+      return;
+    }
     const effectiveTimeout = Math.min(timeoutMs, remainingMs);
     const transport = target.url.protocol === 'https:' ? https : http;
     let settled = false;
@@ -297,10 +318,16 @@ export async function safePublicHttpRequest(
   let currentRaw = rawUrl;
   let currentHeaders = options.headers || {};
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
+    const remainingMs = deadlineAt - Date.now();
+    if (remainingMs <= 0) throw new RequestTimeoutError(timeoutMs);
+
     const target = await assertSafePublicHttpUrl(currentRaw, {
       requireHttps: options.requireHttps,
       lookupFn: options.lookupFn,
+      timeoutMs: remainingMs,
     });
+    if (Date.now() >= deadlineAt) throw new RequestTimeoutError(timeoutMs);
+
     if (options.validateTargetUrl) {
       options.validateTargetUrl(target.url);
     }

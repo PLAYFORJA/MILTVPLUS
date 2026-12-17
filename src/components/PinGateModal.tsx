@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Lock, ShieldCheck, X } from 'lucide-react';
 
 type PinConfigurationResult = { configured: boolean; error?: string };
@@ -26,9 +26,11 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const activeRef = useRef(true);
 
   useEffect(() => {
     let active = true;
+    activeRef.current = true;
     void onCheckPin()
       .then((result) => {
         if (!active) return;
@@ -44,7 +46,10 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
         setError('No se pudo comprobar la protección local. La Zona Privada permanece cerrada.');
         setMode('blocked');
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      activeRef.current = false;
+    };
   }, [onCheckPin]);
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -66,6 +71,7 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
     try {
       if (mode === 'create') {
         const result = await onCreatePin(pin);
+        if (!activeRef.current) return;
         if (result.error) {
           setError(result.error);
           setPin('');
@@ -74,19 +80,22 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
         }
       } else {
         const result = await onVerifyPin(pin);
+        if (!activeRef.current) return;
         if (!result.valid) {
           setError(result.error || 'PIN incorrecto o acceso temporalmente bloqueado.');
           setPin('');
           return;
         }
       }
+      if (!activeRef.current) return;
       onUnlock();
     } catch {
+      if (!activeRef.current) return;
       setError('No se pudo completar la verificación segura. Intentá nuevamente.');
       setPin('');
       setConfirmPin('');
     } finally {
-      setIsSubmitting(false);
+      if (activeRef.current) setIsSubmitting(false);
     }
   };
 
@@ -104,7 +113,7 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
         if (event.key === 'Escape' || event.key === 'BrowserBack' || event.key === 'GoBack') {
           event.preventDefault();
           event.stopPropagation();
-          onCancel();
+          if (!isSubmitting) onCancel();
         }
       }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
@@ -128,7 +137,7 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
               </p>
             </div>
           </div>
-          <button type="button" onClick={onCancel} aria-label="Cerrar" className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10">
+          <button type="button" onClick={onCancel} disabled={isSubmitting} aria-label="Cerrar" className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -189,7 +198,7 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
             {error && <p role="alert" className="text-xs font-semibold text-red-400">{error}</p>}
 
             <div className="flex justify-end gap-3">
-              <button type="button" onClick={onCancel} className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs font-semibold text-slate-300">
+              <button type="button" onClick={onCancel} disabled={isSubmitting} className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs font-semibold text-slate-300">
                 Cancelar
               </button>
               <button

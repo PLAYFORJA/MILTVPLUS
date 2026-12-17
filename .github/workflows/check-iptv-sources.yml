@@ -18,6 +18,7 @@ on:
       - 'src/data/countries.ts'
       - 'src/utils/m3uParser.ts'
       - 'src/utils/iptvHealthStatus.ts'
+      - 'src/server/security.ts'
       - 'tests/iptvHealthStatus.test.ts'
       - 'scripts/check-iptv-streams.ts'
       - 'scripts/check-iptv-playback.ts'

@@ -5,6 +5,8 @@ import type { AddressInfo } from 'node:net';
 import {
   assertSafePublicHttpUrl,
   executePinnedRequest,
+  RequestTimeoutError,
+  safePublicHttpRequest,
   createRateLimiter,
   getRedirectRequestHeaders,
   isPrivateIpAddress,
@@ -334,4 +336,43 @@ test('safe HTTP redirects never forward credentials to a different origin', () =
     Accept: 'application/json',
     'User-Agent': 'MILTVPLUS/2.6',
   });
+});
+
+
+test('DNS resolution is bounded by the overall public HTTP request timeout', async () => {
+  const startedAt = Date.now();
+  await assert.rejects(
+    safePublicHttpRequest('https://slow.example.com/stream.m3u8', {
+      requireHttps: true,
+      timeoutMs: 25,
+      lookupFn: () => new Promise<never>(() => {}),
+    }),
+    RequestTimeoutError,
+  );
+  assert.ok(Date.now() - startedAt < 1_000, 'DNS timeout should release the request promptly.');
+});
+
+test('socket requests cannot exceed the remaining overall HTTP deadline', async () => {
+  const server = http.createServer(() => {});
+  server.listen(0, '127.0.0.1');
+  await new Promise<void>((resolve, reject) => {
+    server.once('listening', resolve);
+    server.once('error', reject);
+  });
+  const address = server.address() as AddressInfo;
+  const target = {
+    url: new URL(`http://127.0.0.1:${address.port}/slow-response`),
+    resolvedAddress: null,
+    family: null,
+  };
+  const startedAt = Date.now();
+  try {
+    await assert.rejects(
+      executePinnedRequest(target, {}, 1_000, 1024, Date.now() + 25),
+      RequestTimeoutError,
+    );
+    assert.ok(Date.now() - startedAt < 1_000, 'Socket timeout should respect the total request deadline.');
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
 });
