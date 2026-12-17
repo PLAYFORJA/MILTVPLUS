@@ -100,7 +100,7 @@ const CineHeroBanner = React.memo<{
   return (
     <section
       aria-label="Estreno destacado TMDB"
-      className="miltv-panel relative overflow-hidden rounded-[26px] border-[1.5px] border-[#d7b56d]/35 bg-[#0b0e13]"
+      className="cine-featured-hero miltv-panel relative overflow-hidden rounded-[26px] border border-[var(--border-neon)] bg-[#0a1725]"
     >
       <div
         aria-hidden="true"
@@ -124,7 +124,7 @@ const CineHeroBanner = React.memo<{
 
       <div className="relative z-10 flex flex-col justify-between p-6 sm:p-8 lg:min-h-[275px]">
         <div className="max-w-2xl space-y-3">
-          <span className="inline-block rounded-md border border-[#e8cf98]/35 bg-[#d7b56d]/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-[#f1dfb8] shadow-[0_8px_24px_rgba(0,0,0,0.22)]">
+          <span className="inline-block rounded-md border border-[var(--border-neon)] bg-[var(--premium-gold-soft)] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--accent-cyan)] shadow-[0_8px_24px_rgba(0,0,0,0.22)]">
             ESTRENO DESTACADO · TMDB
           </span>
 
@@ -230,7 +230,7 @@ const CinePosterCard = React.memo<{
   const showPosterImg = Boolean(item.posterUrl) && !failedImage;
 
   return (
-    <div className="miltv-grid-card group relative miltv-card flex flex-col overflow-hidden rounded-[18px] border border-[#d7b56d]/20 bg-[#11151d]/95 p-2.5 text-center transition duration-200 hover:-translate-y-1 hover:border-[#d7b56d]/65">
+    <div className="cine-poster-card miltv-grid-card group relative miltv-card flex flex-col overflow-hidden rounded-[18px] border border-[var(--border-subtle)] p-2.5 text-center transition duration-200 hover:-translate-y-1 hover:border-[var(--border-neon)]">
       <button
         type="button"
         onClick={() => onToggleFavorite(itemToChannel(item))}

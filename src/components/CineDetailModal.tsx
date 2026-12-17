@@ -213,7 +213,7 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
       aria-labelledby="cine-detail-title"
       className="cine-premium-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-6 backdrop-blur-md overflow-y-auto"
     >
-      <div className="cine-premium-dialog miltv-panel relative my-auto w-full max-w-4xl overflow-hidden rounded-3xl bg-[#040B1A] max-h-[92vh] overflow-y-auto">
+      <div className="cine-premium-dialog miltv-panel relative my-auto w-full max-w-4xl overflow-hidden rounded-3xl bg-[#07111D] max-h-[92vh] overflow-y-auto">
         {/* Blurred Atmospheric Movie Backdrop */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
           {heroImageUrl && !backdropImgFailed ? (
@@ -231,7 +231,7 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
               className="h-full w-full scale-110 blur-2xl opacity-40"
             />
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#040B1A] via-[#040B1A]/85 to-[#040B1A]/45" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#07111D] via-[#07111D]/85 to-[#07111D]/45" />
         </div>
 
         {/* Close Button */}
@@ -239,7 +239,7 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
           type="button"
           onClick={onClose}
           aria-label="Cerrar detalle"
-          className="tv-focus absolute top-4 right-4 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-[#040B1A]/80 text-white backdrop-blur-md hover:border-[var(--accent-cyan)]"
+          className="tv-focus absolute top-4 right-4 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-[#07111D]/80 text-white backdrop-blur-md hover:border-[var(--accent-cyan)]"
         >
           <X className="h-5 w-5" />
         </button>
@@ -281,7 +281,7 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
                   className="h-full w-full"
                 />
               )}
-              <div className="absolute inset-0 bg-gradient-to-t from-[#040B1A] via-[#040B1A]/35 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#07111D] via-[#07111D]/35 to-transparent" />
               <div className="absolute bottom-4 left-6 right-16 flex flex-wrap items-center gap-2.5">
                 <span className="rounded-md bg-[#0077E6]/90 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
                   {item.kind}
@@ -443,7 +443,7 @@ export const CineDetailModal: React.FC<CineDetailModalProps> = ({
                         key={ep.id}
                         className="flex gap-3 rounded-xl border border-[var(--border-subtle)] bg-[#06132d]/80 p-3 text-left"
                       >
-                        <div className="h-16 w-24 shrink-0 overflow-hidden rounded-lg bg-[#040B1A]">
+                        <div className="h-16 w-24 shrink-0 overflow-hidden rounded-lg bg-[#07111D]">
                           {ep.stillUrl ? (
                             <img
                               src={ep.stillUrl}

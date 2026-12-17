@@ -34,9 +34,9 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
 
   return (
     <div className="space-y-6 pb-20 md:pb-6">
-      <div className="miltv-panel flex items-center justify-between gap-4 rounded-[22px] border-[#d7b56d]/25 p-5">
+      <div className="favorites-hero miltv-panel flex items-center justify-between gap-4 rounded-[22px] p-5">
         <div className="flex items-center gap-3">
-          <Star className="h-6 w-6 fill-[#d7b56d] text-[#e8cf98]" />
+          <Star className="h-6 w-6 fill-[var(--accent-bright)] text-[var(--accent-cyan)]" />
           <div>
             <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
               Tus Favoritos
@@ -50,7 +50,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
 
       {publicFavorites.length === 0 ? (
         <div className="miltv-panel flex flex-col items-center justify-center rounded-2xl p-12 text-center">
-          <Star className="mb-3 h-9 w-9 text-[#e8cf98]" />
+          <Star className="mb-3 h-9 w-9 text-[var(--accent-cyan)]" />
           <p className="font-display text-lg font-bold text-white">
             Tu lista de favoritos está vacía
           </p>
@@ -81,7 +81,7 @@ export const FavoritesView: React.FC<FavoritesViewProps> = ({
             return (
               <div
                 key={ch.id}
-                className="miltv-card flex items-center justify-between gap-3 rounded-[18px] border-[#d7b56d]/15 p-4"
+                className="favorite-card miltv-card flex items-center justify-between gap-3 rounded-[18px] p-4"
               >
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                   {ch.logoUrl ? (

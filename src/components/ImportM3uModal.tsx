@@ -169,7 +169,7 @@ export const ImportM3uModal: React.FC<ImportM3uModalProps> = ({ onImportChannels
           <form onSubmit={handleImport} className="mt-5 space-y-4">
             <div>
               <label htmlFor="m3u-url" className="block text-xs font-medium text-slate-200">URL de la lista</label>
-              <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-3">
+              <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[#07111D] px-3 py-3">
                 <Link2 className="h-4 w-4 shrink-0 text-[var(--accent-cyan)]" />
                 <input id="m3u-url" type="url" value={remoteUrl} onChange={(event) => setRemoteUrl(event.target.value)} placeholder="https://servidor.com/lista.m3u" disabled={isBusy} autoFocus required className="w-full bg-transparent text-sm text-white placeholder:text-slate-500 focus:outline-none disabled:opacity-60" />
               </div>

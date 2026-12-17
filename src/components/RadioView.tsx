@@ -10,6 +10,7 @@ interface RadioViewProps {
   onToggleFavorite: (channel: Channel) => void;
 }
 
+// Shared aqua identity for public radio cards and player controls.
 const RADIO_GENRES = [
   { label: 'Todas', tag: 'Todas' },
   { label: 'Pop', tag: 'pop' },
@@ -152,7 +153,7 @@ export const RadioView: React.FC<RadioViewProps> = ({
 
   return (
     <div className="radio-premium-shell space-y-6 pb-28 md:pb-8">
-      <section className="miltv-panel relative overflow-hidden rounded-3xl border border-[var(--border-neon)] p-6 sm:p-8">
+      <section className="radio-hero miltv-panel relative overflow-hidden rounded-3xl border border-[var(--border-neon)] p-6 sm:p-8">
         <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-16 h-64 w-64 rounded-full bg-cyan-400/10 blur-3xl" />
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
@@ -233,8 +234,8 @@ export const RadioView: React.FC<RadioViewProps> = ({
             const isFavorite = favoriteSet.has(channel.id);
             const isSelected = selectedStation?.stationuuid === station.stationuuid;
             return (
-              <article key={station.stationuuid} className={`miltv-card group relative flex min-w-0 items-center gap-3 overflow-hidden rounded-2xl border p-3 transition hover:-translate-y-0.5 hover:border-[var(--border-neon)] ${isSelected ? 'border-[var(--accent-cyan)] shadow-[var(--glow-panel)]' : 'border-[var(--border-subtle)]'}`}>
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#06132d] text-[var(--accent-cyan)]">
+              <article key={station.stationuuid} className={`radio-station-card miltv-card group relative flex min-w-0 items-center gap-3 overflow-hidden rounded-2xl border p-3 transition hover:-translate-y-0.5 hover:border-[var(--border-neon)] ${isSelected ? 'border-[var(--accent-cyan)] shadow-[var(--glow-panel)]' : 'border-[var(--border-subtle)]'}`}>
+                <div className="radio-station-mark flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 text-[var(--accent-cyan)]">
                   {station.favicon && !failedLogos[station.stationuuid] ? <img src={station.favicon} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailedLogos((prev) => ({ ...prev, [station.stationuuid]: true }))} className="h-full w-full object-contain" /> : <AudioLines className="h-6 w-6" />}
                 </div>
                 <div className="min-w-0 flex-1">
@@ -246,7 +247,7 @@ export const RadioView: React.FC<RadioViewProps> = ({
                   <button type="button" onClick={() => handlePlay(station)} aria-label={isSelected && playing ? `Pausar ${station.name}` : `Reproducir ${station.name}`} className="tv-focus flex h-9 w-9 items-center justify-center rounded-xl miltv-active-btn text-white">
                     {isSelected && playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 fill-current" />}
                   </button>
-                  <button type="button" onClick={() => onToggleFavorite(channel)} aria-label={isFavorite ? 'Quitar de favoritos' : 'Agregar a favoritos'} className={`tv-focus flex h-9 w-9 items-center justify-center rounded-xl border ${isFavorite ? 'border-amber-400/60 bg-amber-400/10 text-amber-300' : 'border-white/10 text-slate-300 hover:border-amber-400/60 hover:text-amber-300'}`}>
+                  <button type="button" onClick={() => onToggleFavorite(channel)} aria-label={isFavorite ? 'Quitar de favoritos' : 'Agregar a favoritos'} className={`tv-focus flex h-9 w-9 items-center justify-center rounded-xl border ${isFavorite ? 'border-[var(--border-neon)] bg-[var(--premium-gold-soft)] text-[var(--accent-cyan)]' : 'border-white/10 text-slate-300 hover:border-[var(--border-neon)] hover:text-[var(--accent-cyan)]'}`}>
                     <Heart className={`h-4 w-4 ${isFavorite ? 'fill-current' : ''}`} />
                   </button>
                 </div>

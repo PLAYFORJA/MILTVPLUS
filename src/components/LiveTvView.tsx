@@ -91,10 +91,10 @@ const LiveChannelCard = React.memo<LiveChannelCardProps>(({
   onImageError,
 }) => (
   <div
-    className={`miltv-grid-card group relative flex flex-col items-center justify-between rounded-2xl border p-4 text-center transition duration-150 hover:-translate-y-0.5 ${
+    className={`live-channel-card miltv-grid-card group relative flex flex-col items-center justify-between rounded-2xl border p-4 text-center transition duration-200 ${
       isSelected
-        ? 'miltv-panel border-[#d7b56d]/70 shadow-[0_0_26px_rgba(215,181,109,0.2)]'
-        : 'miltv-card border-[#d7b56d]/20 bg-[#11151d]/95'
+        ? 'is-selected miltv-panel border-[var(--border-neon)] shadow-[var(--glow-active)]'
+        : 'miltv-card'
     }`}
   >
     <button
@@ -104,7 +104,7 @@ const LiveChannelCard = React.memo<LiveChannelCardProps>(({
       className={`tv-focus absolute top-2.5 right-2.5 rounded-lg p-1 transition ${
         isFavorite
           ? 'text-amber-400 opacity-100'
-          : 'text-slate-400 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-amber-400'
+          : 'text-slate-400 opacity-100 transition-colors hover:text-[var(--accent-cyan)]'
       }`}
     >
       <Star className={`h-3.5 w-3.5 ${isFavorite ? 'fill-amber-400' : ''}`} />
@@ -115,7 +115,7 @@ const LiveChannelCard = React.memo<LiveChannelCardProps>(({
       onClick={() => onSelect(channel)}
       className="tv-focus flex w-full flex-1 flex-col items-center justify-center rounded-xl py-1"
     >
-      <div className="mb-2.5 flex h-12 w-full items-center justify-center rounded-xl bg-[#080a0f]/85 px-3 py-1">
+      <div className="live-channel-art mb-3 flex h-24 w-full items-center justify-center overflow-hidden rounded-xl px-4 py-3">
         <ChannelBrandMark
           channel={channel}
           failedLogo={failedLogo}
@@ -133,7 +133,7 @@ const LiveChannelCard = React.memo<LiveChannelCardProps>(({
       </p>
     </button>
 
-    <div className="mt-3 flex w-full items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
+    <div className="live-channel-status mt-3 flex w-full items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
       <span className={`text-[9px] font-semibold ${
         healthStatus === 'ready'
           ? 'text-emerald-300'

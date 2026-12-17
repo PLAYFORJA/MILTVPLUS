@@ -502,7 +502,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </button>
               {activePrivacyPanel === 'block' && (
                 <div className="border-t border-[var(--border-subtle)] px-5 py-4 space-y-3">
-                  <div className="rounded-xl border border-[var(--border-neon)]/50 bg-[#06183b]/50 p-3 text-xs leading-relaxed text-slate-200">
+                  <div className="rounded-xl border border-[var(--border-neon)]/50 bg-[#0b2234]/50 p-3 text-xs leading-relaxed text-slate-200">
                     <p className="font-bold text-[var(--accent-cyan)]">Protección +18 siempre activa</p>
                     <p className="mt-1">No se puede desactivar. Para entrar, este dispositivo debe tener un PIN de cuatro dígitos configurado; se solicitará en cada nuevo acceso.</p>
                   </div>
@@ -657,7 +657,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {
         id: 'azul-neon',
         label: 'Azul Neon',
-        previewBg: 'linear-gradient(135deg, #040B1A 0%, #0d2b6b 100%)',
+        previewBg: 'linear-gradient(135deg, #07111D 0%, #143c4a 100%)',
         previewAccent: '#00A3FF',
       },
       {
@@ -726,7 +726,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         className="h-4 w-16 rounded-full opacity-90"
                       />
                       {selected && (
-                        <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#040B1A]">
+                        <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#07111D]">
                           <Check className="h-3.5 w-3.5 stroke-[3]" />
                         </span>
                       )}
@@ -882,7 +882,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onChange={(e) =>
                   onUpdateControls({ ...controls, language: e.target.value })
                 }
-                className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-sm text-white"
+                className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[#07111D] px-3 py-2 text-sm text-white"
               >
                 <option value="Español">Español</option>
                 <option value="English" disabled>English — traducción pendiente</option>
@@ -902,7 +902,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onChange={(e) =>
                   onUpdateControls({ ...controls, timezone: e.target.value })
                 }
-                className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[#040B1A] px-3 py-2 text-sm text-white"
+                className="mt-2 w-full rounded-xl border border-[var(--border-subtle)] bg-[#07111D] px-3 py-2 text-sm text-white"
               >
                 {!TIME_ZONE_OPTIONS.some((option) => option.value === controls.timezone) && (
                   <option value={controls.timezone}>{controls.timezone}</option>

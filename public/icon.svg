@@ -1,26 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">MILTVPLUS</title>
+  <desc id="desc">Símbolo original de MILTVPLUS en aqua, coral y azul medianoche.</desc>
   <defs>
-    <radialGradient id="bg" cx="50%" cy="45%" r="65%">
-      <stop offset="0%" stop-color="#0C2454"/>
-      <stop offset="100%" stop-color="#040B1A"/>
+    <radialGradient id="miltv-bg" cx="50%" cy="18%" r="82%">
+      <stop offset="0%" stop-color="#17384a"/>
+      <stop offset="58%" stop-color="#0b1c2c"/>
+      <stop offset="100%" stop-color="#07111d"/>
     </radialGradient>
-    <linearGradient id="neon" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#00D4FF"/>
-      <stop offset="100%" stop-color="#2589FF"/>
+    <linearGradient id="miltv-mark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a8fff0"/>
+      <stop offset="54%" stop-color="#43d5c4"/>
+      <stop offset="100%" stop-color="#159d98"/>
+    </linearGradient>
+    <linearGradient id="miltv-screen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#14394a"/>
+      <stop offset="100%" stop-color="#091725"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="96" fill="url(#bg)"/>
-  <!-- Orbit swoosh -->
-  <ellipse cx="256" cy="252" rx="178" ry="86" transform="rotate(-18 256 252)" fill="none" stroke="url(#neon)" stroke-width="18" stroke-linecap="round" opacity="0.9"/>
-  <!-- Retro TV antennas -->
-  <line x1="256" y1="158" x2="210" y2="102" stroke="#E2F1FF" stroke-width="14" stroke-linecap="round"/>
-  <line x1="256" y1="158" x2="312" y2="96" stroke="#E2F1FF" stroke-width="14" stroke-linecap="round"/>
-  <!-- Retro TV frame -->
-  <rect x="136" y="156" width="240" height="178" rx="34" fill="#07142E" stroke="#E2F1FF" stroke-width="16"/>
-  <!-- Inner screen -->
-  <rect x="160" y="180" width="192" height="130" rx="18" fill="#0B1F48" stroke="#00A3FF" stroke-width="4"/>
-  <!-- Star inside screen -->
-  <polygon points="256,204 268,234 300,236 275,256 284,288 256,270 228,288 237,256 212,236 244,234" fill="#FFFFFF"/>
-  <!-- Wordmark -->
-  <text x="256" y="422" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-style="italic" font-size="62" fill="#FFFFFF">MILTV<tspan fill="#00C2FF">PLUS</tspan></text>
+  <rect width="512" height="512" rx="112" fill="url(#miltv-bg)"/>
+  <circle cx="384" cy="126" r="68" fill="#43d5c4" opacity=".08"/>
+  <circle cx="384" cy="126" r="39" fill="none" stroke="#43d5c4" stroke-width="2" opacity=".18"/>
+  <rect x="72" y="76" width="368" height="304" rx="62" fill="url(#miltv-screen)" stroke="#7cebdc" stroke-opacity=".22" stroke-width="3"/>
+  <path d="M130 302V158l126 110 126-110v144" fill="none" stroke="url(#miltv-mark)" stroke-width="31" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M235 194L326 251L235 308Z" fill="#f5fbfc" stroke="#dffff8" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="379" cy="132" r="18" fill="#ff806d"/>
+  <circle cx="379" cy="132" r="31" fill="none" stroke="#ff806d" stroke-width="3" opacity=".18"/>
+  <text x="256" y="447" text-anchor="middle" font-family="Outfit,Arial,sans-serif" font-weight="900" font-size="51" letter-spacing="-2.5" fill="#f5fbfc">MILTV<tspan fill="#78e5d7">PLUS</tspan></text>
 </svg>

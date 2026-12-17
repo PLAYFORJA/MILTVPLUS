@@ -104,17 +104,34 @@ test('Android disables cleartext and mixed-content traffic and app-data backup',
 });
 
 
-test('Android TV and Smart TV expose a high-contrast champagne focus state for remote users', () => {
+test('Android TV and Smart TV expose a high-contrast aqua focus state for remote users', () => {
   const styles = readFileSync('src/index.css', 'utf8');
   assert.match(styles, /\[data-device-kind="android-tv-box"\] \.tv-focus:focus-visible/);
   assert.match(styles, /\[data-device-kind="smart-tv"\] button:focus-visible/);
   assert.match(styles, /\.miltv-grid-card:has\(:focus-visible\)/);
-  assert.match(styles, /outline: 3px solid #f0d99e/);
+  assert.match(styles, /outline: 3px solid #c1fff4/);
   assert.match(styles, /min-height: 56px/);
   assert.match(styles, /data-performance-mode="lite".*miltv-grid-card/s);
   assert.match(styles, /prefers-reduced-motion: no-preference/);
 });
 
+
+test('Android launcher and TV banner use original MILTVPLUS vector branding', () => {
+  const manifest = readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
+  const icon = readFileSync('android/app/src/main/res/drawable/ic_miltvplus_launcher.xml', 'utf8');
+  const banner = readFileSync('android/app/src/main/res/drawable/tv_banner_miltvplus.xml', 'utf8');
+  const splash = readFileSync('android/app/src/main/res/drawable/miltvplus_splash.xml', 'utf8');
+  const colors = readFileSync('android/app/src/main/res/values/colors.xml', 'utf8');
+  const splashTheme = readFileSync('android/app/src/main/res/values/styles.xml', 'utf8');
+  assert.ok(manifest.includes('android:icon="@drawable/ic_miltvplus_launcher"'));
+  assert.ok(manifest.includes('android:roundIcon="@drawable/ic_miltvplus_launcher"'));
+  assert.ok(manifest.includes('android:banner="@drawable/tv_banner_miltvplus"'));
+  assert.ok(icon.includes('#43D5C4') && icon.includes('#FF806D'));
+  assert.ok(banner.includes('#43D5C4') && banner.includes('#FF806D'));
+  assert.ok(splash.includes('#43D5C4') && splash.includes('#07111D'));
+  assert.ok(colors.includes('#07111D') && colors.includes('#43D5C4'));
+  assert.ok(splashTheme.includes('@drawable/miltvplus_splash'));
+});
 
 test('fullscreen player receives focus inside its visible dialog for Android TV media keys', () => {
   const player = readFileSync('src/components/HlsPlayer.tsx', 'utf8');

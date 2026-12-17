@@ -13,6 +13,6 @@
     </style>
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@drawable/splash</item>
+        <item name="android:background">@drawable/miltvplus_splash</item>
     </style>
 </resources>

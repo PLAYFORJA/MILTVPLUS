@@ -1,3 +1,23 @@
+## Reconciliación de las tandas de rediseño — 17 de diciembre de 2026
+
+### Commit `8483742` — primera publicación visual
+
+Las tres ejecuciones naturales terminaron con fallo en TypeScript antes de las pruebas y compilaciones de plataforma: Web/PWA [50063145662](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50063145662), Android [50063145631](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50063145631) y Windows [50063145617](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50063145617). No se generaron artefactos. La causa fue una serialización incorrecta de delimitadores de plantillas JSX en `HomeView.tsx`, `Sidebar.tsx` y `BrandLogo.tsx`.
+
+### Commit `cd0d4c6` — corrección de sintaxis
+
+La ejecución Web/PWA [50063753534](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50063753534) superó TypeScript y ESLint, pero falló en pruebas de presentación: una expectativa seguía usando el foco champagne anterior, otra buscaba las clases/atributos de las tarjetas de Home y otra dependía del identificador textual `e` en el controlador de flechas. El log de Web confirmó esos fallos.
+
+Los runs Android [50063754596](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50063754596) y Windows [50063753466](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50063753466) se habían observado en ejecución, pero sus registros dejaron de estar disponibles mediante la API de GitHub al reconciliar el lote. No fue posible confirmar su conclusión final, revisar todos sus pasos ni verificar artefactos. **No se consideran validados ni exitosos.** Tampoco se reintentaron.
+
+### Recuperación visual y de empaquetado nativo
+
+La siguiente tanda repara las expectativas realmente obsoletas sin debilitar la navegación accesible, restituye los hooks de las tarjetas de categorías, amplía la navegación de escritorio a Deportes/Infantil/Música y unifica los componentes de Home, TV en Vivo, Cine, Radio y Favoritos con la paleta original midnight/aqua/coral. También alinea el icono SVG/PWA, el lanzador y splash Android vectoriales y el splash de Windows. Se mantienen los flujos de reproducción, el PIN local y los datos existentes.
+
+La recuperación solo se considera validada cuando se verifiquen los tres workflows naturales de Web/PWA, Android y Windows del nuevo commit, incluidos sus jobs, pasos, logs y artefactos. La ausencia de un run no se interpretará como éxito.
+
+---
+
 ## Cierre de la tanda de diseño 8483742 — 17 de diciembre de 2026
 
 El commit `848374245af81a36585b463263008d05d7f71bba` publicó la primera renovación de Inicio, navegación, cabecera, marca y sistema visual. Las tres ejecuciones naturales de plataforma terminaron; ninguna produjo artefactos porque falló la validación TypeScript:
@@ -48,9 +68,9 @@ No hubo reintentos ni cancelaciones. Las 100 ejecuciones más recientes consulta
 - Corrección incluida en el lote siguiente: el fixture M3U ahora usa saltos de línea reales. Se mantiene la exclusión exacta de las fuentes 404 y la prueba de que los fallos 403, TLS y timeout continúan visibles. La validación de este arreglo queda pendiente de la tanda actual.
 
 
-**Última revisión del repositorio:** 16 de diciembre de 2026  
-**Último lote de CI completado:** commit `28651a0af8415dd0f8e75378b85c3bfc47c7be0e` (3/3 workflows correctos; commit documental).  
-**Último commit de código validado:** `2c5e8e5776f2e27888b83bd5b2536729794484e4`  
+**Última revisión del repositorio:** 17 de diciembre de 2026  
+**Último lote de CI completamente validado:** commit `7d199ea99e73f2b9ccad51fa580ba129aa923647` (4/4 workflows correctos, incluidos Web/PWA, Android, Windows y auditoría IPTV exhaustiva). Los commits visuales posteriores `8483742` y `cd0d4c6` no se consideran validados.  
+**Último commit de código validado:** `7d199ea99e73f2b9ccad51fa580ba129aa923647`  
 **Inventario de Git:** 172 archivos versionados en el árbol recursivo de `main` (172 blobs; 221 entradas incluyendo directorios; revisión del 16/12/2026).
 
 ## Última tanda de código validada — commit 5ca11ac (16 de diciembre de 2026)

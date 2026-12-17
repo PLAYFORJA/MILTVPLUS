@@ -775,7 +775,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
 
   const containerStyleClass =
     variant === 'crimson'
-      ? 'tv-focus relative overflow-hidden rounded-2xl border-[1.5px] border-rose-500/80 bg-[#0d040a] shadow-[0_0_28px_rgba(244,63,94,0.3)]'
+      ? 'miltv-player-crimson tv-focus relative overflow-hidden rounded-2xl border-[1.5px] border-rose-500/80 bg-[#0d040a] shadow-[0_0_28px_rgba(244,63,94,0.3)]'
       : 'miltv-panel tv-focus relative overflow-hidden rounded-2xl bg-[#020814]';
 
   const progressGradient =

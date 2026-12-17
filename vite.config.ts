@@ -24,12 +24,18 @@ export default defineConfig({
         short_name: 'MILTVPLUS',
         description:
           'Aplicación web progresiva de entretenimiento global con TV en vivo, modo cine, deportes y control parental.',
-        theme_color: '#040B1A',
-        background_color: '#040B1A',
+        theme_color: '#07111D',
+        background_color: '#07111D',
         display: 'standalone',
         start_url: '/',
         scope: '/',
         icons: [
+          {
+            src: '/icon.svg',
+            sizes: 'any',
+            type: 'image/svg+xml',
+            purpose: 'any',
+          },
           {
             src: '/pwa-192x192.png',
             sizes: '192x192',

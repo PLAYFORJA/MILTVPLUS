@@ -121,7 +121,7 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
       <div className="miltv-panel w-full max-w-md rounded-2xl p-6">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-neon)] bg-[#06183b] text-[var(--accent-cyan)]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-neon)] bg-[#0b2234] text-[var(--accent-cyan)]">
               <Lock className="h-5 w-5" />
             </div>
             <div>
@@ -156,7 +156,7 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
         {(mode === 'create' || mode === 'verify') && (
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
             {mode === 'create' && (
-              <p className="rounded-xl border border-[var(--border-neon)]/50 bg-[#06183b]/60 p-3 text-xs leading-relaxed text-slate-200">
+              <p className="rounded-xl border border-[var(--border-neon)]/50 bg-[#0b2234]/60 p-3 text-xs leading-relaxed text-slate-200">
                 Este PIN se guarda protegido en este dispositivo. No se puede omitir este paso ni usar un PIN predeterminado.
               </p>
             )}
@@ -171,7 +171,7 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
                 onChange={(event) => updateDigits(event.target.value, setPin)}
                 placeholder="••••"
                 autoFocus
-                className="w-full rounded-xl border border-[var(--border-neon)] bg-[#040B1A] px-4 py-3 text-center font-mono text-2xl tracking-[0.6em] text-white"
+                className="w-full rounded-xl border border-[var(--border-neon)] bg-[#07111D] px-4 py-3 text-center font-mono text-2xl tracking-[0.6em] text-white"
               />
             </label>
             {mode === 'create' && (
@@ -185,12 +185,12 @@ export const PinGateModal: React.FC<PinGateModalProps> = ({
                   value={confirmPin}
                   onChange={(event) => updateDigits(event.target.value, setConfirmPin)}
                   placeholder="••••"
-                  className="w-full rounded-xl border border-[var(--border-neon)] bg-[#040B1A] px-4 py-3 text-center font-mono text-2xl tracking-[0.6em] text-white"
+                  className="w-full rounded-xl border border-[var(--border-neon)] bg-[#07111D] px-4 py-3 text-center font-mono text-2xl tracking-[0.6em] text-white"
                 />
               </label>
             )}
 
-            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[#040B1A]/75 p-3 text-xs text-slate-200">
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[#07111D]/75 p-3 text-xs text-slate-200">
               <input type="checkbox" checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--accent-bright)]" />
               <span>Confirmo que soy mayor de 18 años y autorizo el acceso a esta sección.</span>
             </label>
