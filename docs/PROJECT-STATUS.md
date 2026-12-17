@@ -1,3 +1,14 @@
+## Tanda de arranque y reproductor — commit 55416dc (17 de diciembre de 2026)
+
+La cuarta tanda sustituyó el panel inicial saturado por una pantalla de arranque cinematográfica, con progreso real, resumen del dispositivo y diagnóstico desplegable. También armonizó el progreso del reproductor con el aqua de MILTVPLUS. Los tres workflows terminaron correctamente:
+- Web/PWA: [50079005085](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50079005085) — éxito en IPTV, TypeScript, ESLint, pruebas, compilación PWA, verificación y smoke test de API; artefactos `MILTVPLUS-web-preview` (5.173.614 bytes) y `MILTVPLUS-web-PWA` (5.132.683 bytes).
+- Android: [50079004912](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50079004912) — éxito en validaciones, pruebas, compilación y publicación del APK Debug (9.316.675 bytes).
+- Windows: [50079005157](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50079005157) — éxito en validaciones, pruebas, instaladores anterior y actual, verificación y smoke test de API local; artefacto x64 publicado (99.600.509 bytes).
+
+No quedaron ejecuciones queued ni in_progress. La siguiente tanda extrae los acabados visuales en un sistema de estilos independiente, sustituye el fondo genérico del hero por arte original de marca y conserva la variante roja del reproductor privado.
+
+---
+
 ## Tanda de TV en Vivo y catálogo — commit 0ca74e0 (17 de diciembre de 2026)
 
 La tercera tanda llevó los carruseles horizontales a TV en Vivo, filtros, categorías, Modo Cine y Favoritos, y unificó el acabado visual de Configuración. Las tres ejecuciones terminaron correctamente:

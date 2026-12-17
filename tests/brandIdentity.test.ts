@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 test('MILTVPLUS brand assets use the original midnight, aqua and coral identity', () => {
   const icon = readFileSync('public/icon.svg', 'utf8');
   const brand = readFileSync('src/components/BrandLogo.tsx', 'utf8');
-  const styles = readFileSync('src/index.css', 'utf8');
+  const styles = readFileSync('src/index.css', 'utf8') + readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
   const html = readFileSync('index.html', 'utf8');
 
   assert.match(icon, /#07111D/i);
@@ -19,7 +19,7 @@ test('MILTVPLUS brand assets use the original midnight, aqua and coral identity'
 
 test('the homepage exposes visual artwork hooks for every real destination', () => {
   const home = readFileSync('src/components/HomeView.tsx', 'utf8');
-  const styles = readFileSync('src/index.css', 'utf8');
+  const styles = readFileSync('src/index.css', 'utf8') + readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
   assert.match(home, /home-category-card/);
   assert.match(home, /data-category=\{item\.label\.toLowerCase\(\)\.replaceAll\(' ', '-'\)\}/);
   for (const destination of ['tv-en-vivo', 'modo-cine', 'deportes', 'infantil', 'música', 'radios']) {
@@ -31,7 +31,7 @@ test('the homepage exposes visual artwork hooks for every real destination', () 
 test('the redesigned home uses horizontal editorial rails and keeps every destination reachable on mobile', () => {
   const home = readFileSync('src/components/HomeView.tsx', 'utf8');
   const sidebar = readFileSync('src/components/Sidebar.tsx', 'utf8');
-  const styles = readFileSync('src/index.css', 'utf8');
+  const styles = readFileSync('src/index.css', 'utf8') + readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
   assert.match(home, /home-experience-v3/);
   assert.match(home, /home-channel-rail/);
   assert.match(home, /home-category-rail/);
@@ -46,7 +46,7 @@ test('Live TV, category channels and Cine use horizontal streaming rails', () =>
   const live = readFileSync('src/components/LiveTvView.tsx', 'utf8');
   const categories = readFileSync('src/components/CategoryChannelsView.tsx', 'utf8');
   const cine = readFileSync('src/components/CineView.tsx', 'utf8');
-  const styles = readFileSync('src/index.css', 'utf8');
+  const styles = readFileSync('src/index.css', 'utf8') + readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
   assert.match(live, /live-tv-filter-rail/);
   assert.match(live, /live-channel-rail/);
   assert.match(categories, /live-tv-filter-rail/);
@@ -60,10 +60,18 @@ test('Live TV, category channels and Cine use horizontal streaming rails', () =>
 test('startup and player surfaces use the original MILTVPLUS cinematic aqua identity', () => {
   const startup = readFileSync('src/components/StartupScreen.tsx', 'utf8');
   const player = readFileSync('src/components/HlsPlayer.tsx', 'utf8');
-  const styles = readFileSync('src/index.css', 'utf8');
+  const styles = readFileSync('src/index.css', 'utf8') + readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
   assert.match(startup, /startup-experience-panel/);
   assert.match(startup, /Detalles de inicialización/);
   assert.match(styles, /\.startup-experience-panel/);
   assert.match(styles, /\.miltv-player-premium/);
   assert.match(player, /from-\[#118c87\] via-\[#43d5c4\] to-\[#b6fff4\]/);
+});
+
+
+test('the original homepage hero uses brand artwork rather than a generic news-studio image', () => {
+  const home = readFileSync('src/components/HomeView.tsx', 'utf8');
+  const styles = readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
+  assert.match(home, /home-hero-visual/);
+  assert.match(styles, /\.home-hero-visual/);
 });

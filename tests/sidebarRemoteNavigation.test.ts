@@ -18,7 +18,7 @@ test('TV sidebar uses vertical arrows for sections and ArrowRight to enter the m
   }
   assert.match(sidebar, /\{MENU_ITEMS\.map\(item=>/);
   assert.doesNotMatch(sidebar, /MOBILE_MENU_ITEMS/);
-  const styles = readFileSync('src/index.css', 'utf8');
+  const styles = readFileSync('src/index.css', 'utf8') + readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
   assert.match(styles, /\.mobile-navigation\s*\{[\s\S]*?overflow-x:\s*auto;/);
   for (const section of ['deportes', 'infantil', 'musica']) {
     assert.ok(sidebar.includes(`id: '${section}'`), `La navegación móvil debe mantener accesible ${section}.`);

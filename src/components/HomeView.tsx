@@ -34,7 +34,7 @@ const HomeHero: React.FC<{
   onOpenFavorites: () => void;
 }> = ({ channels, onPlayChannel, onStartWatching, onOpenFavorites }) => (
   <section className="home-hero relative isolate overflow-hidden rounded-[28px] border p-6 sm:p-8 lg:min-h-[390px] lg:p-10" aria-label="Bienvenida a MILTVPLUS">
-    <img src={newsBackdrop} alt="" aria-hidden="true" className="absolute inset-0 -z-30 h-full w-full object-cover object-center" />
+    <div aria-hidden="true" className="home-hero-visual absolute inset-0 -z-30" />
     <div aria-hidden="true" className="absolute inset-0 -z-20 bg-[linear-gradient(100deg,rgba(4,12,22,.98)_0%,rgba(4,14,25,.88)_48%,rgba(5,16,27,.35)_100%)]" />
     <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_82%_35%,rgba(54,218,200,.22),transparent_38%),linear-gradient(0deg,rgba(4,11,20,.62),transparent_50%)]" />
     <div className="grid min-h-[300px] items-center gap-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(260px,.7fr)]">

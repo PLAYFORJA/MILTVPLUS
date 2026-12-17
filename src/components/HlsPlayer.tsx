@@ -787,6 +787,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     <div
       ref={containerRef}
       data-player-container
+      data-player-variant={variant === 'crimson' ? 'crimson' : 'standard'}
       tabIndex={0}
       className={`${containerStyleClass} miltv-player-premium`}
     >
