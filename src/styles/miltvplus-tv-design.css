@@ -942,3 +942,10 @@
   .home-v5-footer { align-items:flex-start; flex-direction:column; }
 }
 @media (prefers-reduced-motion:reduce) { .home-v5-primary-action,.home-v5-secondary-action { transition:none !important; } }
+
+
+/* Preserve the user's explicit light appearance preference while keeping branded TV panels. */
+[data-screen-mode="light"] .miltvplus-design-v5 {
+  background:var(--bg-canvas, #eef3f7);
+  color:var(--text-primary, #182638);
+}

@@ -394,10 +394,10 @@ test('premium home and private-zone presentation keeps TV controls accessible', 
   const { resolve } = await import('node:path');
   const home = readFileSync(resolve('src/components/HomeView.tsx'), 'utf8');
   const privateZone = readFileSync(resolve('src/components/ZonaPrivadaView.tsx'), 'utf8');
-  const styles = readFileSync(resolve('src/index.css'), 'utf8');
+  const styles = readFileSync(resolve('src/index.css'), 'utf8') + readFileSync(resolve('src/styles/miltvplus-tv-design.css'), 'utf8');
 
   assert.ok(home.includes("data-category={item.label.toLowerCase().replaceAll(' ', '-')}"));
-  assert.ok(home.includes('home-category-card'));
+  assert.ok(home.includes('home-v5-category-card'));
   assert.ok(!privateZone.includes('>\\n      <div className="private-premium-atmosphere"'));
   assert.ok(privateZone.includes('private-zone__hero'));
   assert.ok(privateZone.includes('data-private-index={index % 6}'));
@@ -405,7 +405,7 @@ test('premium home and private-zone presentation keeps TV controls accessible', 
   assert.ok(privateZone.includes('aria-pressed={isActive}'));
   assert.ok(privateZone.includes('aria-label="Nombre de la señal privada"'));
   assert.ok(privateZone.includes('aria-label="URL HTTPS de la señal privada"'));
-  assert.ok(styles.includes('.home-category-card[data-category="tv-en-vivo"]'));
+  assert.ok(styles.includes('.home-v5-category-card[data-category="tv-en-vivo"]'));
   assert.ok(styles.includes('.private-zone__channel[data-private-index="5"]'));
   assert.ok(styles.includes('@media (prefers-reduced-motion: reduce)'));
 });

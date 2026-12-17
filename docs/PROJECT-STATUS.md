@@ -1,3 +1,21 @@
+## Corrección preparada — suite de regresión de MILTVPLUS Live Interface v5
+
+Los runs de la primera tanda v5 fallaron por una aserción de tests/channelFiltersAndPlayback.test.ts que aún exigía home-category-card. La clase fue retirada intencionalmente y la nueva tarjeta activa es home-v5-category-card. Se actualiza el test para cargar también miltvplus-tv-design.css, donde está el nuevo selector.
+
+La batería de tests/brandIdentity.test.ts se migra desde los once casos originales del sistema v4, preservando las validaciones de arte, navegación, rails, arranque, reproductor y rutas de recursos. Se añaden comprobaciones del fallback de marca de canal y del modo claro, sin retirar las pruebas anteriores.
+
+## Resultado de CI — commit 0f824c3 (17 de diciembre de 2026): tanda no validada
+
+El commit 0f824c3b1b3b3cefb26daa779aeb8d9387995d96 aplicó la primera iteración de MILTVPLUS Live Interface v5. Las tres plataformas detectaron el mismo test de regresión desactualizado. La suite ejecutó 158 tests y registró 1 fallo en cada plataforma.
+
+- Web/PWA: [50128060405](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50128060405) — TypeScript y ESLint completados; la suite falló en tests/channelFiltersAndPlayback.test.ts:400 por esperar home-category-card. No se alcanzó el build PWA ni los uploads.
+- Android: [50128060257](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50128060257) — TypeScript y ESLint completados; el mismo test falló; no se alcanzaron el build web, APK ni uploads.
+- Windows x64: [50128060370](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50128060370) — TypeScript y ESLint completados; el mismo test falló; los pasos Electron/NSIS y upload quedaron omitidos. El job de publicación de release también fue omitido.
+- Los tres logs confirman la misma aserción obsoleta; los tres runs finalizaron con conclusion failure. No se generaron artefactos.
+- Al cierre de la tanda: las tres ejecuciones están completas; no quedan runs activos o en cola.
+
+---
+
 ## Cierre de validación — commit 68022b7 (17 de diciembre de 2026)
 
 El commit 68022b7974dc072403216b179f55d4f4ddf24120 retiró el bloque CSS v3 desconectado de Inicio y eliminó el selector v2 obsoleto. Las tres ejecuciones reales terminaron correctamente; se revisaron jobs, pasos, logs y artefactos.
