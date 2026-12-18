@@ -120,7 +120,7 @@ const HomeChannelDirectory: React.FC<{
       )}
 
       {additionalChannels.length > 0 ? (
-        <div className="home-v5-channel-rail" role="region" aria-label={`Más señales disponibles ${directoryLabel}`}>
+        <div className="home-v5-channel-rail" role="region" aria-label={`Canales adicionales ${directoryLabel}`}>
           {additionalChannels.map((channel) => (
             <button key={channel.id} type="button" onClick={() => onPlayChannel(channel)} className="home-v5-channel-card tv-focus">
               <span className="home-v5-channel-mark"><ChannelBrandMark channel={channel} /></span>

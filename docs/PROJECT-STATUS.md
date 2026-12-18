@@ -1,3 +1,29 @@
+## Cierre de validación — commit 3603bbc (17 de diciembre de 2026)
+
+La tanda tuvo cuatro ejecuciones reales y todas terminaron. No se inició otra tanda hasta revisar los jobs, los logs y el informe IPTV.
+
+- Web/PWA: [50185853792](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50185853792) — falló en `tests/channelFiltersAndPlayback.test.ts:277`: la nueva región de Inicio incluía `Más señales disponibles` en su etiqueta accesible y la prueba exige que esa frase no aparezca en `HomeView`. No se generó artefacto.
+- Android: [50185853844](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50185853844) — mismo fallo de prueba; no se generó APK.
+- Windows x64: [50185853723](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50185853723) — mismo fallo de prueba; no se generó instalador.
+- IPTV: [50185853729](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50185853729) — auditoría exhaustiva válida: 274 listas, 50.433 entradas parseadas, 10.087 streams únicos de directorio; 7.203 resultados correctos (incluidas las 4 señales destacadas), 752 fallos y 2.136 inconclusos. Las cuatro señales destacadas decodificaron cinco segundos de vídeo (4/4). Hubo 66 listas vacías y 205 deduplicadas.
+- Vercel: la publicación correspondiente al commit 3603bbc quedó en estado READY. Esto confirma el build de despliegue, pero no sustituye las pruebas de GitHub que fallaron.
+
+### Lectura de la auditoría IPTV
+
+Los 752 fallos no deben convertirse en un bloqueo masivo por nombre: 619 fueron HTTP 404, 4 HTTP 410 y el resto incluyó manifiestos/variantes/segmentos inválidos. Los 2.136 inconclusos incluyen HTTP 403, tiempos de espera, errores TLS y respuestas de red; no son prueba de que el canal esté muerto.
+
+En Argentina se marcaron 18 entradas para revalidación dirigida: El Trece; Bravo TV; Canal 2 de Ushuaia; Canal 3 Las Heras; Canal 4 Jujuy; Canal 4 Villa Dolores; Canal 5 Santa Fe; Canal 5 TV Chepes; Canal 6 Viento Recio; Canal 9 Litoral; Canal 10 Córdoba; Canal 12 Venado Tuerto; Mercurio Noticias; Radio Yguazu TV; Sion TV; Telecinco; TIV Television; TV Pública Marcos Paz. Quince respondieron HTTP 404, dos no entregaron segmento y El Trece presentó una variante HLS inválida en Teleonline. El Trece también pasó desde Free-TV, por lo que no se elimina por nombre. Esta tanda los añade a la revalidación; no bloquea nombres ni URLs todavía.
+
+### Configuración Android y recursos visuales
+
+`VITE_API_BASE_URL` sigue sin configurarse en GitHub; el APK no tiene una base remota para las rutas de API/proxy. El proyecto Vercel solo tiene el alias estable `miltvplus-preview.vercel.app`, sin dominio propio conectado. `apiConfig.ts` reconoce ese alias, pero las comprobaciones del workflow Android para PR/release rechazan los dominios `.vercel.app`; el release sigue requiriendo un dominio propio. No se ha cambiado esa política ni se ha inventado una URL.
+
+Las seis categorías de Inicio sí tienen arte local. Hay cuatro imágenes en `public/assets/aistudio/` que no aparecen referenciadas en el código actual; todavía no están integradas como fondos.
+
+La siguiente tanda corrige la etiqueta accesible de Inicio, amplía las revalidaciones dirigidas de Argentina y añade progreso visible a las auditorías largas.
+
+---
+
 ## Cierre de validación — commit 2455303 (17 de diciembre de 2026)
 
 La tanda tuvo cuatro ejecuciones reales y todas terminaron. No se generaron artefactos Web, Android ni Windows.
@@ -8,7 +34,7 @@ La tanda tuvo cuatro ejecuciones reales y todas terminaron. No se generaron arte
 - IPTV: [50185023778](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50185023778) — GitHub informó `success`, pero el informe [adjunto a la ejecución](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50185023778) demuestra que la auditoría no fue válida: 274 listas recorridas, 50.433 entradas parseadas, 0 streams de directorio comprobados, 4 señales destacadas comprobadas y 213 errores de procesamiento. El error registrado fue `isPreviouslyFailedChannel is not defined`. El workflow quedó verde porque el error se convirtió en un fallo por lista y no existía una protección contra cero comprobaciones.
 - Conclusión: el commit `2455303` no está validado ni es distribuible. La nueva fila de Inicio y los avisos de directorio están en el código, pero todavía no han pasado compilación/CI.
 
-La siguiente tanda corrige la referencia residual, hace que los errores internos `ReferenceError` detengan la auditoría, añade una protección que impide reportar éxito con cero streams comprobados y una prueba de integración estática para evitar la regresión. Se volverá a ejecutar la auditoría completa.
+La tanda 3603bbc corrigió la referencia residual, hizo que los `ReferenceError` detengan la auditoría, añadió la protección contra cero streams y una prueba estática. La auditoría exhaustiva quedó validada en 3603bbc; los resultados y el bloqueo de CI por etiqueta accesible están documentados en el cierre superior.
 
 ### Corrección del estado de Cine
 

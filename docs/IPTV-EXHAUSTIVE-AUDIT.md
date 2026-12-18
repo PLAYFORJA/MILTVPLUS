@@ -1,5 +1,32 @@
 # Auditoría exhaustiva de IPTV
 
+## Auditoría exhaustiva del commit 3603bbc — válida
+
+Ejecución [50185853729](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50185853729), artefacto `iptv-health-report-3603.zip`:
+
+- 274 listas recorridas; 50.433 entradas parseadas.
+- 10.087 streams únicos de directorio comprobados: 7.199 pasaron, 752 fallaron y 2.136 quedaron inconclusos.
+- Sumadas las cuatro señales destacadas, el informe totaliza 7.203 resultados correctos. FFmpeg decodificó cinco segundos de las cuatro señales destacadas (4/4).
+- 66 directorios vacíos y 205 directorios deduplicados.
+- Desglose de los fallos: 619 HTTP 404, 4 HTTP 410, 86 manifiestos inválidos, 24 manifiestos hijos inválidos, 17 sin segmento multimedia y 2 respuestas HTTP 421.
+- Desglose de inconclusos: 850 HTTP 403, 300 tiempos de espera, 166 HTTP 404 clasificados como inconclusos por etapa/respuesta, 55 errores TLS internos, 50 certificados expirados y otros errores de red/protocolo.
+
+Por fuente, los streams de directorio quedaron así:
+- Todos los canales mundiales: 6.137 correctos, 509 fallidos y 1.509 inconclusos.
+- Free-TV (Alta Calidad): 955 correctos, 194 fallidos y 482 inconclusos.
+- Teleonline · Canales abiertos: 107 correctos, 49 fallidos y 145 inconclusos.
+
+### Revalidación prioritaria de Argentina
+
+El informe marcó 18 entradas: El Trece (variante HLS inválida en Teleonline); Bravo TV; Canal 2 de Ushuaia; Canal 3 Las Heras; Canal 4 Jujuy; Canal 4 Villa Dolores; Canal 5 Santa Fe; Canal 5 TV Chepes; Canal 6 Viento Recio; Canal 9 Litoral; Canal 10 Córdoba; Canal 12 Venado Tuerto; Mercurio Noticias; Radio Yguazu TV; Sion TV; Telecinco; TIV Television; TV Pública Marcos Paz. Quince dieron HTTP 404 y dos no entregaron segmento multimedia. El Trece tuvo una fuente alternativa correcta en Free-TV: conservar el canal y revalidar solo la variante fallida.
+
+No se eliminan canales por una falla de nombre ni se bloquean todas las variantes. La siguiente muestra añade estos nombres a revalidaciones dirigidas; solo se considerarán exclusiones de URLs exactas tras confirmar el resultado y conservar cualquier alternativa que funcione.
+
+La comprobación de directorios valida solicitudes/manifiestos/segmentos HTTP según la etapa reportada; la decodificación FFmpeg de cinco segundos se aplica a las cuatro señales destacadas, no a cada uno de los 10.087 streams.
+
+---
+
+
 ## Auditoría del commit 2455303 — resultado inválido pese a estado verde
 
 La ejecución [50185023778](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50185023778) terminó con conclusión GitHub `success`, pero el informe `iptv-health-report.json` no acredita una auditoría de streams: recorrió 274 listas y parseó 50.433 entradas, seleccionó 0 streams únicos de directorio para comprobar, comprobó únicamente las 4 señales destacadas y registró 213 errores de procesamiento en etapa `playlist`. El detalle de error fue `isPreviouslyFailedChannel is not defined`.
@@ -23,7 +50,7 @@ Resultado del saneamiento anterior:
 - 7S Music y 7X Music pasaron la comprobación dirigida y salen de la lista prioritaria.
 - 6 TV Telugu, 7 News, TV27 News y Adult Swim Robot Chicken fallaron en esta muestra. No se eliminan por una sola observación; se mantienen en seguimiento.
 - El matcher anterior usaba coincidencias por subcadena y confundía `7 News` con `JK 24x7 News`. Esta tanda cambia a secuencias de tokens completas, añade un caso específico para TV27 News y conserva Adult Swim Robot Chicken como revalidación, no como bloqueo.
-- Esta tanda dispara una auditoría exhaustiva con el mensaje `audit: full IPTV audit`, para inspeccionar cada stream único de los directorios públicos configurados.
+- La siguiente tanda (commit 2455303) disparó la auditoría exhaustiva, pero el script tenía un `ReferenceError` y no comprobó ningún stream de directorio; el fallo quedó documentado arriba. La auditoría válida se completó después en el commit 3603bbc.
 
 
 ## Muestras del 17/12/2026 y mantenimiento de fuentes

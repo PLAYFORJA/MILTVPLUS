@@ -18,3 +18,34 @@ test('targeted IPTV rechecks match exact channel tokens and ignore misleading su
   assert.equal(isTargetedIptvRecheckChannel('7X Music (1080p)'), false);
   assert.equal(isTargetedIptvRecheckChannel('Canal 7 Noticias'), false);
 });
+
+
+test('rechecks Argentina directory channels flagged by the exhaustive audit', () => {
+  const argentinaChannels = [
+    'El Trece',
+    'Bravo TV (1080p)',
+    'Canal 2 de Ushuaia (1080p)',
+    'Canal 3 Las Heras (720p)',
+    'Canal 4 Jujuy (1080p)',
+    'Canal 4 Villa Dolores',
+    'Canal 5 Santa Fe (240p)',
+    'Canal 5 TV Chepes',
+    'Canal 6 Viento Recio',
+    'Canal 9 Litoral (720p)',
+    'Canal 10 Cordoba',
+    'Canal 12 Venado Tuerto (1080i)',
+    'Mercurio Noticias',
+    'Radio Yguazu TV (480p)',
+    'Sion TV (1080p)',
+    'Telecinco (240p)',
+    'TIV Television (720p)',
+    'TV Publica Marcos Paz (720p)',
+  ];
+
+  for (const channel of argentinaChannels) {
+    assert.equal(isTargetedIptvRecheckChannel(channel), true, channel);
+  }
+
+  assert.equal(isTargetedIptvRecheckChannel('Canal 10 Mendoza'), false);
+  assert.equal(isTargetedIptvRecheckChannel('JK 24x7 News'), false);
+});

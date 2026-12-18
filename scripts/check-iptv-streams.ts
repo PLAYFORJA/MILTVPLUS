@@ -217,9 +217,19 @@ async function probeStream(rawUrl: string): Promise<AuditedProbeResult> {
 
 // Normal scheduled checks stay bounded. A manually requested full audit traverses
 // every configured global, country and category directory.
-function pickTeleonlineSample<T extends { countryCode?: string; tvgId?: string }>(channels: T[]): T[] {
-  const selected: T[] = [];
-  const seenCountryCodes = new Set<string>();
+function pickTeleonlineSample<
+  T extends { countryCode?: string; tvgId?: string; name: string; streamUrl: string }
+>(channels: T[]): T[] {
+  const targetedRechecks = channels.filter((channel) =>
+    isTargetedIptvRecheckChannel(channel.name),
+  );
+  const sampleLimit = SAMPLE_PER_SOURCE + targetedRechecks.length;
+  const selected: T[] = [...targetedRechecks];
+  const seenCountryCodes = new Set<string>(
+    targetedRechecks
+      .map((channel) => channel.countryCode?.toUpperCase())
+      .filter((countryCode): countryCode is string => Boolean(countryCode)),
+  );
   const mismatchedTvgIds = channels.filter((channel) => {
     const suffix = channel.tvgId?.match(/\.([a-z]{2})$/i)?.[1]?.toUpperCase();
     return Boolean(suffix && channel.countryCode && suffix !== channel.countryCode.toUpperCase());
@@ -227,12 +237,15 @@ function pickTeleonlineSample<T extends { countryCode?: string; tvgId?: string }
 
   // Exercise ambiguous EPG suffixes on every scheduled sample, not only the first Spanish channels.
   for (const channel of mismatchedTvgIds.slice(0, 2)) {
-    selected.push(channel);
-    if (channel.countryCode) seenCountryCodes.add(channel.countryCode.toUpperCase());
+    if (!selected.includes(channel)) {
+      selected.push(channel);
+      if (channel.countryCode) seenCountryCodes.add(channel.countryCode.toUpperCase());
+    }
   }
 
   const preferredCountryCodes = ['AR', 'MX', 'CO', 'CL', 'BR', 'PE', 'US', 'FR'];
   for (const countryCode of preferredCountryCodes) {
+    if (selected.length >= sampleLimit) break;
     if (seenCountryCodes.has(countryCode)) continue;
     const channel = channels.find((item) =>
       item.countryCode?.toUpperCase() === countryCode && !selected.includes(item)
@@ -241,22 +254,20 @@ function pickTeleonlineSample<T extends { countryCode?: string; tvgId?: string }
       selected.push(channel);
       seenCountryCodes.add(countryCode);
     }
-    if (selected.length >= SAMPLE_PER_SOURCE) return selected.slice(0, SAMPLE_PER_SOURCE);
   }
 
   for (const channel of channels) {
-    if (selected.length >= SAMPLE_PER_SOURCE) break;
+    if (selected.length >= sampleLimit) break;
+    if (selected.includes(channel)) continue;
     const countryCode = channel.countryCode?.toUpperCase();
     if (countryCode && seenCountryCodes.has(countryCode)) continue;
     if (countryCode) seenCountryCodes.add(countryCode);
     selected.push(channel);
   }
 
-  for (const channel of channels) {
-    if (selected.length >= SAMPLE_PER_SOURCE) break;
-    if (!selected.includes(channel)) selected.push(channel);
-  }
-  return selected.slice(0, SAMPLE_PER_SOURCE);
+  const unique = new Map<string, T>();
+  for (const channel of selected) unique.set(channel.streamUrl.split('#')[0].trim(), channel);
+  return [...unique.values()].filter((channel) => channel.streamUrl.trim());
 }
 
 function pickDirectorySample<T extends { name: string; streamUrl: string }>(channels: T[]): T[] {
@@ -267,7 +278,7 @@ function pickDirectorySample<T extends { name: string; streamUrl: string }>(chan
     const key = channel.streamUrl.split('#')[0].trim();
     if (key && !unique.has(key)) unique.set(key, channel);
   }
-  return [...unique.values()].slice(0, SAMPLE_PER_SOURCE);
+  return [...unique.values()];
 }
 
 const selectedSources = FULL_AUDIT
@@ -342,6 +353,11 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
     const channelResults = await mapWithConcurrency(sample, CONCURRENCY, async (channel) => {
       const health = await probeStream(channel.streamUrl);
       completedDirectoryStreamProbes += 1;
+      if (completedDirectoryStreamProbes % 250 === 0) {
+        console.log(
+          `[MILTVPLUS IPTV] Directory stream probes completed: ${completedDirectoryStreamProbes}`,
+        );
+      }
       return {
         type: 'directory-channel',
         source: source.label,
