@@ -1,5 +1,30 @@
 # Auditoría exhaustiva de IPTV
 
+## Auditoría exhaustiva 50341606743 — commit 58464a9 (18/12/2026)
+
+La ejecución [50341606743](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50341606743) terminó correctamente en modo `exhaustive-all-directories`:
+
+- 274 listas; 50.392 entradas parseadas.
+- 10.079 streams únicos de directorio y 4 señales destacadas: 10.083 comprobaciones.
+- 7.151 aprobados, 755 fallidos y 2.177 inconclusos.
+- 66 directorios vacíos y 205 deduplicados; 182 países/territorios con resultados.
+- Argentina: 154 comprobaciones, 103 aprobadas, 14 fallidas y 37 inconclusas.
+- Por fuente: Todos los canales mundiales 8.703 (6.509/555/1.639); Free-TV 1.075 (527/155/393); Teleonline 301 (111/45/145); señales destacadas 4 (4/0/0). Los valores son aprobados/fallidos/inconclusos.
+- FFmpeg decodificó cinco segundos de las cuatro señales destacadas (4/4).
+
+Frente a la auditoría exhaustiva anterior 50330468088, el total cambió de 7.164/751/2.168 a 7.151/755/2.177 (aprobados/fallidos/inconclusos). La variación confirma que las listas públicas y respuestas de red cambian; no se deben eliminar canales por una sola muestra. Los errores HTTP 403, TLS, DNS y timeout siguen clasificados como inconclusos.
+
+### Revalidaciones comparadas entre dos auditorías exhaustivas
+
+- `ATV Andorra` y `ATV Web Andorra` (Teleonline, Andorra) devolvieron HTTP 404 en ambas auditorías.
+- `Antena TV (1080p)` (Todos los canales mundiales, México) devolvió HTTP 404 en ambas auditorías.
+- `9 Plus News (1080p)` (India) pasó en ambas auditorías, aunque una muestra programada intermedia la había marcado como 404. Se retira del matcher prioritario; es un ejemplo de por qué no hay que tratar una sola observación como definitiva.
+
+Las tres URLs con 404 repetido siguen en revalidación por nombre exacto; el informe oculta las rutas por seguridad y no habilita excluir una URL sin recuperar su dirección exacta de la lista original y comprobar que no haya una alternativa válida.
+
+---
+
+
 ## Muestra programada del 18/12/2026 — ejecución 50336734278
 
 La ejecución [50336734278](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50336734278), commit `fe1ce2e`, fue una `scheduled-sample`, no una auditoría exhaustiva:

@@ -1,3 +1,44 @@
+## Cierre de auditoría exhaustiva y CI 2.6.1 — commit 58464a9 (18 de diciembre de 2026)
+
+Las cuatro ejecuciones del lote terminaron correctamente (4/4), sin workflows activos antes de preparar la siguiente tanda:
+
+- Windows [50341606392](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50341606392): 20/20 pasos correctos. Instalador `MILTVPLUS-Setup-2.6.1-x64.exe` generado (99.610.357 bytes; SHA-256 `752c5d12182489c5e6be37e5fca37e28efd2c24b06a783c79bc558ef42d8a3bc`), Authenticode `NotSigned`. API local empaquetada, HTML, JavaScript, arranque Electron, instalación/desinstalación NSIS y actualización 2.5.9 → 2.6.1 correctos; conservó localStorage y el puerto local `62224`. Artefacto ZIP `MILTVPLUS-Windows-x64-Installer` de 99.608.941 bytes.
+- Android [50341606403](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50341606403): 28/28 pasos correctos; APK Debug generado, artefacto `MILTVPLUS-debug.apk` de 9.328.979 bytes.
+- Web/PWA [50341606453](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50341606453): 16/16 pasos correctos; artefactos Web PWA y preview generados.
+- IPTV exhaustivo [50341606743](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50341606743): 12/12 pasos correctos; informe `MILTVPLUS-iptv-health-report` de 238.200 bytes, SHA-256 `3135d06a2115dc847d60b1a7ee5e916365098fc9c50557f657628601d4d660ee`.
+
+### Auditoría exhaustiva 50341606743
+
+- 274 listas; 50.392 entradas de directorio parseadas.
+- 10.079 streams únicos de directorio + 4 señales destacadas: 10.083 comprobaciones.
+- 7.151 aprobados, 755 fallidos y 2.177 inconclusos; 66 directorios vacíos y 205 deduplicados.
+- 182 países/territorios con resultados.
+- Argentina: 154 comprobaciones, 103 aprobadas, 14 fallidas y 37 inconclusas.
+- Por fuente: Todos los canales mundiales 8.703 (6.509/555/1.639); Free-TV 1.075 (527/155/393); Teleonline 301 (111/45/145); señales destacadas 4 (4/0/0).
+- FFmpeg decodificó cinco segundos de cada señal destacada: 4/4 (DW Español, CNA Noticias, Canal 26 y Canal 50 Morteros).
+
+Comparada con la auditoría exhaustiva anterior [50330468088](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50330468088), la nueva muestra tiene 13 aprobados menos, 4 fallidos más y 9 inconclusos más. Argentina conserva 14 fallidos, pero pasa de 30 a 37 inconclusos; no debe interpretarse una variación de red como una caída permanente de canales.
+
+### Revalidaciones dirigidas
+
+- `ATV Andorra`, `ATV Web Andorra` y `Antena TV` devolvieron HTTP 404 en las dos auditorías exhaustivas consecutivas; permanecen en el matcher de revalidación. No se elimina el canal ni una URL sin identificar y confirmar la dirección exacta y sus alternativas.
+- `9 Plus News` falló en una muestra programada, pero pasó en ambas auditorías exhaustivas consecutivas. Se quita del matcher prioritario para evitar perseguir un falso positivo transitorio.
+- No se decodificó FFmpeg en los 10.079 streams del directorio; la decodificación de cinco segundos sigue limitada a las cuatro señales destacadas.
+
+### Estado de producto
+
+- Windows x64 está validado por CI, incluida actualización entre versiones y persistencia; falta repetir instalación/actualización en el PC físico del titular.
+- Android Debug y Web/PWA compilan; faltan pruebas físicas Android/Android TV/TV Box.
+- Windows sigue sin firma Authenticode; Android release requiere dominio HTTPS propio y secretos de firma.
+- No reintroducir cuentas, login, MFA/TOTP, push ni sincronización. El acceso sigue sin registro obligatorio y la persistencia es local.
+- Modo Cine y EPG siguen sin proveedor autorizado; Samsung Tizen y LG webOS siguen pausados.
+
+### Próximo lote
+
+Revisar las tres señales con 404 repetido, manteniendo el criterio de no borrar por nombre ni perder alternativas. Actualizar el matcher para seguir revalidando ATV Andorra y ATV Web Andorra, retirar 9 Plus News del seguimiento prioritario y corregir la documentación de actualización Windows a 2.6.1.
+
+---
+
 ## Cierre de tanda Windows 2.6.1 — commit ba0671d (18 de diciembre de 2026)
 
 Las tres ejecuciones del lote terminaron correctamente (3/3); no quedó ninguna ejecución activa antes de preparar el siguiente lote:

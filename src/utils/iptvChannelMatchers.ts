@@ -9,7 +9,7 @@ const TARGETED_RECHECK_TOKEN_SEQUENCES: readonly (readonly string[])[] = [
   ['7news'],
   ['tv27', 'news'],
   ['atv', 'andorra'],
-  ['9', 'plus', 'news'],
+  ['atv', 'web', 'andorra'],
   ['antena', 'tv'],
   ['adult', 'swim', 'robot', 'chicken'],
   ['bravo', 'tv'],

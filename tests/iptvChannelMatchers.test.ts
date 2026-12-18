@@ -11,7 +11,7 @@ test('targeted IPTV rechecks match exact channel tokens and ignore misleading su
     '7 News (720p)',
     'TV27 News (1080p)',
     'ATV Andorra (1080p)',
-    '9 Plus News (1080p)',
+    'ATV Web Andorra',
     'Antena TV (1080p)',
     'Adult Swim - Robot Chicken [Geo-blocked]',
   ]) assert.equal(isTargetedIptvRecheckChannel(name), true, name);
@@ -22,6 +22,7 @@ test('targeted IPTV rechecks match exact channel tokens and ignore misleading su
   assert.equal(isTargetedIptvRecheckChannel('Canal 7 Noticias'), false);
   assert.equal(isTargetedIptvRecheckChannel('ATV Music'), false);
   assert.equal(isTargetedIptvRecheckChannel('9 Plus Sports'), false);
+  assert.equal(isTargetedIptvRecheckChannel('9 Plus News (1080p)'), false);
 });
 
 
