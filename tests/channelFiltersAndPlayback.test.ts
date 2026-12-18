@@ -263,7 +263,7 @@ test('resolveCountryCode and parseM3uPlaylist isolate untagged and foreign chann
   assert.deepEqual(onlyAr.map((c) => c.name), ['TN']);
 });
 
-test('removed UI blocks stay absent and playback speed is available in settings', async () => {
+test('removed UI blocks stay absent and playback speed is available in player and settings', async () => {
   const { readFileSync } = await import('node:fs');
   const { resolve } = await import('node:path');
 
@@ -275,7 +275,7 @@ test('removed UI blocks stay absent and playback speed is available in settings'
   assert.equal(liveTv.includes('Canales públicos destacados'), false);
   assert.equal(homeView.includes('Volvé a tus canales'), false);
   assert.equal(homeView.includes('Más señales disponibles'), false);
-  assert.equal(player.includes('Velocidad de reproducción'), false);
+  assert.equal(player.includes('Velocidad de reproducción'), true);
   assert.equal(settingsExt.includes('Velocidad de reproducción'), true);
   assert.equal(player.includes('videoEl.playbackRate = playbackPreferences.playbackSpeed;'), true);
   assert.equal(player.includes("videoEl.addEventListener('loadedmetadata', syncPlaybackSpeed);"), true);

@@ -1,3 +1,16 @@
+## Validación de velocidad directa en el reproductor — 18 de diciembre de 2026
+
+El commit `0af601bdbec28ee2b8c0a4fe7d6540cb42b61800` añadió un selector de velocidad directamente a los controles del reproductor. Al elegir 0,5×, 0,75×, 1×, 1,25×, 1,5× o 2×, actualiza `video.playbackRate` y persiste la preferencia local.
+
+Las tres validaciones de plataforma llegaron correctamente a TypeScript y ESLint, pero fallaron en la misma prueba heredada que exigía que el texto **Velocidad de reproducción** estuviera ausente del reproductor:
+- Web [50398938922](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50398938922)
+- Android [50398938943](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50398938943)
+- Windows [50398938869](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50398938869)
+
+Cada ejecución registró 207 pruebas: 206 correctas y 1 fallida. No se generaron artefactos de plataforma. La causa es la expectativa obsoleta en `tests/channelFiltersAndPlayback.test.ts`; la corrección actualiza esa prueba para exigir que la velocidad exista tanto en el reproductor como en Ajustes. Este cambio de prueba/documentación no dispara la auditoría IPTV; se esperan las tres validaciones de plataforma.
+
+---
+
 ## Cierre de validación — Audio automático visible y estado de plataforma — 18 de diciembre de 2026
 
 El commit `7dc6df8bd6fe74b65111544a1bf5e3f83dc5801a` mantuvo seleccionada visualmente la opción **Audio automático** al usar la pista original/predeterminada, aunque el reproductor conserve el índice real de la pista. Se añadió una prueba de regresión.
