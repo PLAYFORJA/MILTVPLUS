@@ -203,7 +203,7 @@ test('parseM3uPlaylist preserves secure XMLTV URLs from playlist headers and per
     'https://cdn.example.com/news/index.m3u8',
     '#EXTINF:-1 tvg-id="sports.ar" tvg-url="https://guide.example.com/sports.xml",Deportes',
     'https://cdn.example.com/sports/index.m3u8',
-  ].join('\\n'));
+  ].join('\n'));
 
   assert.equal(parsed.length, 2);
   assert.equal(parsed[0]?.tvgId, 'news.ar');
@@ -218,9 +218,21 @@ test('parseM3uPlaylist ignores insecure and malformed EPG URLs', () => {
     'https://cdn.example.com/news/index.m3u8',
     '#EXTINF:-1 tvg-id="sports.ar",Deportes',
     'https://cdn.example.com/sports/index.m3u8',
-  ].join('\\n'));
+  ].join('\n'));
 
   assert.equal(parsed.length, 2);
   assert.equal(parsed[0]?.epgUrl, undefined);
   assert.equal(parsed[1]?.epgUrl, undefined);
+});
+
+
+test('parseM3uPlaylist rejects XMLTV URLs containing embedded credentials', () => {
+  const parsed = parseM3uPlaylist([
+    '#EXTM3U x-tvg-url="https://user:secret@guide.example.com/private.xml"',
+    '#EXTINF:-1 tvg-id="news.ar",Noticias',
+    'https://cdn.example.com/news/index.m3u8',
+  ].join('\n'));
+
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0]?.epgUrl, undefined);
 });

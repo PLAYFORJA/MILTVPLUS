@@ -1,3 +1,27 @@
+## Corrección de regresión XMLTV y cierre de CI — 18 de diciembre de 2026
+
+El commit `410905b7b431690780f725ba227f67c3918bb43c` incorporó la conservación de direcciones XMLTV en listas M3U y el endpoint de proxy `/api/epg`. La primera tanda de validación para ese commit terminó con tres compilaciones fallidas por dos pruebas nuevas mal construidas en `tests/m3uParser.test.ts`: los fixtures usaban `.join('\\\\n')`, es decir, el texto literal `\\n` en vez de saltos de línea reales. El parser recibía una sola línea y devolvía cero canales. No hubo evidencia de un fallo de compilación TypeScript o ESLint.
+
+### Ejecuciones revisadas del commit 410905b
+
+| Workflow | Run | Resultado |
+|---|---:|---|
+| Web/PWA | [50363561072](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50363561072) | Falló en las pruebas automatizadas: 192 correctas y 2 fallidas (fixtures XMLTV). |
+| Android | [50363561151](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50363561151) | Falló en las mismas 2 pruebas XMLTV. |
+| Windows x64 | [50363561198](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50363561198) | Falló en las mismas 2 pruebas XMLTV. |
+| Auditoría IPTV | [50363561142](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50363561142) | Éxito; se revisó el artefacto de salud y el informe de decodificación. |
+
+La auditoría IPTV comprobó 192 streams: 115 aprobados, 20 fallidos y 57 inconclusos. Las cuatro señales destacadas superaron la comprobación de manifiesto y primer segmento. FFmpeg decodificó cinco segundos de las cuatro señales destacadas (4/4). Estos resultados son una muestra programada, no una garantía universal de disponibilidad.
+
+### Corrección incluida en el lote siguiente
+
+- Corregir los dos fixtures para que usen saltos de línea reales.
+- Rechazar credenciales embebidas en URLs XMLTV HTTPS.
+- Añadir una prueba de regresión para URLs de guía con usuario/contraseña.
+- Validación de esta corrección: pendiente de las ejecuciones Actions del nuevo commit.
+
+No se inicia otra tanda hasta que terminen todas las ejecuciones del lote actual.
+
 ## Historial de reproducción basado en inicio real — cierre de lote (18 de diciembre de 2026)
 
 El lote de código quedó validado en el commit `4e31c7e9c5e20f715a70ad0e956220f647dbb2f7`. La implementación separa selección de canal y reproducción confirmada:

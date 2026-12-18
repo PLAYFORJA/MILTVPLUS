@@ -51,7 +51,7 @@ function normalizeEpgUrl(rawUrl?: string): string | undefined {
   for (const candidate of rawUrl.split(/[;,]/).map((value) => value.trim()).filter(Boolean)) {
     try {
       const parsed = new URL(candidate);
-      if (parsed.protocol === 'https:' && parsed.hostname) return parsed.toString();
+      if (parsed.protocol === 'https:' && parsed.hostname && !parsed.username && !parsed.password) return parsed.toString();
     } catch {
       // Ignore malformed EPG candidates and continue with the next URL.
     }
