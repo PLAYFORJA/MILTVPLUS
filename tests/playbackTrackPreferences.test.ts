@@ -5,6 +5,7 @@ import {
   applyNativeSubtitleTrackPreference,
   audioLanguagePreferenceFromTrack,
   resolvePreferredAudioTrackIndex,
+  resolveAudioTrackSelection,
   setNativeAudioTrackIndex,
   resolvePreferredSubtitleTrackIndex,
 } from '../src/utils/playbackTrackPreferences.ts';
@@ -58,6 +59,33 @@ test('falls back to the stream default and then its first track', () => {
     { language: 'de', isDefault: false },
   ], 'Original'), 0);
   assert.equal(resolvePreferredAudioTrackIndex([], 'Original'), -1);
+});
+
+test('automatic audio selection restores the source default and persists Original', () => {
+  const tracks = [
+    { language: 'es-419', isDefault: false },
+    { language: 'en-US', isDefault: true },
+    { language: 'pt-BR', isDefault: false },
+  ];
+  assert.deepEqual(resolveAudioTrackSelection(tracks, -1, 'Español'), {
+    index: 1,
+    preference: 'Original',
+  });
+});
+
+test('manual audio selection persists the chosen language and safely handles invalid indexes', () => {
+  const tracks = [
+    { language: 'en-US', label: 'English' },
+    { language: 'es-419', label: 'Español latino' },
+  ];
+  assert.deepEqual(resolveAudioTrackSelection(tracks, 1, 'English'), {
+    index: 1,
+    preference: 'Español',
+  });
+  assert.deepEqual(resolveAudioTrackSelection(tracks, 99, 'English'), {
+    index: 0,
+    preference: 'English',
+  });
 });
 
 test('maps manually selected language codes and labels to supported saved preferences', () => {

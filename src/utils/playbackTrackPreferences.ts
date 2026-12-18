@@ -77,6 +77,33 @@ export function audioLanguagePreferenceFromTrack(
   return audioLanguageFromLabel(label) || 'Original';
 }
 
+/** Resolve a manual audio-track action and the preference that should persist with it. */
+export function resolveAudioTrackSelection(
+  tracks: AudioTrackPreferenceCandidate[],
+  requestedIndex: number,
+  currentPreference: PlaybackAudioLanguage,
+): { index: number; preference: PlaybackAudioLanguage } {
+  if (requestedIndex === -1) {
+    return {
+      index: resolvePreferredAudioTrackIndex(tracks, 'Original'),
+      preference: 'Original',
+    };
+  }
+
+  if (!Number.isInteger(requestedIndex) || requestedIndex < 0 || requestedIndex >= tracks.length) {
+    return {
+      index: resolvePreferredAudioTrackIndex(tracks, currentPreference),
+      preference: currentPreference,
+    };
+  }
+
+  const selectedTrack = tracks[requestedIndex];
+  return {
+    index: requestedIndex,
+    preference: audioLanguagePreferenceFromTrack(selectedTrack.language, selectedTrack.label),
+  };
+}
+
 const SUBTITLE_LANGUAGE_ALIASES: Record<Exclude<PlaybackSubtitleLanguage, 'original'>, string[]> = {
   es: ['es', 'spa', 'spanish', 'español'],
   en: ['en', 'eng', 'english'],

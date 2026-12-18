@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { Channel } from '../types/tv';
 import { DEFAULT_PLAYBACK_PREFERENCES, loadPlaybackPreferencesLocal, PlaybackPreferences, savePlaybackPreferencesLocal } from '../lib/localState';
-import { applyNativeAudioTrackPreference, applyNativeSubtitleTrackPreference, audioLanguagePreferenceFromTrack, resolvePreferredAudioTrackIndex, resolvePreferredSubtitleTrackIndex, setNativeAudioTrackIndex } from '../utils/playbackTrackPreferences';
+import { applyNativeAudioTrackPreference, applyNativeSubtitleTrackPreference, resolveAudioTrackSelection, resolvePreferredAudioTrackIndex, resolvePreferredSubtitleTrackIndex, setNativeAudioTrackIndex } from '../utils/playbackTrackPreferences';
 import { playbackQualityFromHeight } from '../utils/playbackPreferences';
 import { findNextRemoteFocusableButton, getTopVisibleRemoteDialog, isRemotePlayerInActiveDialog } from '../utils/tvSpatialNavigation';
 import { classifyStreamUrl } from '../utils/streamClassification';
@@ -1067,26 +1067,22 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                       : nativeTracks.map((track) => ({
                           language: track.language,
                           label: track.label,
-                          isDefault: track.enabled || track.kind === 'main',
+                          isDefault: track.kind === 'main',
                         }));
-                    const selectedIndex = requestedIndex >= 0
-                      ? requestedIndex
-                      : resolvePreferredAudioTrackIndex(candidates, playbackPreferencesRef.current.audioLanguage);
-                    setCurrentAudioTrack(selectedIndex);
+                    const selection = resolveAudioTrackSelection(
+                      candidates,
+                      requestedIndex,
+                      playbackPreferencesRef.current.audioLanguage,
+                    );
+                    setCurrentAudioTrack(selection.index);
                     if (hls && hlsTracks.length > 0) {
-                      hls.audioTrack = selectedIndex;
+                      hls.audioTrack = selection.index;
                     } else if (nativeTracks.length > 0) {
-                      setNativeAudioTrackIndex(nativeTracks, selectedIndex);
+                      setNativeAudioTrackIndex(nativeTracks, selection.index);
                     }
-                    const selectedLanguage = hlsTracks.length > 0
-                      ? hlsTracks[selectedIndex]?.lang
-                      : nativeTracks[selectedIndex]?.language;
-                    const selectedLabel = hlsTracks.length > 0
-                      ? hlsTracks[selectedIndex]?.name
-                      : nativeTracks[selectedIndex]?.label;
                     const nextPreferences: PlaybackPreferences = {
                       ...playbackPreferencesRef.current,
-                      audioLanguage: audioLanguagePreferenceFromTrack(selectedLanguage, selectedLabel),
+                      audioLanguage: selection.preference,
                     };
                     playbackPreferencesRef.current = nextPreferences;
                     setPlaybackPreferences(nextPreferences);
