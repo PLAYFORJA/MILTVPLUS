@@ -6,7 +6,7 @@ import {
   GLOBAL_PLAYLISTS,
 } from '../data/playlists';
 import { Channel, PlaylistSource } from '../types/tv';
-import { getChannelEpgNowNext } from '../services/epgService';
+import { formatEpgTime, getChannelEpgNowNext, getEpgProgrammeProgress } from '../services/epgService';
 import type { EpgNowNext } from '../services/epgService';
 import { getCountryFlagUrl } from '../data/countries';
 import {
@@ -99,17 +99,34 @@ const LiveChannelCard = React.memo<LiveChannelCardProps>(({
 }) => {
   const [epgInfo, setEpgInfo] = useState<EpgNowNext | null>(null);
 
+  const [epgNow, setEpgNow] = useState(() => Date.now());
+
   useEffect(() => {
     let active = true;
     setEpgInfo(null);
     if (!channel.epgUrl || !channel.tvgId) {
       return () => { active = false; };
     }
-    void getChannelEpgNowNext(channel)
-      .then((info) => { if (active) setEpgInfo(info); })
-      .catch(() => { if (active) setEpgInfo(null); });
-    return () => { active = false; };
-  }, [channel.epgUrl, channel.tvgId]);
+
+    const refreshGuide = () => {
+      void getChannelEpgNowNext(channel)
+        .then((info) => { if (active) setEpgInfo(info); })
+        .catch(() => { if (active) setEpgInfo(null); });
+    };
+
+    refreshGuide();
+    const refreshTimer = window.setInterval(refreshGuide, 15 * 60 * 1000);
+    return () => {
+      active = false;
+      window.clearInterval(refreshTimer);
+    };
+  }, [channel, channel.epgUrl, channel.tvgId]);
+
+  useEffect(() => {
+    if (!epgInfo?.current) return;
+    const timer = window.setInterval(() => setEpgNow(Date.now()), 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [Boolean(epgInfo?.current)]);
 
   return (
   <div
@@ -157,13 +174,37 @@ const LiveChannelCard = React.memo<LiveChannelCardProps>(({
         <div className="mt-2 w-full rounded-lg border border-white/10 bg-black/20 px-2 py-1.5 text-left" aria-label="Guía de programación">
           {epgInfo.current ? (
             <>
-              <p className="text-[9px] font-extrabold tracking-wider text-[var(--accent-cyan)]">AHORA</p>
-              <p className="truncate text-[10px] font-semibold text-white" title={epgInfo.current.title}>{epgInfo.current.title}</p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[9px] font-extrabold tracking-wider text-[var(--accent-cyan)]">AHORA</p>
+                <span className="text-[9px] tabular-nums text-slate-400">
+                  {formatEpgTime(epgInfo.current.start)} – {formatEpgTime(epgInfo.current.stop)}
+                </span>
+              </div>
+              <p className="mt-0.5 truncate text-[10px] font-semibold text-white" title={epgInfo.current.title}>{epgInfo.current.title}</p>
+              {epgInfo.current.description ? (
+                <p className="mt-0.5 line-clamp-2 text-[9px] leading-snug text-slate-400" title={epgInfo.current.description}>{epgInfo.current.description}</p>
+              ) : null}
+              {getEpgProgrammeProgress(epgInfo.current, epgNow) !== null ? (
+                <div
+                  className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/10"
+                  role="progressbar"
+                  aria-label={`Progreso de ${epgInfo.current.title}`}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={getEpgProgrammeProgress(epgInfo.current, epgNow) ?? 0}
+                >
+                  <div
+                    className="h-full rounded-full bg-[var(--accent-cyan)] transition-[width] duration-500"
+                    style={{ width: `${getEpgProgrammeProgress(epgInfo.current, epgNow) ?? 0}%` }}
+                  />
+                </div>
+              ) : null}
             </>
           ) : null}
           {epgInfo.next ? (
             <p className="mt-1 truncate text-[9px] text-slate-300" title={epgInfo.next.title}>
-              <span className="font-bold text-slate-400">{epgInfo.current ? 'SIGUE' : 'PRÓXIMO'} · </span>{epgInfo.next.title}
+              <span className="font-bold text-slate-400">{epgInfo.current ? 'SIGUE' : 'PRÓXIMO'} · </span>
+              {formatEpgTime(epgInfo.next.start)} · {epgInfo.next.title}
             </p>
           ) : null}
         </div>

@@ -14,6 +14,28 @@ export interface EpgNowNext {
   next: EpgProgramme | null;
 }
 
+/** Returns the current programme's elapsed percentage, clamped to 0–100. */
+export function getEpgProgrammeProgress(programme: Pick<EpgProgramme, 'start' | 'stop'>, now = Date.now()): number | null {
+  if (
+    !Number.isFinite(programme.start) ||
+    !Number.isFinite(programme.stop) ||
+    !Number.isFinite(now) ||
+    programme.stop <= programme.start
+  ) return null;
+
+  return Math.round(Math.min(100, Math.max(0, ((now - programme.start) / (programme.stop - programme.start)) * 100)));
+}
+
+/** Formats guide times in the viewer's local time zone unless one is explicitly supplied. */
+export function formatEpgTime(timestamp: number, locale = 'es-AR', timeZone?: string): string {
+  if (!Number.isFinite(timestamp) || !Number.isFinite(new Date(timestamp).getTime())) return '—';
+  return new Intl.DateTimeFormat(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    ...(timeZone ? { timeZone } : {}),
+  }).format(new Date(timestamp));
+}
+
 const EPG_CACHE_TTL_MS = 15 * 60 * 1000;
 const MAX_CACHED_FEEDS = 24;
 const MAX_XMLTV_BYTES = 3_500_000;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseXmltvNowNext, parseXmltvTimestamp } from '../src/services/epgService';
+import { formatEpgTime, getEpgProgrammeProgress, parseXmltvNowNext, parseXmltvTimestamp } from '../src/services/epgService';
 
 test('parseXmltvTimestamp converts XMLTV offsets to UTC', () => {
   assert.equal(
@@ -50,4 +50,19 @@ test('parseXmltvNowNext ignores malformed programmes and reports the next schedu
 
 test('parseXmltvNowNext returns null when the feed has no matching schedule', () => {
   assert.equal(parseXmltvNowNext('<tv></tv>', 'news.ar', Date.UTC(2026, 11, 18)), null);
+});
+
+test('getEpgProgrammeProgress clamps elapsed time and rejects invalid programme ranges', () => {
+  const programme = { start: 1_000, stop: 5_000 };
+  assert.equal(getEpgProgrammeProgress(programme, 0), 0);
+  assert.equal(getEpgProgrammeProgress(programme, 2_000), 25);
+  assert.equal(getEpgProgrammeProgress(programme, 3_000), 50);
+  assert.equal(getEpgProgrammeProgress(programme, 9_000), 100);
+  assert.equal(getEpgProgrammeProgress({ start: 5_000, stop: 5_000 }, 5_000), null);
+  assert.equal(getEpgProgrammeProgress({ start: Number.NaN, stop: 5_000 }, 2_000), null);
+});
+
+test('formatEpgTime uses a stable 24-hour local display and accepts explicit time zones', () => {
+  assert.match(formatEpgTime(Date.UTC(2026, 11, 18, 18, 5), 'es-AR', 'UTC'), /^18:05$/);
+  assert.equal(formatEpgTime(Number.NaN), '—');
 });

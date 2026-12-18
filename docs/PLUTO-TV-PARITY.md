@@ -4,7 +4,7 @@ Esta matriz toma como referencia patrones generales de TV gratuita —portada ce
 
 ## Estado de la experiencia
 
-**Interfaz activa:** MILTVPLUS Live Interface v5, una experiencia TV-first original para Web/PWA, Windows y Android/Android TV. Inicio mantiene cuatro señales destacadas, seis categorías con arte local y un rail de canales adicionales con estados de carga/error y reintento; la tanda 932479d pasó los cuatro workflows. La tanda 8831caa pasó también los cuatro workflows e hizo una auditoría exhaustiva real de 274 listas y 10.079 streams únicos de directorio. La siguiente versión 2.6.1 corrige la conectividad nativa de Android y amplía las revalidaciones dirigidas.
+**Interfaz activa:** MILTVPLUS Live Interface v5, una experiencia TV-first original para Web/PWA, Windows y Android/Android TV. Inicio mantiene cuatro señales destacadas, seis categorías con arte local y un rail de canales adicionales con estados de carga/error y reintento; la tanda 932479d pasó los cuatro workflows. La tanda 8831caa pasó también los cuatro workflows e hizo una auditoría exhaustiva real de 274 listas y 10.079 streams únicos de directorio. La versión 2.6.1 corrige la conectividad nativa de Android y amplía las revalidaciones dirigidas. El commit 28349b2 añade el parser XMLTV y la lectura de programa actual/siguiente en tarjetas compatibles; la actualización posterior incorpora tiempos, progreso y refresco periódico de la guía.
 
 | Área | Estado verificado en el repositorio | Próximo paso real |
 |---|---|---|
@@ -12,7 +12,7 @@ Esta matriz toma como referencia patrones generales de TV gratuita —portada ce
 | TV en Vivo | 249 directorios de país/territorio, 6 listas globales y 19 categorías; Teleonline; deduplicación; metadatos `tvg-id`/`tvg-name`; búsqueda; favoritos; HLS. Auditorías exhaustivas 8831caa y 58464a9: 274 listas, 50.392 entradas, 10.079 streams únicos; la más reciente registró 7.151 aprobados, 755 fallidos y 2.177 inconclusos. 182 países/territorios; Argentina 154 comprobaciones (103/14/37). Las cuatro señales destacadas decodificaron 5 s (4/4). 44 señales argentinas quedan en revalidación dirigida, sin retirar canales por una sola observación. | Revalidar las 44 señales argentinas y probar reproducción real en redes/dispositivos. |
 | Navegación Android TV | Compatibilidad Leanback, foco y navegación espacial por control remoto. | Prueba de uso prolongado con mando físico. |
 | Modo Cine | Catálogo TMDB real disponible mediante el backend público verificado. La ruta de reproducción responde `available: false`: no hay proveedor autorizado configurado. `src/server/cineRegional.ts` no está conectado y no es un fallback operativo. La versión 2.6.1 añade el backend público predeterminado para Android nativo. | Mantenerlo informativo; proveedor de reproducción autorizado antes de habilitar reproducción bajo demanda. Se mantiene para el final. |
-| Guía de programación (EPG) | No hay proveedor EPG, endpoint de programación ni modelo de horarios/programas. Se conservan `tvg-id` y `tvg-name` de M3U para una futura vinculación. | Integrar una fuente EPG autorizada y validar correspondencia de canales antes de mostrar horarios. |
+| Guía de programación (EPG) | Parser XMLTV, proxy HTTPS `/api/epg`, caché por fuente y tarjetas con programa actual/siguiente, horarios locales, descripción y progreso. Solo se activa cuando la lista importada aporta `tvg-id` y `x-tvg-url`/`epgUrl`; las cuatro señales destacadas aún no tienen guía predeterminada. | Verificar una fuente EPG autorizada y correspondencia de IDs por canal; no presentar la función como guía global disponible. |
 | Búsqueda global | Implementada en esta tanda: catálogo TV cargado + TMDB para Cine + RadioBrowser; acceso desde topbar/sidebar, atajo `Ctrl+K`, filtro de contenido adulto y estados explícitos si un proveedor no está configurado. | Validar navegación con mando físico y estados offline/proveedor no configurado. |
 | Radio | Servicio de emisoras y reproducción de streams. | Verificar estabilidad y metadatos de emisoras. |
 | Favoritos | Biblioteca local de señales y títulos guardados. | Validar persistencia entre reinicios y actualización. |
@@ -22,7 +22,7 @@ Esta matriz toma como referencia patrones generales de TV gratuita —portada ce
 
 ## Dependencias que no se deben simular
 
-- **EPG:** sin fuente de programación no se deben inventar títulos, horarios ni progreso de programas.
+- **EPG:** el componente solo presenta títulos, horarios y progreso leídos de una guía XMLTV válida asociada al canal. Las listas M3U sin `tvg-id` y URL EPG no muestran programación; no se inventan datos.
 - **Modo Cine:** el servidor indica que el catálogo TMDB puede funcionar como catálogo informativo cuando no hay un proveedor de reproducción configurado. No se debe mostrar una película como reproducible si no existe una fuente autorizada.
 - **Cuentas, perfiles y notificaciones:** están retirados del alcance actual por decisión del titular; no deben recrearse a partir de mockups antiguos.
 
