@@ -22,6 +22,7 @@ import { canEnterPrivateZone, shouldLockPrivateSessionOnNavigation } from './uti
 import { resolveRemoteBackAction } from './utils/remoteBackNavigation';
 import { resolveScreenModePreference } from './utils/appearancePreferences';
 import { clearPlaylistCache, fetchPlaylistChannelsCached } from './services/playlistCache';
+import { checkBackendHealth } from './services/backendHealth';
 import {
   cleanupLegacyLocalArtifacts,
   resetLocalPersistedState,
@@ -205,11 +206,10 @@ export function App() {
         : `${failedPreloads} módulo(s) no se pudieron precargar; se intentarán cargar al abrir cada sección.`);
 
       updateActivity('connectivity', 'running');
-      setStartupStatus('Consultando conectividad…');
-      const online = typeof navigator !== 'undefined' && navigator.onLine;
-      updateActivity('connectivity', online ? 'done' : 'warning', online
-        ? 'El dispositivo informa conexión de red disponible; esto no garantiza que todos los servicios remotos respondan.'
-        : 'El dispositivo está sin conexión; la aplicación continuará con los datos locales.');
+      setStartupStatus('Verificando la API y los servicios remotos…');
+      const backend = await checkBackendHealth({ timeoutMs: 5_000 });
+      if (cancelled) return;
+      updateActivity('connectivity', backend.available ? 'done' : 'warning', backend.detail);
       if (cancelled) return;
 
       updateActivity('ready', 'running');
@@ -217,7 +217,7 @@ export function App() {
       await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
       if (cancelled) return;
       updateActivity('ready', 'done', 'El primer ciclo de renderizado terminó; MILTVPLUS puede abrirse.');
-      setStartupStatus(online ? 'MILTVPLUS está lista' : 'Lista en modo local; tus datos siguen en este dispositivo');
+      setStartupStatus(backend.available ? 'MILTVPLUS está lista' : 'Lista en modo local; la API remota no respondió');
       setStartupComplete(true);
     };
     void startApplication();
