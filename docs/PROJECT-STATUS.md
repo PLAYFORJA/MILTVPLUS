@@ -1,3 +1,59 @@
+## Cierre de lote de conectividad real — commit 41f2d5e (18 de diciembre de 2026)
+
+El commit `41f2d5e55a3cd1b3abdcc733caa903ae846333ff` añade `checkBackendHealth` y sustituye la comprobación engañosa basada solo en `navigator.onLine` durante el arranque. MILTVPLUS consulta `/api/app/version`, valida que la respuesta incluya una versión y muestra la configuración real de TMDB y del proveedor Cine. Si la API no responde o devuelve un error, la aplicación continúa en modo local y muestra una advertencia. Se añadieron pruebas de éxito, HTTP 503, respuesta malformada, fallo de red y timeout.
+
+### Validación CI y artefactos
+
+Las tres ejecuciones naturales de plataforma finalizaron correctamente (3/3). Se revisaron todos los jobs y pasos; no hubo pasos fallidos, reintentos ni cancelaciones. El workflow IPTV dedicado no se disparó porque este commit no modificó fuentes, parser ni scripts de auditoría IPTV; no se cuenta como una ejecución esperada de este lote.
+
+| Plataforma | Ejecución | Resultado |
+|---|---:|---|
+| Android | [50353573177](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50353573177) | Éxito; catálogo/parser IPTV, TypeScript, ESLint, pruebas automatizadas, build web, sincronización Capacitor y APK Debug. Release firmada omitida porque no era una etiqueta y no hay keystore de distribución configurado. |
+| Web/PWA | [50353573331](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50353573331) | Éxito; TypeScript, ESLint, pruebas automatizadas, build PWA/Vercel, verificación de salida, smoke test Express API y dos artefactos web. |
+| Windows x64 | [50353573515](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50353573515) | Éxito; TypeScript, ESLint, pruebas, Electron, API local, instalador anterior 2.5.9, instalador actual 2.6.1 y smoke test. La actualización 2.5.9 → 2.6.1 conservó la marca real de localStorage, los datos de usuario y el puerto local 55173; el segundo inicio también recuperó los datos. Se completó la desinstalación NSIS. Es una prueba de CI con fixture, no una instalación física en la PC del titular. |
+
+Artefactos no expirados:
+- Android `MILTVPLUS-debug.apk`: 9.329.549 bytes; es Debug, no release firmada.
+- Web `MILTVPLUS-web-preview`: 5.184.286 bytes.
+- Web `MILTVPLUS-web-PWA`: 5.143.291 bytes.
+- Windows `MILTVPLUS-Windows-x64-Installer`: 99.607.176 bytes; instalador CI sin firma Authenticode comercial.
+
+### Pruebas reales del backend público
+
+El despliegue Vercel asociado al commit quedó `READY`, destino `production`, y el alias público respondió correctamente:
+
+- `GET /api/app/version`: HTTP 200, versión 2.6.1, TMDB configurado y proveedor Cine no configurado.
+- `GET /api/tmdb/status`: HTTP 200, configurado.
+- `GET /api/tmdb/catalog?category=Todo&page=1`: HTTP 200, 20 elementos de catálogo.
+- Las cuatro señales destacadas (DW Español, CNA Noticias, Canal 26 y Canal 50 Morteros) respondieron HTTP 200 en la comprobación IPTV; las cuatro tuvieron manifiesto HTTP 200 y primer segmento accesible. La auditoría programada anterior también decodificó cinco segundos con FFmpeg en las cuatro (4/4).
+- `GET /api/cine/playback/movie/550`: HTTP 200, `available=false`, `configured=false`. El catálogo TMDB funciona; la reproducción de películas/series no está habilitada.
+
+### Auditoría Supabase y límites de producción
+
+Inspección directa del proyecto Supabase `hmqaysxtnrtxcgqrbywo`:
+- 17 migraciones registradas.
+- Esquema `public`: 0 tablas, 0 políticas RLS y 0 triggers.
+- `auth.users`: 0 usuarios.
+- Una rutina pública residual: `rls_auto_enable`.
+- La Edge Function `send-push` está desplegada, pero responde HTTP 410 y no envía notificaciones.
+- El último conjunto de migraciones elimina tablas de cuentas/perfiles/dispositivos/notificaciones, borra usuarios Auth y elimina hooks/RPC de cuentas. La aplicación no incluye el SDK Supabase como dependencia; la persistencia admitida sigue siendo local.
+- Vercel conserva variables antiguas de Supabase/Auth/Push. No se modificaron en este lote para no borrar credenciales ni alterar entornos sin una revisión específica.
+
+### Pendientes que siguen abiertos
+
+- Instalar MILTVPLUS físicamente en Windows y comprobar actualización desde una instalación real anterior en la PC del titular; el instalador CI sigue sin firma Authenticode.
+- Probar Android TV/TV Box físico con mando, reproducción HLS, audio, subtítulos, velocidad, suspensión/reanudación y Wi-Fi inestable. El APK disponible es Debug; falta keystore de distribución.
+- IPTV: la auditoría exhaustiva previa registró 755 fallidos y 2.177 inconclusos entre 10.079 streams de directorio; 4/4 señales destacadas decodificaron. Un resultado HTTP/manifest no acredita derechos de distribución. Verificar autorización y revalidar fuentes antes de promocionarlas.
+- Deportes: el directorio de categoría devuelve 548 entradas M3U en la consulta actual, pero eso no demuestra licencias ni reproducción en dispositivos; no presentar esas señales como proveedor deportivo autorizado.
+- EPG: no hay proveedor de programación configurado.
+- Modo Cine: mantener catálogo informativo hasta disponer de proveedor de reproducción autorizado; dejarlo para el final.
+- Revisar y retirar, tras confirmar su alcance, las variables antiguas de Supabase/Auth/Push en Vercel. La función `send-push` continúa inactiva (410).
+- Samsung Tizen y LG webOS siguen pausados.
+
+No declarar MILTVPLUS terminada por compilar. Las validaciones físicas, la firma de distribución y los proveedores con derechos siguen siendo criterios pendientes.
+
+---
+
 ## Cierre de lote de rendimiento 548bffa (18/12/2026)
 
 Las tres ejecuciones finalizaron correctamente (3/3): Web [50348849870](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50348849870) 16/16, Android [50348849731](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50348849731) 28/28 y Windows [50348849864](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50348849864) 20/20. Windows volvió a validar la actualización 2.5.9 → 2.6.1, conservación de localStorage y puerto local `57750`; el instalador de validación es de 99.608.656 bytes y Authenticode `NotSigned`.
