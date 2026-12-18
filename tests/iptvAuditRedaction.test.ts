@@ -20,8 +20,9 @@ test('invalid audit URLs are replaced with a safe marker', () => {
 
 test('audit channel labels redact embedded URLs, strip control characters, and stay bounded', () => {
   const safe = sanitizeAuditLabel(' Canal\n Uno\thttps://provider.example/live/secret.m3u8?token=abc ');
+  const whitespace = '  \n\t  ';
   assert.equal(safe, 'Canal Uno https://provider.example/[redacted]');
   assert.equal(sanitizeAuditLabel('x'.repeat(140))?.length, 120);
-  assert.equal(sanitizeAuditLabel('  \n\t  '), null);
-  assert.equal(sanitizeAuditLabel('  \\n\\t  ', 'Canal sin nombre'), 'Canal sin nombre');
+  assert.equal(sanitizeAuditLabel(whitespace), null);
+  assert.equal(sanitizeAuditLabel(whitespace, 'Canal sin nombre'), 'Canal sin nombre');
 });
