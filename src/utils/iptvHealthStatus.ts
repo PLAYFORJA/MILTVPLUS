@@ -97,6 +97,41 @@ export function summarizeIptvResultsByCountry(
   return [...summaries.values()].sort((left, right) => left.country.localeCompare(right.country, 'es'));
 }
 
+export interface IptvSourceAuditSummary {
+  source: string;
+  checked: number;
+  passed: number;
+  failed: number;
+  inconclusive: number;
+}
+
+/** Group channel probes by directory source; featured channels form one independent group. */
+export function summarizeIptvResultsBySource(
+  results: readonly { type?: unknown; source?: unknown; status?: unknown }[],
+): IptvSourceAuditSummary[] {
+  const summaries = new Map<string, IptvSourceAuditSummary>();
+  for (const result of results) {
+    if (result.type !== 'featured' && result.type !== 'directory-channel') continue;
+    const source = result.type === 'featured'
+      ? 'Señales destacadas'
+      : typeof result.source === 'string' && result.source.trim()
+        ? result.source.trim()
+        : 'Sin fuente';
+    if (result.status !== 'passed' && result.status !== 'failed' && result.status !== 'inconclusive') continue;
+    const summary = summaries.get(source) || {
+      source,
+      checked: 0,
+      passed: 0,
+      failed: 0,
+      inconclusive: 0,
+    };
+    summary.checked += 1;
+    summary[result.status] += 1;
+    summaries.set(source, summary);
+  }
+  return [...summaries.values()].sort((left, right) => left.source.localeCompare(right.source, 'es'));
+}
+
 /** Browser-side HTTP checks cannot distinguish CORS/network failures from an offline origin. */
 export type BrowserStreamHealth = 'ready' | 'unavailable' | 'inconclusive';
 

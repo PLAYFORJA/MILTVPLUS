@@ -1,5 +1,14 @@
 # Auditoría exhaustiva de IPTV
 
+## Ejecución 50328644177 — muestra programada con desglose por país
+
+La muestra programada consultó 16 listas, parseó 41.177 entradas y comprobó 153 streams únicos de directorio más 4 señales destacadas (157 comprobaciones). Resultado: 109 aprobados, 16 fallidos y 32 inconclusos. Las cuatro señales destacadas decodificaron cinco segundos de vídeo.
+
+El nuevo `countryBreakdown` agrupa por 31 países/territorios y sus totales suman 157. Argentina: 31 comprobaciones, 16 aprobadas, 12 fallidas y 3 inconclusas. La tanda siguiente añade `sourceBreakdown` para agrupar por lista de origen y lanza una auditoría exhaustiva de todas las listas.
+
+---
+
+
 ## Muestra programada del 18/12/2026 — ejecución 50296380980
 
 La ejecución [50296380980](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50296380980) terminó en modo `scheduled-sample`; no fue una auditoría exhaustiva:

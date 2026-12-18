@@ -1,3 +1,41 @@
+## Cierre de tanda — commit 932479d (18 de diciembre de 2026)
+
+La tanda de cinco archivos terminó con **4/4 workflows exitosos**, sin ejecuciones activas antes de iniciar el siguiente lote:
+
+- Web/PWA [50328644189](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50328644189): TypeScript, ESLint, suite automatizada, PWA, Express, verificación y dos artefactos correctos.
+- Android [50328644069](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50328644069): TypeScript, ESLint, suite, Capacitor y APK Debug correctos. Las etapas de backend público, firma y APK/AAB de release se omitieron por ser un push a `main`.
+- IPTV [50328644177](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50328644177): muestra programada y decodificación FFmpeg de las cuatro señales destacadas correctas. Informe con `countryBreakdown` validado.
+- Windows [50328644037](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50328644037): 19 pasos del job de validación correctos; el job de publicación firmada se omitió por ser un push. La fixture 2.5.9 se instaló, 2.6.0 se instaló encima sin desinstalar, se conservaron localStorage y el puerto local en dos inicios y la desinstalación terminó correctamente. API local, HTML y JavaScript principal respondieron. Instalador de CI: 99.609.421 bytes, Authenticode `NotSigned`.
+
+Artefactos del commit `932479d363271f391abbd6a02dc33088c24df18a`:
+- Windows `MILTVPLUS-Setup-2.6.0-x64.exe`: 99.609.421 bytes; SHA-256 `66823b40c2b137d24333859cedd700e3503aa8dc84128a7b7282542d2c9440ca`.
+- Android `MILTVPLUS-debug.apk`: 9.804.073 bytes; SHA-256 `90c12630c620a79bf4e1add0d1805c8ec10400ba8852b8bb808759f18cb9d1bc`.
+- Web/PWA ZIP: 5.142.842 bytes; SHA-256 `4a9a3fb54e834deb1851fd4228daee88c7fa36b6f8a0729de6f6bd4ab73ee1bd`.
+- Vista previa Web ZIP: 5.183.803 bytes.
+
+### Resultado de la auditoría IPTV con desglose por país
+
+Ejecución [50328644177](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50328644177), modo `scheduled-sample` (no exhaustivo):
+- 16 listas, 41.177 entradas parseadas, 153 streams únicos de directorio y 4 señales destacadas: 157 comprobaciones.
+- 109 aprobados, 16 fallidos y 32 inconclusos.
+- 31 países/territorios con resultados; los totales del desglose suman exactamente 157.
+- Argentina: 31 comprobaciones, 16 aprobadas, 12 fallidas y 3 inconclusas.
+- Las cuatro señales destacadas decodificaron cinco segundos (4/4).
+- El informe conserva nombres de canal y etapa, y redacta rutas, tokens y credenciales de las URL.
+
+La nueva tanda añade `sourceBreakdown`, separando también los resultados por lista de origen. Se ejecutará la auditoría exhaustiva completa en esta tanda para validar los dos desgloses sobre todas las listas y señales únicas.
+
+### Estado de distribución
+
+- La versión de aplicación continúa siendo 2.6.0; el commit actual mejora la auditoría IPTV, no cambia el número comercial.
+- Android sigue siendo Debug, sin firma de distribución. Para release hacen falta dominio HTTPS público propio en `VITE_API_BASE_URL` y los cuatro secretos de firma Android.
+- Windows sigue siendo un instalador de validación sin firma Authenticode. Para release hacen falta `WINDOWS_CERTIFICATE_BASE64` y `WINDOWS_CERTIFICATE_PASSWORD`.
+- No se ha probado la instalación física en el PC del titular ni Android TV/TV Box real.
+- Modo Cine sigue vacío/informativo hasta configurar proveedor autorizado. No añadir streams ficticios.
+- Cuentas, login, MFA/TOTP, recuperación, sincronización y push siguen fuera del alcance; Samsung Tizen/LG webOS pausados.
+
+---
+
 ## Verificación base y tanda de mejora — commit f649f7f (18 de diciembre de 2026)
 
 La revisión se realizó directamente sobre `main` de [PLAYFORJA/MILTVPLUS](https://github.com/PLAYFORJA/MILTVPLUS). El árbol recursivo contiene 238 entradas (188 archivos); el último commit revisado fue `f649f7f875e2401d329471cd20d20cef218f6af7`. Antes de preparar esta tanda no había ejecuciones `queued` ni `in_progress`.

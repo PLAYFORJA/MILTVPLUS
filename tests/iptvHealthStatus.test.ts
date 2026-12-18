@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { classifyIptvAuditStatus, classifyIptvHealthStatus, summarizeIptvResultsByCountry } from '../src/utils/iptvHealthStatus.ts';
+import { classifyIptvAuditStatus, classifyIptvHealthStatus, summarizeIptvResultsByCountry, summarizeIptvResultsBySource } from '../src/utils/iptvHealthStatus.ts';
 
 test('classifies accessible streams as passed', () => {
   assert.equal(classifyIptvHealthStatus({ ok: true, stage: 'complete', detail: 'Manifest and first segment accessible' }), 'passed');
@@ -124,5 +124,23 @@ test('summarizes channel-level IPTV health by country without counting playlist 
     { country: 'Argentina', checked: 3, passed: 1, failed: 1, inconclusive: 1 },
     { country: 'Chile', checked: 1, passed: 1, failed: 0, inconclusive: 0 },
     { country: 'Sin país', checked: 1, passed: 1, failed: 0, inconclusive: 0 },
+  ]);
+});
+
+
+test('summarizes channel-level IPTV health by source and groups featured channels separately', () => {
+  assert.deepEqual(summarizeIptvResultsBySource([
+    { type: 'featured', source: 'DW Español', status: 'passed' },
+    { type: 'featured', source: 'Canal 26', status: 'passed' },
+    { type: 'directory-channel', source: 'Lista Argentina', status: 'failed' },
+    { type: 'directory-channel', source: ' Lista Argentina ', status: 'inconclusive' },
+    { type: 'directory-channel', source: 'Lista España', status: 'passed' },
+    { type: 'directory', source: 'Lista Argentina', status: 'failed' },
+    { type: 'directory-channel', source: '', status: 'passed' },
+  ]), [
+    { source: 'Lista Argentina', checked: 2, passed: 0, failed: 1, inconclusive: 1 },
+    { source: 'Lista España', checked: 1, passed: 1, failed: 0, inconclusive: 0 },
+    { source: 'Señales destacadas', checked: 2, passed: 2, failed: 0, inconclusive: 0 },
+    { source: 'Sin fuente', checked: 1, passed: 1, failed: 0, inconclusive: 0 },
   ]);
 });
