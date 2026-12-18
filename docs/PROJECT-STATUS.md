@@ -1,3 +1,47 @@
+## Historial de reproducción basado en inicio real — cierre de lote (18 de diciembre de 2026)
+
+El lote de código quedó validado en el commit `4e31c7e9c5e20f715a70ad0e956220f647dbb2f7`. La implementación separa selección de canal y reproducción confirmada:
+
+- La selección solo cambia el canal activo; no agrega historial.
+- HLS/TV y Cine informan al historial únicamente desde el evento nativo `playing`.
+- Radio informa únicamente desde el evento nativo `playing`; el resultado de `audio.play()` ya no se toma como prueba de que el audio comenzó.
+- Los eventos repetidos del mismo canal/URL se deduplican por sesión.
+- Cine y Radio ya no alteran el canal activo de TV al iniciar reproducción.
+- La Zona Privada (+18) permanece excluida del historial compartido.
+- El texto de ayuda de Privacidad ahora explica que se registra el inicio, no la duración ni la finalización del contenido.
+
+Se añadieron cinco pruebas en `tests/playbackSession.test.ts` para identidad de sesión, deduplicación, cambios de canal/URL, conexión de eventos de reproducción real y estado de reproducción basado en eventos multimedia.
+
+### Historial de validación y correcciones
+
+Se respetó la regla de no publicar otra tanda mientras alguna ejecución del lote anterior seguía activa:
+
+1. Commit `21f614675c0e6a7567f92b670bb272818516b525`: las tres plataformas fallaron TypeScript por una llave mal formada en el callback de salida de Zona Privada. Se revisaron los tres logs; el error era el mismo en `src/App.tsx`.
+2. Commit `7471b8c7ea2dd74c7cb84cc54de91a6fedc3d7b4`: corrigió la sintaxis. Las tres plataformas llegaron a ESLint y fallaron por la regla `no-regex-spaces` en el patrón de una prueba nueva.
+3. Commit `4e31c7e9c5e20f715a70ad0e956220f647dbb2f7`: corrigió el patrón de prueba. Las tres ejecuciones terminaron correctamente, sin fallos ni reintentos.
+
+### Resultado final del lote
+
+| Plataforma | Ejecución | Resultado |
+|---|---:|---|
+| Android | [50359965780](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50359965780) | Éxito: TypeScript, ESLint, pruebas automatizadas, build web y APK Debug. La release firmada fue omitida porque no hay keystore configurado. |
+| Web/PWA | [50359965723](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50359965723) | Éxito: TypeScript, ESLint, pruebas automatizadas, build PWA, verificación de salida y smoke test Express API. |
+| Windows x64 | [50359965751](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50359965751) | Éxito: TypeScript, ESLint, pruebas, Electron, instaladores 2.5.9 y 2.6.1, API local, arranque Electron y actualización entre versiones. |
+
+Artefactos no expirados:
+- Android `MILTVPLUS-debug.apk`: 9.329.949 bytes; Debug, no release firmada.
+- Web `MILTVPLUS-web-PWA`: 5.143.890 bytes.
+- Web `MILTVPLUS-web-preview`: 5.184.895 bytes.
+- Windows `MILTVPLUS-Windows-x64-Installer`: 99.610.666 bytes; el instalador `MILTVPLUS-Setup-2.6.1-x64.exe` quedó sin firma Authenticode comercial (`NotSigned`).
+
+La prueba Windows actualizó el perfil de prueba 2.5.9 → 2.6.1, conservó datos de usuario/localStorage y confirmó el origen local estable en el puerto 61388. También validó la API, HTML, JavaScript principal y arranque de Electron. Es una prueba automatizada con perfil aislado, no sustituye la instalación física en la PC del titular.
+
+El historial de TV/Cine/Radio ahora significa que el reproductor emitió el evento de inicio. No mide tiempo de visionado ni certifica disponibilidad posterior de la señal. El almacenamiento continúa local; no se agregaron cuentas ni sincronización remota.
+
+El workflow IPTV no se disparó en este lote porque no se modificaron fuentes, parser ni scripts de auditoría IPTV.
+
+---
+
 ## Cierre de lote de conectividad real — commit 41f2d5e (18 de diciembre de 2026)
 
 El commit `41f2d5e55a3cd1b3abdcc733caa903ae846333ff` añade `checkBackendHealth` y sustituye la comprobación engañosa basada solo en `navigator.onLine` durante el arranque. MILTVPLUS consulta `/api/app/version`, valida que la respuesta incluya una versión y muestra la configuración real de TMDB y del proveedor Cine. Si la API no responde o devuelve un error, la aplicación continúa en modo local y muestra una advertencia. Se añadieron pruebas de éxito, HTTP 503, respuesta malformada, fallo de red y timeout.
