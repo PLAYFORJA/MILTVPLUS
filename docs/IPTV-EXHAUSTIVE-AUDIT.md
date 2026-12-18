@@ -1,5 +1,23 @@
 # Auditoría exhaustiva de IPTV
 
+## Muestra programada del 18/12/2026 — ejecución 50336734278
+
+La ejecución [50336734278](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50336734278), commit `fe1ce2e`, fue una `scheduled-sample`, no una auditoría exhaustiva:
+
+- 16 listas consultadas; 41.177 entradas parseadas.
+- 185 streams únicos de directorio y 4 señales destacadas: 189 comprobaciones.
+- 112 aprobados, 20 fallidos y 57 inconclusos.
+- Las cuatro señales destacadas decodificaron cinco segundos de vídeo (4/4).
+- Argentina: 62 comprobaciones, 20 aprobadas, 14 fallidas y 28 inconclusas.
+- Desglose por fuente: Todos los canales mundiales 57 (17/16/24); Free-TV 14 (4/0/10); Teleonline 10 (4/2/4); señales destacadas 4 (4/0/0). Los valores entre paréntesis son aprobados/fallidos/inconclusos.
+
+Los 20 fallos incluyeron HTTP 404 en 6 TV Telugu, 7 News, varias señales argentinas, TV27 News, ATV Andorra, 9 Plus News y Antena TV; también hubo un segmento ausente y una variante HLS inválida de El Trece. Los 57 inconclusos incluyen HTTP 403, certificados TLS, errores DNS y timeouts. No se retiran señales por un único resultado; HTTP 403, TLS, DNS y timeout no demuestran que la señal esté permanentemente caída.
+
+La revalidación dirigida ya cubría los fallos argentinos y la mayoría de los nombres conocidos. Esta tanda añade al matcher exacto `ATV Andorra`, `9 Plus News` y `Antena TV`, con pruebas negativas para evitar coincidencias por subcadena. La auditoría exhaustiva siguiente volverá a consultar todas las listas y no debe confundirse con una prueba de decodificación FFmpeg de cada canal: FFmpeg solo decodifica las cuatro señales destacadas.
+
+---
+
+
 ## Ejecución 50328644177 — muestra programada con desglose por país
 
 La muestra programada consultó 16 listas, parseó 41.177 entradas y comprobó 153 streams únicos de directorio más 4 señales destacadas (157 comprobaciones). Resultado: 109 aprobados, 16 fallidos y 32 inconclusos. Las cuatro señales destacadas decodificaron cinco segundos de vídeo.

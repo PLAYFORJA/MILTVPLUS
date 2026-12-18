@@ -1,3 +1,28 @@
+## Cierre de tanda Windows 2.6.1 — commit ba0671d (18 de diciembre de 2026)
+
+Las tres ejecuciones del lote terminaron correctamente (3/3); no quedó ninguna ejecución activa antes de preparar el siguiente lote:
+
+- Web/PWA [50339607638](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50339607638): 16/16 pasos correctos. Artefactos `MILTVPLUS-web-PWA` (5.142.864 bytes) y `MILTVPLUS-web-preview` (5.183.859 bytes).
+- Android [50339607581](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50339607581): 28/28 pasos correctos; APK Debug generado. Artefacto `MILTVPLUS-debug.apk` (9.328.979 bytes comprimido; APK interno de 9.804.129 bytes), SHA-256 del APK `d491bbcf94cbbf3af553f9dff311e1b6ebb838584b89f625b7cc79e5f8008185`.
+- Windows [50339607548](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50339607548): 20/20 pasos correctos; compilación Electron y validación de instalador completadas. `MILTVPLUS-Setup-2.6.1-x64.exe` generado (99.610.361 bytes; SHA-256 `6e011723d858630cfa5f90951dcde1b4fe99277f09cecb124689789e90c87397`). Authenticode: `NotSigned`. El artefacto de GitHub `MILTVPLUS-Windows-x64-Installer` pesa 99.608.927 bytes.
+- El smoke test del servidor local empaquetado confirmó API, HTML y JavaScript; Electron permaneció abierto tras cinco segundos. La actualización silenciosa 2.5.9 → 2.6.1 se completó sin desinstalar: se conservó la marca real de localStorage y el puerto local persistente `63103` en ambos inicios. La instalación y desinstalación NSIS también terminaron correctamente.
+
+El workflow de Windows ahora obtiene tanto la versión del instalador como la versión esperada del API desde los manifiestos reales; la prueba automatizada prohíbe volver a fijar una versión antigua en el workflow. La prueba de actualización se ejecutó en un runner de Windows de GitHub, no en el PC físico del titular. El instalador sigue sin firma comercial y no es todavía una release pública firmada.
+
+### Estado de entrega y pendientes
+
+- Web/PWA y Android Debug están compilados; falta validación física en Android/Android TV/TV Box.
+- Windows x64 está validado por CI, incluida actualización entre versiones y conservación de datos; falta instalación y actualización en el PC físico del titular.
+- Android release sigue requiriendo dominio HTTPS propio y los cuatro secretos de firma. Windows release requiere certificado Authenticode.
+- La aplicación continúa sin registro obligatorio ni cuenta: preferencias, favoritos e historial permanecen locales. No reintroducir login, MFA/TOTP, push ni sincronización.
+- Modo Cine y EPG siguen sin proveedor autorizado y quedan para el final. Samsung Tizen y LG webOS siguen pausados.
+
+### Próximo lote — auditoría IPTV completa y revalidación dirigida
+
+La muestra 50336734278 marcó como fallidas tres señales que aún no estaban en el matcher de revalidación: ATV Andorra, 9 Plus News y Antena TV. Se añaden al matcher por secuencia de tokens exacta y se lanza una auditoría completa de directorios para volver a medir las fuentes sin retirar canales por una sola observación.
+
+---
+
 ## Cierre de tanda de validación 2.6.1 — commit 30b6682 (18 de diciembre de 2026)
 
 Se publicaron tres ejecuciones y se esperó su finalización antes de preparar la corrección siguiente:
