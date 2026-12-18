@@ -1,6 +1,23 @@
 export type DeviceKind = 'smart-tv' | 'android-tv-box' | 'mobile' | 'tablet' | 'desktop' | 'unknown';
 export type PerformanceMode = 'balanced' | 'lite';
 
+
+export interface PerformanceModeInput {
+  cores: number | null;
+  memoryGb: number | null;
+  isTv: boolean;
+  kind: DeviceKind;
+  saveData: boolean;
+}
+
+export function resolvePerformanceMode(input: PerformanceModeInput): PerformanceMode {
+  const limitedCpu = input.cores !== null && input.cores <= 2;
+  const limitedMemory = input.memoryGb !== null && input.memoryGb <= 4;
+  const tvUnverifiedMemory = (input.isTv || input.kind === 'android-tv-box')
+    && (input.memoryGb === null || input.memoryGb <= 4);
+  return limitedCpu || limitedMemory || tvUnverifiedMemory || input.saveData ? 'lite' : 'balanced';
+}
+
 export interface DeviceProfile {
   kind: DeviceKind;
   label: string;
@@ -83,11 +100,8 @@ export function detectDeviceProfile(): DeviceProfile {
     ? 'Ahorro de datos'
     : connectionInfo?.effectiveType?.toUpperCase() ?? 'No disponible';
 
-  const limitedCpu = cores !== null && cores <= 2;
-  const limitedMemory = memoryGb !== null && memoryGb <= 4;
-  const tvUnverifiedMemory = (isTv || kind === 'android-tv-box') && (memoryGb === null || memoryGb <= 4);
   const saveData = Boolean(connectionInfo?.saveData);
-  const performanceMode: PerformanceMode = limitedCpu || limitedMemory || tvUnverifiedMemory || saveData ? 'lite' : 'balanced';
+  const performanceMode = resolvePerformanceMode({ cores, memoryGb, isTv, kind, saveData });
 
   const labels: Record<DeviceKind, string> = {
     'smart-tv': 'Smart TV',

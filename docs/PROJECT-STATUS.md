@@ -1,3 +1,11 @@
+## Cierre de lote de rendimiento 548bffa (18/12/2026)
+
+Las tres ejecuciones finalizaron correctamente (3/3): Web [50348849870](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50348849870) 16/16, Android [50348849731](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50348849731) 28/28 y Windows [50348849864](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50348849864) 20/20. Windows volvió a validar la actualización 2.5.9 → 2.6.1, conservación de localStorage y puerto local `57750`; el instalador de validación es de 99.608.656 bytes y Authenticode `NotSigned`.
+
+La pantalla de inicio ahora oculta el blur ambiental cuando el dispositivo usa modo `lite` o tiene los efectos desactivados. Se añade una prueba que garantiza esa reducción de GPU. El equipo de referencia (Pentium B980 de 2 núcleos y 8 GB RAM) debe seleccionar modo `lite`; el siguiente lote extrae esa regla a una función pura y la cubre con pruebas para el perfil de dos núcleos, TV Box sin memoria reportada y ahorro de datos.
+
+---
+
 ## Cierre de lote de revalidación IPTV — commit 9054d61 (18 de diciembre de 2026)
 
 Las cuatro ejecuciones terminaron correctamente (4/4):
