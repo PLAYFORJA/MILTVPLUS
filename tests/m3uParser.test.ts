@@ -194,3 +194,33 @@ test('flagged group country overrides ambiguous two-letter tvg-id suffixes', () 
   assert.equal(parsed[1]?.countryCode, 'ES');
   assert.equal(parsed[1]?.country, 'España');
 });
+
+
+test('parseM3uPlaylist preserves secure XMLTV URLs from playlist headers and per-channel overrides', () => {
+  const parsed = parseM3uPlaylist([
+    '#EXTM3U x-tvg-url="https://guide.example.com/ar.xml,https://guide.example.com/backup.xml"',
+    '#EXTINF:-1 tvg-id="news.ar" tvg-name="Noticias",Noticias',
+    'https://cdn.example.com/news/index.m3u8',
+    '#EXTINF:-1 tvg-id="sports.ar" tvg-url="https://guide.example.com/sports.xml",Deportes',
+    'https://cdn.example.com/sports/index.m3u8',
+  ].join('\\n'));
+
+  assert.equal(parsed.length, 2);
+  assert.equal(parsed[0]?.tvgId, 'news.ar');
+  assert.equal(parsed[0]?.epgUrl, 'https://guide.example.com/ar.xml');
+  assert.equal(parsed[1]?.epgUrl, 'https://guide.example.com/sports.xml');
+});
+
+test('parseM3uPlaylist ignores insecure and malformed EPG URLs', () => {
+  const parsed = parseM3uPlaylist([
+    '#EXTM3U url-tvg="http://guide.example.com/ar.xml"',
+    '#EXTINF:-1 tvg-id="news.ar" tvg-url="javascript:alert(1)",Noticias',
+    'https://cdn.example.com/news/index.m3u8',
+    '#EXTINF:-1 tvg-id="sports.ar",Deportes',
+    'https://cdn.example.com/sports/index.m3u8',
+  ].join('\\n'));
+
+  assert.equal(parsed.length, 2);
+  assert.equal(parsed[0]?.epgUrl, undefined);
+  assert.equal(parsed[1]?.epgUrl, undefined);
+});

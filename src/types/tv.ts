@@ -58,6 +58,8 @@ export interface Channel {
   tvgId?: string;
   /** Original display name used by EPG providers. */
   tvgName?: string;
+  /** HTTPS XMLTV feed declared by the imported M3U playlist or channel. */
+  epgUrl?: string;
   tier?: 'public' | 'premium';
   logoText?: string;
   logoUrl?: string;

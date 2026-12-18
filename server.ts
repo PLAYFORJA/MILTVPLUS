@@ -32,6 +32,8 @@ const MILTVPLUS_BUILD_DATE = process.env.MILTVPLUS_BUILD_DATE?.trim()
     ? GENERATED_BUILD_DATE
     : new Date().toISOString().slice(0, 10));
 
+const MAX_EPG_BYTES = 3_500_000;
+
 const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
 const TMDB_POSTER_BASE = 'https://image.tmdb.org/t/p/w500';
 const TMDB_BACKDROP_BASE = 'https://image.tmdb.org/t/p/w1280';
@@ -357,6 +359,77 @@ export async function createApp(options: CreateAppOptions = {}) {
         return;
       }
       res.status(502).json({ error: 'No se pudo descargar la lista M3U desde esa URL.' });
+    }
+  });
+
+  app.get('/api/epg', iptvLimiter, async (req: Request, res: Response) => {
+    const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+    if (!rawUrl || rawUrl.length > 2048) {
+      res.status(400).json({ error: 'URL de guía EPG inválida.' });
+      return;
+    }
+
+    try {
+      const response = await safePublicHttpRequest(rawUrl, {
+        requireHttps: true,
+        maxBytes: MAX_EPG_BYTES,
+        maxRedirects: 4,
+        timeoutMs: 10_000,
+        headers: {
+          'User-Agent': 'MILTVPLUS-EPG/2.6.1',
+          Accept: 'application/xml, text/xml, text/plain;q=0.9, */*;q=0.1',
+          'Accept-Encoding': 'identity',
+        },
+      });
+
+      if (response.status === 404) {
+        res.status(404).json({ error: 'La fuente EPG no está disponible.' });
+        return;
+      }
+      if (response.status < 200 || response.status >= 300) {
+        res.status(502).json({ error: 'La fuente EPG devolvió HTTP ' + response.status + '.' });
+        return;
+      }
+
+      const contentEncoding = response.headers['content-encoding']?.toLowerCase();
+      if (contentEncoding && contentEncoding !== 'identity') {
+        res.status(415).json({ error: 'La fuente EPG debe entregar XML sin compresión.' });
+        return;
+      }
+
+      const contentType = response.headers['content-type'] || '';
+      if (contentType && !/(?:xml|text\/plain|octet-stream)/i.test(contentType)) {
+        res.status(415).json({ error: 'La fuente remota no devolvió un archivo XMLTV.' });
+        return;
+      }
+
+      const xml = response.body.toString('utf8');
+      if (!/<tv\b/i.test(xml)) {
+        res.status(415).json({ error: 'La fuente remota no contiene una guía XMLTV válida.' });
+        return;
+      }
+
+      res.setHeader('Cache-Control', 'public, s-maxage=900, stale-while-revalidate=3600');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.status(200).type('application/xml').send(xml);
+    } catch (error) {
+      if (error instanceof PayloadTooLargeError) {
+        res.status(413).json({ error: 'La guía EPG supera el límite permitido (3,5 MB).' });
+        return;
+      }
+      if (error instanceof RequestTimeoutError) {
+        res.status(504).json({ error: 'La fuente EPG tardó demasiado en responder.' });
+        return;
+      }
+      if (isSecurityPolicyError(error)) {
+        res.status(403).json({ error: 'La URL EPG no está permitida por la política de seguridad.' });
+        return;
+      }
+      if (error instanceof TypeError) {
+        res.status(400).json({ error: 'URL de guía EPG inválida.' });
+        return;
+      }
+      res.status(502).json({ error: 'No se pudo descargar la guía EPG.' });
     }
   });
 

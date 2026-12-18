@@ -155,6 +155,19 @@ test('Express API routes return accurate status and block SSRF playlist probes',
     const badPlaylistRes = await fetch(`${baseUrl}/api/iptv/playlist?url=not-a-url`);
     assert.equal(badPlaylistRes.status, 400);
 
+    const badEpgRes = await fetch(`${baseUrl}/api/epg?url=not-a-url`);
+    assert.equal(badEpgRes.status, 400);
+
+    const insecureEpgRes = await fetch(
+      `${baseUrl}/api/epg?url=${encodeURIComponent('http://example.com/guide.xml')}`
+    );
+    assert.equal(insecureEpgRes.status, 403);
+
+    const privateEpgRes = await fetch(
+      `${baseUrl}/api/epg?url=${encodeURIComponent('https://127.0.0.1/guide.xml')}`
+    );
+    assert.equal(privateEpgRes.status, 403);
+
     const disallowedHealthRes = await fetch(
       `${baseUrl}/api/iptv/health?url=${encodeURIComponent('https://example.com/stream.m3u8')}`
     );

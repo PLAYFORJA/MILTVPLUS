@@ -46,6 +46,24 @@ export function isValidLogoUrl(rawUrl: string): boolean {
   }
 }
 
+function normalizeEpgUrl(rawUrl?: string): string | undefined {
+  if (!rawUrl) return undefined;
+  for (const candidate of rawUrl.split(/[;,]/).map((value) => value.trim()).filter(Boolean)) {
+    try {
+      const parsed = new URL(candidate);
+      if (parsed.protocol === 'https:' && parsed.hostname) return parsed.toString();
+    } catch {
+      // Ignore malformed EPG candidates and continue with the next URL.
+    }
+  }
+  return undefined;
+}
+
+function extractEpgUrlFromM3uLine(line: string): string | undefined {
+  const match = line.match(/(?:x-tvg-url|url-tvg|tvg-url)\s*=\s*["']([^"']+)["']/i);
+  return normalizeEpgUrl(match?.[1]);
+}
+
 export function extractCountryCodeFromTvgId(tvgId?: string): string | undefined {
   if (!tvgId) return undefined;
   const match = tvgId.trim().match(/\.([a-z]{2})(?:@|$)/i);
@@ -73,6 +91,8 @@ export function parseM3uPlaylist(
 ): Channel[] {
   const lines = content.split(/\r?\n/);
   const channels: Channel[] = [];
+  const playlistHeader = lines.find((line) => line.trim().startsWith('#EXTM3U'))?.trim() || '';
+  const playlistEpgUrl = extractEpgUrlFromM3uLine(playlistHeader);
 
   let pendingMeta: {
     name: string;
@@ -85,6 +105,7 @@ export function parseM3uPlaylist(
     requiresExternalHeaders: boolean;
     tvgId?: string;
     tvgName?: string;
+    epgUrl?: string;
   } | null = null;
 
   let index = 1;
@@ -154,6 +175,7 @@ export function parseM3uPlaylist(
         countryCode,
         tvgId: idMatch?.[1]?.trim() || undefined,
         tvgName: tvgNameMatch?.[1]?.trim() || undefined,
+        epgUrl: extractEpgUrlFromM3uLine(line) ?? playlistEpgUrl,
         tier: isExplicitPremium ? 'premium' : 'public',
         logoUrl: safeLogo,
         isAdult,
@@ -195,6 +217,7 @@ export function parseM3uPlaylist(
         countryCode: pendingMeta?.countryCode ?? resolvedFallbackCode,
         tvgId: pendingMeta?.tvgId,
         tvgName: pendingMeta?.tvgName,
+        epgUrl: pendingMeta?.epgUrl,
         tier: pendingMeta?.tier ?? 'public',
         logoUrl: pendingMeta?.logoUrl,
         logoText: name.slice(0, 10),
