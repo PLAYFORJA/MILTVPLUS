@@ -181,6 +181,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   const [isSubtitlesEnabled, setIsSubtitlesEnabled] = useState(DEFAULT_PLAYBACK_PREFERENCES.subtitlesEnabled);
   const [audioTracks, setAudioTracks] = useState<{ index: number; label: string; language: string }[]>([]);
   const [currentAudioTrack, setCurrentAudioTrack] = useState(-1);
+  const [isAudioAutomatic, setIsAudioAutomatic] = useState(DEFAULT_PLAYBACK_PREFERENCES.audioLanguage === 'Original');
   const [subtitleTrackCount, setSubtitleTrackCount] = useState(0);
 
   const clearStallTimer = useCallback(() => {
@@ -194,7 +195,10 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     let cancelled = false;
     void loadPlaybackPreferencesLocal()
       .then((preferences) => {
-        if (!cancelled) setPlaybackPreferences(preferences);
+        if (!cancelled) {
+          setPlaybackPreferences(preferences);
+          setIsAudioAutomatic(preferences.audioLanguage === 'Original');
+        }
       })
       .catch(() => {
         // Keep defaults if local preferences cannot be read.
@@ -336,6 +340,10 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   useEffect(() => {
     setServerIndex(0);
   }, [effectiveChannel?.id, effectiveChannel?.streamUrl]);
+
+  useEffect(() => {
+    setIsAudioAutomatic(playbackPreferencesRef.current.audioLanguage === 'Original');
+  }, [effectiveChannel?.id, effectiveChannel?.streamUrl, serverIndex]);
 
   useEffect(() => {
     const handleFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -1056,9 +1064,10 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                 <select
                   aria-label="Idioma de audio"
                   title="Cambiar pista o idioma de audio disponible en esta señal"
-                  value={currentAudioTrack}
+                  value={isAudioAutomatic ? -1 : currentAudioTrack}
                   onChange={(event) => {
                     const requestedIndex = Number(event.target.value);
+                    setIsAudioAutomatic(requestedIndex === -1);
                     const hls = hlsRef.current;
                     const hlsTracks = hls?.audioTracks ?? [];
                     const nativeTracks = videoRef.current ? getNativeAudioTracks(videoRef.current) : [];

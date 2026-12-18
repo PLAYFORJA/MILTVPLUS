@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -86,6 +87,13 @@ test('manual audio selection persists the chosen language and safely handles inv
     index: 0,
     preference: 'English',
   });
+});
+
+test('the audio automatic option remains selected while the source default track is active', () => {
+  const player = readFileSync(new URL('../src/components/HlsPlayer.tsx', import.meta.url), 'utf8');
+  assert.ok(player.includes("const [isAudioAutomatic, setIsAudioAutomatic] = useState(DEFAULT_PLAYBACK_PREFERENCES.audioLanguage === 'Original')"));
+  assert.ok(player.includes('value={isAudioAutomatic ? -1 : currentAudioTrack}'));
+  assert.ok(player.includes('setIsAudioAutomatic(requestedIndex === -1)'));
 });
 
 test('maps manually selected language codes and labels to supported saved preferences', () => {

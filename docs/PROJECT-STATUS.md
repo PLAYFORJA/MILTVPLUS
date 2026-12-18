@@ -1,3 +1,37 @@
+## Cierre de validación — selector automático de audio y auditoría IPTV — 18 de diciembre de 2026
+
+El commit `40da3d5ca63cfbfb8204b6b10adb63f5947cc6c5` corrigió el fixture de whitespace de las pruebas de saneamiento IPTV. Las tres plataformas finalizaron correctamente: **205/205 pruebas (0 fallos)**, TypeScript y ESLint aprobados.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50396119341](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50396119341) | 205/205 pruebas, build PWA, archivos de salida y smoke test de API versión 2.6.1 correctos. |
+| Android | [50396119405](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50396119405) | 205/205 pruebas, build web, sync Capacitor y APK Debug correctos. |
+| Windows x64 | [50396119551](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50396119551) | 205/205 pruebas, runtime, API local, arranque Electron, actualización automatizada 2.5.9 → 2.6.1 con datos conservados en puerto 62914, segundo inicio y desinstalación NSIS correctos. |
+
+Artefactos:
+- Web PWA [17271091269](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50396119341/artifacts/17271091269): 5.146.179 bytes.
+- Preview web [17270671506](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50396119341/artifacts/17270671506): 5.187.595 bytes.
+- Android Debug APK [17269684516](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50396119405/artifacts/17269684516): 9.332.240 bytes; no es una release firmada.
+- Windows x64 installer [17270804246](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50396119551/artifacts/17270804246): ZIP 99.611.202 bytes; EXE 99.612.279 bytes; Authenticode `NotSigned`.
+
+Auditoría IPTV programada [50396316800](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50396316800) correcta: 16 listas, 41.177 entradas, 188 URLs únicas de directorio + 4 destacadas, 116 aprobadas, 19 fallidas y 57 inconclusas; las cuatro destacadas decodificaron cinco segundos (4/4). Artefacto [17271370961](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50396316800/artifacts/17271370961). Se verificó que los campos de metadatos están saneados. Dieciséis `tvg-id` aparecieron fallidos en las tres muestras recientes; como las muestras se ejecutaron con pocos minutos de diferencia y algunas fuentes son geobloqueadas o no tienen ID, no se retiraron automáticamente. Requieren una comprobación posterior antes de supresión.
+
+Vercel: deployment `dpl_GR4AWCqaevnsHy2Djbs56UV6ErsB` quedó `READY`, asociado al commit `40da3d5`; no hubo logs de runtime en la consulta de los últimos 30 minutos. La prueba HTTP directa de las rutas API no se pudo completar desde esta sesión.
+
+### Siguiente mejora incluida en este lote
+
+El reproductor ya restauraba la pista predeterminada al elegir **Audio automático** y guardaba `Original`, pero el selector volvía a mostrar el nombre de la pista concreta. Este lote conserva un estado de interfaz separado para que la opción automática siga seleccionada mientras se reproduce la pista predeterminada; la preferencia persistida y la selección manual continúan independientes. Validación de este cambio: pendiente de las tres plataformas.
+
+### Pendientes físicos y de distribución
+
+- Instalar y probar Windows en el equipo del titular; la actualización 2.5.9 → 2.6.1 fue automatizada en runner con una fixture, no desde una release histórica real.
+- Probar Android teléfono y Android TV/TV Box con mando: D-pad, Back, foco, reproducción, audio/subtítulos, velocidad, suspensión/reanudación y Wi-Fi inestable.
+- Windows sigue sin firma Authenticode comercial; Android produjo solo APK Debug, no release firmada.
+- Verificar autorización/procedencia de fuentes IPTV antes de incorporarlas o redistribuirlas.
+- No reintroducir cuentas, perfiles, login, recuperación, MFA, push ni sincronización remota. Samsung Tizen y LG webOS siguen pausados; Modo Cine permanece para el final y sin proveedor configurado.
+
+---
+
 ## Cierre de validación — audio original y trazabilidad IPTV — 18 de diciembre de 2026
 
 El commit `4fccff56e169f46b1c14a430376515fd17d42b86` corrigió la acción **Audio automático** del reproductor: vuelve a la pista predeterminada/original del stream y persiste `Original`, sin reactivar el idioma preferido anterior. Añadió dos pruebas para restauración automática, selección manual y manejo seguro de índices.
