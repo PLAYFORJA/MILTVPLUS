@@ -67,3 +67,14 @@ test('desktop updater exposes only explicit check, download and install actions 
   assert.ok(preload.includes("ipcRenderer.invoke('miltvplus:updates:install')"));
   assert.ok(packageJson.build.files.includes('preload.cjs'));
 });
+
+
+test('Windows installer smoke validation derives the current version from desktop/package.json', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/build-windows.yml', import.meta.url), 'utf8');
+  const packageJson = JSON.parse(readFileSync(new URL('../desktop/package.json', import.meta.url), 'utf8'));
+  assert.match(workflow, /\$expectedInstallerVersion = \(Get-Content "desktop\/package\.json" -Raw \| ConvertFrom-Json\)\.version/);
+  assert.ok(!workflow.includes('$expectedInstallerVersion = "2.6.0"'));
+  assert.ok(workflow.includes('MILTVPLUS-Setup-$expectedInstallerVersion-x64.exe'));
+  assert.ok(workflow.includes('La actualización 2.5.9 -> $expectedInstallerVersion'));
+  assert.match(packageJson.version, /^\d+\.\d+\.\d+$/);
+});

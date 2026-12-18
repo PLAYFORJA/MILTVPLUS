@@ -107,7 +107,7 @@ jobs:
       - name: Verify installer files and smoke-test packaged local API
         shell: pwsh
         run: |
-          $expectedInstallerVersion = "2.6.0"
+          $expectedInstallerVersion = (Get-Content "desktop/package.json" -Raw | ConvertFrom-Json).version
           if ($env:GITHUB_REF_NAME -like "v*") {
             $expectedInstallerVersion = $env:GITHUB_REF_NAME.Substring(1)
           }
@@ -290,10 +290,10 @@ jobs:
             }
           }
 
-          # Install 2.6.0 over 2.5.9 without uninstalling. The appId and per-user
+          # Install the current version over 2.5.9 without uninstalling. The appId and per-user
           # installation are identical, so NSIS must perform an in-place version upgrade.
-          $upgradeResult = Invoke-NsisInstallerAndWait -InstallerPath $installer.FullName -InstallDirectory $installDir -Description "La actualización 2.5.9 -> 2.6.0"
-          if ($upgradeResult.ExitCode -ne 0) { throw "La actualización 2.5.9 -> 2.6.0 terminó con código $($upgradeResult.ExitCode)." }
+          $upgradeResult = Invoke-NsisInstallerAndWait -InstallerPath $installer.FullName -InstallDirectory $installDir -Description "La actualización 2.5.9 -> $expectedInstallerVersion"
+          if ($upgradeResult.ExitCode -ne 0) { throw "La actualización 2.5.9 -> $expectedInstallerVersion terminó con código $($upgradeResult.ExitCode)." }
           if (-not (Test-Path $installedExe)) { throw "La actualización eliminó MILTVPLUS.exe." }
           $currentProductVersion = (Get-Item $installedExe).VersionInfo.ProductVersion
           if ($currentProductVersion -notlike "$expectedInstallerVersion*") {
@@ -315,7 +315,7 @@ jobs:
             $portFile = Join-Path $userDataDir "local-server-port.json"
             for ($attempt = 0; $attempt -lt 30; $attempt++) {
               if (Test-Path $portFile) { break }
-              if ($firstLaunch.HasExited) { throw "MILTVPLUS 2.6.0 se cerró antes de guardar el puerto local persistente." }
+              if ($firstLaunch.HasExited) { throw "MILTVPLUS $expectedInstallerVersion se cerró antes de guardar el puerto local persistente." }
               Start-Sleep -Seconds 1
             }
             if (-not (Test-Path $portFile)) { throw "MILTVPLUS 2.6.0 no creó local-server-port.json después de actualizar." }
@@ -325,11 +325,11 @@ jobs:
             for ($attempt = 0; $attempt -lt 20; $attempt++) {
               $upgradeLogMatches = if (Test-Path $upgradeLog) { @(Select-String -Path $upgradeLog -Pattern 'Upgrade smoke localStorage:') } else { @() }
               if ($upgradeLogMatches.Count -gt $previousUpgradeLogCount) { $latestUpgradeLog = $upgradeLogMatches[-1]; break }
-              if ($firstLaunch.HasExited) { throw "MILTVPLUS 2.6.0 se cerró antes de verificar localStorage." }
+              if ($firstLaunch.HasExited) { throw "MILTVPLUS $expectedInstallerVersion se cerró antes de verificar localStorage." }
               Start-Sleep -Seconds 1
             }
             if (-not $latestUpgradeLog -or $latestUpgradeLog.Line -notmatch 'Upgrade smoke localStorage: created-by-2.5.9$') {
-              throw "La versión 2.6.0 no recuperó la marca real de localStorage creada por 2.5.9. Último registro: $($latestUpgradeLog.Line)"
+              throw "La versión $expectedInstallerVersion no recuperó la marca real de localStorage creada por 2.5.9. Último registro: $($latestUpgradeLog.Line)"
             }
           } finally {
             if ($firstLaunch -and -not $firstLaunch.HasExited) {
@@ -341,12 +341,12 @@ jobs:
           $secondLaunch = Start-Process -FilePath $installedExe -ArgumentList @("--user-data-dir=$userDataDir") -PassThru
           try {
             Start-Sleep -Seconds 5
-            if ($secondLaunch.HasExited) { throw "MILTVPLUS 2.6.0 no pudo reiniciar después de la actualización." }
+            if ($secondLaunch.HasExited) { throw "MILTVPLUS $expectedInstallerVersion no pudo reiniciar después de la actualización." }
             $secondLaunchUpgradeLog = $null
             for ($attempt = 0; $attempt -lt 20; $attempt++) {
               $secondLogMatches = if (Test-Path $upgradeLog) { @(Select-String -Path $upgradeLog -Pattern 'Upgrade smoke localStorage:') } else { @() }
               if ($secondLogMatches.Count -gt $beforeSecondLaunchLogCount) { $secondLaunchUpgradeLog = $secondLogMatches[-1]; break }
-              if ($secondLaunch.HasExited) { throw "MILTVPLUS 2.6.0 se cerró antes de verificar localStorage en el segundo inicio." }
+              if ($secondLaunch.HasExited) { throw "MILTVPLUS $expectedInstallerVersion se cerró antes de verificar localStorage en el segundo inicio." }
               Start-Sleep -Seconds 1
             }
             if (-not $secondLaunchUpgradeLog -or $secondLaunchUpgradeLog.Line -notmatch 'Upgrade smoke localStorage: created-by-2.5.9$') {
@@ -357,7 +357,7 @@ jobs:
             if (-not (Test-Path $markerFile) -or (Get-Content $markerFile -Raw).Trim() -ne "created-by-2.5.9") {
               throw "Los datos del usuario no sobrevivieron al reinicio posterior a la actualización."
             }
-            Write-Host "Actualización entre versiones correcta: 2.5.9 -> 2.6.0; datos de usuario conservados; origen estable en puerto $firstPort."
+            Write-Host "Actualización entre versiones correcta: 2.5.9 -> $expectedInstallerVersion; datos de usuario conservados; origen estable en puerto $firstPort."
           } finally {
             if ($secondLaunch -and -not $secondLaunch.HasExited) {
               Stop-MILTVPLUSProcessGracefully $secondLaunch
