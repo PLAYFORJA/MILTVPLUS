@@ -1,3 +1,28 @@
+## Cierre de lote de revalidación IPTV — commit 9054d61 (18 de diciembre de 2026)
+
+Las cuatro ejecuciones terminaron correctamente (4/4):
+
+- Web/PWA [50346946568](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50346946568): 16/16 pasos correctos.
+- Android [50346946653](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50346946653): 28/28 pasos correctos; APK Debug generado.
+- Windows [50346946959](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50346946959): 20/20 pasos correctos; instalador 2.6.1 de 99.610.361 bytes, Authenticode `NotSigned`; API local, HTML/JS, Electron, instalación NSIS y actualización 2.5.9 → 2.6.1 correctas; localStorage y puerto `52011` conservados.
+- IPTV [50346947327](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50346947327): 12/12 pasos correctos; muestra programada de 16 listas, 41.177 entradas, 188 streams únicos + 4 destacadas, 114 aprobados, 18 fallidos y 60 inconclusos. Argentina: 62 (19/15/28). FFmpeg decodificó las cuatro señales destacadas (4/4).
+
+La revalidación de esta muestra encontró Antena TV y 9 Plus News accesibles; ATV Andorra y ATV Web Andorra respondieron HTTP 403 y se clasifican como inconclusos, no como caídos. Se mantienen las revalidaciones dirigidas porque los resultados varían entre muestra y auditoría completa.
+
+### Optimización de dispositivos modestos
+
+El perfil de rendimiento ya clasifica equipos con dos núcleos como `lite`; el equipo Windows de referencia usa un Pentium B980 de dos núcleos. El siguiente cambio elimina el blur ambiental de la pantalla de inicio en modo `lite` y cuando los efectos están desactivados, evitando trabajo gráfico innecesario durante el arranque. Se añade una prueba de regresión de CSS.
+
+### Pendientes físicos y de publicación
+
+- Repetir instalación y actualización de Windows en el PC físico del titular.
+- Probar navegación D-pad y reproducción HLS en Android TV/TV Box físico.
+- Firmar Windows con certificado Authenticode y Android con keystore propio para releases.
+- No implementar login, MFA, push ni sincronización; el uso sigue sin registro obligatorio y con datos locales.
+- Modo Cine/EPG sin proveedor autorizado; Samsung Tizen y LG webOS pausados.
+
+---
+
 ## Cierre de auditoría exhaustiva y CI 2.6.1 — commit 58464a9 (18 de diciembre de 2026)
 
 Las cuatro ejecuciones del lote terminaron correctamente (4/4), sin workflows activos antes de preparar la siguiente tanda:

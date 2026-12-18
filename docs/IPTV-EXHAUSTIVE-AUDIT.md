@@ -1,5 +1,25 @@
 # Auditoría exhaustiva de IPTV
 
+## Muestra programada 50346947327 — commit 9054d61 (18/12/2026)
+
+La ejecución [50346947327](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50346947327) terminó correctamente en modo `scheduled-sample`:
+
+- 16 listas; 41.177 entradas parseadas.
+- 188 streams únicos de directorio + 4 señales destacadas: 192 comprobaciones.
+- 114 aprobados, 18 fallidos y 60 inconclusos.
+- Argentina: 62 comprobaciones, 19 aprobadas, 15 fallidas y 28 inconclusas.
+- Las cuatro señales destacadas decodificaron cinco segundos de vídeo (4/4).
+
+Revalidaciones:
+- `ATV Andorra` y `ATV Web Andorra`: HTTP 403, por lo tanto inconclusos en esta muestra; sus dos auditorías exhaustivas previas habían dado HTTP 404.
+- `Antena TV (1080p)`: pasó en esta muestra, pese a los HTTP 404 de las dos auditorías exhaustivas.
+- `9 Plus News (1080p)`: pasó; también había pasado las dos auditorías exhaustivas y ya no se prioriza para revalidación.
+
+Los resultados demuestran que una señal puede alternar entre HTTP 404, HTTP 403 y accesibilidad. No retirar canales solo por nombre o por un único probe; mantener seguimiento y exigir evidencia estable antes de excluir una URL.
+
+---
+
+
 ## Auditoría exhaustiva 50341606743 — commit 58464a9 (18/12/2026)
 
 La ejecución [50341606743](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50341606743) terminó correctamente en modo `exhaustive-all-directories`:

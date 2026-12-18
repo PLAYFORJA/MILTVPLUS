@@ -988,3 +988,11 @@
   background:var(--bg-canvas, #eef3f7);
   color:var(--text-primary, #182638);
 }
+
+
+/* Keep startup GPU cost low on two-core PCs and memory-constrained TV boxes. */
+[data-performance-mode="lite"] .startup-ambient,
+[data-effects="off"] .startup-ambient {
+  display: none;
+  filter: none;
+}
