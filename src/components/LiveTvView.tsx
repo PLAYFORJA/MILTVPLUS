@@ -6,6 +6,8 @@ import {
   GLOBAL_PLAYLISTS,
 } from '../data/playlists';
 import { Channel, PlaylistSource } from '../types/tv';
+import { getChannelEpgNowNext } from '../services/epgService';
+import type { EpgNowNext } from '../services/epgService';
 import { getCountryFlagUrl } from '../data/countries';
 import {
   dedupeChannelsByStreamUrl,
@@ -94,7 +96,22 @@ const LiveChannelCard = React.memo<LiveChannelCardProps>(({
   onToggleFavorite,
   onCheckHealth,
   onImageError,
-}) => (
+}) => {
+  const [epgInfo, setEpgInfo] = useState<EpgNowNext | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setEpgInfo(null);
+    if (!channel.epgUrl || !channel.tvgId) {
+      return () => { active = false; };
+    }
+    void getChannelEpgNowNext(channel)
+      .then((info) => { if (active) setEpgInfo(info); })
+      .catch(() => { if (active) setEpgInfo(null); });
+    return () => { active = false; };
+  }, [channel.epgUrl, channel.tvgId]);
+
+  return (
   <div
     className={`live-channel-card miltv-grid-card group relative flex flex-col items-center justify-between rounded-2xl border p-4 text-center transition duration-200 ${
       isSelected
@@ -136,6 +153,21 @@ const LiveChannelCard = React.memo<LiveChannelCardProps>(({
           ? `${channel.country} · ${channel.group}`
           : channel.group}
       </p>
+      {epgInfo && (epgInfo.current || epgInfo.next) && (
+        <div className="mt-2 w-full rounded-lg border border-white/10 bg-black/20 px-2 py-1.5 text-left" aria-label="Guía de programación">
+          {epgInfo.current ? (
+            <>
+              <p className="text-[9px] font-extrabold tracking-wider text-[var(--accent-cyan)]">AHORA</p>
+              <p className="truncate text-[10px] font-semibold text-white" title={epgInfo.current.title}>{epgInfo.current.title}</p>
+            </>
+          ) : null}
+          {epgInfo.next ? (
+            <p className="mt-1 truncate text-[9px] text-slate-300" title={epgInfo.next.title}>
+              <span className="font-bold text-slate-400">{epgInfo.current ? 'SIGUE' : 'PRÓXIMO'} · </span>{epgInfo.next.title}
+            </p>
+          ) : null}
+        </div>
+      )}
     </button>
 
     <div className="live-channel-status mt-3 flex w-full items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
@@ -170,7 +202,8 @@ const LiveChannelCard = React.memo<LiveChannelCardProps>(({
       </button>
     </div>
   </div>
-));
+  );
+});
 
 export const LiveTvView: React.FC<LiveTvViewProps> = ({
   baseChannels,

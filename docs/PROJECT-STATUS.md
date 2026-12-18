@@ -1,3 +1,22 @@
+## Cierre de validación de builds y próxima función EPG — 18 de diciembre de 2026
+
+El commit documental `1948e0585831215be4ae0d8e51ac204c73236875` cerró el registro de la tanda anterior. Sus tres ejecuciones de plataforma terminaron correctamente; no se ejecutó auditoría IPTV porque el commit solo modificó documentación y no coincidió con los filtros de rutas de ese workflow.
+
+| Workflow | Run | Resultado |
+|---|---:|---|
+| Web/PWA | [50365666304](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50365666304) | Éxito; 195/195 pruebas, TypeScript, ESLint, build, smoke test API y artefactos. |
+| Android | [50365666043](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50365666043) | Éxito; 195/195 pruebas, APK Debug compilada. |
+| Windows x64 | [50365666114](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50365666114) | Éxito; 195/195 pruebas, instalador 2.6.1, API local, Electron y actualización 2.5.9 → 2.6.1 con datos conservados. |
+
+Artefactos: PWA 5.144.079 bytes; preview web 5.185.495 bytes; APK Debug 9.330.046 bytes; instalador Windows EXE 99.609.595 bytes. Los artefactos ZIP se verificaron íntegros. La firma Authenticode sigue en `NotSigned` por falta de certificado comercial; la publicación release firmada quedó omitida. La actualización de Windows es una prueba automatizada, no sustituye la instalación física en el equipo del titular.
+
+### Siguiente implementación: guía EPG en tarjetas de TV
+
+El parser y el endpoint `/api/epg` ya conservan y sirven XMLTV, pero la interfaz todavía no consume esa información. La siguiente tanda incorpora consulta con caché, interpretación de horarios XMLTV y presentación de programa actual/próximo en las tarjetas de canales que incluyan `epgUrl` y `tvgId`. No se inventan horarios: si la lista no declara una guía compatible, la tarjeta no muestra programación.
+
+Validación de la interfaz EPG: pendiente de las ejecuciones del commit siguiente.
+
+
 ## Corrección de regresión XMLTV y cierre de CI — 18 de diciembre de 2026
 
 El commit `410905b7b431690780f725ba227f67c3918bb43c` incorporó la conservación de direcciones XMLTV en listas M3U y el endpoint de proxy `/api/epg`. La primera tanda de validación para ese commit terminó con tres compilaciones fallidas por dos pruebas nuevas mal construidas en `tests/m3uParser.test.ts`: los fixtures usaban `.join('\\\\n')`, es decir, el texto literal `\\n` en vez de saltos de línea reales. El parser recibía una sola línea y devolvía cero canales. No hubo evidencia de un fallo de compilación TypeScript o ESLint.
