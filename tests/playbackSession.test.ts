@@ -49,7 +49,7 @@ test('TV and radio history are emitted on confirmed playing events, not on selec
 test('player state waits for actual media playback instead of trusting play() resolution', () => {
   const hlsPlayer = readFileSync('src/components/HlsPlayer.tsx', 'utf8');
   const radioPlayer = readFileSync('src/components/RadioView.tsx', 'utf8');
-  const safePlay = hlsPlayer.match(/const safePlay = useCallback\([\s\S]*?\n  \}, \[\]\);/)?.[0] || '';
+  const safePlay = hlsPlayer.match(/const safePlay = useCallback\([\s\S]*?\n\s{2}\}, \[\]\);/)?.[0] || '';
   const radioStartEffect = radioPlayer.match(/useEffect\(\(\) => \{\s*const audio = audioRef\.current;[\s\S]*?\}, \[selectedStation\]\);/)?.[0] || '';
 
   assert.ok(safePlay, 'No se encontró el controlador de reproducción HLS');
