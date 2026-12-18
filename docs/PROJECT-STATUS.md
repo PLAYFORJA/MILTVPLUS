@@ -1,3 +1,24 @@
+## Cierre de tanda de validación 2.6.1 — commit 30b6682 (18 de diciembre de 2026)
+
+Se publicaron tres ejecuciones y se esperó su finalización antes de preparar la corrección siguiente:
+
+- Web/PWA [50338099061](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50338099061): 16/16 pasos correctos. Artefactos `MILTVPLUS-web-PWA` (5.142.864 bytes) y `MILTVPLUS-web-preview` (5.183.859 bytes).
+- Android [50338099189](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50338099189): 28/28 pasos correctos; compiló el APK Debug. Artefacto `MILTVPLUS-debug.apk` (9.328.977 bytes comprimido; APK interno de 9.804.129 bytes). No es una release firmada ni prueba física en Android TV.
+- Windows [50338099140](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50338099140): TypeScript, ESLint, tests, build web, bundle de Express y compilación Electron correctos. Se construyeron tanto el instalador anterior 2.5.9 como `MILTVPLUS-Setup-2.6.1-x64.exe` (99.610.361 bytes; Authenticode `NotSigned`). La prueba final del API local empaquetada falló porque el workflow esperaba todavía la versión fija 2.6.0; por ese fallo el instalador no se subió como artefacto.
+
+El primer ajuste del workflow ya obtiene el nombre del instalador desde `desktop/package.json`, pero la revisión del log encontró una segunda constante antigua en la comprobación del API empaquetado y mensajes de diagnóstico todavía fijados a 2.6.0. La siguiente corrección obtiene la versión esperada del API desde `package.json`, elimina las referencias obsoletas y amplía la prueba de regresión para impedir que vuelva a quedar una versión antigua escrita en el workflow.
+
+No se disparó una auditoría IPTV en este commit: el workflow de IPTV tiene filtros de rutas y este cambio solo tocó validación Windows y pruebas de empaquetado.
+
+### Estado de producto confirmado
+
+- El APK Android y la PWA compilan; el funcionamiento físico de Android TV/TV Box y del equipo Windows del titular sigue pendiente.
+- El instalador Windows de validación no está firmado y aún no debe tratarse como release comercial.
+- La experiencia sigue siendo local/sin cuenta. No reintroducir cuentas, perfiles, login, recuperación, MFA/TOTP, push ni sincronización.
+- Modo Cine y EPG siguen sin proveedor audiovisual/guía autorizado y permanecen para el final. Samsung Tizen y LG webOS continúan pausados.
+
+---
+
 ## Cierre de tanda 2 — commit 8831caa (18 de diciembre de 2026)
 
 Las cuatro ejecuciones del commit terminaron correctamente (4/4); se esperó a que finalizaran todas antes de preparar la siguiente tanda:
