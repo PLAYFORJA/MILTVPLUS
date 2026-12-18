@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -66,4 +67,15 @@ test('maps selected HLS heights to persisted playback quality preferences', () =
   assert.equal(playbackQualityFromHeight(720), '720p');
   assert.equal(playbackQualityFromHeight(480), '480p');
   assert.equal(playbackQualityFromHeight(Number.NaN), 'auto');
+});
+
+
+test('player exposes a persisted in-player playback speed selector', () => {
+  const player = readFileSync(new URL('../src/components/HlsPlayer.tsx', import.meta.url), 'utf8');
+  assert.ok(player.includes('aria-label="Velocidad de reproducción"'));
+  assert.ok(player.includes('playbackSpeed: speed'));
+  assert.ok(player.includes('videoRef.current.playbackRate = speed'));
+  for (const speed of ['0.5', '0.75', '1.25', '1.5', '2']) {
+    assert.ok(player.includes(`<option value="${speed}">`));
+  }
 });

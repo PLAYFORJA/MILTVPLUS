@@ -761,6 +761,19 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     });
   };
 
+  const handleChangePlaybackSpeed = (speed: PlaybackPreferences['playbackSpeed']) => {
+    const nextPreferences: PlaybackPreferences = {
+      ...playbackPreferencesRef.current,
+      playbackSpeed: speed,
+    };
+    playbackPreferencesRef.current = nextPreferences;
+    setPlaybackPreferences(nextPreferences);
+    if (videoRef.current) videoRef.current.playbackRate = speed;
+    void savePlaybackPreferencesLocal(nextPreferences).catch((error) => {
+      console.warn('[MILTVPLUS] No se pudo guardar la velocidad de reproducción:', error);
+    });
+  };
+
   const handleSwitchServer = () => {
     setSkipCountdown(null);
     if (serverUrls.length > 1) {
@@ -1059,6 +1072,20 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                   {streamClassBadge(activeStreamUrl)}
                 </span>
               )}
+
+              <select
+                aria-label="Velocidad de reproducción"
+                value={String(playbackPreferences.playbackSpeed)}
+                onChange={(event) => handleChangePlaybackSpeed(Number(event.target.value) as PlaybackPreferences['playbackSpeed'])}
+                className="tv-focus rounded-md border border-white/25 bg-[#071430]/90 px-2 py-1 font-mono text-[11px] font-semibold text-white"
+              >
+                <option value="0.5">0,5×</option>
+                <option value="0.75">0,75×</option>
+                <option value="1">1×</option>
+                <option value="1.25">1,25×</option>
+                <option value="1.5">1,5×</option>
+                <option value="2">2×</option>
+              </select>
 
               {audioTracks.length > 0 && (
                 <select

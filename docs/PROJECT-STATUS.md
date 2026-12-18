@@ -1,3 +1,37 @@
+## Cierre de validación — Audio automático visible y estado de plataforma — 18 de diciembre de 2026
+
+El commit `7dc6df8bd6fe74b65111544a1bf5e3f83dc5801a` mantuvo seleccionada visualmente la opción **Audio automático** al usar la pista original/predeterminada, aunque el reproductor conserve el índice real de la pista. Se añadió una prueba de regresión.
+
+Las tres plataformas finalizaron correctamente: **206/206 pruebas (0 fallos)**, TypeScript y ESLint aprobados:
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50397623580](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50397623580) | 206/206 pruebas, build PWA, archivos de salida y smoke test de API versión 2.6.1 correctos. |
+| Android | [50397623888](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50397623888) | 206/206 pruebas, build web, sync Capacitor y APK Debug correctos. |
+| Windows x64 | [50397623493](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50397623493) | 206/206 pruebas, runtime, API local, arranque Electron, actualización 2.5.9 → 2.6.1 con datos conservados en puerto 50271, segundo inicio y desinstalación NSIS correctos. |
+
+Artefactos:
+- Web PWA [17271093159](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50397623580/artifacts/17271093159): 5.146.231 bytes.
+- Preview web [17271586863](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50397623580/artifacts/17271586863): 5.187.647 bytes.
+- Android Debug APK [17271436009](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50397623888/artifacts/17271436009): 9.332.299 bytes; no es una release firmada.
+- Windows x64 installer [17271317528](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50397623493/artifacts/17271317528): ZIP 99.611.503 bytes; EXE 99.612.609 bytes; Authenticode `NotSigned`.
+
+Vercel: deployment `dpl_BpXbdw9Rf25ykGwiBDqhiGCEMzRV` quedó `READY`, asociado al commit `7dc6df8`; no hubo logs de runtime en la consulta de los últimos 30 minutos.
+
+### Próxima mejora incluida en este lote
+
+El reproductor ya aplica la velocidad persistida, pero para cambiarla había que salir del reproductor y entrar en Ajustes. Este lote agrega un selector directo de velocidad en los controles de reproducción (0,5×, 0,75×, 1×, 1,25×, 1,5× y 2×), actualiza `video.playbackRate` al instante y guarda la preferencia local. Validación de este cambio: pendiente de las tres plataformas.
+
+### Pendientes físicos y de distribución
+
+- Instalar y probar Windows en el equipo del titular; la actualización 2.5.9 → 2.6.1 fue automatizada en runner con una fixture, no desde una release histórica real.
+- Probar Android teléfono y Android TV/TV Box con mando: D-pad, Back, foco, reproducción, audio/subtítulos, velocidad, suspensión/reanudación y Wi-Fi inestable.
+- Windows sigue sin firma Authenticode comercial; Android produjo solo APK Debug, no release firmada.
+- Verificar autorización/procedencia de fuentes IPTV antes de incorporarlas o redistribuirlas.
+- No reintroducir cuentas, perfiles, login, recuperación, MFA, push ni sincronización remota. Samsung Tizen y LG webOS siguen pausados; Modo Cine permanece para el final y sin proveedor configurado.
+
+---
+
 ## Cierre de validación — selector automático de audio y auditoría IPTV — 18 de diciembre de 2026
 
 El commit `40da3d5ca63cfbfb8204b6b10adb63f5947cc6c5` corrigió el fixture de whitespace de las pruebas de saneamiento IPTV. Las tres plataformas finalizaron correctamente: **205/205 pruebas (0 fallos)**, TypeScript y ESLint aprobados.
