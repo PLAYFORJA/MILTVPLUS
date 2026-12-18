@@ -18,9 +18,36 @@ La auditoría IPTV comprobó 192 streams: 115 aprobados, 20 fallidos y 57 inconc
 - Corregir los dos fixtures para que usen saltos de línea reales.
 - Rechazar credenciales embebidas en URLs XMLTV HTTPS.
 - Añadir una prueba de regresión para URLs de guía con usuario/contraseña.
-- Validación de esta corrección: pendiente de las ejecuciones Actions del nuevo commit.
+### Validación final del commit `cb637cd3a6098c614df4a60648660b68d07ccbbe`
 
-No se inicia otra tanda hasta que terminen todas las ejecuciones del lote actual.
+Las cuatro ejecuciones terminaron correctamente:
+
+| Workflow | Run | Resultado |
+|---|---:|---|
+| Web/PWA | [50364258335](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50364258335) | Éxito: TypeScript, ESLint, pruebas, build y artefactos PWA. |
+| Android | [50364258215](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50364258215) | Éxito: TypeScript, ESLint, pruebas y APK Debug. |
+| Windows x64 | [50364258221](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50364258221) | Éxito: TypeScript, ESLint, pruebas, instalador 2.6.1, API local, arranque Electron y actualización 2.5.9 → 2.6.1 conservando datos. |
+| Auditoría IPTV | [50364258197](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50364258197) | Éxito: muestra de 192 streams y decodificación FFmpeg de las cuatro señales destacadas. |
+
+Artefactos no expirados:
+- Web PWA: 5.144.079 bytes; preview: 5.185.495 bytes.
+- Android Debug APK: 9.330.046 bytes; no es una release firmada.
+- Windows x64 installer: 99.608.232 bytes de artefacto; el EXE pesa 99.609.701 bytes y continúa `NotSigned` por falta de certificado Authenticode comercial.
+- Informe IPTV: 7.120 bytes.
+
+La actualización automatizada de Windows conservó los datos del perfil de prueba y dejó el origen local estable en el puerto 55737. No sustituye una instalación física en la computadora del titular.
+
+La auditoría IPTV de esta ejecución comprobó 192 streams: 117 aprobados, 17 fallidos y 58 inconclusos. FFmpeg decodificó cinco segundos de las cuatro señales destacadas (4/4). El resultado es una muestra programada, no una garantía universal de disponibilidad. El informe todavía no identifica el nombre ni el `tvg-id` de cada resultado; no eliminar canales a partir de un informe sin esa identidad.
+
+### Alcance EPG de esta tanda
+
+- El parser conserva URLs XMLTV HTTPS declaradas por `x-tvg-url`, `url-tvg` o `tvg-url`, junto con `tvg-id`.
+- Rechaza URL EPG con usuario/contraseña incrustados.
+- `/api/epg` aplica HTTPS, protección SSRF, límite de 3,5 MB, timeout y caché.
+- La lista argentina integrada no declara una URL EPG. No se ha incorporado una fuente de programación de terceros ni una guía ficticia.
+- La interfaz y el servicio de consulta EPG siguen pendientes de la siguiente tanda.
+
+Las cuatro ejecuciones terminaron antes de preparar el siguiente lote.
 
 ## Historial de reproducción basado en inicio real — cierre de lote (18 de diciembre de 2026)
 
