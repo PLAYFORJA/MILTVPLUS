@@ -1,3 +1,27 @@
+## Cierre de validación — control de velocidad dentro del reproductor — 18 de diciembre de 2026
+
+El commit `78370b89ce080efafe66c104c60b091ee4e097e9` corrigió la prueba heredada que exigía que el texto de velocidad estuviera ausente del reproductor. El selector directo de velocidad ya queda validado en los tres targets: **207/207 pruebas (0 fallos)**, TypeScript y ESLint aprobados.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50399247659](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50399247659) | 207/207 pruebas, build PWA, archivos de salida y smoke test de API versión 2.6.1 correctos. |
+| Android | [50399247670](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50399247670) | 207/207 pruebas, build web, sync Capacitor y APK Debug correctos. |
+| Windows x64 | [50399247754](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50399247754) | 207/207 pruebas, runtime, API local, arranque Electron, actualización 2.5.9 → 2.6.1 con datos conservados en puerto 52995, segundo inicio y desinstalación NSIS correctos. |
+
+Artefactos:
+- Web PWA [17271812259](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50399247659/artifacts/17271812259): 5.146.354 bytes.
+- Preview web [17272106668](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50399247659/artifacts/17272106668): 5.187.770 bytes.
+- Android Debug APK [17271827374](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50399247670/artifacts/17271827374): 9.332.422 bytes; no es una release firmada.
+- Windows x64 installer [17271772546](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50399247754/artifacts/17271772546): ZIP 99.612.875 bytes; EXE 99.613.954 bytes; Authenticode `NotSigned`.
+
+Vercel: deployment `dpl_DKwR7mjudcM6MYWfCdeM38pNGbqh` quedó `READY`, asociado al commit `78370b8`; no hubo logs de runtime en la consulta de los últimos 30 minutos.
+
+### Próximo paso: validación física
+
+La compilación automatizada no reemplaza la instalación real. El checklist operativo está en [DEVICE-VALIDATION.md](./DEVICE-VALIDATION.md). Deben probarse el instalador Windows en el equipo del titular, la APK Debug en teléfono y Android TV/TV Box, navegación D-pad/Back, selección de velocidad, audio/subtítulos disponibles, persistencia local, suspensión/reanudación y Wi-Fi inestable. El instalador Windows no tiene firma Authenticode comercial y la APK Android es Debug, por lo que ambos son artefactos de prueba, no paquetes de distribución final.
+
+---
+
 ## Validación de velocidad directa en el reproductor — 18 de diciembre de 2026
 
 El commit `0af601bdbec28ee2b8c0a4fe7d6540cb42b61800` añadió un selector de velocidad directamente a los controles del reproductor. Al elegir 0,5×, 0,75×, 1×, 1,25×, 1,5× o 2×, actualiza `video.playbackRate` y persiste la preferencia local.
