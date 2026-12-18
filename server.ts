@@ -25,7 +25,7 @@ try {
 
 const MILTVPLUS_VERSION = process.env.MILTVPLUS_RELEASE_VERSION?.trim()
   || process.env.npm_package_version
-  || '2.6.0';
+  || '2.6.1';
 const GENERATED_BUILD_DATE: string = String(BUILD_DATE);
 const MILTVPLUS_BUILD_DATE = process.env.MILTVPLUS_BUILD_DATE?.trim()
   || (GENERATED_BUILD_DATE !== 'development'
@@ -280,7 +280,7 @@ export async function createApp(options: CreateAppOptions = {}) {
       version: MILTVPLUS_VERSION,
       buildDate: MILTVPLUS_BUILD_DATE,
       releaseType: 'Mejoras y nuevas funciones',
-      summary: 'Actualización del centro de versiones: comprobación real de archivos web, instalación PWA con consentimiento explícito y separación clara del canal Android.',
+      summary: 'Conectividad Android/Android TV: API pública verificada por defecto, transporte HTTP nativo para HLS y auditoría IPTV exhaustiva con revalidación dirigida.',
       termsVersion: `MILTVPLUS-UPDATE-${MILTVPLUS_VERSION}`,
       platforms: {
         web: {
@@ -295,11 +295,11 @@ export async function createApp(options: CreateAppOptions = {}) {
       tmdbConfigured: Boolean(token || apiKey),
       cinePlaybackConfigured: Boolean(playbackProviderUrl),
       releaseNotes: [
-        'Actualizaciones web/PWA ahora esperan la aceptación expresa antes de activar una nueva versión.',
-        'Ajustes muestra versión, fecha, tipo de actualización, resumen y lista de cambios publicados.',
-        'La comprobación distingue entre versión anunciada y archivos web realmente descargados por el navegador.',
-        'Se separa el canal Android: no se ofrece un APK de depuración como instalador de producción.',
-        'Se conserva el contenido y la identidad visual de MILTVPLUS mientras se reorganiza el proceso de actualización.',
+        'Android y Android TV usan el backend público verificado de MILTVPLUS cuando no se configura VITE_API_BASE_URL.',
+        'CapacitorHttp habilita solicitudes HTTP nativas para manifiestos y segmentos HLS con restricciones CORS.',
+        'Las listas M3U de países y categorías se consultan mediante el proxy HTTPS público.',
+        'La auditoría exhaustiva recorrió 274 listas, 10.079 streams únicos de directorio y 183 países o territorios.',
+        'Se amplió la revalidación dirigida de señales argentinas sin retirar canales por una sola observación.',
       ],
     });
   });

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DEFAULT_NATIVE_API_BASE_URL,
   getApiBaseUrl,
   hasApiBackend,
   hasPublicApiBackend,
@@ -89,5 +90,11 @@ test('resolveApiUrl and hasApiBackend behave accurately across web, Capacitor, a
     isCapacitorNative: true,
     configuredBaseUrl: '',
   };
-  assert.equal(hasPublicApiBackend(capacitorWithoutBackend), false);
+  assert.equal(getApiBaseUrl(capacitorWithoutBackend), DEFAULT_NATIVE_API_BASE_URL);
+  assert.equal(hasApiBackend(capacitorWithoutBackend), true);
+  assert.equal(hasPublicApiBackend(capacitorWithoutBackend), true);
+  assert.equal(
+    resolveApiUrl('/api/tmdb/status', capacitorWithoutBackend),
+    `${DEFAULT_NATIVE_API_BASE_URL}/api/tmdb/status`
+  );
 });

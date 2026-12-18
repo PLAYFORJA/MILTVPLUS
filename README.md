@@ -24,7 +24,7 @@ Comandos de verificación:
 
 - **Web / PWA / Vercel**: React, Tailwind y Express con proxy anti-SSRF, limitación de tasa y servicios de catálogo.
 - **Windows**: Electron, servidor local y NSIS. La distribución firmada requiere certificado comercial.
-- **Android / Android TV**: Capacitor, soporte Leanback y navegación con control remoto.
+- **Android / Android TV**: Capacitor, soporte Leanback y navegación con control remoto. El cliente nativo usa el backend HTTPS público verificado por defecto y CapacitorHttp para solicitudes HTTP nativas de HLS; `VITE_API_BASE_URL` permite sobrescribir el backend.
 - **Samsung Tizen / LG webOS**: trabajo pausado por alcance actual.
 
 Las preferencias de reproducción y los datos de uso de MILTVPLUS permanecen en el almacenamiento del dispositivo y no se sincronizan entre equipos.

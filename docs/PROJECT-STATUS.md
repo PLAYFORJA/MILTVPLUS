@@ -1,3 +1,49 @@
+## Cierre de tanda 2 — commit 8831caa (18 de diciembre de 2026)
+
+Las cuatro ejecuciones del commit terminaron correctamente (4/4); se esperó a que finalizaran todas antes de preparar la siguiente tanda:
+
+- Windows x64 [50330468061](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50330468061): job de runtime completado con 19 pasos exitosos y uno omitido por no ser una etiqueta de release. Instalador de validación generado; artefacto ZIP de 99.608.052 bytes, SHA-256 `729355c8a0c6780eb3bd77bdcf13e8fb5cd055cea14025b39c693d6001a01a04`. El job de publicación firmada se omitió por ser un push.
+- Web/PWA [50330468067](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50330468067): 16/16 pasos exitosos; artefactos `MILTVPLUS-web-PWA` (5.142.842 bytes) y `MILTVPLUS-web-preview` (5.183.803 bytes).
+- IPTV exhaustivo [50330468088](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50330468088): todos los pasos exitosos, incluida la decodificación FFmpeg de las cuatro señales destacadas. Artefacto `MILTVPLUS-iptv-health-report` (235.360 bytes comprimido).
+- Android [50330468325](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50330468325): 19 pasos exitosos; compiló y subió `MILTVPLUS-debug.apk` (artefacto ZIP de 9.328.968 bytes). Las etapas de backend de release, firma y APK/AAB firmado se omitieron porque el evento fue un push.
+
+### Auditoría IPTV exhaustiva — informe 50330468088
+
+- 274 listas únicas; 50.392 entradas parseadas.
+- 10.079 streams únicos de directorio más 4 señales destacadas: 10.083 comprobaciones.
+- 7.164 aprobados, 751 fallidos y 2.168 inconclusos.
+- 66 directorios vacíos y 205 directorios deduplicados.
+- 183 países/territorios con resultados; los totales del desglose por país suman exactamente 10.083.
+- Argentina: 154 comprobaciones, 110 aprobadas, 14 fallidas y 30 inconclusas.
+- Desglose por fuente primaria: Todos los canales mundiales 8.147 (6.088 aprobados, 512 fallidos, 1.547 inconclusos); Free-TV 1.631 (961/193/477); Teleonline 301 (111/46/144); señales destacadas 4 (4/0/0).
+- Las cuatro señales destacadas (DW Español, CNA Noticias, Canal 26 y Canal 50 Morteros) decodificaron cinco segundos de vídeo (4/4).
+- Los estados inconclusos incluyen HTTP 403, TLS, DNS y timeout; no se deben retirar esos canales como si fueran fallos confirmados.
+
+El informe argentino marcó 44 señales para revalidación dirigida (14 fallidas y 30 inconclusas). Se conservan todas hasta tener una segunda observación. La siguiente tanda amplía el matcher de revalidación a esas 44 señales y actualiza el filtro de rutas del workflow para que futuras modificaciones del matcher o sus pruebas disparen la auditoría IPTV.
+
+### Backend público comprobado directamente
+
+En `https://miltvplus-preview.vercel.app` se verificaron respuestas reales:
+- `/api/app/version`: HTTP 200.
+- `/api/tmdb/status`: HTTP 200, `configured: true`.
+- `/api/tmdb/catalog?category=Todo&country=AR&page=1`: HTTP 200 y catálogo con resultados.
+- `/api/iptv/playlist?url=...` para la lista M3U de Argentina: HTTP 200 y contenido `#EXTM3U`.
+- `/api/cine/playback/movie/550`: HTTP 200, pero `available: false`; no hay proveedor de reproducción autorizado configurado.
+- Vercel no registró errores runtime en las últimas 24 horas consultadas.
+
+### Próxima tanda 2.6.1 — pendiente de CI
+
+Se prepara una corrección de conectividad real para Android/Android TV:
+- Usar el alias HTTPS público verificado como backend predeterminado solo en runtime Capacitor nativo; una `VITE_API_BASE_URL` explícita sigue teniendo prioridad y los runtimes TV aislados no reciben este fallback.
+- Activar `CapacitorHttp` para que `fetch` y `XMLHttpRequest` utilicen HTTP nativo al cargar manifiestos y segmentos HLS externos.
+- Corregir la versión de aplicación a 2.6.1 en web, servidor, Windows y Android; subir el versionCode Android Debug predeterminado a 2.006.001.
+- Añadir pruebas para el backend nativo, CapacitorHttp y versionCode.
+- Revalidar las 44 señales argentinas marcadas por la auditoría.
+
+La API pública y el proxy M3U ya respondieron correctamente, pero la conexión del APK con el backend y la reproducción HLS nativa quedan pendientes de validar en CI y en un Android/Android TV físico. El APK de esta tanda será Debug, no una release firmada. Android release aún requiere dominio HTTPS propio y secretos de firma; Windows release aún requiere certificado Authenticode. Modo Cine seguirá informativo sin proveedor autorizado; EPG tampoco tiene proveedor configurado. No reintroducir cuentas, login, MFA, push ni sincronización; Samsung Tizen/LG webOS continúan pausados.
+
+---
+
 ## Cierre de tanda — commit 932479d (18 de diciembre de 2026)
 
 La tanda de cinco archivos terminó con **4/4 workflows exitosos**, sin ejecuciones activas antes de iniciar el siguiente lote:

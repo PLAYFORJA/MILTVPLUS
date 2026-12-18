@@ -5,7 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 const miltvplusVersion = process.env.MILTVPLUS_RELEASE_VERSION?.trim()
   || process.env.npm_package_version
-  || '2.6.0';
+  || '2.6.1';
 
 export default defineConfig({
   define: {

@@ -103,6 +103,17 @@ test('Android disables cleartext and mixed-content traffic and app-data backup',
   assert.match(capacitor, /allowMixedContent: false/);
 });
 
+test('Android routes cross-origin HLS requests through Capacitor native HTTP', () => {
+  const capacitor = readFileSync(new URL('../capacitor.config.ts', import.meta.url), 'utf8');
+  assert.match(capacitor, /CapacitorHttp:\s*{[\s\S]*enabled:\s*true/);
+});
+
+test('Android debug builds use the current app version and a monotonic version code', () => {
+  const gradle = readFileSync(new URL('../android/app/build.gradle', import.meta.url), 'utf8');
+  assert.match(gradle, /:\s*2006001/);
+  assert.match(gradle, /versionName releaseVersion \?: "2\.6\.1"/);
+});
+
 
 test('Android TV and Smart TV expose a high-contrast aqua focus state for remote users', () => {
   const styles = readFileSync('src/index.css', 'utf8');

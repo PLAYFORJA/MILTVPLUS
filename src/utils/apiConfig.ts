@@ -1,3 +1,5 @@
+export const DEFAULT_NATIVE_API_BASE_URL = 'https://miltvplus-preview.vercel.app';
+
 export interface ApiConfigEnvironment {
   configuredBaseUrl?: string;
   protocol?: string;
@@ -46,6 +48,7 @@ export function isIsolatedClientRuntime(env: ApiConfigEnvironment = readBrowserE
 export function getApiBaseUrl(env: ApiConfigEnvironment = readBrowserEnvironment()): string {
   const configured = normalizeApiBaseUrl(env.configuredBaseUrl);
   if (configured) return configured;
+  if (env.isCapacitorNative) return DEFAULT_NATIVE_API_BASE_URL;
   return '';
 }
 
@@ -55,8 +58,8 @@ export function hasApiBackend(env: ApiConfigEnvironment = readBrowserEnvironment
 }
 
 /**
- * Push registration requires an origin that is publicly reachable without
- * Vercel preview SSO, unless an explicit public API base URL is configured.
+ * Native clients default to the verified public production alias. Push
+ * registration still requires an origin reachable without Vercel preview SSO.
  */
 const VERIFIED_PUBLIC_VERCEL_API_HOSTS = new Set(['miltvplus-preview.vercel.app']);
 
