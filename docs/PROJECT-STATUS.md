@@ -1,3 +1,41 @@
+## Cierre de validación — audio original y trazabilidad IPTV — 18 de diciembre de 2026
+
+El commit `4fccff56e169f46b1c14a430376515fd17d42b86` corrigió la acción **Audio automático** del reproductor: vuelve a la pista predeterminada/original del stream y persiste `Original`, sin reactivar el idioma preferido anterior. Añadió dos pruebas para restauración automática, selección manual y manejo seguro de índices.
+
+Las tres ejecuciones terminaron con éxito y se revisaron jobs, pasos, logs y artefactos. Cada plataforma ejecutó **203/203 pruebas (0 fallos)**:
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50393281570](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50393281570) | TypeScript, ESLint, 203/203 pruebas, build PWA, verificación de salida y smoke test de API correctos. |
+| Android | [50393281544](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50393281544) | TypeScript, ESLint, 203/203 pruebas, build web, sync Capacitor y APK Debug correctos. Release firmada omitida por no ser tag y no tener keystore configurado. |
+| Windows x64 | [50393281557](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50393281557) | TypeScript, ESLint, 203/203 pruebas, runtime, API local, arranque Electron, actualización automatizada 2.5.9 → 2.6.1 con datos/localStorage y puerto 49901 conservados, segundo inicio y desinstalación NSIS correctos. |
+
+Artefactos:
+- Web PWA: [17270041426](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50393281570/artifacts/17270041426), 5.146.179 bytes.
+- Preview web: [17269269113](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50393281570/artifacts/17269269113), 5.187.595 bytes.
+- Android Debug APK: [17268288429](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50393281544/artifacts/17268288429), 9.332.242 bytes; no es una release firmada.
+- Windows x64 installer: [17270351271](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50393281557/artifacts/17270351271), ZIP de 99.611.286 bytes; EXE de 99.612.388 bytes; Authenticode `NotSigned`.
+
+Vercel: deployment `dpl_2KnVq4AEg6vNFdqqHSHCBa76DK6M` quedó `READY`, target `production`, asociado al mismo SHA y alias `https://miltvplus-preview.vercel.app`. No hubo logs de runtime en la consulta de los últimos 30 minutos.
+
+### Próxima corrección incluida en este lote: trazabilidad segura del informe IPTV
+
+El informe de salud ya identificaba el nombre del canal, pero no conservaba `tvg-id`, `tvg-name` ni grupo. Además, las etiquetas M3U son datos externos y podían incluir controles o URLs. Este lote sanea las etiquetas (control characters, URLs incrustadas y límite de 120 caracteres) y agrega esos metadatos públicos al resultado, manteniendo rutas, credenciales, query y fragmentos de streams redactados. Las pruebas nuevas verifican la redacción y la presencia de identificadores útiles. Validación de este lote: pendiente de las cuatro ejecuciones esperadas (Web, Android, Windows y auditoría IPTV).
+
+### Última muestra IPTV disponible (no es el head actual)
+
+El artefacto [17256842025](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50364258197/artifacts/17256842025), generado por una muestra programada sobre el commit `cb637cd`, consultó 16 listas, parseó 41.177 entradas y sondeó 188 URLs únicas de directorio más 4 destacadas: 117 aprobadas, 17 fallidas y 58 inconclusas. Las cuatro destacadas decodificaron cinco segundos (4/4). Las 17 fallidas fueron 6 TV Telugu, 7 News, Bravo TV, Canal 2 de Ushuaia, Canal 4 Jujuy, Canal 5 TV Chepes, Canal 6 Viento Recio, Canal 9 Litoral, Canal 10 Cordoba, Celta TV, Radio Yguazu TV, Sion TV, Telecinco, TIV Television, ATV Andorra, ATV Web Andorra y El Trece. No se eliminó ninguna fuente por una sola muestra; repetir sobre el head actual antes de retirarla.
+
+### Pendientes físicos y de distribución
+
+- Instalar y probar Windows en la PC del titular; la actualización 2.5.9 → 2.6.1 fue automatizada en runner con una fixture, no desde una release histórica real.
+- Probar Android teléfono y Android TV/TV Box con mando: D-pad, Back, foco, reproducción, audio/subtítulos, velocidad, suspensión/reanudación y Wi-Fi inestable.
+- Windows sigue sin firma Authenticode comercial; Android produjo solo APK Debug, no release firmada.
+- Verificar autorización/procedencia de fuentes IPTV antes de incorporarlas o redistribuirlas.
+- No reintroducir cuentas, perfiles, login, recuperación, MFA, push ni sincronización remota. Samsung Tizen y LG webOS siguen pausados; Modo Cine permanece para el final y sin proveedor configurado.
+
+---
+
 ## Cierre de tanda EPG y corrección de formato horario — 18 de diciembre de 2026
 
 El commit `40cf3dcfba51fb8fad208a85ee18eac3aa10d60f` añadió progreso, horarios y descripción del programa actual en tarjetas EPG, además de refresco periódico de la guía. Las tres ejecuciones terminaron; las tres fallaron en la misma prueba nueva de formato horario:

@@ -144,3 +144,14 @@ test('summarizes channel-level IPTV health by source and groups featured channel
     { source: 'Sin fuente', checked: 1, passed: 1, failed: 0, inconclusive: 0 },
   ]);
 });
+
+
+test('IPTV audit reports stable channel metadata without exposing raw playlist labels', () => {
+  const source = readFileSync(new URL('../scripts/check-iptv-streams.ts', import.meta.url), 'utf8');
+  assert.match(source, /channel: safeChannelName/);
+  assert.match(source, /tvgId: sanitizeAuditLabel\\(channel\\.tvgId\\)/);
+  assert.match(source, /tvgName: sanitizeAuditLabel\\(channel\\.tvgName\\)/);
+  assert.match(source, /group: sanitizeAuditLabel\\(channel\\.group\\)/);
+  assert.match(source, /country: sanitizeAuditLabel\\(channel\\.country\\)/);
+  assert.match(source, /classifyIptvAuditStatus\\(health, safeChannelName\\)/);
+});

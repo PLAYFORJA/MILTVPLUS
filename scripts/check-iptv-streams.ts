@@ -1,5 +1,5 @@
 import { writeFile } from 'node:fs/promises';
-import { redactAuditUrl, redactUrlsInText } from './iptv-audit-redaction.ts';
+import { redactAuditUrl, redactUrlsInText, sanitizeAuditLabel } from './iptv-audit-redaction.ts';
 import {
   CATEGORY_PLAYLISTS,
   COUNTRY_PLAYLISTS,
@@ -358,14 +358,18 @@ await mapWithConcurrency(uniqueSources, 2, async (source) => {
           `[MILTVPLUS IPTV] Directory stream probes completed: ${completedDirectoryStreamProbes}`,
         );
       }
+      const safeChannelName = sanitizeAuditLabel(channel.name, 'Canal sin nombre') || 'Canal sin nombre';
       return {
         type: 'directory-channel',
-        source: source.label,
-        channel: channel.name,
-        country: channel.country || null,
+        source: sanitizeAuditLabel(source.label, 'Fuente sin nombre') || 'Fuente sin nombre',
+        channel: safeChannelName,
+        tvgId: sanitizeAuditLabel(channel.tvgId),
+        tvgName: sanitizeAuditLabel(channel.tvgName),
+        group: sanitizeAuditLabel(channel.group),
+        country: sanitizeAuditLabel(channel.country),
         streamUrl: channel.streamUrl,
         ...health,
-        status: classifyIptvAuditStatus(health, channel.name),
+        status: classifyIptvAuditStatus(health, safeChannelName),
       };
     });
     results.push(...channelResults);
