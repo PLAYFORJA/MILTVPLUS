@@ -832,7 +832,7 @@ export function App() {
             parentalLockEnabled={true}
             onAddPrivateChannels={handleAddCustomChannels}
             onDeletePrivateChannel={handleDeleteCustomChannel}
-            onLockAndExit={() => {}
+            onLockAndExit={() => {
               setIsAdultUnlocked(false);
               setActiveTab('inicio');
             }}
