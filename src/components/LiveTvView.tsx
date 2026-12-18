@@ -58,6 +58,7 @@ interface LiveTvViewProps {
   initialFilterGroup?: string | null;
   deviceProfile?: DeviceProfile | null;
   onSelectChannel: (channel: Channel) => void;
+  onPlaybackStarted?: (channel: Channel) => void;
   onToggleFavorite: (channel: Channel) => void;
   onOpenImportModal: () => void;
   selectedCountryCode: string;
@@ -179,6 +180,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   initialFilterGroup,
   deviceProfile,
   onSelectChannel,
+  onPlaybackStarted,
   onToggleFavorite,
   onOpenImportModal,
   selectedCountryCode,
@@ -433,6 +435,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
           compactStage
           deviceProfile={deviceProfile}
           onToggleFavorite={() => onToggleFavorite(safeActiveChannel)}
+          onPlaybackStarted={onPlaybackStarted}
           onPrev={() => handleStep(-1)}
           onNext={() => handleStep(1)}
         />

@@ -23,6 +23,7 @@ import { applyNativeAudioTrackPreference, applyNativeSubtitleTrackPreference, au
 import { playbackQualityFromHeight } from '../utils/playbackPreferences';
 import { findNextRemoteFocusableButton, getTopVisibleRemoteDialog, isRemotePlayerInActiveDialog } from '../utils/tvSpatialNavigation';
 import { classifyStreamUrl } from '../utils/streamClassification';
+import { getPlaybackSessionKey, shouldReportPlaybackStarted } from '../utils/playbackSession';
 import { detectDeviceProfile, DeviceProfile, getPlaybackEngineProfile } from '../utils/deviceProfile';
 
 interface NativeAudioTrackLike {
@@ -90,6 +91,7 @@ interface HlsPlayerProps {
   onPrev?: () => void;
   onNext?: () => void;
   onClose?: () => void;
+  onPlaybackStarted?: (channel: Channel) => void;
 }
 
 export const HlsPlayer: React.FC<HlsPlayerProps> = ({
@@ -107,6 +109,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   onPrev,
   onNext,
   onClose,
+  onPlaybackStarted,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -115,6 +118,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   const onNextRef = useRef(onNext);
   const onPrevRef = useRef(onPrev);
   const onCloseRef = useRef(onClose);
+  const lastPlaybackSessionKeyRef = useRef<string | null>(null);
 
   const resolvedDeviceProfile = useMemo(
     () => deviceProfile ?? detectDeviceProfile(),
@@ -143,6 +147,10 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     }
     return null;
   }, [channel, isLive, title, url]);
+
+  useEffect(() => {
+    lastPlaybackSessionKeyRef.current = null;
+  }, [effectiveChannel?.id, effectiveChannel?.streamUrl]);
 
   const serverUrls = useMemo(() => {
     if (!effectiveChannel) return [];
@@ -361,7 +369,6 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     videoEl
       .play()
       .then(() => {
-        setIsPlaying(true);
         setAutoplayMutedNotice(false);
       })
       .catch(() => {
@@ -370,7 +377,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
         setAutoplayMutedNotice(true);
         videoEl
           .play()
-          .then(() => setIsPlaying(true))
+          .then(() => setAutoplayMutedNotice(false))
           .catch(() => setIsPlaying(false));
       });
   }, []);
@@ -824,6 +831,10 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
             setIsBuffering(false);
             setRetryStatus(null);
             setIsPlaying(true);
+            if (effectiveChannel && shouldReportPlaybackStarted(effectiveChannel, lastPlaybackSessionKeyRef.current)) {
+              lastPlaybackSessionKeyRef.current = getPlaybackSessionKey(effectiveChannel);
+              onPlaybackStarted?.(effectiveChannel);
+            }
           }}
           onWaiting={() => {
             setIsBuffering(true);

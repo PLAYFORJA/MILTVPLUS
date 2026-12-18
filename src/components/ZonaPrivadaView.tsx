@@ -23,7 +23,6 @@ interface ZonaPrivadaViewProps {
   parentalLockEnabled: boolean;
   onAddPrivateChannels: (channels: Channel[]) => void;
   onDeletePrivateChannel: (channelId: string) => void;
-  onRecordWatch: (channel: Channel) => void;
   onLockAndExit: () => void;
   onBackHome: () => void;
 }
@@ -34,7 +33,6 @@ export const ZonaPrivadaView: React.FC<ZonaPrivadaViewProps> = ({
   parentalLockEnabled,
   onAddPrivateChannels,
   onDeletePrivateChannel,
-  onRecordWatch,
   onLockAndExit,
   onBackHome,
 }) => {
@@ -59,7 +57,6 @@ export const ZonaPrivadaView: React.FC<ZonaPrivadaViewProps> = ({
 
   const handleSelectChannel = (ch: Channel) => {
     setSelectedChannelId(ch.id);
-    onRecordWatch(ch);
   };
 
   const handleStep = (dir: -1 | 1) => {

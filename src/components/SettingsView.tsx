@@ -984,7 +984,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {
         title: "Historial de reproducción",
         icon: <History className="h-5 w-5 text-[var(--accent-cyan)]" />,
-        body: "El historial registra los elementos que el usuario selecciona para reproducir, junto con su nombre, identificador, dirección disponible y fecha. Desde Privacidad se puede consultar la actividad reciente y borrar el historial guardado.\n\nEl registro de una selección no equivale a confirmar que el video llegó a reproducirse correctamente durante un tiempo determinado. La aplicación debe diferenciar entre iniciar un intento de reproducción y confirmar que el reproductor recibió contenido.",
+        body: "El historial registra señales de TV, títulos de Cine y emisoras de Radio cuando el reproductor confirma el inicio real de reproducción. Guarda nombre, identificador, dirección disponible y fecha de inicio; desde Privacidad se puede consultar la actividad reciente y borrar el historial guardado.\n\nEl evento de reproducción confirma que el medio comenzó a reproducirse, pero no mide cuánto tiempo se vio ni garantiza que la emisión siga disponible. La Zona Privada (+18) permanece excluida del historial compartido.",
       },
       {
         title: "Modo Cine: catálogo informativo",

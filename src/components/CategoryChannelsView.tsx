@@ -25,6 +25,7 @@ interface CategoryChannelsViewProps {
   autoPlayOnSelect: boolean;
   deviceProfile?: DeviceProfile | null;
   onSelectChannel: (channel: Channel) => void;
+  onPlaybackStarted?: (channel: Channel) => void;
   onToggleFavorite: (channel: Channel) => void;
   onBackHome: () => void;
 }
@@ -157,6 +158,7 @@ export const CategoryChannelsView: React.FC<CategoryChannelsViewProps> = ({
   autoPlayOnSelect,
   deviceProfile,
   onSelectChannel,
+  onPlaybackStarted,
   onToggleFavorite,
   onBackHome,
 }) => {
@@ -354,6 +356,7 @@ export const CategoryChannelsView: React.FC<CategoryChannelsViewProps> = ({
           compactStage
           deviceProfile={deviceProfile}
           onToggleFavorite={() => onToggleFavorite(playerChannel)}
+          onPlaybackStarted={onPlaybackStarted}
           onPrev={() => handleStep(-1)}
           onNext={() => handleStep(1)}
         />

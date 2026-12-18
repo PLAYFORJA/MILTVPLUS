@@ -13,7 +13,7 @@ interface CineViewProps {
   initialCategory?: string | null;
   deviceProfile?: DeviceProfile | null;
   onToggleFavorite: (channel: Channel) => void;
-  onWatchLog: (item: Channel) => void;
+  onPlaybackStarted: (item: Channel) => void;
   initialFavorite?: Channel | null;
   onInitialFavoriteConsumed?: () => void;
 }
@@ -293,7 +293,7 @@ export const CineView: React.FC<CineViewProps> = ({
   initialCategory,
   deviceProfile,
   onToggleFavorite,
-  onWatchLog,
+  onPlaybackStarted,
   initialFavorite,
   onInitialFavoriteConsumed,
 }) => {
@@ -408,8 +408,7 @@ export const CineView: React.FC<CineViewProps> = ({
     const ch = itemToChannel(item);
     setDetailItem(null);
     setFullscreenItem(ch);
-    onWatchLog(ch);
-  }, [onWatchLog]);
+  }, []);
 
   const handleImageError = useCallback((key: string) => {
     setFailedImages((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
@@ -432,6 +431,7 @@ export const CineView: React.FC<CineViewProps> = ({
               isLive={false}
               autoFullscreen
               deviceProfile={deviceProfile}
+              onPlaybackStarted={onPlaybackStarted}
               onToggleFavorite={() => onToggleFavorite(fullscreenItem)}
               onClose={() => {
                 if (document.fullscreenElement) {

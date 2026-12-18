@@ -509,7 +509,11 @@ export function App() {
     });
   }, []);
 
-  const handlePlayChannel = useCallback((channel: Channel) => {
+  const handleSelectChannel = useCallback((channel: Channel) => {
+    setActiveChannel(channel);
+  }, []);
+
+  const handlePlaybackStarted = useCallback((channel: Channel) => {
     if (!shouldRecordSharedWatchHistory(channel)) return;
     const entry = {
       channelId: channel.id,
@@ -517,7 +521,6 @@ export function App() {
       streamUrl: channel.streamUrl,
       watchedAt: new Date().toISOString(),
     };
-    setActiveChannel(channel);
     setState((prev) => ({
       ...prev,
       history: [entry, ...prev.history].slice(0, 30),
@@ -537,8 +540,8 @@ export function App() {
       return;
     }
     setActiveTab('tv');
-    handlePlayChannel(channel);
-  }, [handlePlayChannel]);
+    handleSelectChannel(channel);
+  }, [handleSelectChannel]);
 
   const handleGlobalSearchOpenCineItem = useCallback((item: CineItem) => {
     const cineChannel: Channel = {
@@ -698,7 +701,7 @@ export function App() {
             countryDirectoryError={countryPlaylistError}
             onRetryCountryDirectory={handleRetryCountryPlaylist}
             onPlayFeaturedChannel={(channel) => {
-              handlePlayChannel(channel);
+              handleSelectChannel(channel);
               setActiveTab('tv');
             }}
             onOpenCine={() => {
@@ -747,7 +750,8 @@ export function App() {
             autoPlayOnSelect={state.controls.autoPlayOnSelect}
             initialFilterGroup={tvInitialGroup}
             deviceProfile={deviceProfile}
-            onSelectChannel={handlePlayChannel}
+            onSelectChannel={handleSelectChannel}
+            onPlaybackStarted={handlePlaybackStarted}
             onToggleFavorite={handleToggleFavorite}
             onOpenImportModal={() => setShowImportModal(true)}
           />
@@ -763,7 +767,8 @@ export function App() {
             favoriteIds={favoriteIds}
             autoPlayOnSelect={state.controls.autoPlayOnSelect}
             deviceProfile={deviceProfile}
-            onSelectChannel={handlePlayChannel}
+            onSelectChannel={handleSelectChannel}
+            onPlaybackStarted={handlePlaybackStarted}
             onToggleFavorite={handleToggleFavorite}
             onBackHome={handleOpenHome}
           />
@@ -775,6 +780,7 @@ export function App() {
             initialStation={radioInitialStation}
             onInitialStationConsumed={() => setRadioInitialStation(null)}
             onToggleFavorite={handleToggleFavorite}
+            onPlaybackStarted={handlePlaybackStarted}
           />
         )}
 
@@ -787,7 +793,7 @@ export function App() {
             initialFavorite={cineInitialFavorite}
             onInitialFavoriteConsumed={handleCineInitialFavoriteConsumed}
             onToggleFavorite={handleToggleFavorite}
-            onWatchLog={handlePlayChannel}
+            onPlaybackStarted={handlePlaybackStarted}
           />
         )}
 
@@ -803,7 +809,7 @@ export function App() {
                 setActiveTab('radios');
                 return;
               }
-              handlePlayChannel(ch);
+              handleSelectChannel(ch);
               if (groupLower.includes('deport') || groupLower.includes('sport') || groupLower.includes('auto')) {
                 setActiveTab('deportes');
               } else if (groupLower.includes('infantil') || groupLower.includes('niñ') || groupLower.includes('kid') || groupLower.includes('anim')) {
@@ -826,8 +832,7 @@ export function App() {
             parentalLockEnabled={true}
             onAddPrivateChannels={handleAddCustomChannels}
             onDeletePrivateChannel={handleDeleteCustomChannel}
-            onRecordWatch={handlePlayChannel}
-            onLockAndExit={() => {
+            onLockAndExit={() => {}
               setIsAdultUnlocked(false);
               setActiveTab('inicio');
             }}

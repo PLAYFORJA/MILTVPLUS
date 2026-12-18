@@ -2,12 +2,14 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, AudioLines, Guitar, Heart, Loader2, Mic2, Music2, Newspaper, Pause, Piano, Play, Radio, RefreshCw, Search, Signal, Volume2 } from 'lucide-react';
 import type { Channel } from '../types/tv';
 import { fetchRadioStations, type RadioStation } from '../services/radioService';
+import { getPlaybackSessionKey, shouldReportPlaybackStarted } from '../utils/playbackSession';
 
 interface RadioViewProps {
   favoriteIds: string[];
   initialStation?: Channel | null;
   onInitialStationConsumed?: () => void;
   onToggleFavorite: (channel: Channel) => void;
+  onPlaybackStarted?: (channel: Channel) => void;
 }
 
 // Shared aqua identity for public radio cards and player controls.
@@ -58,6 +60,7 @@ export const RadioView: React.FC<RadioViewProps> = ({
   initialStation,
   onInitialStationConsumed,
   onToggleFavorite,
+  onPlaybackStarted,
 }) => {
   const [stations, setStations] = useState<RadioStation[]>([]);
   const [selectedStation, setSelectedStation] = useState<RadioStation | null>(null);
@@ -70,6 +73,7 @@ export const RadioView: React.FC<RadioViewProps> = ({
   const [failedLogos, setFailedLogos] = useState<Record<string, boolean>>({});
   const [reloadNonce, setReloadNonce] = useState(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const lastPlaybackSessionKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!initialStation) return;
@@ -120,11 +124,12 @@ export const RadioView: React.FC<RadioViewProps> = ({
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio || !selectedStation) return;
+    lastPlaybackSessionKeyRef.current = null;
     setPlaying(false);
     setPlaybackError(null);
     audio.src = selectedStation.url;
     audio.load();
-    void audio.play().then(() => setPlaying(true)).catch(() => {
+    void audio.play().catch(() => {
       setPlaying(false);
       setPlaybackError('El navegador no pudo iniciar esta señal. Probá otra emisora o revisá tu conexión.');
     });
@@ -272,7 +277,23 @@ export const RadioView: React.FC<RadioViewProps> = ({
               <p className="truncate text-sm font-bold text-white">{selectedStation.name}</p>
               {playbackError && <p role="alert" className="truncate text-[10px] text-rose-300">{playbackError}</p>}
             </div>
-            <audio ref={audioRef} controls preload="none" onError={handleAudioError} onPlay={() => { setPlaying(true); setPlaybackError(null); }} onPause={() => setPlaying(false)} className="h-9 min-w-0 w-36 shrink-0" aria-label="Controles de reproducción de radio" />
+            <audio
+              ref={audioRef}
+              controls
+              preload="none"
+              onError={handleAudioError}
+              onPlay={() => setPlaybackError(null)}
+              onPlaying={() => {
+                setPlaying(true);
+                if (selectedChannel && shouldReportPlaybackStarted(selectedChannel, lastPlaybackSessionKeyRef.current)) {
+                  lastPlaybackSessionKeyRef.current = getPlaybackSessionKey(selectedChannel);
+                  onPlaybackStarted?.(selectedChannel);
+                }
+              }}
+              onPause={() => setPlaying(false)}
+              className="h-9 min-w-0 w-36 shrink-0"
+              aria-label="Controles de reproducción de radio"
+            />
             <button type="button" onClick={() => { audioRef.current?.pause(); audioRef.current?.removeAttribute('src'); audioRef.current?.load(); setSelectedStation(null); setPlaying(false); setPlaybackError(null); }} className="tv-focus rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-slate-200 hover:border-rose-400/60 hover:text-rose-200">Cerrar</button>
           </div>
         </section>
