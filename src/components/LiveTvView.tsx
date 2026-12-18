@@ -98,18 +98,19 @@ const LiveChannelCard = React.memo<LiveChannelCardProps>(({
   onImageError,
 }) => {
   const [epgInfo, setEpgInfo] = useState<EpgNowNext | null>(null);
+  const epgChannel = useMemo(() => channel, [channel.id, channel.epgUrl, channel.tvgId]);
 
   const [epgNow, setEpgNow] = useState(() => Date.now());
 
   useEffect(() => {
     let active = true;
     setEpgInfo(null);
-    if (!channel.epgUrl || !channel.tvgId) {
+    if (!epgChannel.epgUrl || !epgChannel.tvgId) {
       return () => { active = false; };
     }
 
     const refreshGuide = () => {
-      void getChannelEpgNowNext(channel)
+      void getChannelEpgNowNext(epgChannel)
         .then((info) => { if (active) setEpgInfo(info); })
         .catch(() => { if (active) setEpgInfo(null); });
     };
@@ -120,7 +121,7 @@ const LiveChannelCard = React.memo<LiveChannelCardProps>(({
       active = false;
       window.clearInterval(refreshTimer);
     };
-  }, [channel, channel.epgUrl, channel.tvgId]);
+  }, [epgChannel]);
 
   useEffect(() => {
     if (!epgInfo?.current) return;

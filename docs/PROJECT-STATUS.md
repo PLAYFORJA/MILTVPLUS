@@ -1,3 +1,28 @@
+## Cierre de tanda EPG y corrección de formato horario — 18 de diciembre de 2026
+
+El commit `40cf3dcfba51fb8fad208a85ee18eac3aa10d60f` añadió progreso, horarios y descripción del programa actual en tarjetas EPG, además de refresco periódico de la guía. Las tres ejecuciones terminaron; las tres fallaron en la misma prueba nueva de formato horario:
+
+| Workflow | Run | Resultado |
+|---|---:|---|
+| Web/PWA | [50373802551](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50373802551) | Falló únicamente `formatEpgTime`: Node mostró `06:05 p. m.` y la prueba esperaba formato de 24 horas. TypeScript, ESLint y validación IPTV pasaron. Sin artefactos. |
+| Android | [50373802693](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50373802693) | Mismo fallo de prueba; TypeScript, ESLint y validación IPTV pasaron. Sin APK de artefacto. |
+| Windows x64 | [50373802665](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50373802665) | Mismo fallo de prueba; TypeScript, ESLint y validación IPTV pasaron. Release firmado omitido; sin artefactos. |
+
+Causa: `Intl.DateTimeFormat('es-AR')` puede usar ciclo de 12 horas en Node aunque la interfaz requiera reloj de 24 horas. Corrección: establecer explícitamente `hourCycle: 'h23'` y estabilizar la referencia de canal usada por el efecto EPG para evitar consultas repetidas cuando solo cambia la identidad del objeto.
+
+### Estado de producción y distribución comprobado
+
+- Vercel: deployment `dpl_4uEFcwgask5bHcyyFh59a1vqfdhs`, estado READY, producción desde commit `28349b2`.
+- `/api/app/version`: HTTP 200, versión 2.6.1; TMDB configurado; proveedor de reproducción Cine no configurado.
+- `/api/tmdb/status`: HTTP 200 y `configured: true`.
+- Sin logs de runtime en los 30 minutos consultados.
+- GitHub no tiene releases publicadas. El actualizador de Windows no puede entregar una versión nueva hasta publicar una release firmada; Android todavía no tiene APK/AAB de distribución firmado.
+- Supabase permanece ACTIVE_HEALTHY, pero la arquitectura actual no tiene tablas de aplicación ni usuarios Auth; no reintroducir cuentas, perfiles ni push sin una nueva decisión explícita.
+
+La próxima tanda debe validar el arreglo horario en las tres plataformas antes de cualquier commit posterior.
+
+---
+
 ## Cierre de validación de builds y próxima función EPG — 18 de diciembre de 2026
 
 El commit documental `1948e0585831215be4ae0d8e51ac204c73236875` cerró el registro de la tanda anterior. Sus tres ejecuciones de plataforma terminaron correctamente; no se ejecutó auditoría IPTV porque el commit solo modificó documentación y no coincidió con los filtros de rutas de ese workflow.

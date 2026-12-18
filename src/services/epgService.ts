@@ -32,6 +32,7 @@ export function formatEpgTime(timestamp: number, locale = 'es-AR', timeZone?: st
   return new Intl.DateTimeFormat(locale, {
     hour: '2-digit',
     minute: '2-digit',
+    hourCycle: 'h23',
     ...(timeZone ? { timeZone } : {}),
   }).format(new Date(timestamp));
 }
