@@ -20,10 +20,12 @@ export function redactUrlsInText(value: string): string {
 /** Sanitize untrusted playlist metadata before writing it to a CI artifact or log. */
 export function sanitizeAuditLabel(value: unknown, fallback: string | null = null): string | null {
   if (typeof value !== 'string') return fallback;
-  const normalized = value
-    .replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const normalized = Array.from(value, (character) => {
+    const codePoint = character.codePointAt(0) ?? 0;
+    return codePoint <= 0x1f || (codePoint >= 0x7f && codePoint <= 0x9f)
+      ? ' '
+      : character;
+  }).join('').replace(/\s+/g, ' ').trim();
   const safe = redactUrlsInText(normalized).slice(0, 120).trim();
   return safe || fallback;
 }
