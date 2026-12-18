@@ -1,5 +1,22 @@
 # Auditoría exhaustiva de IPTV
 
+## Muestra programada del 18/12/2026 — ejecución 50296380980
+
+La ejecución [50296380980](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50296380980) terminó en modo `scheduled-sample`; no fue una auditoría exhaustiva:
+
+- 16 listas consultadas; 41.177 entradas parseadas.
+- 153 streams únicos de directorio y 4 señales destacadas (157 comprobaciones).
+- 107 aprobados, 17 fallidos y 33 inconclusos.
+- Fallos: 13 manifiestos, 2 segmentos y 2 variantes. Inconclusos: 16 manifiestos, 9 peticiones, 6 timeouts y 2 segmentos.
+- FFmpeg decodificó cinco segundos de las cuatro señales destacadas.
+
+Argentina aportó 31 resultados: 16 aprobados, 13 fallidos y 2 inconclusos. En comparación con la muestra anterior del mismo día, Canal 5 Santa Fe y Mercurio Noticias pasaron a correctos. El Trece conserva una variante válida y otra con manifiesto hijo inválido; se mantiene la alternativa funcional. Bayres TV (TLS) y Bragado TV (timeout) siguen inconclusos. No retirar canales por una muestra aislada ni confundir los errores transitorios con señales muertas.
+
+El informe de esta ejecución no contiene todavía un resumen agregado por país. La tanda actual añade `countryBreakdown` al JSON, contando únicamente filas de canal destacado/directorio y separando aprobados, fallidos e inconclusos; la validación queda pendiente de CI.
+
+---
+
+
 ## Auditoría exhaustiva del commit 3603bbc — válida
 
 Ejecución [50185853729](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50185853729), artefacto `iptv-health-report-3603.zip`:

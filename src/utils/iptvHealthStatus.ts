@@ -64,6 +64,39 @@ export function classifyIptvAuditStatus(
   return status;
 }
 
+export interface IptvCountryAuditSummary {
+  country: string;
+  checked: number;
+  passed: number;
+  failed: number;
+  inconclusive: number;
+}
+
+/** Summarize only channel-level probes; playlist and deduplication rows are not channels. */
+export function summarizeIptvResultsByCountry(
+  results: readonly { type?: unknown; country?: unknown; status?: unknown }[],
+): IptvCountryAuditSummary[] {
+  const summaries = new Map<string, IptvCountryAuditSummary>();
+  for (const result of results) {
+    if (result.type !== 'featured' && result.type !== 'directory-channel') continue;
+    const country = typeof result.country === 'string' && result.country.trim()
+      ? result.country.trim()
+      : 'Sin país';
+    if (result.status !== 'passed' && result.status !== 'failed' && result.status !== 'inconclusive') continue;
+    const summary = summaries.get(country) || {
+      country,
+      checked: 0,
+      passed: 0,
+      failed: 0,
+      inconclusive: 0,
+    };
+    summary.checked += 1;
+    summary[result.status] += 1;
+    summaries.set(country, summary);
+  }
+  return [...summaries.values()].sort((left, right) => left.country.localeCompare(right.country, 'es'));
+}
+
 /** Browser-side HTTP checks cannot distinguish CORS/network failures from an offline origin. */
 export type BrowserStreamHealth = 'ready' | 'unavailable' | 'inconclusive';
 

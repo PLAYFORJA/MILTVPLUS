@@ -9,7 +9,7 @@ import {
 import { parseM3uPlaylist } from '../src/utils/m3uParser.ts';
 import { isTargetedIptvRecheckChannel } from '../src/utils/iptvChannelMatchers.ts';
 import { classifyStreamUrl } from '../src/utils/streamClassification.ts';
-import { classifyIptvAuditStatus, type IptvAuditStatus } from '../src/utils/iptvHealthStatus.ts';
+import { classifyIptvAuditStatus, summarizeIptvResultsByCountry, type IptvAuditStatus } from '../src/utils/iptvHealthStatus.ts';
 import {
   MAX_PLAYLIST_BYTES,
   PayloadTooLargeError,
@@ -420,6 +420,9 @@ const safeResults = results.map((entry) => {
   return safeEntry;
 });
 
+const countryBreakdown = summarizeIptvResultsByCountry(
+  results.map((entry) => ({ type: entry.type, country: entry.country, status: entry.status })),
+);
 const featuredPassed = results.filter((item) => item.type === 'featured' && item.status === 'passed').length;
 const report = {
   checkedAt: new Date().toISOString(),
@@ -437,6 +440,7 @@ const report = {
   deduplicatedDirectories: results.filter((item) => item.status === 'deduplicated').length,
   failureBreakdown,
   inconclusiveBreakdown,
+  countryBreakdown,
   urlRedaction: 'origin-only; path, query, credentials and fragment removed',
   results: safeResults,
 };

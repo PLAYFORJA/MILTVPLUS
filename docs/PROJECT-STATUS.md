@@ -1,3 +1,46 @@
+## Verificación base y tanda de mejora — commit f649f7f (18 de diciembre de 2026)
+
+La revisión se realizó directamente sobre `main` de [PLAYFORJA/MILTVPLUS](https://github.com/PLAYFORJA/MILTVPLUS). El árbol recursivo contiene 238 entradas (188 archivos); el último commit revisado fue `f649f7f875e2401d329471cd20d20cef218f6af7`. Antes de preparar esta tanda no había ejecuciones `queued` ni `in_progress`.
+
+### Cierre CI del commit f649f7f
+
+Las cuatro ejecuciones naturales del push terminaron correctamente y se revisaron todos sus jobs y pasos:
+
+- Windows x64: [50191271522](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50191271522) — instalador de CI, fixture de actualización 2.5.9, verificación del paquete y smoke test de API local correctos. Artefacto ZIP `MILTVPLUS-Windows-x64-Installer`: 99.607.979 bytes. La publicación de release se omitió porque el evento fue un push; el instalador no tiene firma Authenticode comercial.
+- Web/PWA: [50191271530](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50191271530) — TypeScript, ESLint, pruebas, build, verificación de PWA y smoke test Express correctos. Artefactos: `MILTVPLUS-web-PWA` (5.142.842 bytes) y `MILTVPLUS-web-preview` (5.183.803 bytes).
+- IPTV: [50191271561](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50191271561) — muestra de directorios y cuatro pruebas de decodificación correctas. Informe: 5.622 bytes.
+- Android: [50191271588](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50191271588) — APK Debug generado y validaciones correctas. Artefacto ZIP `MILTVPLUS-debug.apk`: 9.328.971 bytes. Las etapas de API pública, firma y APK/AAB de release se omitieron porque el evento fue un push, no una etiqueta `vX.Y.Z`.
+
+La etiqueta accesible de Inicio quedó corregida a «Canales adicionales» y pasó la validación de los cuatro workflows. El árbol de trabajo no se considera probado físicamente por estos resultados.
+
+### Última muestra IPTV programada
+
+La ejecución [50296380980](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50296380980), del 18/12/2026 12:36 UTC, fue una muestra programada, no una auditoría exhaustiva:
+
+- 16 listas consultadas; 41.177 entradas de directorio parseadas.
+- 153 streams únicos de directorio más 4 señales destacadas: 157 comprobaciones.
+- 107 pasaron, 17 fallaron y 33 quedaron inconclusos.
+- Las cuatro señales destacadas (DW Español, CNA Noticias, Canal 26 y Canal 50 Morteros) decodificaron cinco segundos de vídeo (4/4).
+- Fallos: 13 manifiestos, 2 segmentos y 2 variantes. Inconclusos: 16 manifiestos, 9 peticiones, 6 tiempos de espera y 2 segmentos.
+
+La muestra incluyó 31 resultados de Argentina: 16 aprobados, 13 fallidos y 2 inconclusos. Frente a la muestra anterior del mismo día, Canal 5 Santa Fe y Mercurio Noticias pasaron a estado correcto. El Trece conserva una variante funcional y otra con manifiesto hijo inválido; no se debe retirar el canal ni su alternativa válida. Bayres TV y Bragado TV quedaron inconclusos por TLS/timeout, no como fallos confirmados.
+
+### Límites de distribución y pruebas físicas
+
+- Android: el artefacto actual es Debug. Para release firmado se necesita configurar una URL HTTPS pública propia en `VITE_API_BASE_URL` y los secretos de firma Android; no se deben inventar ni sustituir por un Preview privado.
+- Windows: el instalador de CI está sin firma Authenticode comercial. La prueba de actualización usa un fixture reproducible 2.5.9; aún falta instalación/actualización física en el PC del titular.
+- Android TV/TV Box: faltan pruebas con mando y reproducción prolongada en hardware real.
+- EPG: no hay proveedor de programación configurado.
+- Modo Cine: mantener informativo hasta configurar un proveedor de reproducción autorizado; dejarlo para el final.
+- Cuentas, perfiles, login, recuperación, MFA/TOTP, sincronización y push están fuera del alcance por decisión explícita anterior.
+- Samsung Tizen y LG webOS permanecen pausados. El alcance activo es Web/PWA, Windows y Android/Android TV.
+
+### Mejora de esta tanda — pendiente de CI
+
+Se añade al informe IPTV un resumen por país con cantidad de señales comprobadas, aprobadas, fallidas e inconclusas. Solo cuenta resultados `featured` y `directory-channel`; excluye filas de listas y deduplicación para no inflar los totales. La prueba unitaria cubre países repetidos, espacios, países ausentes y exclusión de filas de directorio. La validación de esta mejora queda pendiente de los workflows disparados por este commit.
+
+---
+
 ## Cierre de validación — commit 3603bbc (17 de diciembre de 2026)
 
 La tanda tuvo cuatro ejecuciones reales y todas terminaron. No se inició otra tanda hasta revisar los jobs, los logs y el informe IPTV.

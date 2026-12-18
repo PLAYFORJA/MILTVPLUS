@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { classifyIptvAuditStatus, classifyIptvHealthStatus } from '../src/utils/iptvHealthStatus.ts';
+import { classifyIptvAuditStatus, classifyIptvHealthStatus, summarizeIptvResultsByCountry } from '../src/utils/iptvHealthStatus.ts';
 
 test('classifies accessible streams as passed', () => {
   assert.equal(classifyIptvHealthStatus({ ok: true, stage: 'complete', detail: 'Manifest and first segment accessible' }), 'passed');
@@ -109,4 +109,20 @@ test('progressive media audit truncates oversized bodies and does not claim full
   assert.match(probe, /maxBytes: 2 \* 1024/);
   assert.match(probe, /truncateResponse: true/);
   assert.match(probe, /First progressive media bytes accessible; full playback is not decoded/);
+});
+
+
+test('summarizes channel-level IPTV health by country without counting playlist rows', () => {
+  assert.deepEqual(summarizeIptvResultsByCountry([
+    { type: 'featured', country: 'Argentina', status: 'passed' },
+    { type: 'directory-channel', country: ' Argentina ', status: 'failed' },
+    { type: 'directory-channel', country: 'Argentina', status: 'inconclusive' },
+    { type: 'directory-channel', country: 'Chile', status: 'passed' },
+    { type: 'directory', country: 'Argentina', status: 'failed' },
+    { type: 'directory-channel', country: '', status: 'passed' },
+  ]), [
+    { country: 'Argentina', checked: 3, passed: 1, failed: 1, inconclusive: 1 },
+    { country: 'Chile', checked: 1, passed: 1, failed: 0, inconclusive: 0 },
+    { country: 'Sin país', checked: 1, passed: 1, failed: 0, inconclusive: 0 },
+  ]);
 });
