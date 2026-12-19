@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Channel } from '../types/tv';
 import { DEFAULT_PLAYBACK_PREFERENCES, loadPlaybackPreferencesLocal, PlaybackPreferences, savePlaybackPreferencesLocal } from '../lib/localState';
+import { createSerializedWriter } from '../utils/serializedPreferenceWriter';
 import { applyNativeAudioTrackPreference, applyNativeSubtitleTrackPreference, resolveAudioTrackSelection, resolvePreferredAudioTrackIndex, resolvePreferredSubtitleTrackIndex, setNativeAudioTrackIndex } from '../utils/playbackTrackPreferences';
 import { playbackQualityFromHeight } from '../utils/playbackPreferences';
 import { findNextRemoteFocusableButton, getTopVisibleRemoteDialog, isRemotePlayerInActiveDialog } from '../utils/tvSpatialNavigation';
@@ -178,6 +179,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   const [duration, setDuration] = useState(0);
   const [playbackPreferences, setPlaybackPreferences] = useState<PlaybackPreferences>(DEFAULT_PLAYBACK_PREFERENCES);
   const playbackPreferencesRef = useRef<PlaybackPreferences>(DEFAULT_PLAYBACK_PREFERENCES);
+  const savePreferencesQueueRef = useRef(createSerializedWriter(savePlaybackPreferencesLocal));
   const [isSubtitlesEnabled, setIsSubtitlesEnabled] = useState(DEFAULT_PLAYBACK_PREFERENCES.subtitlesEnabled);
   const [audioTracks, setAudioTracks] = useState<{ index: number; label: string; language: string }[]>([]);
   const [currentAudioTrack, setCurrentAudioTrack] = useState(-1);
@@ -196,6 +198,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     void loadPlaybackPreferencesLocal()
       .then((preferences) => {
         if (!cancelled) {
+          playbackPreferencesRef.current = preferences;
           setPlaybackPreferences(preferences);
           setIsAudioAutomatic(preferences.audioLanguage === 'Original');
         }
@@ -756,7 +759,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     };
     playbackPreferencesRef.current = nextPreferences;
     setPlaybackPreferences(nextPreferences);
-    void savePlaybackPreferencesLocal(nextPreferences).catch((error) => {
+    void savePreferencesQueueRef.current(nextPreferences).catch((error) => {
       console.warn('[MILTVPLUS] No se pudo guardar la preferencia de calidad:', error);
     });
   };
@@ -769,7 +772,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     playbackPreferencesRef.current = nextPreferences;
     setPlaybackPreferences(nextPreferences);
     if (videoRef.current) videoRef.current.playbackRate = speed;
-    void savePlaybackPreferencesLocal(nextPreferences).catch((error) => {
+    void savePreferencesQueueRef.current(nextPreferences).catch((error) => {
       console.warn('[MILTVPLUS] No se pudo guardar la velocidad de reproducción:', error);
     });
   };
@@ -1122,7 +1125,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                     };
                     playbackPreferencesRef.current = nextPreferences;
                     setPlaybackPreferences(nextPreferences);
-                    void savePlaybackPreferencesLocal(nextPreferences).catch((error) => {
+                    void savePreferencesQueueRef.current(nextPreferences).catch((error) => {
                       console.warn('[MILTVPLUS] No se pudo guardar la preferencia de audio:', error);
                     });
                   }}
@@ -1153,7 +1156,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                   };
                   playbackPreferencesRef.current = nextPreferences;
                   setPlaybackPreferences(nextPreferences);
-                  void savePlaybackPreferencesLocal(nextPreferences).catch((error) => {
+                  void savePreferencesQueueRef.current(nextPreferences).catch((error) => {
                     console.warn('[MILTVPLUS] No se pudo guardar la preferencia de subtítulos:', error);
                   });
                 }}

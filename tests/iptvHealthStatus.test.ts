@@ -48,6 +48,7 @@ test('classifies malformed HLS manifests and missing media segments as failed', 
 });
 
 test('keeps geo, authorization, throttling and server responses inconclusive', () => {
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: 'HTTP 204' }), 'inconclusive');
   for (const code of [400, 401, 403, 408, 425, 429, 451, 500, 502, 503, 504]) {
     assert.equal(
       classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: `HTTP ${code}` }),

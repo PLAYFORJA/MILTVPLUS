@@ -4,16 +4,17 @@ Este checklist complementa GitHub Actions. Una compilación correcta no demuestr
 
 ## Artefactos de la última tanda validada
 
-- Windows x64: [instalador CI](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50399247754/artifacts/17271772546). ZIP de 99,6 MB; EXE sin firma Authenticode comercial.
-- Android: [APK Debug](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50399247670/artifacts/17271827374). APK de 9,3 MB; no es release firmada.
-- Web/PWA: [paquete PWA](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50399247659/artifacts/17271812259) y [preview completo](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50399247659/artifacts/17272106668).
+- Windows x64: [instalador CI 2.6.1](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50541214286/artifacts/17331357603). ZIP de 99.611.808 bytes; EXE de 99.612.926 bytes; sin firma Authenticode comercial.
+- Android: [APK Debug](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50541214234/artifacts/17331590326). APK interno de 9.810.979 bytes; no es release firmada.
+- Web/PWA: [paquete PWA](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50541214354/artifacts/17331710010) y [preview completo](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50541214354/artifacts/17330619422).
+- IPTV: [informe de salud y decodificación](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50541214268/artifacts/17331156840); 4/4 señales destacadas decodificaron cinco segundos.
 
 Descargar el ZIP de artefacto correspondiente y extraerlo antes de instalar. No publicar estos paquetes como releases de distribución: Windows no está firmado comercialmente y Android es Debug.
 
 ## Windows x64
 
 - [ ] Si ya existe una instalación anterior, anotar su versión y probar la actualización encima, sin desinstalar primero.
-- [ ] Confirmar que la app abre y muestra la versión 2.6.1.
+- [ ] Confirmar que la app abre y muestra la versión 2.6.1. La actualización automatizada 2.5.9 → 2.6.1 de CI no reemplaza esta prueba física.
 - [ ] Abrir TV en Vivo y probar una señal destacada.
 - [ ] Probar reproducción, pausa, reanudación y pantalla completa.
 - [ ] Cambiar velocidad desde el reproductor y confirmar que se aplica.

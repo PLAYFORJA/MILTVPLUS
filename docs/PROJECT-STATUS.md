@@ -1,3 +1,37 @@
+## Cierre de validación — persistencia ordenada de reproducción e IPTV HTTP 204 — 19 de diciembre de 2026
+
+El commit `0e7ff8361d36ece4a862929003fc6599984556f1` corrigió las escrituras concurrentes de preferencias en Ajustes: los cambios rápidos ahora se combinan desde el último estado y se guardan en orden. También ajustó la clasificación de IPTV para que HTTP 204 sea inconcluso y no se confunda una respuesta sin cuerpo con una señal reproducible.
+
+Las cuatro ejecuciones reales finalizaron correctamente. Web, Android y Windows aprobaron **212/212 pruebas (0 fallos)**, TypeScript y ESLint. Se revisaron todos los jobs, pasos, logs y los cuatro paquetes de artefactos.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50541214354](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50541214354) | 212/212 pruebas; PWA, archivos de salida y smoke test de API Express 2.6.1 correctos. |
+| Android | [50541214234](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50541214234) | 212/212 pruebas; build web, sincronización Capacitor y APK Debug correctos. Release firmada omitida porque no fue una ejecución por tag. |
+| Windows x64 | [50541214286](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50541214286) | 212/212 pruebas; runtime, API local y Electron correctos. Actualización automatizada de fixture 2.5.9 → 2.6.1 conservó localStorage, datos de usuario y puerto local 59451. |
+| Salud IPTV | [50541214268](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50541214268) | 16 listas, 41.133 entradas, 188 streams únicos de directorio + 4 destacados; 117 aprobados, 14 fallidos y 61 inconclusos. Los cuatro destacados decodificaron cinco segundos. |
+
+Artefactos internos descargados y comprobados:
+- Web PWA [17331710010](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50541214354/artifacts/17331710010): ZIP de 5.148.561 bytes, 39 archivos.
+- Preview web [17330619422](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50541214354/artifacts/17330619422): ZIP de 5.189.977 bytes.
+- Android Debug APK [17331590326](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50541214234/artifacts/17331590326): ZIP de 9.336.247 bytes; APK interno de 9.810.979 bytes. No es release firmada.
+- Windows x64 installer [17331357603](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50541214286/artifacts/17331357603): ZIP de 99.611.808 bytes; EXE de 99.612.926 bytes; Authenticode `NotSigned`.
+- Informe IPTV [17331156840](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50541214268/artifacts/17331156840): ZIP de 17.925 bytes con informes de salud y decodificación. El reporte de reproducción confirma 4/4 señales destacadas decodificadas durante cinco segundos.
+
+Los artefactos se descargaron y se verificó la integridad y el contenido de los ZIP. Son artefactos de CI, no una release comercial.
+
+### Pendientes físicos y de configuración
+
+- Instalar la versión Windows en el equipo del titular y probarla allí. La actualización 2.5.9 → 2.6.1 fue una prueba automatizada con fixture creada en CI, no una instalación histórica real en el equipo del titular.
+- Instalar en teléfono Android y Android TV/TV Box; probar mando físico, D-pad, Back, audio, subtítulos, velocidad, suspensión/reanudación y Wi-Fi inestable.
+- Android continúa como APK Debug; la distribución requiere keystore de publicación propio y persistente.
+- Windows continúa sin firma Authenticode comercial.
+- Verificar procedencia y autorización de las fuentes IPTV. Una auditoría puntual no acredita derechos ni disponibilidad universal; no retirar señales por una sola muestra.
+- Modo Cine sigue informativo y reservado para el final, hasta contar con proveedor VOD autorizado.
+- Mantener Samsung Tizen y LG webOS pausados. No reintroducir cuentas, perfiles, login, recuperación, MFA, push ni sincronización remota.
+
+---
+
 ## Distribución gratuita sin certificados comerciales — 19 de diciembre de 2026
 
 Se prepara un canal de distribución sin costos recurrentes:
