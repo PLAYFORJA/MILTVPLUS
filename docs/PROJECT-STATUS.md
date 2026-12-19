@@ -1,10 +1,39 @@
-## Próxima tanda — restauración de favoritos Cine y endurecimiento del respaldo — 19 de diciembre de 2026
+## Validación y corrección de la tanda b2907fc — 19 de diciembre de 2026
 
-El código anterior exportaba favoritos de Cine con `streamUrl: ''` y una ficha `cineItem` válida, pero el parser de importación exigía una URL HTTP(S) para todos los favoritos. Esa diferencia podía hacer que un respaldo generado por la propia aplicación no se pudiera restaurar. La tanda siguiente corrige ese caso, valida de forma segura los campos de la ficha Cine, descarta propiedades desconocidas, valida fechas y zonas horarias y aplica el mismo límite de 25 MB al parser y al selector de archivo.
+El commit `b2907fcee622651c00ec5fb4a6aff8c876345cc1` corrigió la restauración de favoritos Cine en respaldos locales y clasificó HTTP 304 como inconcluso en la auditoría IPTV. Las cuatro ejecuciones naturales del commit finalizaron; no se reintentó ni canceló ningún workflow.
 
-También se clasifica HTTP 304 como inconcluso en la auditoría IPTV: una respuesta not-modified no aporta un manifiesto ni prueba que una señal esté caída.
+### Resultado de GitHub Actions
 
-Validación GitHub Actions de esta tanda: pendiente. No publicar un segundo commit ni iniciar otra tanda hasta que terminen los cuatro workflows esperados y se revisen jobs, pasos, logs y artefactos.
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50546209077](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50546209077) | Falló en TypeScript antes de ESLint, pruebas y empaquetado. |
+| Android | [50546209133](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50546209133) | Falló en TypeScript antes de ESLint, pruebas, Capacitor y APK. |
+| Windows x64 | [50546209149](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50546209149) | Falló en TypeScript antes de ESLint, pruebas y creación del instalador. |
+| Salud IPTV | [50546209223](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50546209223) | Éxito; sondeo, decodificación y carga del informe completados. |
+
+Los tres fallos de plataforma fueron el mismo problema de tipado en `src/utils/localDataBackup.ts`, no fallos específicos de plataforma:
+- TS6133: `MAX_TEXT_LENGTH` declarado y no utilizado.
+- TS2322: el valor desconocido de `qualityBadge` no se estrechaba al tipo literal de Cine después de comprobar el Set.
+- TS2322: el valor desconocido de `artTheme` tampoco se estrechaba al tipo `CineArtTheme`.
+
+Los tres workflows se detuvieron en el paso de TypeScript; ESLint y pruebas quedaron omitidos y no se generaron artefactos Web, APK ni Windows en esta tanda. No se hicieron reintentos. La siguiente tanda elimina la constante sobrante y usa type guards explícitos para validar y estrechar los valores antes de construir la ficha Cine, con pruebas negativas para valores desconocidos.
+
+### Auditoría IPTV completada
+
+Informe: [artefacto 17332543784](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50546209223/artifacts/17332543784), ZIP de 17.816 bytes, SHA-256 `2788d6316172e261bb952d4f0a60dd296ba0f0cf40fac854bb52748fc3ddfd13`. El ZIP se descargó y se inspeccionaron ambos JSON internos.
+
+- 16 listas examinadas; 41.133 entradas analizadas.
+- 188 streams únicos de directorio y 4 señales destacadas, 192 streams sondeados en total.
+- 112 aprobados, 20 fallidos y 60 inconclusos.
+- Etapas de fallo: 13 manifiesto, 6 segmento y 1 variante.
+- Los estados inconclusos no se consideran señales caídas: 23 errores de petición, 11 timeouts, 24 respuestas de manifiesto no concluyentes y 2 respuestas de segmento no concluyentes.
+- Las cuatro destacadas decodificaron cinco segundos cada una (4/4): DW Español, CNA Noticias, Canal 26 y Canal 50 Morteros. No necesitaron reintento.
+
+La muestra programa un subconjunto por lista y es una comprobación temporal desde el runner CI. No prueba disponibilidad continua, recepción desde Argentina en todos los dispositivos, ni derechos de retransmisión. Los 20 fallos quedan pendientes de mantenimiento/verificación; los 60 inconclusos no se deben borrar como si estuvieran muertos.
+
+Al cierre de la tanda no quedaron ejecuciones `queued` ni `in_progress`.
+
+---
 
 ---
 

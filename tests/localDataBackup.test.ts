@@ -83,6 +83,18 @@ test('restores Cine favorites with an empty channel stream URL and preserves the
   assert.equal(favorite.cineItem?.gradient, 'linear-gradient(155deg, #071a42, #040b1a)');
 });
 
+test('rejects unknown Cine quality badges and artwork themes with type-safe guards', () => {
+  for (const [field, invalidValue] of [
+    ['qualityBadge', '8K'],
+    ['artTheme', 'unlisted-theme'],
+  ] as const) {
+    const backup = validBackup();
+    const cineItem = backup.favorites[1].cineItem as unknown as Record<string, unknown>;
+    cineItem[field] = invalidValue;
+    assert.throws(() => parseLocalDataBackup(backup), /canales o historial incompletos/);
+  }
+});
+
 test('rejects another product, unsupported schema versions and invalid export types', () => {
   for (const patch of [
     { product: 'OTHER' },

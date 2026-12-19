@@ -27,7 +27,6 @@ export interface LocalDataBackupPayload {
 export const MAX_LOCAL_DATA_BACKUP_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_BACKUP_ENTRIES = 10000;
 const MAX_CHANNEL_FALLBACKS = 16;
-const MAX_TEXT_LENGTH = 4096;
 
 const CINE_ART_THEMES = new Set<CineItem['artTheme']>([
   'future', 'action', 'space', 'cyber', 'kingdom', 'eclipse', 'comedy', 'doc',
@@ -35,6 +34,16 @@ const CINE_ART_THEMES = new Set<CineItem['artTheme']>([
 const CINE_QUALITY_BADGES = new Set<CineItem['qualityBadge']>([
   '4K', 'HD', 'TMDB', 'APPLE TV', 'TVMAZE',
 ]);
+
+function isCineQualityBadge(value: unknown): value is CineItem['qualityBadge'] {
+  return typeof value === 'string'
+    && CINE_QUALITY_BADGES.has(value as CineItem['qualityBadge']);
+}
+
+function isCineArtTheme(value: unknown): value is CineItem['artTheme'] {
+  return typeof value === 'string'
+    && CINE_ART_THEMES.has(value as CineItem['artTheme']);
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -154,8 +163,8 @@ function normalizeCineItem(value: unknown): CineItem {
   const gradient = requiredText(record, 'gradient', 256);
   if (
     (kind !== 'Película' && kind !== 'Serie')
-    || !CINE_QUALITY_BADGES.has(qualityBadge as CineItem['qualityBadge'])
-    || !CINE_ART_THEMES.has(artTheme as CineItem['artTheme'])
+    || !isCineQualityBadge(qualityBadge)
+    || !isCineArtTheme(artTheme)
     || (provider !== undefined && provider !== 'tmdb' && provider !== 'itunes' && provider !== 'tvmaze')
     || (mediaType !== undefined && mediaType !== 'movie' && mediaType !== 'tv')
     || (streamUrl !== '' && !isHttpUrl(streamUrl))
