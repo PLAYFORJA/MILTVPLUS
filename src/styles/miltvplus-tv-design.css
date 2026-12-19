@@ -996,3 +996,185 @@
   display: none;
   filter: none;
 }
+
+
+/* MILTVPLUS Premium Gold interface — visual system aligned with the supplied reference.
+   This layer changes presentation only; existing navigation, player and persistence logic remain intact. */
+.miltvplus-design-v5 {
+  --miltv-ink:#050505;
+  --miltv-panel:#11100d;
+  --miltv-line:rgba(255,200,61,.24);
+  --miltv-aqua:#ffc83d;
+  --accent:#b77a16;
+  --accent-bright:#ffc83d;
+  --accent-cyan:#ffe7a0;
+  --accent-coral:#ff6b5f;
+  --border-neon:rgba(255,200,61,.58);
+  --border-subtle:rgba(255,224,153,.14);
+  --bg-canvas:#050505;
+  --bg-panel:rgba(17,15,11,.96);
+  --bg-panel-solid:#0b0a08;
+  --bg-card:rgba(24,20,13,.94);
+  --text-primary:#fffaf0;
+  --text-secondary:#c4b99e;
+  --premium-gold:#ffc83d;
+  --premium-gold-soft:rgba(255,200,61,.14);
+  --premium-line:rgba(255,200,61,.2);
+  --premium-shadow:0 22px 58px rgba(0,0,0,.52);
+  background:#050505;
+  color:#fffaf0;
+}
+.miltvplus-design-v5 .miltv-bg {
+  background-color:#050505;
+  background-image:radial-gradient(ellipse at 82% -8%,rgba(255,190,49,.12),transparent 34rem),radial-gradient(ellipse at 0% 85%,rgba(99,64,16,.12),transparent 38rem),linear-gradient(145deg,#030303,#0c0a06 58%,#030303);
+}
+.miltvplus-design-v5 [data-sidebar] {
+  width:238px;
+  border-right:1px solid rgba(255,200,61,.18)!important;
+  background:linear-gradient(180deg,#0b0a08 0%,#050505 100%)!important;
+  box-shadow:12px 0 42px rgba(0,0,0,.42);
+}
+.miltvplus-design-v5 .sidebar-brand {
+  border:1px solid rgba(255,200,61,.24);
+  background:radial-gradient(ellipse at 50% 0%,rgba(255,200,61,.1),transparent 70%),linear-gradient(145deg,#19140a,#080706);
+  box-shadow:0 12px 30px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.06);
+}
+.miltvplus-design-v5 .sidebar-group-label { color:#9b8351; }
+.miltvplus-design-v5 .sidebar-nav-item { color:#c8bea9; }
+.miltvplus-design-v5 .sidebar-nav-item:hover { border-color:rgba(255,200,61,.2);background:rgba(255,200,61,.055);color:#fff8e8; }
+.miltvplus-design-v5 .sidebar-nav-item.is-active {
+  border-color:rgba(255,200,61,.42);
+  background:linear-gradient(100deg,rgba(255,190,49,.2),rgba(115,72,12,.12) 65%,transparent);
+  color:#fff8e8;
+  box-shadow:inset 3px 0 #ffc83d,0 0 22px rgba(255,190,49,.07);
+}
+.miltvplus-design-v5 .sidebar-nav-item.is-active .sidebar-nav-icon {
+  color:#171006;
+  background:linear-gradient(145deg,#fff0a8,#ffc83d 58%,#bd7810);
+  box-shadow:0 7px 20px rgba(255,190,49,.2);
+}
+.miltvplus-design-v5 .sidebar-nav-icon { color:#c3a96e;background:rgba(255,200,61,.07); }
+.miltvplus-design-v5 .sidebar-active-dot { background:#ffd76b;box-shadow:0 0 10px rgba(255,200,61,.8); }
+.miltvplus-design-v5 .sidebar-footer { border-color:rgba(255,200,61,.17);background:rgba(255,200,61,.035); }
+.miltvplus-design-v5 .miltv-topbar { border-bottom-color:rgba(255,200,61,.17);background:rgba(5,5,5,.9); }
+.miltvplus-design-v5 .topbar-clock { border-color:rgba(255,200,61,.2);background:rgba(31,24,12,.7); }
+.miltvplus-design-v5 .mobile-navigation { border-top-color:rgba(255,200,61,.24);background:rgba(5,5,5,.98); }
+.miltvplus-design-v5 .mobile-navigation button { color:#b9aa89; }
+.miltvplus-design-v5 .mobile-navigation button.is-active { color:#ffe39a;background:rgba(255,200,61,.1);border:1px solid rgba(255,200,61,.2); }
+.miltvplus-design-v5 .tv-focus:focus-visible,
+.miltvplus-design-v5 button:focus-visible,
+.miltvplus-design-v5 a:focus-visible,
+.miltvplus-design-v5 input:focus-visible,
+.miltvplus-design-v5 select:focus-visible,
+.miltvplus-design-v5 textarea:focus-visible {
+  outline:3px solid #ffd76b;
+  outline-offset:3px;
+  box-shadow:0 0 0 5px rgba(255,200,61,.17),0 0 24px rgba(255,200,61,.18);
+}
+.miltvplus-design-v5 .miltv-panel {
+  border-color:rgba(255,200,61,.2);
+  background:linear-gradient(145deg,rgba(25,20,12,.97),rgba(8,8,7,.99));
+  box-shadow:0 22px 54px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.045);
+}
+.miltvplus-design-v5 .miltv-card,
+.miltvplus-design-v5 .miltv-grid-card {
+  border-color:rgba(255,220,145,.15)!important;
+  background:linear-gradient(150deg,rgba(31,25,15,.97),rgba(10,9,7,.99));
+}
+.miltvplus-design-v5 .miltv-card:hover,
+.miltvplus-design-v5 .miltv-card:focus-within,
+.miltvplus-design-v5 .miltv-grid-card:hover,
+.miltvplus-design-v5 .miltv-grid-card:focus-within {
+  border-color:rgba(255,200,61,.56)!important;
+  box-shadow:0 18px 42px rgba(0,0,0,.42),0 0 24px rgba(255,190,49,.1);
+}
+.miltvplus-design-v5 .section-eyebrow,
+.miltvplus-design-v5 .home-v5-section-kicker { color:#f5ca62; }
+.miltvplus-design-v5 .home-v5-hero {
+  border-color:rgba(255,200,61,.28);
+  background:radial-gradient(ellipse at 78% 12%,rgba(255,190,49,.2),transparent 38%),radial-gradient(ellipse at 25% 105%,rgba(142,82,14,.18),transparent 42%),linear-gradient(135deg,#100d08 0%,#171108 56%,#070706 100%);
+  box-shadow:0 24px 64px rgba(0,0,0,.48),0 0 34px rgba(255,190,49,.045);
+}
+.miltvplus-design-v5 .home-v5-hero::before {
+  border-color:rgba(255,220,145,.2);
+  background:repeating-radial-gradient(circle,transparent 0 32px,rgba(255,210,105,.09) 33px 34px);
+}
+.miltvplus-design-v5 .home-v5-kicker { border-color:rgba(255,200,61,.3);color:#ffe7a0;background:rgba(20,14,5,.82); }
+.miltvplus-design-v5 .home-v5-kicker-mark { background:#ffc83d;box-shadow:0 0 0 4px rgba(255,200,61,.14); }
+.miltvplus-design-v5 .home-v5-overline,
+.miltvplus-design-v5 .home-v5-hero-copy h1 span { color:#ffd76b; }
+.miltvplus-design-v5 .home-v5-primary-action {
+  color:#1b1203;
+  background:linear-gradient(110deg,#fff0a8,#ffc83d 58%,#c77b12);
+  box-shadow:0 9px 26px rgba(255,190,49,.2),inset 0 1px 0 rgba(255,255,255,.55);
+}
+.miltvplus-design-v5 .home-v5-primary-action:hover { background:linear-gradient(110deg,#fff6cb,#ffda70 58%,#e59a25); }
+.miltvplus-design-v5 .home-v5-secondary-action { border-color:rgba(255,220,145,.2);background:rgba(20,16,9,.78); }
+.miltvplus-design-v5 .home-v5-spotlight { border-color:rgba(255,210,105,.2);background:rgba(8,7,5,.91); }
+.miltvplus-design-v5 .home-v5-spotlight-count { border-color:rgba(255,200,61,.25);color:#ffe5a0;background:rgba(255,200,61,.09); }
+.miltvplus-design-v5 .home-v5-spotlight-item { border-color:rgba(255,220,145,.12);background:#171208; }
+.miltvplus-design-v5 .home-v5-spotlight-item:hover { border-color:rgba(255,200,61,.45);background:#241a0b; }
+.miltvplus-design-v5 .home-v5-spotlight-arrow,
+.miltvplus-design-v5 .home-v5-feature-points svg { color:#ffd76b; }
+.miltvplus-design-v5 .home-v5-channel-card { border-color:rgba(255,220,145,.16);background:linear-gradient(145deg,#211807,#0d0b07 72%); }
+.miltvplus-design-v5 .home-v5-channel-card:hover { border-color:rgba(255,200,61,.48);background:linear-gradient(145deg,#30220b,#120e07 72%); }
+.miltvplus-design-v5 .home-v5-channel-card::after { border-color:rgba(255,200,61,.16); }
+.miltvplus-design-v5 .home-v5-channel-all { border-color:rgba(255,200,61,.25);color:#ffe39a;background:rgba(255,200,61,.08); }
+.miltvplus-design-v5 .home-v5-category-card { border-color:rgba(255,220,145,.2);box-shadow:0 18px 42px rgba(0,0,0,.42); }
+.miltvplus-design-v5 .home-v5-category-card:hover,
+.miltvplus-design-v5 .home-v5-category-card:focus-visible { border-color:rgba(255,200,61,.65);box-shadow:0 22px 48px rgba(0,0,0,.5),0 0 28px rgba(255,190,49,.12); }
+.miltvplus-design-v5 .home-v5-category-icon { color:#ffe6a0;background:rgba(10,8,5,.8);border-color:rgba(255,200,61,.32); }
+.miltvplus-design-v5 .home-v5-category-arrow { color:#ffd76b; }
+.miltvplus-design-v5 .home-v5-category-copy em { color:#ffe39a; }
+.miltvplus-design-v5 .live-tv-filter-rail button[aria-pressed="true"],
+.miltvplus-design-v5 .live-tv-filter-rail button.is-active { border-color:rgba(255,200,61,.62)!important;background:linear-gradient(110deg,rgba(255,190,49,.22),rgba(80,51,13,.15));color:#fff3ce; }
+.miltvplus-design-v5 .live-channel-rail > .live-channel-card,
+.miltvplus-design-v5 .cine-poster-rail > .cine-poster-card,
+.miltvplus-design-v5 .favorite-rail > .favorite-card,
+.miltvplus-design-v5 .radio-station-card {
+  border-color:rgba(255,220,145,.16);
+  background:linear-gradient(150deg,rgba(31,24,13,.98),rgba(8,8,7,.99));
+}
+.miltvplus-design-v5 .live-channel-rail > .live-channel-card.is-selected { border-color:rgba(255,200,61,.72)!important;box-shadow:0 0 0 1px rgba(255,200,61,.18),0 18px 42px rgba(0,0,0,.45),0 0 26px rgba(255,190,49,.12); }
+.miltvplus-design-v5 .settings-premium-shell > .miltv-panel { border-color:rgba(255,200,61,.24);background:radial-gradient(ellipse at 92% 0%,rgba(255,190,49,.09),transparent 34%),linear-gradient(145deg,#171208,#090806 78%); }
+.miltvplus-design-v5 .settings-premium-shell .miltv-card { border-color:rgba(255,220,145,.15);background:linear-gradient(145deg,rgba(31,24,13,.96),rgba(9,8,6,.99)); }
+.miltvplus-design-v5 .settings-premium-shell .miltv-card:hover,
+.miltvplus-design-v5 .settings-premium-shell .miltv-card:focus-visible { border-color:rgba(255,200,61,.5);box-shadow:0 18px 40px rgba(0,0,0,.4),0 0 22px rgba(255,190,49,.1); }
+.miltvplus-design-v5 .settings-premium-shell h1,
+.miltvplus-design-v5 .settings-premium-shell h2,
+.miltvplus-design-v5 .settings-premium-shell h3 { color:#fff7e6; }
+.miltvplus-design-v5 .settings-premium-shell label { color:#d5c7a6; }
+.miltvplus-design-v5 .settings-premium-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.miltvplus-design-v5 .settings-premium-shell select,
+.miltvplus-design-v5 .settings-premium-shell textarea { border-color:rgba(255,200,61,.2);background:#090806;color:#fff4d8; }
+.miltvplus-design-v5 .startup-experience { background:radial-gradient(ellipse at 12% 8%,rgba(255,190,49,.16),transparent 34%),radial-gradient(ellipse at 88% 88%,rgba(142,82,14,.13),transparent 36%),linear-gradient(145deg,#030303,#100d07 54%,#030303); }
+.miltvplus-design-v5 .startup-experience-panel { border-color:rgba(255,200,61,.25);background:radial-gradient(ellipse at 50% 0%,rgba(255,190,49,.09),transparent 42%),linear-gradient(145deg,rgba(24,18,8,.97),rgba(6,6,5,.99)); }
+.miltvplus-design-v5 .startup-eyebrow,
+.miltvplus-design-v5 .startup-current-label { color:#f5ca62; }
+.miltvplus-design-v5 .startup-brand-frame { border-color:rgba(255,200,61,.25);background:linear-gradient(145deg,#211807,#090806); }
+.miltvplus-design-v5 .startup-current-icon { border-color:rgba(255,200,61,.3);color:#ffe7a0;background:rgba(255,200,61,.1); }
+.miltvplus-design-v5 .startup-progress-fill { background:linear-gradient(90deg,#bd7810,#ffc83d,#fff0a8); }
+.miltvplus-design-v5 main[data-main-viewport] { position:relative;isolation:isolate; }
+.miltvplus-design-v5 main[data-main-viewport][data-active-tab="inicio"] { background-image:radial-gradient(ellipse at 85% 4%,rgba(255,190,49,.1),transparent 42%),linear-gradient(180deg,rgba(4,4,4,.08),transparent 40%); }
+.miltvplus-design-v5 main[data-main-viewport][data-active-tab="tv"] { background-image:radial-gradient(ellipse at 82% 4%,rgba(32,115,180,.16),transparent 45%),radial-gradient(ellipse at 10% 85%,rgba(255,190,49,.07),transparent 40%); }
+.miltvplus-design-v5 main[data-main-viewport][data-active-tab="cine"] { background-image:radial-gradient(ellipse at 85% 4%,rgba(174,118,36,.17),transparent 42%),linear-gradient(145deg,rgba(5,5,5,.1),rgba(22,14,5,.28)); }
+.miltvplus-design-v5 main[data-main-viewport][data-active-tab="deportes"] { background-image:radial-gradient(ellipse at 78% 4%,rgba(28,110,68,.2),transparent 45%),radial-gradient(ellipse at 15% 92%,rgba(255,190,49,.09),transparent 42%); }
+.miltvplus-design-v5 main[data-main-viewport][data-active-tab="infantil"] { background-image:radial-gradient(ellipse at 80% 5%,rgba(40,132,180,.22),transparent 46%),radial-gradient(ellipse at 15% 88%,rgba(87,145,73,.14),transparent 42%); }
+.miltvplus-design-v5 main[data-main-viewport][data-active-tab="musica"] { background-image:radial-gradient(ellipse at 80% 5%,rgba(117,57,166,.2),transparent 45%),radial-gradient(ellipse at 10% 88%,rgba(255,190,49,.07),transparent 42%); }
+.miltvplus-design-v5 main[data-main-viewport][data-active-tab="radios"] { background-image:radial-gradient(ellipse at 80% 5%,rgba(119,52,180,.2),transparent 44%),radial-gradient(ellipse at 12% 90%,rgba(255,190,49,.09),transparent 42%); }
+.miltvplus-design-v5 main[data-main-viewport][data-active-tab="zona-privada"] { background-image:radial-gradient(ellipse at 80% 5%,rgba(135,27,42,.22),transparent 46%),radial-gradient(ellipse at 12% 90%,rgba(255,190,49,.07),transparent 42%); }
+.miltvplus-design-v5 main[data-main-viewport][data-active-tab="config"] { background-image:radial-gradient(ellipse at 85% 4%,rgba(255,190,49,.12),transparent 42%),linear-gradient(145deg,rgba(8,7,5,.1),rgba(25,17,5,.22)); }
+.miltvplus-design-v5 .miltvplus-tv-title,
+.miltvplus-design-v5 [data-main-viewport] h1,
+.miltvplus-design-v5 [data-main-viewport] h2 { text-shadow:0 1px 18px rgba(0,0,0,.18); }
+@media (max-width:767px) {
+  .miltvplus-design-v5 [data-sidebar] { display:none; }
+  .miltvplus-design-v5 main[data-main-viewport] { padding-bottom:92px; }
+  .miltvplus-design-v5 .home-v5-hero-grid { grid-template-columns:1fr; }
+  .miltvplus-design-v5 .home-v5-hero { min-height:0; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .miltvplus-design-v5 *,
+  .miltvplus-design-v5 *::before,
+  .miltvplus-design-v5 *::after { scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important; }
+}

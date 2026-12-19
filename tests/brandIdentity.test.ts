@@ -210,3 +210,18 @@ test('home exposes additional country channels and a visible retry when the dire
   assert.match(styles, /\.home-v5-channel-card/);
   assert.match(styles, /\.home-v5-directory-warning/);
 });
+
+
+test('Premium Gold visual identity is layered over the existing functional application', () => {
+  const brand = readFileSync('src/components/BrandLogo.tsx', 'utf8');
+  const layout = readFileSync('src/components/Layout.tsx', 'utf8');
+  const styles = readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
+  assert.match(brand, /#FFC83D/);
+  assert.match(brand, /#FFF1A8/);
+  assert.match(layout, /data-active-tab=\{activeTab\}/);
+  assert.match(styles, /MILTVPLUS Premium Gold interface/);
+  for (const section of ['inicio','tv','cine','deportes','infantil','musica','radios','zona-privada','config']) {
+    assert.ok(styles.includes('data-active-tab="' + section + '"'), 'Falta el ambiente visual de ' + section + '.');
+  }
+  assert.match(styles, /outline:3px solid #ffd76b/);
+});
