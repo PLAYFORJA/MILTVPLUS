@@ -1,4 +1,9 @@
 export type IptvHealthStatus = 'passed' | 'failed' | 'inconclusive' | 'empty';
+
+/** Only HTTP success responses that can carry a representation count as probe evidence. */
+export function isIptvResponseWithContent(status: number): boolean {
+  return status >= 200 && status < 300 && status !== 204 && status !== 205;
+}
 export type IptvAuditStatus = IptvHealthStatus | 'deduplicated';
 
 const INCONCLUSIVE_HTTP_CODES = new Set([

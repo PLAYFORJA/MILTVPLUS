@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { classifyIptvAuditStatus, classifyIptvHealthStatus, summarizeIptvResultsByCountry, summarizeIptvResultsBySource } from '../src/utils/iptvHealthStatus.ts';
+import { classifyIptvAuditStatus, classifyIptvHealthStatus, isIptvResponseWithContent, summarizeIptvResultsByCountry, summarizeIptvResultsBySource } from '../src/utils/iptvHealthStatus.ts';
 
 test('classifies accessible streams as passed', () => {
   assert.equal(classifyIptvHealthStatus({ ok: true, stage: 'complete', detail: 'Manifest and first segment accessible' }), 'passed');
@@ -271,4 +271,20 @@ test('keeps HTTP 405 method restrictions inconclusive for playlists and media ma
     'failed',
     'a removed media manifest remains distinguishable from a method restriction',
   );
+});
+
+
+test('does not count HTTP no-content responses as successful IPTV probes', () => {
+  for (const status of [204, 205, 304, 404, 410, 500]) {
+    assert.equal(isIptvResponseWithContent(status), false, `HTTP ${status} has no usable successful representation`);
+  }
+  for (const status of [200, 206, 299]) {
+    assert.equal(isIptvResponseWithContent(status), true, `HTTP ${status} is a successful response with content`);
+  }
+});
+
+test('applies the content-bearing HTTP guard to every playlist and media probe stage', () => {
+  const source = readFileSync(new URL('../scripts/check-iptv-streams.ts', import.meta.url), 'utf8');
+  const guards = source.match(/if \(!isIptvResponseWithContent\((?:response|segmentResult|result)\.status\)\)/g) || [];
+  assert.equal(guards.length, 5, 'playlist, HLS manifest, HLS variant, HLS segment and progressive media probes must reject no-content responses');
 });

@@ -1,3 +1,40 @@
+## Cierre del lote — Android TV keys, estados HTTP IPTV y builds multiplataforma — 19 de diciembre de 2026
+
+El commit `d51e51f14e6b23b665bf933c3dddaaee77f87057` agregó compatibilidad con códigos Android legacy de control remoto cuando WebView no informa `key`/`code`, y clasificó HTTP 205 como inconcluso en el clasificador de estados. Las cuatro ejecuciones naturales del mismo SHA finalizaron con `success`; se revisaron los jobs, pasos, logs y artefactos. No hubo reintentos ni cancelaciones y no quedaron ejecuciones queued o in_progress.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50554221965](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50554221965) | 256/256 pruebas, TypeScript, ESLint, build PWA/Vercel, verificación de salida y smoke test Express API correctos. |
+| Android | [50554221977](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50554221977) | 256/256 pruebas, TypeScript, ESLint, build web, sincronización Capacitor y APK Debug correctos. La release APK/AAB firmada se omitió en el build de rama. |
+| Windows x64 | [50554222014](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50554222014) | 256/256 pruebas, runtime Electron/API, instaladores de fixture 2.5.9 y actual 2.6.1, smoke test, actualización entre versiones, segundo inicio, desinstalación NSIS y subida del instalador correctos. |
+| Salud IPTV | [50554221932](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50554221932) | 16 listas, 41.133 entradas, 192 sondeos y decodificación 4/4 de las señales destacadas. Informe descargado, ZIP íntegro y JSON internos inspeccionados. |
+
+### Artefactos de d51e51f1
+
+- Web PWA [17336437235](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50554221965/artifacts/17336437235).
+- Web preview [17335909730](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50554221965/artifacts/17335909730).
+- Android Debug APK [17336427743](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50554221977/artifacts/17336427743). Es Debug, no release firmada.
+- Windows x64 [17336263757](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50554222014/artifacts/17336263757): ZIP de 99.618.813 bytes, SHA-256 `6c65801265b33b2aea0879916779d13f296b55e7c6f2d8cce16206c069f7b774`. Instalador `MILTVPLUS-Setup-2.6.1-x64.exe`: 99.620.427 bytes; Authenticode `NotSigned`.
+- Informe IPTV [17336705712](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50554221932/artifacts/17336705712).
+
+Windows actualizó una instalación fixture 2.5.9 a 2.6.1 conservando los datos locales y el `localStorage` real de Chromium, mantuvo el origen local en el puerto `55651`, completó un segundo inicio, validó API/HTML/JavaScript y desinstaló NSIS correctamente. Es una prueba automatizada en runner CI, no una instalación física en el equipo del titular.
+
+La auditoría IPTV registró 115 aprobados, 18 fallidos y 59 inconclusos; los cuatro canales destacados decodificaron cinco segundos cada uno. Un estado inconcluso no demuestra que el canal esté apagado y la muestra no certifica disponibilidad permanente, cobertura geográfica ni derechos de retransmisión.
+
+### Hallazgo para la tanda siguiente
+
+La clasificación unitaria ya marcaba HTTP 205 como inconcluso, pero la auditoría de red aceptaba cualquier estado 2xx antes de examinar el cuerpo. Como HTTP 205 pertenece a ese rango, un sondeo podía marcar como correcto un manifiesto o medio sin representación. La siguiente tanda debe aplicar una única regla de respuesta con contenido a playlist, manifiesto HLS, variante, segmento y medio progresivo, con pruebas de regresión. Las rutas están incluidas en el filtro natural del workflow IPTV; el commit debe producir las cuatro ejecuciones de plataforma sin disparadores artificiales.
+
+### Pendientes físicos y de distribución
+
+- Instalar el EXE 2.6.1 en la PC del titular y probar navegación y reproducción.
+- Instalar el APK Debug en Android TV/TV Box y probar navegación y reproducción con mando físico.
+- Android requiere keystore de publicación persistente para APK/AAB de distribución; Windows requiere firma Authenticode comercial.
+- La prueba de diagnóstico de mando en navegador no demuestra funcionamiento con un mando físico.
+- No afirmar disponibilidad universal ni derechos de retransmisión de streams.
+
+---
+
 ## Validación parcial de la corrección — commit 970fe980 — 19 de diciembre de 2026
 
 El commit `970fe980526507953fb7b790815d3d18df7c9a27` corrigió la aserción de JSX del test del mando usando una comparación literal y agregó una prueba para XMLTV transmitido en streaming por encima de 3,5 MB cuando no existe `Content-Length`. Las tres ejecuciones de plataforma que GitHub disparó naturalmente finalizaron con `success`; no hubo reintentos ni cancelaciones. No quedó ninguna ejecución activa.
