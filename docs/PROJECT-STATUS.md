@@ -1,3 +1,13 @@
+## Próxima tanda — restauración de favoritos Cine y endurecimiento del respaldo — 19 de diciembre de 2026
+
+El código anterior exportaba favoritos de Cine con `streamUrl: ''` y una ficha `cineItem` válida, pero el parser de importación exigía una URL HTTP(S) para todos los favoritos. Esa diferencia podía hacer que un respaldo generado por la propia aplicación no se pudiera restaurar. La tanda siguiente corrige ese caso, valida de forma segura los campos de la ficha Cine, descarta propiedades desconocidas, valida fechas y zonas horarias y aplica el mismo límite de 25 MB al parser y al selector de archivo.
+
+También se clasifica HTTP 304 como inconcluso en la auditoría IPTV: una respuesta not-modified no aporta un manifiesto ni prueba que una señal esté caída.
+
+Validación GitHub Actions de esta tanda: pendiente. No publicar un segundo commit ni iniciar otra tanda hasta que terminen los cuatro workflows esperados y se revisen jobs, pasos, logs y artefactos.
+
+---
+
 ## Incidencia y autocorrección — primera validación del respaldo local — 19 de diciembre de 2026
 
 El commit `309a380ccea45000799aba8e64f8cc7735adc4f3` incorporó la restauración validada del respaldo local. En la primera validación, TypeScript pasó en las tres plataformas, pero ESLint detuvo Web, Android y Windows antes de ejecutar sus pruebas: una expresión regular de `tests/localDataBackup.test.ts` tenía un escape incorrecto de la barra en la ruta JSON. No fue un error del parser del respaldo ni de la aplicación.

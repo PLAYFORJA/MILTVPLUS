@@ -45,7 +45,11 @@ import { setLocalParentalPin } from '../utils/localParentalPin';
 import { SettingsUpdatesView } from './SettingsUpdatesView';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 import { formatTimeInTimeZone } from '../utils/dateTime';
-import { parseLocalDataBackup, type LocalDataBackupPayload } from '../utils/localDataBackup';
+import {
+  MAX_LOCAL_DATA_BACKUP_FILE_BYTES,
+  parseLocalDataBackupText,
+  type LocalDataBackupPayload,
+} from '../utils/localDataBackup';
 
 const TIME_ZONE_OPTIONS = [
   { value: 'America/Argentina/Buenos_Aires', label: 'Argentina · Buenos Aires' },
@@ -221,13 +225,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
-    if (file.size > 25 * 1024 * 1024) {
+    if (file.size > MAX_LOCAL_DATA_BACKUP_FILE_BYTES) {
       setPrivacyImportMessage('El archivo supera el límite de 25 MB.');
       setPendingLocalImport(null);
       return;
     }
     try {
-      const parsed = parseLocalDataBackup(JSON.parse(await file.text()));
+      const parsed = parseLocalDataBackupText(await file.text());
       setPendingLocalImport(parsed);
       setPrivacyImportMessage(null);
     } catch (error) {

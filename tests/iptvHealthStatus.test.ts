@@ -58,11 +58,14 @@ test('keeps geo, authorization, throttling and server responses inconclusive', (
   }
 });
 
-test('keeps empty HTTP 204 manifest responses inconclusive in the full audit', () => {
-  assert.equal(
-    classifyIptvAuditStatus({ ok: false, stage: 'manifest', detail: 'HTTP 204' }, 'Canal de prueba'),
-    'inconclusive',
-  );
+test('keeps empty HTTP 204 and cached HTTP 304 manifest responses inconclusive in the full audit', () => {
+  for (const code of [204, 304]) {
+    assert.equal(
+      classifyIptvAuditStatus({ ok: false, stage: 'manifest', detail: `HTTP ${code}` }, 'Canal de prueba'),
+      'inconclusive',
+      `HTTP ${code} is not evidence that a stream is offline`,
+    );
+  }
 });
 
 test('keeps HTTP 204 empty playlists inconclusive', () => {
@@ -108,6 +111,7 @@ test('browser HTTP checks do not label authorization or server errors as offline
   assert.equal(classifyBrowserHttpStatus(200), 'ready');
   assert.equal(classifyBrowserHttpStatus(206), 'ready');
   assert.equal(classifyBrowserHttpStatus(204), 'inconclusive');
+  assert.equal(classifyBrowserHttpStatus(304), 'inconclusive');
   assert.equal(classifyBrowserHttpStatus(404), 'unavailable');
   assert.equal(classifyBrowserHttpStatus(410), 'unavailable');
   for (const status of [401, 403, 408, 429, 500, 502, 503, 504]) {
