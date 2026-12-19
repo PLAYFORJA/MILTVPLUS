@@ -7,7 +7,7 @@ Este checklist complementa GitHub Actions. Una compilación correcta no demuestr
 - Windows x64: [instalador CI 2.6.1](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50543230807/artifacts/17332082628). ZIP de 99.613.413 bytes; EXE de 99.614.519 bytes; sin firma Authenticode comercial.
 - Android: [APK Debug](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50543230824/artifacts/17332215846). APK interno de 9.811.460 bytes; no es release firmada.
 - Web/PWA: [paquete PWA](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50543230825/artifacts/17331966644) y [preview completo](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50543230825/artifacts/17331189995).
-- IPTV: [informe de salud y decodificación](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50543230851/artifacts/17332300427); 4/4 señales destacadas decodificaron cinco segundos.
+- IPTV: [informe de salud y decodificación](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50544225380/artifacts/17332865585); 4/4 señales destacadas decodificaron cinco segundos.
 
 Descargar el ZIP de artefacto correspondiente y extraerlo antes de instalar. No publicar estos paquetes como releases de distribución: Windows no está firmado comercialmente y Android es Debug.
 

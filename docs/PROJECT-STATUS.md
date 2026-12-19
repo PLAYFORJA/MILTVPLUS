@@ -1,3 +1,13 @@
+## Incidencia y autocorrección — primera validación del respaldo local — 19 de diciembre de 2026
+
+El commit `309a380ccea45000799aba8e64f8cc7735adc4f3` incorporó la restauración validada del respaldo local. En la primera validación, TypeScript pasó en las tres plataformas, pero ESLint detuvo Web, Android y Windows antes de ejecutar sus pruebas: una expresión regular de `tests/localDataBackup.test.ts` tenía un escape incorrecto de la barra en la ruta JSON. No fue un error del parser del respaldo ni de la aplicación.
+
+La auditoría IPTV sí terminó correctamente: 16 listas, 41.133 entradas, 188 streams únicos de directorio + 4 destacados; 113 aprobados, 19 fallidos y 60 inconclusos. Las cuatro señales destacadas decodificaron cinco segundos. Informe: [17332865585](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50544225380/artifacts/17332865585).
+
+La corrección reemplaza esa expresión regular por una comprobación literal con `source.includes(...)` y añade una prueba para respuestas HTTP 204 en listas IPTV. Se vuelve a validar en una nueva tanda completa de cuatro ejecuciones; no se reintentaron ejecuciones anteriores.
+
+---
+
 ## Cierre de validación — preferencias del reproductor y respaldo local — 19 de diciembre de 2026
 
 El commit `142f78cf4577855b040ced89d74372a21753e42c` extendió la cola de persistencia al reproductor HLS: calidad, velocidad, idioma de audio y subtítulos ahora usan escrituras serializadas. Se agregó una prueba que verifica el cableado del reproductor. El estado de validación quedó registrado en este mismo commit.

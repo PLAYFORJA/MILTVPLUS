@@ -77,7 +77,7 @@ test('normalizes invalid playback values to safe defaults', () => {
 test('settings expose a validated import and an explicit restore confirmation', () => {
   const source = readFileSync(new URL('../src/components/SettingsView.tsx', import.meta.url), 'utf8');
   assert.match(source, /parseLocalDataBackup/);
-  assert.match(source, /accept="application\\/json,.json"/);
+  assert.ok(source.includes('accept="application/json,.json"'));
   assert.match(source, /Restaurar respaldo/);
   assert.match(source, /setPendingLocalImport\(null\)/);
 });
