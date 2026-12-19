@@ -58,6 +58,13 @@ test('keeps geo, authorization, throttling and server responses inconclusive', (
   }
 });
 
+test('keeps empty HTTP 204 manifest responses inconclusive in the full audit', () => {
+  assert.equal(
+    classifyIptvAuditStatus({ ok: false, stage: 'manifest', detail: 'HTTP 204' }, 'Canal de prueba'),
+    'inconclusive',
+  );
+});
+
 test('keeps timeouts and transport/TLS/DNS errors inconclusive', () => {
   assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'timeout', detail: 'REQUEST_TIMED_OUT_10000_MS' }), 'inconclusive');
   assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'request', detail: 'certificate has expired' }), 'inconclusive');

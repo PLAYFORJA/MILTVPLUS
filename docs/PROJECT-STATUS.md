@@ -1,3 +1,35 @@
+## Cierre de validación — preferencias del reproductor y respaldo local — 19 de diciembre de 2026
+
+El commit `142f78cf4577855b040ced89d74372a21753e42c` extendió la cola de persistencia al reproductor HLS: calidad, velocidad, idioma de audio y subtítulos ahora usan escrituras serializadas. Se agregó una prueba que verifica el cableado del reproductor. El estado de validación quedó registrado en este mismo commit.
+
+Las cuatro ejecuciones terminaron correctamente. Web, Android y Windows aprobaron **213/213 pruebas (0 fallos)**, TypeScript y ESLint. Se revisaron pasos, logs y artefactos.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50543230825](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50543230825) | 213/213 pruebas; PWA y smoke test de API correctos. |
+| Android | [50543230824](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50543230824) | 213/213 pruebas; APK Debug compilado. |
+| Windows x64 | [50543230807](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50543230807) | 213/213 pruebas; instaladores anterior y actual generados, smoke test de API local correcto; actualización automatizada 2.5.9 → 2.6.1 conservó los datos y el puerto 54671. |
+| Salud IPTV | [50543230851](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50543230851) | 16 listas, 41.133 entradas, 188 streams únicos de directorio + 4 destacados; 116 aprobados, 18 fallidos, 58 inconclusos; decodificación 4/4. |
+
+Artefactos comprobados:
+- Web PWA [17331966644](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50543230825/artifacts/17331966644): ZIP de 5.149.036 bytes, 40 archivos.
+- Preview web [17331189995](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50543230825/artifacts/17331189995): ZIP de 5.190.462 bytes.
+- Android Debug APK [17332215846](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50543230824/artifacts/17332215846): ZIP de 9.336.797 bytes; APK interno de 9.811.460 bytes.
+- Windows x64 [17332082628](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50543230807/artifacts/17332082628): ZIP de 99.613.413 bytes; EXE de 99.614.519 bytes; Authenticode `NotSigned`.
+- IPTV [17332300427](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50543230851/artifacts/17332300427): ZIP de 17.949 bytes; el informe confirma 4/4 señales destacadas decodificadas cinco segundos.
+
+Los cuatro ZIP se descargaron y superaron `unzip -t`. Son artefactos de CI, no una release comercial ni una prueba física del dispositivo del titular.
+
+### Próximo desarrollo funcional
+
+- Añadir importación validada del respaldo local exportado por MILTVPLUS. Debe reemplazar solamente datos compatibles, mantener el PIN parental local y rechazar archivos ajenos, versiones no compatibles o estructuras dañadas.
+- Probar la restauración en navegador, Windows y Android.
+- Mantener pendiente la instalación física Windows y Android TV/TV Box, y la prueba de mando real.
+- No añadir catálogos ni proveedores de contenido hasta cerrar la arquitectura y las pruebas funcionales.
+- Modo Cine sigue reservado para el final; Samsung y LG permanecen pausados.
+
+---
+
 ## Cierre de validación — persistencia ordenada de reproducción e IPTV HTTP 204 — 19 de diciembre de 2026
 
 El commit `0e7ff8361d36ece4a862929003fc6599984556f1` corrigió las escrituras concurrentes de preferencias en Ajustes: los cambios rápidos ahora se combinan desde el último estado y se guardan en orden. También ajustó la clasificación de IPTV para que HTTP 204 sea inconcluso y no se confunda una respuesta sin cuerpo con una señal reproducible.

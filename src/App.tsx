@@ -29,8 +29,11 @@ import {
   loadPersistedState,
   type PersistedAppState,
   savePersistedState,
+  savePlaybackPreferencesLocal,
+  loadPlaybackPreferencesLocal,
 } from './lib/localState';
 import type { Channel, CineItem, NavTab, PlaylistSource, SettingsSubView } from './types/tv';
+import type { LocalDataBackupPayload } from './utils/localDataBackup';
 import type { RadioStation } from './services/radioService';
 import { shouldRecordSharedWatchHistory } from './utils/watchHistoryPrivacy';
 import { hasLocalParentalPin, setLocalParentalPin, verifyLocalParentalPin } from './utils/localParentalPin';
@@ -861,6 +864,27 @@ export function App() {
             onResetLocalData={async () => {
               resetLocalPersistedState();
               await hydrateFromStorage();
+            }}
+            onImportLocalData={async (backup: LocalDataBackupPayload) => {
+              const nextState: PersistedAppState = {
+                ...stateRef.current,
+                privacy: { ...backup.preferences.privacy, parentalLockEnabled: true },
+                appearance: backup.preferences.appearance,
+                controls: backup.preferences.controls,
+                favorites: backup.favorites,
+                customChannels: backup.customChannels,
+                history: backup.watchHistory,
+              };
+              const previousPlayback = await loadPlaybackPreferencesLocal();
+              await savePlaybackPreferencesLocal(backup.preferences.playback);
+              try {
+                await savePersistedState(nextState);
+              } catch (error) {
+                await savePlaybackPreferencesLocal(previousPlayback);
+                throw error;
+              }
+              stateRef.current = nextState;
+              setState(nextState);
             }}
             isAdultUnlocked={isAdultUnlocked}
             onToggleAdultLockSession={() => setIsAdultUnlocked(false)}
