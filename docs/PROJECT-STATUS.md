@@ -1,3 +1,42 @@
+## Validación parcial de la corrección — commit 970fe980 — 19 de diciembre de 2026
+
+El commit `970fe980526507953fb7b790815d3d18df7c9a27` corrigió la aserción de JSX del test del mando usando una comparación literal y agregó una prueba para XMLTV transmitido en streaming por encima de 3,5 MB cuando no existe `Content-Length`. Las tres ejecuciones de plataforma que GitHub disparó naturalmente finalizaron con `success`; no hubo reintentos ni cancelaciones. No quedó ninguna ejecución activa.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50551393779](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50551393779) | 254/254 pruebas, TypeScript, ESLint, build PWA/Vercel, validación de salida y smoke test Express API 2.6.1 correctos. |
+| Android | [50551393777](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50551393777) | 254/254 pruebas, TypeScript, ESLint, build web, sincronización Capacitor y APK Debug correctos. La release firmada APK/AAB se omitió en el build de rama. |
+| Windows x64 | [50551393809](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50551393809) | 254/254 pruebas, TypeScript, ESLint, runtime Electron/API, instaladores de fixture 2.5.9 y actual 2.6.1, smoke test, actualización in-place, segundo inicio, desinstalación y subida del instalador correctos. |
+| Salud IPTV | No se disparó | El commit no modificó rutas incluidas en el filtro `push.paths` de `.github/workflows/check-iptv-sources.yml`. |
+
+**Esta tanda no obtuvo cuatro validaciones:** se completaron correctamente las tres plataformas; no existe una cuarta ejecución IPTV para este SHA. Se comprobó el filtro exacto del workflow: incluye `src/utils/iptvHealthStatus.ts` y `tests/iptvHealthStatus.test.ts`, pero el commit 970fe980 solo cambió `tests/remoteControlDiagnostics.test.ts`, `tests/epgService.test.ts` y `docs/PROJECT-STATUS.md`. No se usó `workflow_dispatch`, no se fabricó un resultado y la auditoría IPTV de otro SHA no se atribuye a esta tanda.
+
+### Artefactos de 970fe980
+
+- Web PWA [17335525562](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50551393779/artifacts/17335525562): ZIP de 5.157.915 bytes; SHA-256 `7a04322fe568b006057bbf760394cf4c9968c32c000c2cd291fc813cb978ef64`.
+- Web preview [17334419413](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50551393779/artifacts/17334419413): ZIP de 5.199.331 bytes; SHA-256 `073533e57d10af22263253ebf7ecfbaba1b8e1eb4b129206763c04abdef2fe10`.
+- Android Debug APK [17335033708](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50551393777/artifacts/17335033708): ZIP de 9.346.834 bytes; SHA-256 `e81a5cdd22231078649c686f5f4efc034e128b8a068ca21414323afed54b7b89`; APK interno de 9.822.307 bytes. Es Debug, no release firmada.
+- Windows x64 [17335725634](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50551393809/artifacts/17335725634): ZIP de 99.618.001 bytes; SHA-256 `b4b4de7e61df146a380f5f2371643ffe34108a0c821f178f2a83b8ec05ab3bbe`. Instalador `MILTVPLUS-Setup-2.6.1-x64.exe`: 99.619.580 bytes; Authenticode `NotSigned`.
+
+Los cuatro ZIP se descargaron y pasaron `unzip -t`; sus SHA-256 coinciden con los digests de GitHub. Se inspeccionó el APK interno y el instalador EXE. Web y Android registraron 254 pruebas, cero fallos. Los avisos restantes fueron el límite informativo de tamaño de chunk Vite y avisos deprecados de sdkmanager/Gradle/flatDir; no bloquearon las compilaciones.
+
+Windows instaló la fixture 2.5.9 y actualizó encima a 2.6.1 sin desinstalar: conservó el marcador de datos de usuario y el `localStorage` real de Chromium, mantuvo el origen local en el puerto `50324`, completó un segundo arranque, verificó la API/HTML/JavaScript y desinstaló NSIS correctamente. Es una prueba automatizada en runner CI, no una instalación física en el equipo del titular.
+
+No se generó informe IPTV para 970fe980. El último informe IPTV independiente pertenece al SHA `6192cc0`; no se debe presentar como si auditara el código de 970fe980.
+
+### Pendientes físicos y de distribución
+
+- Instalar el EXE 2.6.1 en la PC del titular y probar navegación y reproducción allí.
+- Instalar el APK Debug en Android TV/TV Box y hacer la prueba con el mando físico; el test de navegador solo registra eventos de teclado y no identifica su dispositivo de origen.
+- Android requiere un keystore de publicación persistente para APK/AAB de distribución; Windows requiere firma Authenticode comercial.
+- No afirmar que los streams son universalmente disponibles ni que existe autorización de retransmisión; el muestreo de otro commit no sustituye la auditoría de este SHA.
+
+## Próxima corrección funcional — HTTP 405 y clasificación IPTV — 19 de diciembre de 2026
+
+El workflow de salud IPTV no se disparó para 970fe980 porque sus rutas filtradas no estaban modificadas. Para cerrar esa brecha con un cambio real y no un disparador artificial, la siguiente tanda clasifica HTTP 405 (Method Not Allowed) como inconcluso, tanto para manifiestos como para listas. Rechazar el método usado por el sondeo no demuestra que un canal esté apagado; HTTP 404/410 sigue distinguiéndose como señal de URL ausente. Esta modificación toca `src/utils/iptvHealthStatus.ts` y `tests/iptvHealthStatus.test.ts`, rutas incluidas en el filtro natural de IPTV, además de volver a disparar las tres plataformas. Las cuatro ejecuciones nuevas quedan pendientes y deberán finalizar antes de otra tanda.
+
+---
+
 ## Cierre de validación — prueba de mando, EPG acotada y estados IPTV — 19 de diciembre de 2026
 
 El commit `6192cc0af53e056ab495b2a3d033a54e8fb64e1b` incorporó una prueba interactiva de entradas del control remoto en Diagnóstico, límites reales de bytes y timeout abortable para XMLTV, dependencias explícitas del bloque EPG y clasificación IPTV conservadora para códigos HTTP adicionales. Las cuatro ejecuciones naturales del mismo SHA finalizaron; no hubo reintentos ni cancelaciones y no quedaron ejecuciones activas.
@@ -20,9 +59,9 @@ El error fue una expresión regular de aserción de JSX mal escapada; no fue un 
 
 Esta muestra temporal no garantiza disponibilidad permanente, cobertura geográfica ni derechos de retransmisión. No se inventaron ni agregaron proveedores.
 
-### Autocorrección preparada
+### Autocorrección aplicada en 970fe980
 
-El siguiente commit reemplaza la aserción de JSX basada en regex por una comprobación literal, agrega una regresión para cuerpos XMLTV que superan 3,5 MB incluso cuando el encabezado `Content-Length` no existe y mantiene el resto de las funciones nuevas. También deja actualizado el registro de validación para que ninguna etapa fallida se presente como una compilación correcta.
+La aserción de JSX se reemplazó por una comparación literal para evitar el error de parseo ESLint. Se añadió una prueba de cuerpo XMLTV transmitido que excede el límite de 3,5 MB aun sin encabezado `Content-Length`. La suite verificó ambos casos en Web, Android y Windows: 254/254 pruebas en cada entorno.
 
 ---
 

@@ -2,14 +2,14 @@
 
 Este checklist complementa GitHub Actions. Una compilación correcta no demuestra reproducción real ni navegación correcta en un dispositivo físico.
 
-## Artefactos de la última tanda validada
+## Artefactos de la última tanda de plataforma validada (970fe980)
 
-- Windows x64: [instalador CI 2.6.1](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50549923127/artifacts/17334223949). ZIP de 99.618.495 bytes; EXE de 99.619.851 bytes; sin firma Authenticode comercial.
-- Android: [APK Debug](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50549923268/artifacts/17334866657). ZIP de 9.344.730 bytes; APK interno de 9.819.551 bytes; no es release firmada.
-- Web/PWA: [paquete PWA](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50549923169/artifacts/17334781521) y [preview completo](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50549923169/artifacts/17334911069).
-- IPTV: [informe de salud y decodificación](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50549923134/artifacts/17334522281); 4/4 señales destacadas decodificaron cinco segundos.
+- Windows x64: [instalador CI 2.6.1](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50551393809/artifacts/17335725634). ZIP de 99.618.001 bytes; EXE de 99.619.580 bytes; Authenticode `NotSigned`.
+- Android: [APK Debug](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50551393777/artifacts/17335033708). ZIP de 9.346.834 bytes; APK interno de 9.822.307 bytes; no es release firmada.
+- Web/PWA: [paquete PWA](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50551393779/artifacts/17335525562) y [preview completo](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50551393779/artifacts/17334419413).
+- IPTV: no se generó un informe nuevo para 970fe980 porque el workflow quedó fuera de su filtro de rutas. El [informe anterior](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50550897358/artifacts/17335391292) pertenece al SHA 6192cc0 y no valida 970fe980.
 
-Los artefactos Web, Android, Windows e IPTV fueron descargados y verificados con `unzip -t`. Descargar el ZIP correspondiente y extraerlo antes de instalar. No publicar estos paquetes como releases de distribución: Windows no está firmado comercialmente y Android es Debug.
+Los cuatro ZIP de plataforma Web/Android/Windows disponibles para 970fe980 se descargaron y superaron `unzip -t`; sus hashes coinciden con GitHub. No hay ZIP IPTV de este SHA. Descargar el ZIP correspondiente y extraerlo antes de instalar. No publicar estos paquetes como releases de distribución: Windows no está firmado comercialmente y Android es Debug.
 
 ## Windows x64
 

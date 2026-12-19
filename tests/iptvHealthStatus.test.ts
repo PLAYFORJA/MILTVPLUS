@@ -252,3 +252,22 @@ test('keeps payment, request-condition and protocol-negotiation HTTP statuses in
     );
   }
 });
+
+
+test('keeps HTTP 405 method restrictions inconclusive for playlists and media manifests', () => {
+  assert.equal(
+    classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: 'HTTP 405' }),
+    'inconclusive',
+    'an origin rejecting the probe method does not prove that the media stream is offline',
+  );
+  assert.equal(
+    classifyIptvAuditStatus({ ok: false, stage: 'playlist', detail: 'Playlist HTTP 405' }),
+    'inconclusive',
+    'an origin rejecting the probe method does not prove that a directory is permanently unavailable',
+  );
+  assert.equal(
+    classifyIptvAuditStatus({ ok: false, stage: 'manifest', detail: 'HTTP 404' }),
+    'failed',
+    'a removed media manifest remains distinguishable from a method restriction',
+  );
+});
