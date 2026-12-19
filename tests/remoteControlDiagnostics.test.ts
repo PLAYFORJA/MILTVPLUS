@@ -70,7 +70,7 @@ test('summarizes only the bounded event history by interaction category', () => 
 test('the diagnostics screen exposes the real input test and clearly states the browser limitation', () => {
   const view = readFileSync(new URL('../src/components/DeviceDiagnosticsView.tsx', import.meta.url), 'utf8');
   const component = readFileSync(new URL('../src/components/RemoteControlTest.tsx', import.meta.url), 'utf8');
-  assert.match(view, /<RemoteControlTest \\/>/);
+  assert.ok(view.includes('<RemoteControlTest />'));
   assert.match(component, /onKeyDown=\{handleKeyDown\}/);
   assert.match(component, /event\.stopPropagation\(\)/);
   assert.match(component, /no distingue si una tecla llegó desde el mando físico o desde un teclado/i);

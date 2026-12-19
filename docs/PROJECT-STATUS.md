@@ -1,6 +1,34 @@
+## Cierre de validación — prueba de mando, EPG acotada y estados IPTV — 19 de diciembre de 2026
+
+El commit `6192cc0af53e056ab495b2a3d033a54e8fb64e1b` incorporó una prueba interactiva de entradas del control remoto en Diagnóstico, límites reales de bytes y timeout abortable para XMLTV, dependencias explícitas del bloque EPG y clasificación IPTV conservadora para códigos HTTP adicionales. Las cuatro ejecuciones naturales del mismo SHA finalizaron; no hubo reintentos ni cancelaciones y no quedaron ejecuciones activas.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50550897364](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50550897364) | TypeScript y validación del catálogo IPTV correctos. ESLint falló al parsear `tests/remoteControlDiagnostics.test.ts:73:45` (`Unterminated regular expression literal`). Las pruebas, build PWA, smoke test API y artefactos quedaron omitidos. |
+| Android | [50550897351](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50550897351) | TypeScript y catálogo correctos. ESLint falló en la misma línea 73:45; las pruebas, sincronización Capacitor y APK Debug quedaron omitidos. Se registraron avisos no bloqueantes del SDK Manager Preview/deprecado. |
+| Windows x64 | [50550897357](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50550897357) | TypeScript y catálogo correctos. ESLint falló en la misma línea 73:45; las pruebas, empaquetado Electron, actualización entre versiones, smoke test e instalador quedaron omitidos. |
+| Salud IPTV | [50550897358](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50550897358) | Éxito: 16 listas, 41.133 entradas, 192 sondeos; FFmpeg instalado; decodificación 4/4; informe publicado. |
+
+El error fue una expresión regular de aserción de JSX mal escapada; no fue un error de TypeScript ni de la implementación React. La suite de pruebas de plataforma no llegó a ejecutarse en Web, Android ni Windows. Por ello no hay PWA, APK ni instalador generados para este SHA.
+
+### Informe IPTV descargado y verificado
+
+- Artifact [17335391292](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50550897358/artifacts/17335391292): ZIP de 17.872 bytes, SHA-256 `ac580fcbd8215e5ba414fe60e55df4b2643f119e8729c38a3908b49c7216adab`.
+- El ZIP superó `unzip -t`; se inspeccionaron `iptv-health-report.json` e `iptv-playback-report.json`.
+- 113 aprobados, 19 fallidos y 60 inconclusos. Fallos: 13 de manifiesto, 5 de segmento y 1 de variante. Inconclusos: 21 de petición, 13 timeouts, 24 de manifiesto y 2 de segmento.
+- DW Español, CNA Noticias, Canal 26 y Canal 50 Morteros decodificaron cinco segundos cada uno: 4/4 correctas, 4 intentos y cero reintentos.
+
+Esta muestra temporal no garantiza disponibilidad permanente, cobertura geográfica ni derechos de retransmisión. No se inventaron ni agregaron proveedores.
+
+### Autocorrección preparada
+
+El siguiente commit reemplaza la aserción de JSX basada en regex por una comprobación literal, agrega una regresión para cuerpos XMLTV que superan 3,5 MB incluso cuando el encabezado `Content-Length` no existe y mantiene el resto de las funciones nuevas. También deja actualizado el registro de validación para que ninguna etapa fallida se presente como una compilación correcta.
+
+---
+
 ## Cierre de validación — fallback HLS, subtítulos nativos y estados IPTV — 19 de diciembre de 2026
 
-El commit \`bad23b17887c391b9a1faa282510ec40799ed9c7\` endureció la selección de motor HLS para elegir HLS nativo solo cuando el elemento de video informa que lo soporta, dejó las pistas nativas de subtítulos en modo \`disabled\` cuando se desactivan y amplió la clasificación de HTTP 407, 421, 431 y 499 como inconclusos. Las cuatro ejecuciones naturales del mismo SHA finalizaron con conclusión \`success\`; se revisaron jobs, pasos, logs y artefactos. No hubo reintentos ni cancelaciones y no quedaron ejecuciones queued o in_progress.
+El commit `bad23b17887c391b9a1faa282510ec40799ed9c7` endureció la selección de motor HLS para elegir HLS nativo solo cuando el elemento de video informa que lo soporta, dejó las pistas nativas de subtítulos en modo `disabled` cuando se desactivan y amplió la clasificación de HTTP 407, 421, 431 y 499 como inconclusos. Las cuatro ejecuciones naturales del mismo SHA finalizaron con conclusión `success`; se revisaron jobs, pasos, logs y artefactos. No hubo reintentos ni cancelaciones y no quedaron ejecuciones queued o in_progress.
 
 | Workflow | Ejecución | Resultado |
 |---|---:|---|
@@ -11,23 +39,23 @@ El commit \`bad23b17887c391b9a1faa282510ec40799ed9c7\` endureció la selección 
 
 ### Artefactos de bad23b17
 
-- Web PWA [17334781521](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50549923169/artifacts/17334781521): ZIP de 5.155.675 bytes, SHA-256 \`74dd5492f79432f1f945f9d8e0e5d544bcca95931a1240c8f06eeacd5bce4178\`.
-- Web preview [17334911069](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50549923169/artifacts/17334911069): ZIP de 5.197.091 bytes, SHA-256 \`3d476a7015489a8434b05cb8eefbcc272336975669442b5a7540cbf079350101\`.
-- Android Debug APK [17334866657](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50549923268/artifacts/17334866657): ZIP de 9.344.730 bytes, SHA-256 \`5476bcf261815fb598306d36bbfe63eb9eff38578ff38ea5ce0728fc1e3e00e4\`; APK interno de 9.819.551 bytes. Es Debug, no release firmada.
-- Windows x64 [17334223949](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50549923127/artifacts/17334223949): ZIP de 99.618.495 bytes, SHA-256 \`ad95e4a67e2068745a9a06528789609ed921104fd633b36ac6306da997f780d0\`. Instalador \`MILTVPLUS-Setup-2.6.1-x64.exe\`: 99.619.851 bytes; Authenticode \`NotSigned\`.
-- Informe IPTV [17334522281](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50549923134/artifacts/17334522281): ZIP de 17.881 bytes, SHA-256 \`dd25f50810382dec3b068424dbc25353a1e56a37584b59e1d195bdb004f13bb8\`.
+- Web PWA [17334781521](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50549923169/artifacts/17334781521): ZIP de 5.155.675 bytes, SHA-256 `74dd5492f79432f1f945f9d8e0e5d544bcca95931a1240c8f06eeacd5bce4178`.
+- Web preview [17334911069](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50549923169/artifacts/17334911069): ZIP de 5.197.091 bytes, SHA-256 `3d476a7015489a8434b05cb8eefbcc272336975669442b5a7540cbf079350101`.
+- Android Debug APK [17334866657](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50549923268/artifacts/17334866657): ZIP de 9.344.730 bytes, SHA-256 `5476bcf261815fb598306d36bbfe63eb9eff38578ff38ea5ce0728fc1e3e00e4`; APK interno de 9.819.551 bytes. Es Debug, no release firmada.
+- Windows x64 [17334223949](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50549923127/artifacts/17334223949): ZIP de 99.618.495 bytes, SHA-256 `ad95e4a67e2068745a9a06528789609ed921104fd633b36ac6306da997f780d0`. Instalador `MILTVPLUS-Setup-2.6.1-x64.exe`: 99.619.851 bytes; Authenticode `NotSigned`.
+- Informe IPTV [17334522281](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50549923134/artifacts/17334522281): ZIP de 17.881 bytes, SHA-256 `dd25f50810382dec3b068424dbc25353a1e56a37584b59e1d195bdb004f13bb8`.
 
-Los cinco ZIP se descargaron y superaron \`unzip -t\`; se inspeccionaron el APK interno y los dos JSON del informe IPTV. La auditoría registró 117 aprobados, 16 fallidos y 59 inconclusos. Los fallos fueron 13 de manifiesto, 2 de variante y 1 de segmento; los inconclusos fueron 23 de petición, 11 de timeout, 23 de manifiesto y 2 de segmento. DW Español, CNA Noticias, Canal 26 y Canal 50 Morteros decodificaron cinco segundos cada uno (4/4). El muestreo no certifica disponibilidad permanente ni derechos de retransmisión.
+Los cinco ZIP se descargaron y superaron `unzip -t`; se inspeccionaron el APK interno y los dos JSON del informe IPTV. La auditoría registró 117 aprobados, 16 fallidos y 59 inconclusos. Los fallos fueron 13 de manifiesto, 2 de variante y 1 de segmento; los inconclusos fueron 23 de petición, 11 de timeout, 23 de manifiesto y 2 de segmento. DW Español, CNA Noticias, Canal 26 y Canal 50 Morteros decodificaron cinco segundos cada uno (4/4). El muestreo no certifica disponibilidad permanente ni derechos de retransmisión.
 
-La prueba Windows instaló 2.5.9 y actualizó encima a 2.6.1 conservando datos locales y \`localStorage\`, mantuvo el origen local en el puerto \`60651\`, validó un segundo inicio, smoke test de API y desinstalación NSIS. Es una prueba automatizada en runner CI, no una instalación física en el equipo del titular. El instalador no está firmado comercialmente.
+La prueba Windows instaló 2.5.9 y actualizó encima a 2.6.1 conservando datos locales y `localStorage`, mantuvo el origen local en el puerto `60651`, validó un segundo inicio, smoke test de API y desinstalación NSIS. Es una prueba automatizada en runner CI, no una instalación física en el equipo del titular. El instalador no está firmado comercialmente.
 
-Advertencias no bloqueantes encontradas en las plataformas: tres advertencias preexistentes de React Hooks en \`LiveTvView.tsx\`, warning de tamaño de chunk Vite, avisos deprecados de sdkmanager/Gradle y repositorio flatDir. No hubo errores de ESLint ni de pruebas.
+Advertencias no bloqueantes encontradas en las plataformas: tres advertencias preexistentes de React Hooks en `LiveTvView.tsx`, warning de tamaño de chunk Vite, avisos deprecados de sdkmanager/Gradle y repositorio flatDir. No hubo errores de ESLint ni de pruebas.
 
 ---
 
-## Nueva tanda en validación — prueba de mando, EPG acotada y estados IPTV conservadores — 19 de diciembre de 2026
+## Implementación de la tanda 6192cc0 — prueba de mando, EPG acotada y estados IPTV conservadores — 19 de diciembre de 2026
 
-Esta entrega agrega una prueba interactiva en Diagnóstico del dispositivo que captura D-pad, OK, Atrás, CH+/CH−, multimedia y volumen, limita el registro a 12 entradas en memoria y explica que el navegador no puede identificar si la tecla proviene del mando físico o de un teclado. Refuerza la descarga de XMLTV con límite real de bytes y timeout abortable, corrige las dependencias de React Hooks del bloque EPG y amplía los HTTP de petición/negociación que quedan inconclusos en la auditoría IPTV. La validación de esta tanda queda pendiente de los cuatro workflows naturales; no iniciar otra hasta revisar todos sus jobs, pasos, logs y artefactos.
+Esta tanda añadió la prueba interactiva de entradas del mando en Diagnóstico del dispositivo, lectura XMLTV acotada por bytes y timeout abortable, dependencias explícitas del bloque EPG y clasificación IPTV más conservadora para estados HTTP de acceso y negociación. Su validación se cerró con un error de sintaxis ESLint en la prueba de integración del mando; el detalle y las cuatro ejecuciones reales están documentados al comienzo de este registro.
 
 ---
 

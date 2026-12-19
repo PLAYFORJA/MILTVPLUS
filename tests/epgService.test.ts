@@ -102,3 +102,21 @@ test('uses an abortable timeout and the byte-bounded response reader for XMLTV f
   assert.match(source, /readResponseTextBounded\(response, MAX_XMLTV_BYTES\)/);
   assert.doesNotMatch(source, /response\.text\(\)/);
 });
+
+
+test('rejects streamed XMLTV bytes above the ceiling when Content-Length is absent', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(new Uint8Array(3_500_001))) as typeof fetch;
+
+  try {
+    await assert.rejects(
+      getChannelEpgNowNext({
+        epgUrl: 'https://guide.example/streamed-oversized-' + Date.now(),
+        tvgId: 'news.ar',
+      }),
+      /La guía XMLTV supera el límite permitido/,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
