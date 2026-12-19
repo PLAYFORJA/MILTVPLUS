@@ -6,6 +6,7 @@ export interface RemoteInputEvent {
   label: string;
   category: RemoteInputCategory;
   repeat: boolean;
+  keyCode: number | null;
   capturedAt: number;
 }
 
@@ -49,6 +50,13 @@ const KEY_LABELS: Record<string, string> = {
   Mute: 'Silenciar',
 };
 
+const LEGACY_ANDROID_KEYS: Record<number, string> = {
+  4: 'Back', 19: 'ArrowUp', 20: 'ArrowDown', 21: 'ArrowLeft', 22: 'ArrowRight', 23: 'Enter',
+  24: 'AudioVolumeUp', 25: 'AudioVolumeDown', 85: 'MediaPlayPause', 86: 'MediaStop',
+  87: 'MediaTrackNext', 88: 'MediaTrackPrevious', 126: 'MediaPlay', 127: 'MediaPause',
+  164: 'AudioVolumeMute', 166: 'ChannelUp', 167: 'ChannelDown',
+};
+
 const BACK_KEYS = new Set(['escape', 'backspace', 'back', 'browserback', 'goback', 'xf86back']);
 const CONFIRM_KEYS = new Set(['enter', 'numpadenter', 'select', 'ok', 'accept']);
 const CHANNEL_KEYS = new Set(['channelup', 'channeldown', 'pageup', 'pagedown']);
@@ -61,8 +69,9 @@ function normalizedKeys(key: string, code = ''): string[] {
     .filter(Boolean);
 }
 
-export function classifyRemoteInputKey(key: string, code = ''): RemoteInputCategory {
-  const candidates = normalizedKeys(key, code);
+export function classifyRemoteInputKey(key: string, code = '', keyCode?: number): RemoteInputCategory {
+  const legacyKey = keyCode === undefined ? '' : LEGACY_ANDROID_KEYS[keyCode] || '';
+  const candidates = [...normalizedKeys(key, code), ...normalizedKeys(legacyKey)];
   if (candidates.some((value) => value.startsWith('arrow'))) return 'direction';
   if (candidates.some((value) => BACK_KEYS.has(value))) return 'back';
   if (candidates.some((value) => CONFIRM_KEYS.has(value))) return 'confirm';
@@ -76,16 +85,20 @@ export function createRemoteInputEvent(input: {
   key: string;
   code?: string;
   repeat?: boolean;
+  keyCode?: number;
   capturedAt?: number;
 }): RemoteInputEvent {
   const code = input.code || '';
   const key = input.key || 'Unidentified';
+  const keyCode = Number.isInteger(input.keyCode) && (input.keyCode as number) >= 0 ? input.keyCode as number : null;
+  const legacyKey = keyCode === null ? '' : LEGACY_ANDROID_KEYS[keyCode] || '';
   return {
     key,
     code,
-    label: KEY_LABELS[key] || KEY_LABELS[code] || (key === 'Unidentified' ? code || 'Tecla no identificada' : key),
-    category: classifyRemoteInputKey(key, code),
+    label: KEY_LABELS[key] || KEY_LABELS[code] || KEY_LABELS[legacyKey] || (key === 'Unidentified' ? code || 'Tecla no identificada' : key),
+    category: classifyRemoteInputKey(key, code, keyCode ?? undefined),
     repeat: Boolean(input.repeat),
+    keyCode,
     capturedAt: input.capturedAt ?? Date.now(),
   };
 }

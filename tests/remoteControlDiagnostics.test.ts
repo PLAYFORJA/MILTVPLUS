@@ -19,6 +19,15 @@ test('classifies D-pad, confirmation and Back key aliases received by TV browser
   assert.equal(classifyRemoteInputKey('Unidentified', 'BrowserBack'), 'back');
 });
 
+test('classifies legacy Android TV key codes when WebView omits key and code names', () => {
+  assert.equal(classifyRemoteInputKey('Unidentified', '', 4), 'back');
+  assert.equal(classifyRemoteInputKey('Unidentified', '', 19), 'direction');
+  assert.equal(classifyRemoteInputKey('Unidentified', '', 23), 'confirm');
+  assert.equal(classifyRemoteInputKey('Unidentified', '', 166), 'channel');
+  assert.equal(classifyRemoteInputKey('Unidentified', '', 85), 'media');
+  assert.equal(classifyRemoteInputKey('Unidentified', '', 24), 'volume');
+});
+
 test('classifies channel, media and volume controls without assuming they exist on every remote', () => {
   assert.equal(classifyRemoteInputKey('ChannelUp'), 'channel');
   assert.equal(classifyRemoteInputKey('PageDown'), 'channel');
@@ -34,7 +43,13 @@ test('records key labels and repeat presses while keeping only a bounded in-memo
   const first = createRemoteInputEvent({ key: 'ArrowUp', repeat: true, capturedAt: 100 });
   assert.equal(first.label, 'Flecha arriba');
   assert.equal(first.repeat, true);
+  assert.equal(first.keyCode, null);
   assert.equal(first.capturedAt, 100);
+
+  const androidBack = createRemoteInputEvent({ key: 'Unidentified', keyCode: 4, capturedAt: 101 });
+  assert.equal(androidBack.label, 'Atrás');
+  assert.equal(androidBack.category, 'back');
+  assert.equal(androidBack.keyCode, 4);
 
   const history = Array.from({ length: MAX_REMOTE_INPUT_HISTORY + 4 }, (_, index) =>
     createRemoteInputEvent({ key: index % 2 ? 'Enter' : 'ArrowRight', capturedAt: index }),
@@ -72,6 +87,8 @@ test('the diagnostics screen exposes the real input test and clearly states the 
   const component = readFileSync(new URL('../src/components/RemoteControlTest.tsx', import.meta.url), 'utf8');
   assert.ok(view.includes('<RemoteControlTest />'));
   assert.match(component, /onKeyDown=\{handleKeyDown\}/);
+  assert.match(component, /event\.nativeEvent\.keyCode/);
+  assert.match(component, /item\.keyCode/);
   assert.match(component, /event\.stopPropagation\(\)/);
   assert.match(component, /no distingue si una tecla llegó desde el mando físico o desde un teclado/i);
   assert.equal(component.includes('localStorage'), false);

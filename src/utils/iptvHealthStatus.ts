@@ -36,7 +36,7 @@ export function classifyIptvHealthStatus(result: {
   if (httpStatus) {
     const code = Number(httpStatus[1]);
     // No-content and not-modified responses do not contain evidence about stream availability.
-    if (code === 204 || code === 304) return 'inconclusive';
+    if (code === 204 || code === 205 || code === 304) return 'inconclusive';
     // Access controls, payment gates, request/precondition limits, proxy/range/header restrictions,
     // geo/legal restrictions, client aborts, throttling and server errors do not prove a stream is offline.
     if (INCONCLUSIVE_HTTP_CODES.has(code) || code >= 500) {
@@ -143,7 +143,7 @@ export function summarizeIptvResultsBySource(
 export type BrowserStreamHealth = 'ready' | 'unavailable' | 'inconclusive';
 
 export function classifyBrowserHttpStatus(status: number): BrowserStreamHealth {
-  if (status === 204) return 'inconclusive';
+  if (status === 204 || status === 205 || status === 304) return 'inconclusive';
   if (status >= 200 && status < 300) return 'ready';
   if (status === 404 || status === 410) return 'unavailable';
   return 'inconclusive';
