@@ -1,3 +1,44 @@
+## Validación completa de la tanda 232a2c2 — 19 de diciembre de 2026
+
+El commit `232a2c2ad4c7ed611b954092d3d5e1ab80dccb9b` corrigió la sintaxis de la prueba de respuestas HTTP 304. Las cuatro ejecuciones del mismo SHA finalizaron con conclusión `success`; se revisaron los jobs, pasos, logs y artefactos. No hubo reintentos ni cancelaciones y no quedaron ejecuciones activas.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50547148769](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50547148769) | 229/229 pruebas, TypeScript, ESLint, build PWA, comprobación de salida y smoke test de API correctos. |
+| Android | [50547148580](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50547148580) | 229/229 pruebas, TypeScript, ESLint, build web, sincronización Capacitor y APK Debug correctos. La release firmada se omitió en la compilación de rama. |
+| Windows x64 | [50547148650](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50547148650) | 229/229 pruebas, TypeScript, ESLint, runtime Electron/API local y prueba de actualización entre versiones correctos. |
+| Salud IPTV | [50547148628](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50547148628) | Sondeo de 16 listas, FFmpeg, decodificación de las 4 señales destacadas y carga del informe correctos. |
+
+### Artefactos descargados y verificados
+
+- Web PWA [17333313505](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50547148769/artifacts/17333313505): ZIP de 5.152.011 bytes, 39 archivos, SHA-256 `4c25b9ec74163798d4eea3025588d0cee17161774509bfdae8d56436731d07db`.
+- Web preview [17333661437](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50547148769/artifacts/17333661437): ZIP de 5.193.427 bytes, 43 archivos, SHA-256 `753d2bbfaf84be4e7154fc0c9f0b29ade259bebd90ac64c742882202f3c92929`.
+- Android Debug APK [17333234182](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50547148580/artifacts/17333234182): ZIP de 9.341.031 bytes, SHA-256 `a91f208bbf0a53cb992ea963159a955d21150b27ba249fabbe716998c8619bb5`; APK interno de 9.815.011 bytes. No es release firmada.
+- Windows x64 [17332929560](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50547148650/artifacts/17332929560): ZIP de 99.614.597 bytes, SHA-256 `b51dda901411253d0131d63a7506ad53c94f1535d0f12e09fc50c8dc708e2c44`. Instalador `MILTVPLUS-Setup-2.6.1-x64.exe`: 99.616.611 bytes. Authenticode: `NotSigned`.
+- Informe IPTV [17332874176](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50547148628/artifacts/17332874176): ZIP de 17.844 bytes, SHA-256 `2c5e940ee35d1937a675503ea31d1b01e6eb36d697ca8f6bba8a6b438675f0f6`. Los ZIP fueron descargados; `unzip -t` pasó en los cuatro paquetes de plataforma y el informe. También se comprobó el APK interno.
+
+### Actualización Windows entre versiones
+
+El runner instaló 2.5.9, abrió MILTVPLUS y escribió una marca en el almacenamiento real de Chromium. Luego instaló 2.6.1 encima sin desinstalar previamente, verificó la conservación de la marca y el almacenamiento local, confirmó que el origen local mantuvo el puerto `63634`, comprobó un segundo inicio y completó la desinstalación NSIS. El smoke test comprobó API local, HTML y JavaScript principal. Es una prueba de CI automatizada, no una instalación física en el equipo del titular.
+
+### Auditoría IPTV
+
+Se inspeccionaron 16 listas y 41.133 entradas; 188 streams únicos de directorio más 4 señales destacadas (192 sondeados). Resultado: 112 aprobados, 18 fallidos y 62 inconclusos. Las cuatro destacadas —DW Español, CNA Noticias, Canal 26 y Canal 50 Morteros— decodificaron cinco segundos cada una (4/4). Los estados fallidos e inconclusos requieren seguimiento distinto; la auditoría temporal no acredita disponibilidad permanente ni derechos de retransmisión.
+
+### Advertencias no bloqueantes
+
+ESLint reportó tres advertencias preexistentes de dependencias React Hooks (0 errores). El build también emitió una advertencia de tamaño de chunk. Android reportó avisos de herramientas del SDK/Gradle. No detuvieron los workflows.
+
+---
+
+## Nueva entrega funcional — diagnóstico del dispositivo
+
+Se incorpora un módulo accesible desde Configuración que muestra el perfil de hardware que expone el sistema, el perfil HLS que usa MILTVPLUS para ese tipo de equipo, estado real de la API y de sus indicadores TMDB/VOD, estado del Service Worker y estimación de almacenamiento del origen del navegador. Permite repetir las comprobaciones y copiar un informe técnico limitado a datos no sensibles. El indicador `navigator.onLine` queda etiquetado como información del navegador, no como confirmación de Internet ni de reproducción.
+
+Se agregan pruebas para estimación de almacenamiento, porcentajes, formato de informe, exclusión de datos sensibles y clasificación de respuestas IPTV de listas en caché, restringidas o retiradas. La validación GitHub Actions de esta entrega queda pendiente del nuevo commit.
+
+---
+
 ## Validación y corrección de la tanda bf09468 — 19 de diciembre de 2026
 
 El commit `bf094689baff35d67d1b815e1abacfad5019126d` eliminó los escapes innecesarios de las dos expresiones regulares del importador. TypeScript pasó en las tres plataformas, pero la nueva prueba de HTTP 304 de la lista IPTV tenía delimitadores de plantilla escapados como caracteres literales. ESLint detectó un carácter inválido en la línea 74 de `tests/iptvHealthStatus.test.ts`.

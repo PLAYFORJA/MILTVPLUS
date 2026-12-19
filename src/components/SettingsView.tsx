@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Activity,
   ArrowLeft,
   PlayCircle,
   MonitorSmartphone,
@@ -43,6 +44,7 @@ import { SettingsExtendedViews } from './SettingsExtendedViews';
 import { loadPlaybackPreferencesLocal } from '../lib/localState';
 import { setLocalParentalPin } from '../utils/localParentalPin';
 import { SettingsUpdatesView } from './SettingsUpdatesView';
+import { DeviceDiagnosticsView } from './DeviceDiagnosticsView';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 import { formatTimeInTimeZone } from '../utils/dateTime';
 import {
@@ -352,6 +354,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         icon: <MonitorSmartphone className="h-9 w-9" />,
       },
       {
+        id: 'diagnostico',
+        title: 'Diagnóstico del dispositivo',
+        desc: 'Hardware, API, reproducción y PWA',
+        icon: <Activity className="h-9 w-9" />,
+      },
+      {
         id: 'actualizaciones',
         title: 'Actualizaciones',
         desc: 'Versiones y cambios disponibles',
@@ -398,6 +406,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
     );
+  }
+
+  if (subView === 'diagnostico') {
+    return <DeviceDiagnosticsView onBack={() => onChangeSubView('menu')} />;
   }
 
   if (subView === 'reproduccion' || subView === 'almacenamiento') {

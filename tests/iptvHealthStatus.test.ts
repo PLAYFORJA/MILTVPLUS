@@ -182,3 +182,30 @@ test('IPTV audit reports stable channel metadata without exposing raw playlist l
   assert.ok(source.includes('country: sanitizeAuditLabel(channel.country)'));
   assert.ok(source.includes('classifyIptvAuditStatus(health, safeChannelName)'));
 });
+
+test('keeps cached, unauthorized and throttled playlist responses inconclusive while distinguishing empty and removed directories', () => {
+  for (const code of [204, 304, 401, 403, 429, 451, 503]) {
+    assert.equal(
+      classifyIptvAuditStatus({
+        ok: false,
+        stage: 'playlist',
+        detail: 'Playlist HTTP ' + code,
+      }),
+      'inconclusive',
+      'HTTP ' + code + ' does not establish that a playlist source is permanently unavailable',
+    );
+  }
+
+  assert.equal(
+    classifyIptvAuditStatus({ ok: false, stage: 'playlist', detail: 'Playlist HTTP 404' }),
+    'empty',
+  );
+  assert.equal(
+    classifyIptvAuditStatus({ ok: false, stage: 'playlist', detail: 'Playlist HTTP 410' }),
+    'failed',
+  );
+  assert.equal(
+    classifyIptvAuditStatus({ ok: false, stage: 'manifest', detail: 'HTTP 404' }, 'Channel [Not 24/7]'),
+    'inconclusive',
+  );
+});

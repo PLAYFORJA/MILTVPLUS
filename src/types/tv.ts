@@ -19,7 +19,8 @@ export type SettingsSubView =
   | 'acerca'
   | 'actualizaciones'
   | 'reproduccion'
-  | 'almacenamiento';
+  | 'almacenamiento'
+  | 'diagnostico';
 
 export type AppTheme = 'azul-neon' | 'morado' | 'oscuro';
 export type ScreenMode = 'auto' | 'light' | 'dark';
