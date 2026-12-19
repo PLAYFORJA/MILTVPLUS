@@ -92,6 +92,7 @@ test('browser HTTP checks do not label authorization or server errors as offline
   const { classifyBrowserHttpStatus } = await import('../src/utils/iptvHealthStatus.ts');
   assert.equal(classifyBrowserHttpStatus(200), 'ready');
   assert.equal(classifyBrowserHttpStatus(206), 'ready');
+  assert.equal(classifyBrowserHttpStatus(204), 'inconclusive');
   assert.equal(classifyBrowserHttpStatus(404), 'unavailable');
   assert.equal(classifyBrowserHttpStatus(410), 'unavailable');
   for (const status of [401, 403, 408, 429, 500, 502, 503, 504]) {
