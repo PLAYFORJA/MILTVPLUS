@@ -5,17 +5,12 @@ import {
   ArrowLeft,
   CheckCircle2,
   Copy,
-  Cpu,
   Database,
   Globe,
-  HardDrive,
   MonitorSmartphone,
   PlayCircle,
   RefreshCw,
   ShieldCheck,
-  Wifi,
-  WifiOff,
-  Zap,
 } from 'lucide-react';
 import { checkBackendHealth, type BackendHealthSnapshot } from '../services/backendHealth';
 import {

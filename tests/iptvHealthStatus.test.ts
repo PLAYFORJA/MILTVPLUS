@@ -209,3 +209,14 @@ test('keeps cached, unauthorized and throttled playlist responses inconclusive w
     'inconclusive',
   );
 });
+
+test('keeps proxy, range, early-data and nonstandard client HTTP statuses inconclusive in browser checks', async () => {
+  const { classifyBrowserHttpStatus } = await import('../src/utils/iptvHealthStatus.ts');
+  for (const status of [407, 416, 425, 431, 499]) {
+    assert.equal(
+      classifyBrowserHttpStatus(status),
+      'inconclusive',
+      'HTTP ' + status + ' does not prove a stream is offline',
+    );
+  }
+});

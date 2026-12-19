@@ -88,7 +88,7 @@ test('builds a useful diagnostic report without raw user agent, credentials or s
   });
 
   assert.match(report, /MILTVPLUS · Diagnóstico/);
-  assert.match(report, /Modo local/);
+  assert.match(report, /modo local/i);
   assert.match(report, /4G/);
   assert.match(report, /Cuota estimada del origen: 4.0 KB/);
   assert.match(report, /Worker activo: Sí/);

@@ -1,3 +1,35 @@
+## Validación y autocorrección de la tanda 87f0d1d — 19 de diciembre de 2026
+
+El commit `87f0d1dfdf5ec56b8bcd7202396da9b009809222` incorporó la pantalla de Diagnóstico del dispositivo en Configuración y pruebas unitarias de perfil, almacenamiento del navegador, backend, PWA y privacidad del informe. Las cuatro ejecuciones naturales finalizaron; no se reintentó ni canceló ningún workflow.
+
+### Resultado de GitHub Actions
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50548359728](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50548359728) | Falló en TypeScript por cinco imports de iconos sin uso en `DeviceDiagnosticsView.tsx`. ESLint, suite de pruebas y empaquetado omitidos. |
+| Windows x64 | [50548359736](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50548359736) | El mismo fallo TypeScript; el job secundario de release sin firma quedó omitido. No se generó instalador. |
+| Android | [50548359733](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50548359733) | El mismo fallo TypeScript; ESLint, pruebas, Capacitor y APK quedaron omitidos. |
+| Salud IPTV | [50548359812](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50548359812) | Éxito; 16 listas sondeadas, FFmpeg instalado, decodificación 4/4 y reporte cargado. |
+
+Los tres logs de plataforma muestran únicamente estos diagnósticos TypeScript repetidos: TS6133 para `Cpu`, `HardDrive`, `Wifi`, `WifiOff` y `Zap`. La etapa de TypeScript detuvo el pipeline antes de ESLint y de las suites; por ello no hay resultados de pruebas ni artefactos Web, APK o Windows para este commit. No se hicieron reintentos. Al cierre no quedaron ejecuciones activas.
+
+La revisión del código también detectó que la prueba del texto `modo local` esperaba mayúscula inicial aunque el informe la emite en minúsculas. La corrección siguiente elimina los cinco imports y hace esa aserción insensible a mayúsculas; se añade además cobertura de HTTP 407/416/425/431/499 para no clasificar estados de proxy, rango o transporte como prueba de caída de señal.
+
+### Auditoría IPTV de la tanda 87f0d1d
+
+Informe [17333948169](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50548359812/artifacts/17333948169): ZIP de 17.924 bytes, SHA-256 `570cc28cd3c3478fc4ab444dbddd06671ec26587ce894a85be2d35dcbfa0210a`. Se descargó, pasó `unzip -t` y se inspeccionaron los dos JSON internos.
+
+- 16 listas examinadas y 41.133 entradas de directorio analizadas.
+- 188 streams únicos de directorio y 4 señales destacadas; 192 sondeos en total.
+- 111 aprobados, 20 fallidos y 61 inconclusos.
+- Fallos: 14 manifiesto, 5 segmento y 1 variante.
+- Inconclusos: 23 errores de petición, 13 timeouts, 23 manifiestos y 2 segmentos.
+- Las cuatro señales destacadas se decodificaron durante cinco segundos cada una: 4/4 correctas, cero fallos y cero reintentos.
+
+La auditoría ejecutó una muestra temporal desde el runner CI. No garantiza disponibilidad continua, recepción desde todos los países o equipos, ni derechos de retransmisión. Los fallos e inconclusos deben mantenerse como estados distintos.
+
+---
+
 ## Validación completa de la tanda 232a2c2 — 19 de diciembre de 2026
 
 El commit `232a2c2ad4c7ed611b954092d3d5e1ab80dccb9b` corrigió la sintaxis de la prueba de respuestas HTTP 304. Las cuatro ejecuciones del mismo SHA finalizaron con conclusión `success`; se revisaron los jobs, pasos, logs y artefactos. No hubo reintentos ni cancelaciones y no quedaron ejecuciones activas.
