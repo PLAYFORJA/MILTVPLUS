@@ -1,3 +1,14 @@
+## Distribución gratuita sin certificados comerciales — 19 de diciembre de 2026
+
+Se prepara un canal de distribución sin costos recurrentes:
+- Windows: instalador x64 sin Authenticode, checksum SHA-256, borrador de GitHub Release para revisión manual y actualizaciones manuales. La app desactiva el auto-updater en esa distribución para no instalar paquetes sin firma comercial.
+- Android: el keystore de publicación se puede generar gratis con Java `keytool`; se agregó un script PowerShell para crear una clave persistente local y preparar su Base64 para GitHub Actions. No es un certificado comercial ni requiere suscripción.
+- Android deja de exigir un dominio propio/API pública configurada como condición de compilación por etiqueta; el endpoint nativo predeterminado sigue siendo el alias configurado en la app.
+
+Validación de esta tanda: pendiente de GitHub Actions. No se creó ninguna etiqueta ni se publicó una release de usuario. Los builds de rama continúan siendo artefactos internos.
+
+---
+
 ## Cierre de validación — huellas seguras para auditorías IPTV — 19 de diciembre de 2026
 
 El commit `51e62301c6eb216ed5fcc7499b9fb10739087ce9` agregó `streamFingerprint` a los informes de salud y decodificación IPTV. Es una huella SHA-256 de origen+ruta; excluye usuario/contraseña, query y fragmento. Los informes pueden comparar un mismo stream entre muestras aunque roten tokens de consulta, sin publicar la URL privada. Se añadieron pruebas para estabilidad frente a tokens rotativos, rutas diferentes, HTTP no admitido y URLs inválidas.

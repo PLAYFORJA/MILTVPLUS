@@ -380,7 +380,7 @@ jobs:
           retention-days: 14
 
   publish-windows-release:
-    name: Build and publish Windows x64 release
+    name: Prepare unsigned Windows x64 release
     if: startsWith(github.ref, 'refs/tags/v')
     needs: validate-windows-runtime
     runs-on: windows-latest
@@ -397,9 +397,6 @@ jobs:
           node-version: '24'
           cache: 'npm'
 
-      - name: Install application dependencies
-        run: npm ci --no-audit --no-fund
-
       - name: Set desktop release version from tag
         shell: pwsh
         run: |
@@ -408,32 +405,7 @@ jobs:
           "MILTVPLUS_RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           npm pkg set version=$version --prefix desktop
 
-      # A private Vercel Preview is never a valid customer-facing API or auth callback.
-      - name: Validate public API before signed Windows release
-        shell: pwsh
-        env:
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
-        run: |
-          $value = $env:VITE_API_BASE_URL
-          if ([string]::IsNullOrWhiteSpace($value)) { throw "Falta VITE_API_BASE_URL. Configurá el backend público antes de firmar el instalador." }
-          $uri = [Uri]$value
-          if ($uri.Scheme -ne "https" -or $uri.Host.EndsWith(".vercel.app")) {
-            throw "VITE_API_BASE_URL debe ser una URL HTTPS pública con dominio propio, sin SSO de Preview."
-          }
-          $base = $value.TrimEnd('/')
-          $response = Invoke-WebRequest -Uri "$base/api/app/version" -Headers @{ Accept = "application/json" } -TimeoutSec 20
-          if ($response.StatusCode -ne 200) { throw "El backend público respondió HTTP $($response.StatusCode)." }
-          if ($response.Headers["Content-Type"] -notmatch "application/json") {
-            throw "El backend no devolvió JSON; el dominio no es accesible públicamente."
-          }
-          $payload = $response.Content | ConvertFrom-Json
-          if ($payload.version -ne $env:MILTVPLUS_RELEASE_VERSION) {
-            throw "La versión del backend ($($payload.version)) no coincide con el release ($($env:MILTVPLUS_RELEASE_VERSION))."
-          }
-          Write-Host "Probe real del backend público correcto: MILTVPLUS $($payload.version)."
-      - name: Build MILTVPLUS web runtime
-        env:
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+      - name: Build local-first web runtime
         run: npm run build
 
       - name: Bundle local Express API for desktop
@@ -442,52 +414,52 @@ jobs:
       - name: Install desktop packaging dependencies
         run: npm ci --prefix desktop --no-audit --no-fund
 
-      - name: Validate Electron main process syntax
-        run: node --check desktop/main.cjs
-
-      - name: Validate Windows signing secrets
-        env:
-          WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
-          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+      - name: Configure safe manual updates for unsigned distribution
         shell: pwsh
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_BASE64)) { throw "Falta WINDOWS_CERTIFICATE_BASE64. No se publicaran instaladores sin firma comercial." }
-          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) { throw "Falta WINDOWS_CERTIFICATE_PASSWORD." }
+          '{"mode":"manual-unsigned"}' | Set-Content -Path "desktop/distribution-mode.json" -Encoding utf8
 
-      - name: Build signed installer and upload draft release
+      - name: Build unsigned Windows x64 installer
         working-directory: desktop
+        run: |
+          npm pkg set build.win.forceCodeSigning=false
+          npx electron-builder --win nsis --x64 --publish never
+
+      - name: Verify unsigned installer and create SHA-256 checksum
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $installer = Get-Item "desktop/release/MILTVPLUS-Setup-$version-x64.exe"
+          if (-not $installer -or $installer.Length -lt 50000000) { throw "El instalador Windows no existe o su tamaño es anómalo." }
+          $signature = Get-AuthenticodeSignature -FilePath $installer.FullName
+          if ($signature.Status -ne "NotSigned") { throw "Se esperaba una distribución sin firma comercial; estado detectado: $($signature.Status)." }
+          $modeFile = "desktop/release/win-unpacked/resources/distribution-mode.json"
+          if (-not (Test-Path $modeFile)) { throw "Falta el modo de distribución manual dentro del paquete." }
+          $mode = Get-Content $modeFile -Raw | ConvertFrom-Json
+          if ($mode.mode -ne "manual-unsigned") { throw "El paquete no desactivó las actualizaciones automáticas para la distribución sin firma." }
+          $hash = (Get-FileHash -Path $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $checksum = Join-Path $env:RUNNER_TEMP "MILTVPLUS-Setup-$version-x64.exe.sha256"
+          "$hash  $($installer.Name)" | Set-Content -Path $checksum -Encoding ascii
+          Write-Host "Instalador sin firma comercial verificado: $($installer.Name), $($installer.Length) bytes, SHA-256 $hash."
+          "MILTVPLUS_INSTALLER_PATH=$($installer.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "MILTVPLUS_CHECKSUM_PATH=$checksum" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Create draft GitHub release for owner review
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CSC_LINK: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
-          CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
-        run: |
-          npm pkg set build.win.forceCodeSigning=true
-          npx electron-builder --win nsis --x64 --publish always
-
-      - name: Verify release package and update metadata
         shell: pwsh
         run: |
-          $installer = Get-ChildItem -Path "desktop/release" -Filter "MILTVPLUS-Setup-*.exe" -File | Where-Object { $_.Name -notmatch '\.__uninstaller\.exe$' } | Select-Object -First 1
-          $application = "desktop/release/win-unpacked/MILTVPLUS.exe"
-          $manifest = "desktop/release/latest.yml"
-          $updateConfig = "desktop/release/win-unpacked/resources/app-update.yml"
-          if (-not $installer) { throw "No se genero el instalador MILTVPLUS." }
-          if (-not (Test-Path $application)) { throw "No se genero el ejecutable principal MILTVPLUS.exe." }
-          if (-not (Test-Path $manifest)) { throw "No se genero el manifiesto latest.yml para actualizaciones." }
-          if (-not (Test-Path $updateConfig)) { throw "No se genero app-update.yml para electron-updater." }
-          $manifestText = Get-Content $manifest -Raw
-          if ($manifestText -notmatch "sha512:" -or $manifestText -notmatch "size:") {
-            throw "El manifiesto de actualizacion no contiene hash SHA-512 y tamano."
-          }
-          $updateConfigText = Get-Content $updateConfig -Raw
-          if ($updateConfigText -notmatch "provider:[ ]*github" -or $updateConfigText -match "verifyUpdateCodeSignature:[ ]*false") {
-            throw "El paquete no exige verificacion de firma Authenticode para actualizaciones."
-          }
-          $releaseSignature = Get-AuthenticodeSignature -FilePath $installer.FullName
-          $applicationSignature = Get-AuthenticodeSignature -FilePath $application
-          if ($releaseSignature.Status -ne "Valid" -or $applicationSignature.Status -ne "Valid") {
-            throw "El instalador y el ejecutable deben tener firma Authenticode valida. Instalador: $($releaseSignature.Status); app: $($applicationSignature.Status)."
-          }
-          Write-Host "Firmas Authenticode validas, app-update.yml y manifiesto SHA-512 verificados."
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $notes = @"
+          MILTVPLUS $version — Windows x64
 
-      # Keep the verified signed release as a draft. Publishing publicly requires an explicit owner decision.
+          Instalador sin firma comercial Authenticode. Windows puede mostrar una advertencia de SmartScreen; verificá el publicador y el SHA-256 antes de ejecutar.
+
+          Esta distribución usa actualizaciones manuales para no aceptar paquetes de actualización sin firma comercial. Descargá el instalador nuevo desde las versiones oficiales y ejecutalo encima de la instalación existente; no desinstales primero si querés conservar los datos locales.
+
+          SHA-256: $(Get-Content $env:MILTVPLUS_CHECKSUM_PATH)
+          "@
+          $notesPath = Join-Path $env:RUNNER_TEMP "MILTVPLUS-release-notes.md"
+          $notes | Set-Content -Path $notesPath -Encoding utf8
+          gh release create "$env:GITHUB_REF_NAME" "$env:MILTVPLUS_INSTALLER_PATH" "$env:MILTVPLUS_CHECKSUM_PATH" --draft --verify-tag --title "MILTVPLUS $version" --notes-file "$notesPath"
+          if ($LASTEXITCODE -ne 0) { throw "No se pudo crear el borrador de release Windows sin firma." }

@@ -23,7 +23,8 @@
       "main.cjs",
       "preload.cjs",
       "package.json",
-      "node_modules/**/*"
+      "node_modules/**/*",
+      "distribution-mode.json"
     ],
     "extraResources": [
       {
@@ -36,6 +37,10 @@
       {
         "from": "server.mjs",
         "to": "server.mjs"
+      },
+      {
+        "from": "distribution-mode.json",
+        "to": "distribution-mode.json"
       }
     ],
     "win": {
