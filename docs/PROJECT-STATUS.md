@@ -1,3 +1,19 @@
+## Validación y autocorrección de la tanda cbb172e — 19 de diciembre de 2026
+
+El commit `cbb172ee68c1a242b67fc56c874d7d5b2c640dfe` resolvió los tres errores TypeScript del importador con type guards para `qualityBadge` y `artTheme`, y eliminó la constante sin uso. Las tres plataformas superaron TypeScript, pero ESLint encontró dos escapes innecesarios de barra dentro de clases de caracteres en las expresiones regulares de `src/utils/localDataBackup.ts`.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50546633532](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50546633532) | TypeScript correcto; ESLint falló en las líneas 172 y 302 (`no-useless-escape`). Pruebas y empaquetado omitidos. |
+| Android | [50546633445](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50546633445) | TypeScript correcto; el mismo fallo de ESLint. APK no generado. |
+| Windows x64 | [50546633504](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50546633504) | TypeScript correcto; el mismo fallo de ESLint. Instalador no generado. |
+
+Los tres logs confirman exactamente dos errores ESLint en el importador y tres advertencias de React Hooks en otros componentes. Las advertencias no causaron el fallo. No se ejecutaron las suites de pruebas y no se generaron artefactos Web, Android o Windows. No quedaron ejecuciones activas y no se reintentó ningún workflow.
+
+La siguiente corrección elimina únicamente los escapes innecesarios y añade cobertura de HTTP 304 para respuestas de listas IPTV. El archivo de prueba está dentro del filtro de rutas del workflow de salud IPTV; por eso las cuatro ejecuciones volverán a dispararse por cambios reales, sin despacho artificial.
+
+---
+
 ## Validación y corrección de la tanda b2907fc — 19 de diciembre de 2026
 
 El commit `b2907fcee622651c00ec5fb4a6aff8c876345cc1` corrigió la restauración de favoritos Cine en respaldos locales y clasificó HTTP 304 como inconcluso en la auditoría IPTV. Las cuatro ejecuciones naturales del commit finalizaron; no se reintentó ni canceló ningún workflow.

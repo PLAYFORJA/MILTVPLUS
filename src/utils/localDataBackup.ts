@@ -169,7 +169,7 @@ function normalizeCineItem(value: unknown): CineItem {
     || (mediaType !== undefined && mediaType !== 'movie' && mediaType !== 'tv')
     || (streamUrl !== '' && !isHttpUrl(streamUrl))
     || (trailerUrl !== '' && !isHttpUrl(trailerUrl))
-    || !/^(linear|radial)-gradient\([#a-z0-9\s.,%()+\/-]+\)$/i.test(gradient)
+    || !/^(linear|radial)-gradient\([#a-z0-9\s.,%()+/-]+\)$/i.test(gradient)
   ) {
     throw new Error('La ficha de Cine del respaldo no es válida.');
   }
@@ -299,7 +299,7 @@ function normalizeChannel(value: unknown): Channel {
   const isAdult = optionalBoolean(record, 'isAdult');
   const isCustom = optionalBoolean(record, 'isCustom');
 
-  if (logoBg !== undefined && !/^[#a-z0-9\s.,%()+\/-]+$/i.test(logoBg)) {
+  if (logoBg !== undefined && !/^[#a-z0-9\s.,%()+/-]+$/i.test(logoBg)) {
     throw new Error('El color de fondo del canal no es válido.');
   }
   if (tier !== undefined && tier !== null && tier !== 'public' && tier !== 'premium') {
