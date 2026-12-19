@@ -47,9 +47,9 @@ test('classifies malformed HLS manifests and missing media segments as failed', 
   }
 });
 
-test('keeps geo, authorization, throttling and server responses inconclusive', () => {
+test('keeps geo, authorization, proxy, transport and server responses inconclusive', () => {
   assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: 'HTTP 204' }), 'inconclusive');
-  for (const code of [400, 401, 403, 408, 425, 429, 451, 500, 502, 503, 504]) {
+  for (const code of [400, 401, 403, 407, 408, 416, 421, 425, 429, 431, 441, 451, 499, 500, 502, 503, 504]) {
     assert.equal(
       classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: `HTTP ${code}` }),
       'inconclusive',
@@ -217,6 +217,21 @@ test('keeps proxy, range, early-data and nonstandard client HTTP statuses inconc
       classifyBrowserHttpStatus(status),
       'inconclusive',
       'HTTP ' + status + ' does not prove a stream is offline',
+    );
+  }
+});
+
+test('keeps proxy and client-abort statuses inconclusive for both manifests and playlists', () => {
+  for (const code of [407, 421, 431, 499]) {
+    assert.equal(
+      classifyIptvAuditStatus({ ok: false, stage: 'manifest', detail: 'HTTP ' + code }, 'Canal de prueba'),
+      'inconclusive',
+      'HTTP ' + code + ' is not evidence that the stream itself is offline',
+    );
+    assert.equal(
+      classifyIptvAuditStatus({ ok: false, stage: 'playlist', detail: 'Playlist HTTP ' + code }),
+      'inconclusive',
+      'HTTP ' + code + ' is not evidence that a directory is permanently unavailable',
     );
   }
 });

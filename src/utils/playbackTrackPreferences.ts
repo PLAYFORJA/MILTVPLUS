@@ -202,7 +202,11 @@ export function applyNativeSubtitleTrackPreference(
     preference,
   );
   tracks.forEach((track, index) => {
-    track.mode = enabled && index === selectedIndex ? 'showing' : 'hidden';
+    track.mode = !enabled
+      ? 'disabled'
+      : index === selectedIndex
+        ? 'showing'
+        : 'hidden';
   });
   return enabled ? selectedIndex : -1;
 }

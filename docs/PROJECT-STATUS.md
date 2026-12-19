@@ -1,3 +1,38 @@
+## Cierre de validación — diagnóstico del dispositivo y correcciones — 19 de diciembre de 2026
+
+El commit `cdf4994312ce0cdc8df59b63dc47cb9125e2b3e3` corrigió cinco imports sin uso de la vista de Diagnóstico y amplió las pruebas de clasificación HTTP IPTV. Las cuatro ejecuciones naturales del mismo SHA finalizaron con conclusión `success`; se revisaron sus jobs, pasos, logs y artefactos. No hubo reintentos ni cancelaciones y no quedaron ejecuciones activas.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50548741936](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50548741936) | 238/238 pruebas, TypeScript, ESLint, build PWA, verificación de salida y smoke test de Express API correctos. |
+| Android | [50548741937](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50548741937) | 238/238 pruebas, TypeScript, ESLint, build web, sincronización Capacitor y APK Debug correctos. La release firmada se omitió en el build de rama. |
+| Windows x64 | [50548741949](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50548741949) | 238/238 pruebas, runtime Electron/API local, instalador y smoke test correctos; actualización entre versiones y desinstalación NSIS exitosas. |
+| Salud IPTV | [50548741969](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50548741969) | 16 listas auditadas, decodificación 4/4 y carga del informe correctas. |
+
+### Artefactos de cdf49943
+
+- Web PWA [17333214834](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50548741936/artifacts/17333214834): ZIP de 5.155.550 bytes, SHA-256 `44e42a1af74f6b6d8ca8208fa04a2515f2326282a6dd1b2bb3c2cecf7d7cb834`.
+- Web preview [17334395997](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50548741936/artifacts/17334395997): ZIP de 5.196.966 bytes, SHA-256 `cb7b779ba1d921ca23dc29b79695efc869837cae59a26ebac2231b91f965cc1b`.
+- Android Debug APK [17334077052](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50548741937/artifacts/17334077052): ZIP de 9.344.621 bytes, SHA-256 `36e42989a68d51abafef54ac804b64a52c86e2c1e001116e660d923f93818743`; APK interno comprobado. Es APK Debug, no release firmada.
+- Windows x64 [17334865433](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50548741949/artifacts/17334865433): ZIP de 99.616.676 bytes, SHA-256 `7d7fd999355e0aa53e21873430f287bac8624a4db9246acf6bd3a13accf0c774`. Instalador 2.6.1 de 99.618.313 bytes. Authenticode `NotSigned`.
+- Informe IPTV [17333523758](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50548741969/artifacts/17333523758): ZIP de 17.845 bytes, SHA-256 `70fa8520c9e258e5a80f1fc3c17d3eaf14eaec901d883cd5f4cea29fa7367151`.
+
+Los cinco ZIP se descargaron y pasaron `unzip -t`; el APK interno también pasó la comprobación de integridad. Windows instaló 2.5.9 y actualizó encima a 2.6.1 conservando datos locales y `localStorage`, mantuvo el puerto `63592`, completó un segundo inicio y la desinstalación NSIS. Es una prueba en runner CI, no instalación física del titular.
+
+Auditoría IPTV: 16 listas, 41.133 entradas, 188 streams únicos de directorio + 4 destacados (192 sondeos); 114 aprobados, 19 fallidos, 59 inconclusos. DW Español, CNA Noticias, Canal 26 y Canal 50 Morteros decodificaron cinco segundos cada uno (4/4). No es garantía de disponibilidad permanente ni certifica derechos de retransmisión.
+
+Advertencias no bloqueantes: tres advertencias preexistentes de React Hooks; warning de chunk Vite; avisos del SDK/Gradle Android. ESLint terminó sin errores.
+
+---
+
+## Próxima tanda — fallback HLS, subtítulos nativos y estados IPTV — 19 de diciembre de 2026
+
+La siguiente entrega corrige tres casos funcionales: escoger HLS nativo solo cuando el elemento de video informa que lo soporta, usar `hls.js` cuando el perfil prefiere nativo pero el dispositivo no lo ofrece, y poner las pistas TextTrack en modo `disabled` cuando se apagan los subtítulos para evitar mantenerlas activas en segundo plano. La auditoría IPTV clasifica HTTP 407, 421, 431 y 499 como inconclusos en la capa principal, además de las comprobaciones de cliente web.
+
+La validación de la próxima tanda queda pendiente de GitHub Actions. No lanzar otra tanda hasta que terminen los cuatro workflows naturales y se revisen jobs, pasos, logs y artefactos.
+
+---
+
 ## Validación y autocorrección de la tanda 87f0d1d — 19 de diciembre de 2026
 
 El commit `87f0d1dfdf5ec56b8bcd7202396da9b009809222` incorporó la pantalla de Diagnóstico del dispositivo en Configuración y pruebas unitarias de perfil, almacenamiento del navegador, backend, PWA y privacidad del informe. Las cuatro ejecuciones naturales finalizaron; no se reintentó ni canceló ningún workflow.

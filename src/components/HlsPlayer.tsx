@@ -25,6 +25,7 @@ import { findNextRemoteFocusableButton, getTopVisibleRemoteDialog, isRemotePlaye
 import { classifyStreamUrl } from '../utils/streamClassification';
 import { getPlaybackSessionKey, shouldReportPlaybackStarted } from '../utils/playbackSession';
 import { detectDeviceProfile, DeviceProfile, getPlaybackEngineProfile } from '../utils/deviceProfile';
+import { resolveHlsPlaybackEngine } from '../utils/hlsPlaybackEngine';
 
 interface NativeAudioTrackLike {
   enabled: boolean;
@@ -439,7 +440,14 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     }
 
     const isHlsStream = streamClass.kind === 'hls';
-    const shouldUseHlsJs = isHlsStream && Hls.isSupported() && !engineProfile.preferNativeHls;
+    const hlsPlaybackEngine = isHlsStream
+      ? resolveHlsPlaybackEngine({
+        preferNativeHls: engineProfile.preferNativeHls,
+        nativeHlsSupported: Boolean(videoEl.canPlayType('application/vnd.apple.mpegurl')),
+        hlsJsSupported: Hls.isSupported(),
+      })
+      : 'unsupported';
+    const shouldUseHlsJs = isHlsStream && hlsPlaybackEngine === 'hls-js';
 
     if (shouldUseHlsJs) {
       const hls = new Hls({
@@ -587,7 +595,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
           hlsRef.current.startLoad();
         }
       }, engineProfile.stallTimeoutMs);
-    } else if (isHlsStream && videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+    } else if (isHlsStream && hlsPlaybackEngine === 'native') {
       videoEl.src = activeStreamUrl;
       if (autoPlay) safePlay(videoEl);
       else setIsBuffering(false);
@@ -870,7 +878,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
             setIsPlaying(false);
           }}
           onError={() => {
-            if (!shouldUseHlsNativeFallback(activeStreamUrl, engineProfile.preferNativeHls)) {
+            if (!shouldUseHlsJsEngine(activeStreamUrl, videoRef.current, engineProfile.preferNativeHls)) {
               if (canTryNextServer) {
                 setServerIndex((prev) => prev + 1);
                 return;
@@ -1235,9 +1243,18 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   );
 };
 
-function shouldUseHlsNativeFallback(streamUrl: string, preferNativeHls: boolean): boolean {
+function shouldUseHlsJsEngine(
+  streamUrl: string,
+  videoEl: HTMLVideoElement | null,
+  preferNativeHls: boolean,
+): boolean {
   const kind = classifyStreamUrl(streamUrl, { requireHttps: true }).kind;
-  return kind === 'hls' && Hls.isSupported() && !preferNativeHls;
+  if (kind !== 'hls') return false;
+  return resolveHlsPlaybackEngine({
+    preferNativeHls,
+    nativeHlsSupported: Boolean(videoEl?.canPlayType('application/vnd.apple.mpegurl')),
+    hlsJsSupported: Hls.isSupported(),
+  }) === 'hls-js';
 }
 
 function streamClassBadge(streamUrl: string): string {

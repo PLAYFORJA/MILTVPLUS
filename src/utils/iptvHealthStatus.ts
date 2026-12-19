@@ -32,9 +32,9 @@ export function classifyIptvHealthStatus(result: {
     const code = Number(httpStatus[1]);
     // No-content and not-modified responses do not contain evidence about stream availability.
     if (code === 204 || code === 304) return 'inconclusive';
-    // Authentication, geo/legal restrictions, throttling and server errors
-    // can vary by region, client, or time; do not mark them permanently dead.
-    if ([400, 401, 403, 406, 408, 416, 425, 429, 441, 451].includes(code) || code >= 500) {
+    // Authentication, proxy/range/header restrictions, client aborts, geo/legal restrictions,
+    // throttling and server errors can vary by client or network; do not mark them permanently dead.
+    if ([400, 401, 403, 406, 407, 408, 416, 421, 425, 429, 431, 441, 451, 499].includes(code) || code >= 500) {
       return 'inconclusive';
     }
     // A not-found/gone response is a stronger signal that the configured URL
