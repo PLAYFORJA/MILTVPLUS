@@ -1,3 +1,35 @@
+## Cierre de validación — huellas seguras para auditorías IPTV — 19 de diciembre de 2026
+
+El commit `51e62301c6eb216ed5fcc7499b9fb10739087ce9` agregó `streamFingerprint` a los informes de salud y decodificación IPTV. Es una huella SHA-256 de origen+ruta; excluye usuario/contraseña, query y fragmento. Los informes pueden comparar un mismo stream entre muestras aunque roten tokens de consulta, sin publicar la URL privada. Se añadieron pruebas para estabilidad frente a tokens rotativos, rutas diferentes, HTTP no admitido y URLs inválidas.
+
+Las cuatro ejecuciones reales terminaron correctamente. Web, Android y Windows ejecutaron **208/208 pruebas (0 fallos)**, TypeScript y ESLint aprobados; también se revisaron jobs, pasos, logs y artefactos.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50505265801](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50505265801) | 208/208 pruebas, build PWA, verificación de archivos de salida y smoke test de API Express 2.6.1 correctos. |
+| Android | [50505265757](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50505265757) | 208/208 pruebas, build web, sincronización Capacitor y APK Debug correctos. La release firmada se omitió: esta ejecución no fue por tag. |
+| Windows x64 | [50505265795](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50505265795) | 208/208 pruebas, runtime, API local y Electron correctos. Actualización automatizada 2.5.9 → 2.6.1 conservó datos/localStorage y origen local (puerto 56578), pasó segundo inicio y desinstalación NSIS. |
+| Salud IPTV | [50505265777](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50505265777) | 16 listas, 41.119 entradas, 188 streams únicos de directorio + 4 destacados; 114 aprobados, 17 fallidos y 61 inconclusos. Los 4 destacados decodificaron cinco segundos. |
+
+Artefactos internos de validación:
+- Web PWA [17315624723](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50505265801/artifacts/17315624723): 5.146.354 bytes.
+- Preview web [17316173372](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50505265801/artifacts/17316173372): 5.187.770 bytes.
+- Android Debug APK [17316667077](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50505265757/artifacts/17316667077): 9.332.424 bytes; no es una release firmada.
+- Windows x64 installer [17316149145](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50505265795/artifacts/17316149145): ZIP 99.612.770 bytes; EXE 99.613.851 bytes; Authenticode `NotSigned`.
+- Informe IPTV [17316946426](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50505265777/artifacts/17316946426): 17.862 bytes. Se descargó y comprobó la integridad del ZIP; las 192 entradas con stream tienen huella hexadecimal SHA-256 válida.
+
+Los ZIP de Web, Android, Windows e IPTV se descargaron y superaron la comprobación de integridad. Estos paquetes de CI son evidencia interna; **no se publican ni se entregan como versión definitiva**. El instalador Windows sigue sin firma Authenticode comercial y Android sigue siendo Debug.
+
+### Pendientes para cerrar producción
+
+- Prueba física en la PC Windows del titular y en Android teléfono + Android TV/TV Box con mando. La actualización 2.5.9 → 2.6.1 de CI usa una fixture, no una instalación física ni un instalador histórico real.
+- Firma Authenticode comercial y keystore Android de distribución, propiedad del titular y persistentes entre versiones.
+- Procedencia y autorización verificadas de fuentes IPTV. Una auditoría programada no certifica derechos ni cobertura universal; no se retiraron canales por una sola muestra.
+- Modo Cine sigue informativo y reservado para el final, hasta contar con proveedor VOD autorizado.
+- Arquitectura local sin cuentas, perfiles, login, recuperación, MFA, push ni sincronización remota. Samsung Tizen y LG webOS continúan pausados.
+
+---
+
 ## Cierre de validación — control de velocidad dentro del reproductor — 18 de diciembre de 2026
 
 El commit `78370b89ce080efafe66c104c60b091ee4e097e9` corrigió la prueba heredada que exigía que el texto de velocidad estuviera ausente del reproductor. El selector directo de velocidad ya queda validado en los tres targets: **207/207 pruebas (0 fallos)**, TypeScript y ESLint aprobados.
