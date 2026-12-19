@@ -98,19 +98,21 @@ const LiveChannelCard = React.memo<LiveChannelCardProps>(({
   onImageError,
 }) => {
   const [epgInfo, setEpgInfo] = useState<EpgNowNext | null>(null);
-  const epgChannel = useMemo(() => channel, [channel.id, channel.epgUrl, channel.tvgId]);
+  const epgUrl = channel.epgUrl;
+  const tvgId = channel.tvgId;
+  const hasCurrentProgramme = Boolean(epgInfo?.current);
 
   const [epgNow, setEpgNow] = useState(() => Date.now());
 
   useEffect(() => {
     let active = true;
     setEpgInfo(null);
-    if (!epgChannel.epgUrl || !epgChannel.tvgId) {
+    if (!epgUrl || !tvgId) {
       return () => { active = false; };
     }
 
     const refreshGuide = () => {
-      void getChannelEpgNowNext(epgChannel)
+      void getChannelEpgNowNext({ epgUrl, tvgId })
         .then((info) => { if (active) setEpgInfo(info); })
         .catch(() => { if (active) setEpgInfo(null); });
     };
@@ -121,13 +123,13 @@ const LiveChannelCard = React.memo<LiveChannelCardProps>(({
       active = false;
       window.clearInterval(refreshTimer);
     };
-  }, [epgChannel]);
+  }, [epgUrl, tvgId]);
 
   useEffect(() => {
-    if (!epgInfo?.current) return;
+    if (!hasCurrentProgramme) return;
     const timer = window.setInterval(() => setEpgNow(Date.now()), 60 * 1000);
     return () => window.clearInterval(timer);
-  }, [Boolean(epgInfo?.current)]);
+  }, [hasCurrentProgramme]);
 
   return (
   <div

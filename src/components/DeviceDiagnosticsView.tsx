@@ -13,6 +13,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { checkBackendHealth, type BackendHealthSnapshot } from '../services/backendHealth';
+import { RemoteControlTest } from './RemoteControlTest';
 import {
   detectDeviceProfile,
   getPlaybackEngineProfile,
@@ -192,8 +193,10 @@ export const DeviceDiagnosticsView: React.FC<DeviceDiagnosticsViewProps> = ({ on
         </div>
 
         <p className="rounded-xl border border-[var(--border-neon)]/40 bg-[var(--bg-card)] p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
-          El diagnóstico consulta los datos que el sistema y el navegador permiten conocer. No prueba por sí solo una reproducción IPTV, la disponibilidad permanente de Internet ni el funcionamiento de un mando físico.
+          El diagnóstico consulta los datos que el sistema y el navegador permiten conocer. La prueba del mando muestra las teclas que recibe esta pantalla, pero el navegador no puede identificar si llegan desde un control remoto o desde un teclado.
         </p>
+
+        <RemoteControlTest />
 
         {loading && !snapshot && (
           <div role="status" className="flex items-center gap-3 rounded-2xl border border-[var(--border-subtle)] p-5 text-sm text-[var(--text-secondary)]">

@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  MAX_REMOTE_INPUT_HISTORY,
+  appendRemoteInputEvent,
+  classifyRemoteInputKey,
+  createRemoteInputEvent,
+  summarizeRemoteInputEvents,
+} from '../src/utils/remoteControlDiagnostics.ts';
+
+test('classifies D-pad, confirmation and Back key aliases received by TV browsers', () => {
+  assert.equal(classifyRemoteInputKey('ArrowUp'), 'direction');
+  assert.equal(classifyRemoteInputKey('Unidentified', 'ArrowLeft'), 'direction');
+  assert.equal(classifyRemoteInputKey('Enter'), 'confirm');
+  assert.equal(classifyRemoteInputKey('OK'), 'confirm');
+  assert.equal(classifyRemoteInputKey('GoBack'), 'back');
+  assert.equal(classifyRemoteInputKey('Escape'), 'back');
+  assert.equal(classifyRemoteInputKey('Unidentified', 'BrowserBack'), 'back');
+});
+
+test('classifies channel, media and volume controls without assuming they exist on every remote', () => {
+  assert.equal(classifyRemoteInputKey('ChannelUp'), 'channel');
+  assert.equal(classifyRemoteInputKey('PageDown'), 'channel');
+  assert.equal(classifyRemoteInputKey('MediaPlayPause'), 'media');
+  assert.equal(classifyRemoteInputKey('PlayPause'), 'media');
+  assert.equal(classifyRemoteInputKey('MediaTrackNext'), 'media');
+  assert.equal(classifyRemoteInputKey('AudioVolumeUp'), 'volume');
+  assert.equal(classifyRemoteInputKey('Mute'), 'volume');
+  assert.equal(classifyRemoteInputKey('Unidentified', 'KeyA'), 'other');
+});
+
+test('records key labels and repeat presses while keeping only a bounded in-memory history', () => {
+  const first = createRemoteInputEvent({ key: 'ArrowUp', repeat: true, capturedAt: 100 });
+  assert.equal(first.label, 'Flecha arriba');
+  assert.equal(first.repeat, true);
+  assert.equal(first.capturedAt, 100);
+
+  const history = Array.from({ length: MAX_REMOTE_INPUT_HISTORY + 4 }, (_, index) =>
+    createRemoteInputEvent({ key: index % 2 ? 'Enter' : 'ArrowRight', capturedAt: index }),
+  ).reduce((current, event) => appendRemoteInputEvent(current, event), [] as ReturnType<typeof createRemoteInputEvent>[]);
+
+  assert.equal(history.length, MAX_REMOTE_INPUT_HISTORY);
+  assert.equal(history[0].capturedAt, 4);
+  assert.equal(history[history.length - 1].capturedAt, MAX_REMOTE_INPUT_HISTORY + 3);
+});
+
+test('summarizes only the bounded event history by interaction category', () => {
+  const events = [
+    createRemoteInputEvent({ key: 'ArrowUp' }),
+    createRemoteInputEvent({ key: 'Enter' }),
+    createRemoteInputEvent({ key: 'Escape' }),
+    createRemoteInputEvent({ key: 'ChannelDown' }),
+    createRemoteInputEvent({ key: 'MediaPlayPause' }),
+    createRemoteInputEvent({ key: 'VolumeUp' }),
+    createRemoteInputEvent({ key: 'KeyA' }),
+  ];
+  assert.deepEqual(summarizeRemoteInputEvents(events), {
+    total: 7,
+    direction: 1,
+    confirm: 1,
+    back: 1,
+    channel: 1,
+    media: 1,
+    volume: 1,
+    other: 1,
+  });
+});
+
+test('the diagnostics screen exposes the real input test and clearly states the browser limitation', () => {
+  const view = readFileSync(new URL('../src/components/DeviceDiagnosticsView.tsx', import.meta.url), 'utf8');
+  const component = readFileSync(new URL('../src/components/RemoteControlTest.tsx', import.meta.url), 'utf8');
+  assert.match(view, /<RemoteControlTest \\/>/);
+  assert.match(component, /onKeyDown=\{handleKeyDown\}/);
+  assert.match(component, /event\.stopPropagation\(\)/);
+  assert.match(component, /no distingue si una tecla llegó desde el mando físico o desde un teclado/i);
+  assert.equal(component.includes('localStorage'), false);
+});

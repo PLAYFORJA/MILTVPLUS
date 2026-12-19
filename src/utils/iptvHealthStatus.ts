@@ -1,6 +1,11 @@
 export type IptvHealthStatus = 'passed' | 'failed' | 'inconclusive' | 'empty';
 export type IptvAuditStatus = IptvHealthStatus | 'deduplicated';
 
+const INCONCLUSIVE_HTTP_CODES = new Set([
+  400, 401, 402, 403, 406, 407, 408, 409, 411, 412, 413, 414, 415, 416,
+  417, 418, 421, 422, 423, 424, 425, 426, 428, 429, 431, 441, 449, 451, 499,
+]);
+
 export function classifyIptvHealthStatus(result: {
   ok: boolean;
   stage: string;
@@ -32,9 +37,9 @@ export function classifyIptvHealthStatus(result: {
     const code = Number(httpStatus[1]);
     // No-content and not-modified responses do not contain evidence about stream availability.
     if (code === 204 || code === 304) return 'inconclusive';
-    // Authentication, proxy/range/header restrictions, client aborts, geo/legal restrictions,
-    // throttling and server errors can vary by client or network; do not mark them permanently dead.
-    if ([400, 401, 403, 406, 407, 408, 416, 421, 425, 429, 431, 441, 451, 499].includes(code) || code >= 500) {
+    // Access controls, payment gates, request/precondition limits, proxy/range/header restrictions,
+    // geo/legal restrictions, client aborts, throttling and server errors do not prove a stream is offline.
+    if (INCONCLUSIVE_HTTP_CODES.has(code) || code >= 500) {
       return 'inconclusive';
     }
     // A not-found/gone response is a stronger signal that the configured URL

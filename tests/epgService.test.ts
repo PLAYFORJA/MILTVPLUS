@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatEpgTime, getEpgProgrammeProgress, parseXmltvNowNext, parseXmltvTimestamp } from '../src/services/epgService';
+import { readFileSync } from 'node:fs';
+import { formatEpgTime, getChannelEpgNowNext, getEpgProgrammeProgress, parseXmltvNowNext, parseXmltvTimestamp } from '../src/services/epgService';
 
 test('parseXmltvTimestamp converts XMLTV offsets to UTC', () => {
   assert.equal(
@@ -65,4 +66,39 @@ test('getEpgProgrammeProgress clamps elapsed time and rejects invalid programme 
 test('formatEpgTime uses a stable 24-hour local display and accepts explicit time zones', () => {
   assert.match(formatEpgTime(Date.UTC(2026, 11, 18, 18, 5), 'es-AR', 'UTC'), /^18:05$/);
   assert.equal(formatEpgTime(Number.NaN), '—');
+});
+
+
+test('rejects an XMLTV response whose declared byte size exceeds the configured ceiling', async () => {
+  const originalFetch = globalThis.fetch;
+  let receivedSignal: AbortSignal | null = null;
+  globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    receivedSignal = init?.signal ?? null;
+    return new Response('small body', {
+      headers: { 'content-length': '3500001' },
+    });
+  }) as typeof fetch;
+
+  try {
+    await assert.rejects(
+      getChannelEpgNowNext({
+        epgUrl: 'https://guide.example/oversized-' + Date.now(),
+        tvgId: 'news.ar',
+      }),
+      /La guía XMLTV supera el límite permitido/,
+    );
+    assert.ok(receivedSignal, 'the EPG request must receive an AbortSignal');
+    assert.equal(receivedSignal.aborted, false, 'the signal must remain active for a successful response');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('uses an abortable timeout and the byte-bounded response reader for XMLTV feeds', () => {
+  const source = readFileSync(new URL('../src/services/epgService.ts', import.meta.url), 'utf8');
+  assert.match(source, /EPG_REQUEST_TIMEOUT_MS\s*=\s*12_000/);
+  assert.match(source, /setTimeout\(\(\) => controller\.abort\(\), EPG_REQUEST_TIMEOUT_MS\)/);
+  assert.match(source, /signal: controller\.signal/);
+  assert.match(source, /readResponseTextBounded\(response, MAX_XMLTV_BYTES\)/);
+  assert.doesNotMatch(source, /response\.text\(\)/);
 });

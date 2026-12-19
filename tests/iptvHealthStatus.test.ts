@@ -235,3 +235,20 @@ test('keeps proxy and client-abort statuses inconclusive for both manifests and 
     );
   }
 });
+
+
+test('keeps payment, request-condition and protocol-negotiation HTTP statuses inconclusive', () => {
+  const statuses = [402, 409, 411, 412, 413, 414, 415, 417, 418, 422, 423, 424, 426, 428, 449];
+  for (const code of statuses) {
+    assert.equal(
+      classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: 'HTTP ' + code }),
+      'inconclusive',
+      'HTTP ' + code + ' does not prove that a media stream is offline',
+    );
+    assert.equal(
+      classifyIptvAuditStatus({ ok: false, stage: 'playlist', detail: 'Playlist HTTP ' + code }),
+      'inconclusive',
+      'HTTP ' + code + ' does not prove that a directory source is permanently unavailable',
+    );
+  }
+});
