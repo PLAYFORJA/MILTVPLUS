@@ -1,5 +1,5 @@
 import { writeFile } from 'node:fs/promises';
-import { redactAuditUrl, redactUrlsInText, sanitizeAuditLabel } from './iptv-audit-redaction.ts';
+import { fingerprintAuditUrl, redactAuditUrl, redactUrlsInText, sanitizeAuditLabel } from './iptv-audit-redaction.ts';
 import {
   CATEGORY_PLAYLISTS,
   COUNTRY_PLAYLISTS,
@@ -416,6 +416,9 @@ for (const entry of results) {
 
 const safeResults = results.map((entry) => {
   const safeEntry = { ...entry };
+  if (typeof safeEntry.streamUrl === 'string') {
+    safeEntry.streamFingerprint = fingerprintAuditUrl(safeEntry.streamUrl);
+  }
   for (const field of ['streamUrl', 'playlistUrl']) {
     const value = safeEntry[field];
     if (typeof value === 'string') safeEntry[field] = redactAuditUrl(value);
@@ -449,7 +452,7 @@ const report = {
   inconclusiveBreakdown,
   countryBreakdown,
   sourceBreakdown,
-  urlRedaction: 'origin-only; path, query, credentials and fragment removed',
+  urlRedaction: 'origin-only; path, query, credentials and fragment removed; streamFingerprint is SHA-256 of origin+path',
   results: safeResults,
 };
 

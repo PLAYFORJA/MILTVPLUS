@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { FEATURED_PUBLIC_CHANNELS } from '../src/data/playlists.ts';
-import { redactAuditUrl, redactUrlsInText } from './iptv-audit-redaction.ts';
+import { fingerprintAuditUrl, redactAuditUrl, redactUrlsInText } from './iptv-audit-redaction.ts';
 import { retryPlaybackProbeOnce } from '../src/utils/iptvPlaybackRetry.ts';
 
 const execFileAsync = promisify(execFile);
@@ -103,6 +103,7 @@ async function mapWithConcurrency<T, R>(
 const results = await mapWithConcurrency(FEATURED_PUBLIC_CHANNELS, 2, probeChannel);
 const safeResults = results.map((item) => ({
   ...item,
+  streamFingerprint: fingerprintAuditUrl(item.streamUrl),
   streamUrl: redactAuditUrl(item.streamUrl),
   detail: redactUrlsInText(item.detail),
 }));
@@ -114,7 +115,7 @@ const report = {
   channelsRetried: safeResults.filter((item) => item.attempts > 1).length,
   passed: safeResults.filter((item) => item.ok).length,
   failed: safeResults.filter((item) => !item.ok).length,
-  urlRedaction: 'origin-only; path, query, credentials and fragment removed',
+  urlRedaction: 'origin-only; path, query, credentials and fragment removed; streamFingerprint is SHA-256 of origin+path',
   results: safeResults,
 };
 

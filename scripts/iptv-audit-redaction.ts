@@ -1,3 +1,16 @@
+import { createHash } from 'node:crypto';
+
+/** Stable opaque identity for repeat audits; excludes credentials, query tokens and fragments. */
+export function fingerprintAuditUrl(rawUrl: string): string | null {
+  try {
+    const url = new URL(rawUrl);
+    if (url.protocol !== 'https:') return null;
+    return createHash('sha256').update(url.origin + url.pathname).digest('hex');
+  } catch {
+    return null;
+  }
+}
+
 export function redactAuditUrl(rawUrl: string): string {
   try {
     const url = new URL(rawUrl);
