@@ -1,3 +1,31 @@
+## Validación y corrección de la tanda bf09468 — 19 de diciembre de 2026
+
+El commit `bf094689baff35d67d1b815e1abacfad5019126d` eliminó los escapes innecesarios de las dos expresiones regulares del importador. TypeScript pasó en las tres plataformas, pero la nueva prueba de HTTP 304 de la lista IPTV tenía delimitadores de plantilla escapados como caracteres literales. ESLint detectó un carácter inválido en la línea 74 de `tests/iptvHealthStatus.test.ts`.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50546841592](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50546841592) | TypeScript correcto; ESLint falló en `tests/iptvHealthStatus.test.ts:74:71`. Pruebas y empaquetado omitidos. |
+| Windows x64 | [50546841584](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50546841584) | TypeScript correcto; mismo error de análisis ESLint. Pruebas e instalador omitidos. |
+| Android | [50546841596](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50546841596) | TypeScript correcto; mismo error de análisis ESLint. Pruebas y APK omitidos. |
+| Salud IPTV | [50546841663](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50546841663) | Éxito; sondeo, FFmpeg, decodificación 4/4 y carga del informe completados. |
+
+Las tres ejecuciones de plataforma informaron una sola incidencia de ESLint (carácter inválido en la prueba) y tres advertencias preexistentes de React Hooks. No se generaron artefactos Web, APK ni Windows porque las suites y el empaquetado se omitieron tras el fallo de ESLint. No hubo reintentos ni cancelaciones. Al cierre no quedaron ejecuciones activas.
+
+### Auditoría IPTV de la tanda bf09468
+
+Informe: [artefacto 17333174082](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50546841663/artifacts/17333174082), ZIP de 17.976 bytes, SHA-256 `65318771357c1b7e4a1b61e3f6c061c40b039802fc3c07abb95ab15078ba3d01`. Se descargó, se comprobó con `unzip -t` y se inspeccionaron los dos JSON internos.
+
+- 16 listas examinadas; 41.133 entradas analizadas.
+- 188 streams únicos de directorio y 4 destacados; 192 sondeos en total.
+- 115 aprobados, 18 fallidos y 59 inconclusos.
+- Etapas de fallo: 13 manifiesto, 3 segmento y 2 variante.
+- Inconclusos: 21 problemas de petición, 12 timeouts, 24 manifiestos y 2 segmentos.
+- DW Español, CNA Noticias, Canal 26 y Canal 50 Morteros decodificaron cinco segundos cada uno: 4/4 intentos correctos.
+
+Esta es una muestra temporal de los streams públicos desde el runner CI. No certifica disponibilidad continua, reproducción en todos los equipos ni derechos de retransmisión. Los estados fallidos e inconclusos requieren revisión; no se deben confundir entre sí.
+
+---
+
 ## Validación y autocorrección de la tanda cbb172e — 19 de diciembre de 2026
 
 El commit `cbb172ee68c1a242b67fc56c874d7d5b2c640dfe` resolvió los tres errores TypeScript del importador con type guards para `qualityBadge` y `artTheme`, y eliminó la constante sin uso. Las tres plataformas superaron TypeScript, pero ESLint encontró dos escapes innecesarios de barra dentro de clases de caracteres en las expresiones regulares de `src/utils/localDataBackup.ts`.

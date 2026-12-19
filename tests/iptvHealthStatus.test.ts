@@ -71,9 +71,13 @@ test('keeps empty HTTP 204 and cached HTTP 304 manifest responses inconclusive i
 test('keeps empty HTTP 204 and not-modified HTTP 304 playlists inconclusive', () => {
   for (const code of [204, 304]) {
     assert.equal(
-      classifyIptvHealthStatus({ ok: false, stage: 'playlist', detail: \`Playlist HTTP \${code}\` }),
+      classifyIptvHealthStatus({
+        ok: false,
+        stage: 'playlist',
+        detail: 'Playlist HTTP ' + code,
+      }),
       'inconclusive',
-      \`HTTP \${code} playlist responses do not prove that a stream is offline\`,
+      'HTTP ' + code + ' playlist responses do not prove that a stream is offline',
     );
   }
 });
