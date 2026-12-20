@@ -9,7 +9,7 @@ import {
 import { parseM3uPlaylist } from '../src/utils/m3uParser.ts';
 import { isTargetedIptvRecheckChannel } from '../src/utils/iptvChannelMatchers.ts';
 import { classifyStreamUrl } from '../src/utils/streamClassification.ts';
-import { classifyIptvAuditStatus, isIptvResponseWithContent, summarizeIptvResultsByCountry, summarizeIptvResultsBySource, type IptvAuditStatus } from '../src/utils/iptvHealthStatus.ts';
+import { classifyIptvAuditStatus, isIptvResponseWithContent, isLikelyNonMediaSegmentResponse, summarizeIptvResultsByCountry, summarizeIptvResultsBySource, type IptvAuditStatus } from '../src/utils/iptvHealthStatus.ts';
 import {
   MAX_PLAYLIST_BYTES,
   PayloadTooLargeError,
@@ -143,6 +143,12 @@ async function probeHls(rawUrl: string): Promise<ProbeResult> {
     }
     if (segmentResult.body.byteLength === 0) {
       return { ok: false, stage: 'segment', detail: 'Empty segment response' };
+    }
+    if (isLikelyNonMediaSegmentResponse(
+      segmentResult.headers['content-type'] || '',
+      segmentResult.body.subarray(0, 256).toString('utf8'),
+    )) {
+      return { ok: false, stage: 'segment', detail: 'Non-media HTML/JSON response' };
     }
     return { ok: true, stage: 'complete', detail: 'Manifest and first media segment accessible' };
   } catch (error) {

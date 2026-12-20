@@ -1,3 +1,41 @@
+## Cierre del lote — respuesta IPTV con contenido y verificación Windows — 19 de diciembre de 2026
+
+El commit `2ef46491c90fe22ee0744e05ad4ccadd54c854bd` aplicó una misma regla de respuesta HTTP con representación a las cinco etapas del auditor IPTV: playlist, manifiesto HLS, variante, segmento y medio progresivo. HTTP 204/205 ya no se acepta como evidencia de contenido. Las cuatro ejecuciones naturales del SHA terminaron en `success`; se revisaron los jobs, pasos, logs y artefactos. No hubo reintentos ni cancelaciones.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50555933044](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50555933044) | 258/258 pruebas, TypeScript, ESLint, build PWA/Vercel, validación de salida y smoke test Express API correctos. |
+| Android | [50555933094](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50555933094) | 258/258 pruebas, TypeScript, ESLint, build web, sincronización Capacitor y APK Debug correctos. No se generó release firmada porque falta keystore de distribución. |
+| Windows x64 | [50555933138](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50555933138) | 258/258 pruebas, TypeScript, ESLint, runtime Electron/API, instaladores 2.5.9 y 2.6.1, smoke test, actualización entre versiones, segundo inicio, desinstalación NSIS y subida correctos. |
+| Salud IPTV | [50555933092](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50555933092) | 16 listas, 41.133 canales parseados, 188 URLs únicas de directorios y 192 sondeos totales. 114 aprobados, 20 fallidos y 58 inconclusos; las cuatro señales destacadas decodificaron cinco segundos cada una. |
+
+### Artefactos de 2ef4649
+
+- Web PWA [17336304313](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50555933044/artifacts/17336304313).
+- Web preview [17337490484](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50555933044/artifacts/17337490484).
+- Android Debug APK [17336633720](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50555933094/artifacts/17336633720). Es Debug, no release firmada.
+- Windows x64 [17336634546](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50555933138/artifacts/17336634546): ZIP de 99.618.973 bytes, SHA-256 `d5135b4d31e7183c0d179d28a53f12e420f69936010f6e96baf921c43c15d30c`. Contiene `MILTVPLUS-Setup-2.6.1-x64.exe` de 99.620.533 bytes; Authenticode `NotSigned`.
+- Informe IPTV [17337112402](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50555933092/artifacts/17337112402).
+
+El ZIP de Windows se descargó, pasó la comprobación de integridad y su SHA-256 coincide con el digest de GitHub. El runner verificó API local, HTML, JavaScript principal, arranque Electron, actualización fixture 2.5.9 → 2.6.1, conservación de datos y localStorage real de Chromium, segundo inicio con el mismo origen local (puerto 51013) y desinstalación NSIS. Es validación automatizada en CI, no instalación física en el equipo del titular. El instalador sigue sin firma Authenticode comercial.
+
+El informe IPTV se descargó y sus dos JSON se inspeccionaron. De los 192 sondeos, 114 pasaron, 20 fallaron y 58 quedaron inconclusos. Los fallos observados fueron principalmente HTTP 404; los inconclusos incluyeron HTTP 403, timeouts y errores TLS/DNS. No se eliminan fuentes automáticamente: un estado inconcluso no demuestra que esté apagada. La muestra programada no certifica disponibilidad permanente, cobertura geográfica ni derechos de retransmisión.
+
+### Próximo trabajo de software
+
+- Normalizar códigos Android legacy en las acciones reales de Atrás y del reproductor, no solo en la pantalla de diagnóstico.
+- Evitar que una página HTML/JSON de error servida con HTTP 200 se cuente como segmento HLS accesible.
+- Mantener Android TV/TV Box y Windows dentro del alcance. Samsung Tizen y LG webOS continúan pausados; Modo Cine queda para el final.
+
+### Pendientes físicos y de distribución
+
+- Instalar el EXE 2.6.1 en la PC del titular y comprobar navegación y reproducción reales.
+- Instalar el APK Debug en Android TV/TV Box y probar D-pad, Atrás, reproducción, audio/subtítulos y velocidad con mando físico.
+- Android requiere keystore de publicación persistente para APK/AAB de distribución; Windows requiere firma Authenticode comercial.
+- No presentar una prueba CI como instalación física ni afirmar disponibilidad universal o derechos de retransmisión.
+
+---
+
 ## Cierre del lote — Android TV keys, estados HTTP IPTV y builds multiplataforma — 19 de diciembre de 2026
 
 El commit `d51e51f14e6b23b665bf933c3dddaaee77f87057` agregó compatibilidad con códigos Android legacy de control remoto cuando WebView no informa `key`/`code`, y clasificó HTTP 205 como inconcluso en el clasificador de estados. Las cuatro ejecuciones naturales del mismo SHA finalizaron con `success`; se revisaron los jobs, pasos, logs y artefactos. No hubo reintentos ni cancelaciones y no quedaron ejecuciones queued o in_progress.

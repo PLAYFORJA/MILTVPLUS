@@ -20,6 +20,7 @@ import { resolveCountryCode } from './data/countries';
 import { filterChannelsForCountryScope } from './utils/channelFilters';
 import { canEnterPrivateZone, shouldLockPrivateSessionOnNavigation } from './utils/privateSessionGuard';
 import { resolveRemoteBackAction } from './utils/remoteBackNavigation';
+import { resolveRemoteInputKey } from './utils/remoteControlDiagnostics';
 import { resolveScreenModePreference } from './utils/appearancePreferences';
 import { clearPlaylistCache, fetchPlaylistChannelsCached } from './services/playlistCache';
 import { checkBackendHealth } from './services/backendHealth';
@@ -229,10 +230,11 @@ export function App() {
 
   useEffect(() => {
     const handleRemoteBack = (event: KeyboardEvent) => {
-      if (!['Escape', 'BrowserBack', 'GoBack', 'Backspace'].includes(event.key)) return;
+      const key = resolveRemoteInputKey(event.key, event.code, event.keyCode);
+      if (!['Escape', 'BrowserBack', 'GoBack', 'Backspace', 'Back'].includes(key)) return;
       const target = event.target as HTMLElement | null;
       const editableTarget = Boolean(target?.closest('input, textarea, select, [contenteditable="true"]'));
-      if (event.key === 'Backspace' && editableTarget) return;
+      if (key === 'Backspace' && editableTarget) return;
 
       const dialogOpen = Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"]')).some((dialog) => {
         const rect = dialog.getBoundingClientRect();

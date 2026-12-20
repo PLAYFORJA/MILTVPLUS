@@ -6,6 +6,7 @@ import {
   appendRemoteInputEvent,
   classifyRemoteInputKey,
   createRemoteInputEvent,
+  resolveRemoteInputKey,
   summarizeRemoteInputEvents,
 } from '../src/utils/remoteControlDiagnostics.ts';
 
@@ -26,6 +27,29 @@ test('classifies legacy Android TV key codes when WebView omits key and code nam
   assert.equal(classifyRemoteInputKey('Unidentified', '', 166), 'channel');
   assert.equal(classifyRemoteInputKey('Unidentified', '', 85), 'media');
   assert.equal(classifyRemoteInputKey('Unidentified', '', 24), 'volume');
+});
+
+test('normalizes legacy Android TV key codes for actual navigation and playback actions', () => {
+  assert.equal(resolveRemoteInputKey('Unidentified', '', 4), 'Back');
+  assert.equal(resolveRemoteInputKey('Unidentified', '', 19), 'ArrowUp');
+  assert.equal(resolveRemoteInputKey('Unidentified', '', 21), 'ArrowLeft');
+  assert.equal(resolveRemoteInputKey('Unidentified', '', 23), 'Enter');
+  assert.equal(resolveRemoteInputKey('Unidentified', '', 85), 'MediaPlayPause');
+  assert.equal(resolveRemoteInputKey('Unidentified', '', 87), 'MediaTrackNext');
+  assert.equal(resolveRemoteInputKey('Unidentified', '', 126), 'MediaPlay');
+  assert.equal(resolveRemoteInputKey('Unidentified', '', 166), 'ChannelUp');
+  assert.equal(resolveRemoteInputKey('ArrowRight', '', 22), 'ArrowRight');
+  assert.equal(resolveRemoteInputKey('Unidentified', 'BrowserBack', 4), 'BrowserBack');
+});
+
+test('application Back navigation and player shortcuts consume normalized Android TV keys', () => {
+  const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+  const player = readFileSync(new URL('../src/components/HlsPlayer.tsx', import.meta.url), 'utf8');
+  assert.ok(app.includes('resolveRemoteInputKey(event.key, event.code, event.keyCode)'));
+  assert.ok(app.includes("'Back'].includes(key)"));
+  assert.ok(player.includes('resolveRemoteInputKey(e.key, e.code, e.keyCode)'));
+  assert.ok(player.includes("key === 'MediaPlayPause'"));
+  assert.ok(player.includes("key === 'Back' || key === 'BrowserBack'"));
 });
 
 test('classifies channel, media and volume controls without assuming they exist on every remote', () => {

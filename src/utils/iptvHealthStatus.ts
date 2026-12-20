@@ -4,6 +4,18 @@ export type IptvHealthStatus = 'passed' | 'failed' | 'inconclusive' | 'empty';
 export function isIptvResponseWithContent(status: number): boolean {
   return status >= 200 && status < 300 && status !== 204 && status !== 205;
 }
+
+/** Detect common HTML/JSON error pages returned with a misleading HTTP 200 for HLS segments. */
+export function isLikelyNonMediaSegmentResponse(contentType: string, bodyPrefix: string): boolean {
+  const normalizedType = contentType.split(';', 1)[0].trim().toLowerCase();
+  if (
+    normalizedType === 'text/html' ||
+    normalizedType === 'application/json' ||
+    normalizedType.endsWith('+json')
+  ) return true;
+  const prefix = bodyPrefix.trimStart().slice(0, 256).toLowerCase();
+  return prefix.startsWith('<!doctype html') || prefix.startsWith('<html') || prefix.startsWith('{');
+}
 export type IptvAuditStatus = IptvHealthStatus | 'deduplicated';
 
 const INCONCLUSIVE_HTTP_CODES = new Set([
@@ -28,7 +40,7 @@ export function classifyIptvHealthStatus(result: {
   if (
     result.stage === 'timeout' ||
     result.stage === 'request' ||
-    /RESPONSE_EXCEEDS_\d+_BYTES|Empty segment response/i.test(result.detail)
+    /RESPONSE_EXCEEDS_\d+_BYTES|Empty segment response|Non-media HTML\/JSON response/i.test(result.detail)
   ) {
     return 'inconclusive';
   }

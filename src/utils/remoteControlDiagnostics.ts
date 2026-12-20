@@ -69,6 +69,19 @@ function normalizedKeys(key: string, code = ''): string[] {
     .filter(Boolean);
 }
 
+/**
+ * Resolve key names consumed by application navigation and the player.
+ * Some Android TV WebViews expose only the legacy Android keyCode.
+ */
+export function resolveRemoteInputKey(key: string, code = '', keyCode?: number): string {
+  const explicitKey = key.trim();
+  if (explicitKey && explicitKey !== 'Unidentified') return explicitKey;
+  const explicitCode = code.trim();
+  if (explicitCode && explicitCode !== 'Unidentified' && !/^(?:Key|Digit|Numpad)/.test(explicitCode)) return explicitCode;
+  const legacyKey = keyCode === undefined ? '' : LEGACY_ANDROID_KEYS[keyCode] || '';
+  return legacyKey || explicitCode || explicitKey || 'Unidentified';
+}
+
 export function classifyRemoteInputKey(key: string, code = '', keyCode?: number): RemoteInputCategory {
   const legacyKey = keyCode === undefined ? '' : LEGACY_ANDROID_KEYS[keyCode] || '';
   const candidates = [...normalizedKeys(key, code), ...normalizedKeys(legacyKey)];

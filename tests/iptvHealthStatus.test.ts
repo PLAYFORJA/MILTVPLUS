@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { classifyIptvAuditStatus, classifyIptvHealthStatus, isIptvResponseWithContent, summarizeIptvResultsByCountry, summarizeIptvResultsBySource } from '../src/utils/iptvHealthStatus.ts';
+import { classifyIptvAuditStatus, classifyIptvHealthStatus, isIptvResponseWithContent, isLikelyNonMediaSegmentResponse, summarizeIptvResultsByCountry, summarizeIptvResultsBySource } from '../src/utils/iptvHealthStatus.ts';
 
 test('classifies accessible streams as passed', () => {
   assert.equal(classifyIptvHealthStatus({ ok: true, stage: 'complete', detail: 'Manifest and first segment accessible' }), 'passed');
@@ -281,6 +281,19 @@ test('does not count HTTP no-content responses as successful IPTV probes', () =>
   for (const status of [200, 206, 299]) {
     assert.equal(isIptvResponseWithContent(status), true, `HTTP ${status} is a successful response with content`);
   }
+});
+
+test('does not accept HTML or JSON error pages as accessible HLS media segments', () => {
+  assert.equal(isLikelyNonMediaSegmentResponse('text/html; charset=utf-8', '<!doctype html><html>error</html>'), true);
+  assert.equal(isLikelyNonMediaSegmentResponse('application/json', '{"error":"unauthorized"}'), true);
+  assert.equal(isLikelyNonMediaSegmentResponse('application/problem+json', '{"title":"not found"}'), true);
+  assert.equal(isLikelyNonMediaSegmentResponse('video/mp2t', 'binary media segment'), false);
+  assert.equal(isLikelyNonMediaSegmentResponse('application/octet-stream', 'binary media segment'), false);
+  assert.equal(
+    classifyIptvHealthStatus({ ok: false, stage: 'segment', detail: 'Non-media HTML/JSON response' }),
+    'inconclusive',
+    'An HTML/JSON response is not proof that the broadcaster is offline',
+  );
 });
 
 test('applies the content-bearing HTTP guard to every playlist and media probe stage', () => {

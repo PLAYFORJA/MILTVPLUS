@@ -26,6 +26,7 @@ import { classifyStreamUrl } from '../utils/streamClassification';
 import { getPlaybackSessionKey, shouldReportPlaybackStarted } from '../utils/playbackSession';
 import { detectDeviceProfile, DeviceProfile, getPlaybackEngineProfile } from '../utils/deviceProfile';
 import { resolveHlsPlaybackEngine } from '../utils/hlsPlaybackEngine';
+import { resolveRemoteInputKey } from '../utils/remoteControlDiagnostics';
 
 interface NativeAudioTrackLike {
   enabled: boolean;
@@ -684,6 +685,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      const key = resolveRemoteInputKey(e.key, e.code, e.keyCode);
       const activeEl = document.activeElement as HTMLElement | null;
       const tag = activeEl?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
@@ -695,53 +697,53 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
       if (activeDialog && !isRemotePlayerInActiveDialog(activeEl, activeDialog)) return;
       if (!activeDialog && activeEl?.closest('[role="dialog"], [aria-modal="true"]')) return;
 
-      if (e.key === 'ChannelUp' || e.key === 'PageUp' || e.key === 'MediaTrackPrevious') {
+      if (key === 'ChannelUp' || key === 'PageUp' || key === 'MediaTrackPrevious') {
         e.preventDefault();
         onPrevRef.current?.();
-      } else if (e.key === 'ChannelDown' || e.key === 'PageDown' || e.key === 'MediaTrackNext') {
+      } else if (key === 'ChannelDown' || key === 'PageDown' || key === 'MediaTrackNext') {
         e.preventDefault();
         onNextRef.current?.();
-      } else if (e.key === 'Escape' || e.key === 'Backspace') {
+      } else if (key === 'Escape' || key === 'Backspace' || key === 'Back' || key === 'BrowserBack' || key === 'GoBack') {
         e.preventDefault();
         if (document.fullscreenElement) {
           void document.exitFullscreen().catch(() => undefined);
         } else {
           onCloseRef.current?.();
         }
-      } else if (e.key === 'MediaPlayPause' || e.key === 'PlayPause') {
+      } else if (key === 'MediaPlayPause' || key === 'PlayPause') {
         e.preventDefault();
         handleTogglePlay();
-      } else if (e.key === 'MediaPlay') {
+      } else if (key === 'MediaPlay') {
         e.preventDefault();
         if (videoRef.current) safePlay(videoRef.current);
-      } else if (e.key === 'MediaPause' || e.key === 'MediaStop') {
+      } else if (key === 'MediaPause' || key === 'MediaStop') {
         e.preventDefault();
         videoRef.current?.pause();
         setIsPlaying(false);
-      } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && activeEl?.closest('[data-player-container]')) {
+      } else if ((key === 'ArrowLeft' || key === 'ArrowRight') && activeEl?.closest('[data-player-container]')) {
         const player = activeEl.closest<HTMLElement>('[data-player-container]');
         if (player) {
           const nextControl = findNextRemoteFocusableButton(
             player,
             activeEl.closest<HTMLButtonElement>('button'),
-            e.key,
+            key,
           );
           if (nextControl) {
             e.preventDefault();
             nextControl.focus();
           }
         }
-      } else if (e.key === 'ArrowUp' && activeEl?.closest('[data-player-container]')) {
+      } else if (key === 'ArrowUp' && activeEl?.closest('[data-player-container]')) {
         e.preventDefault();
         onPrevRef.current?.();
-      } else if (e.key === 'ArrowDown' && activeEl?.closest('[data-player-container]')) {
+      } else if (key === 'ArrowDown' && activeEl?.closest('[data-player-container]')) {
         e.preventDefault();
         onNextRef.current?.();
-      } else if (e.key === 'm' || e.key === 'M') {
+      } else if (key === 'm' || key === 'M') {
         setIsMuted((m) => !m);
-      } else if (e.key === 'f' || e.key === 'F') {
+      } else if (key === 'f' || key === 'F') {
         handleFullscreen();
-      } else if (e.key === 'k' || e.key === 'K') {
+      } else if (key === 'k' || key === 'K') {
         handleTogglePlay();
       }
     };
