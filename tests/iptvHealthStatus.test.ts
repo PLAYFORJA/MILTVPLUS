@@ -294,6 +294,11 @@ test('does not accept HTML or JSON error pages as accessible HLS media segments'
     'inconclusive',
     'An HTML/JSON response is not proof that the broadcaster is offline',
   );
+  assert.equal(
+    classifyIptvHealthStatus({ ok: false, stage: 'media', detail: 'Non-media HTML/JSON response' }),
+    'inconclusive',
+    'A progressive HTML/JSON error page is not proof that the broadcaster is offline',
+  );
 });
 
 test('does not accept HTML or JSON error pages as progressive media responses', () => {

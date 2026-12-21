@@ -1,3 +1,27 @@
+## Cierre del lote — Home Premium Gold y validación de fuentes IPTV progresivas — 21 de diciembre de 2026
+
+El commit `4e28219ccec5921082e921c763c39e98ba4bc060` reconstruyó la pantalla de inicio con seis accesos principales en estilo negro/dorado y reforzó el sondeo de medios progresivos para no aceptar páginas HTML/JSON como contenido audiovisual. Se dispararon exactamente cuatro workflows naturales; las cuatro ejecuciones terminaron. No hubo reintentos ni cancelaciones.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50927752414](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50927752414) | Falló en `npm test`: diez pruebas de compatibilidad visual antiguas esperan hooks CSS v5 y el antiguo atributo `data-category`; TypeScript y ESLint finalizaron correctamente. El build y la subida PWA se omitieron por el fallo de pruebas. |
+| Android | [50927752395](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50927752395) | Falló en `npm test` por las mismas diez pruebas de compatibilidad; TypeScript, ESLint y validación IPTV previas pasaron. No se generó APK en esta ejecución. |
+| Windows x64 | [50927752388](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50927752388) | Falló en `npm test` por las mismas diez pruebas; no se ejecutó el empaquetado Windows ni se generó EXE en esta ejecución. |
+| Salud IPTV | [50927752411](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50927752411) | Correcto: 16 listas, 41.118 canales parseados, 188 URLs de directorio y 192 sondeos. 113 aprobados, 20 fallidos y 59 inconclusos. Las cuatro señales destacadas decodificaron cinco segundos. |
+
+### Causa de los tres fallos de build
+
+Los registros de Web, Android y Windows muestran la misma causa: el rediseño cambió los selectores `home-v5-*`, quitó la importación del fondo local de Música y sustituyó el atributo derivado de `item.label`. Diez pruebas de `tests/brandIdentity.test.ts` y `tests/channelFiltersAndPlayback.test.ts` detectaron esa ruptura de contratos visuales existentes. No hubo fallos de TypeScript ni ESLint. La siguiente tanda restaura compatibilidad de selectores sin revertir el diseño Premium Gold y amplía la cobertura del estado IPTV `media`.
+
+### Artefacto de la ejecución IPTV
+
+- Informe [17492797564](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50927752411/artifacts/17492797564): ZIP de 17.891 bytes, SHA-256 `d88c512861bdb4a75c5fa176936eb49deb56d0f07f2f142b2a431daa73932355`. Se descargó, se comprobó la integridad del ZIP y se inspeccionaron los dos JSON. Playback: 4/4 señales destacadas decodificadas, sin reintentos.
+- No se generaron artefactos Web, APK ni EXE porque los tres workflows de build terminaron antes de sus pasos de empaquetado.
+
+El informe es una muestra programada, no certifica disponibilidad permanente, cobertura geográfica ni derechos de retransmisión. No se eliminan fuentes automáticamente por estados inconclusos.
+
+---
+
 ## Cierre del lote — Android TV remoto, validación HLS y artefactos multiplataforma — 20 de diciembre de 2026
 
 El commit `686a3353a30e8095a33599e1644ae53561007623` normalizó los códigos Android legacy para las acciones reales de Atrás y del reproductor, y rechazó respuestas HTML/JSON servidas como segmentos HLS con HTTP exitoso. Las cuatro ejecuciones naturales del mismo SHA finalizaron con `success`; se revisaron los jobs, pasos y artefactos. No hubo reintentos ni cancelaciones.

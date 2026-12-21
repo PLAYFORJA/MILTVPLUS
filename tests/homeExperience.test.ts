@@ -6,7 +6,7 @@ const home = readFileSync(new URL('../src/components/HomeView.tsx', import.meta.
 const design = readFileSync(new URL('../src/styles/miltvplus-tv-design.css', import.meta.url), 'utf8');
 
 test('home exposes the six primary sections in the reference order', () => {
-  const labels = ['CANALES EN VIVO', 'MODO CINE', 'DEPORTES', 'INFANTIL', 'RADIOS', 'SOLO ADULTOS'];
+  const labels = ['TV EN VIVO', 'MODO CINE', 'DEPORTES', 'INFANTIL', 'RADIOS', 'SOLO ADULTOS'];
   const positions = labels.map((label) => home.indexOf("label: '" + label + "'"));
   assert.ok(positions.every((position) => position >= 0), 'Every primary reference category must be present.');
   assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'Primary categories must keep the reference order.');
@@ -19,6 +19,8 @@ test('home keeps real channel, favorites, directory, privacy and information act
     assert.ok(home.includes(token), 'Missing real Home action: ' + token);
   }
   assert.ok(home.includes('TarjetaAccesoRestringido'), 'The parental access component must remain mounted.');
+  assert.ok(home.includes("displayLabel: 'CANALES EN VIVO'"), 'The visible live-TV label must follow the reference design.');
+  assert.ok(home.includes('home-experience-v5'), 'Existing automated TV navigation selectors must remain compatible.');
 });
 
 test('home uses a responsive gold-on-black visual system with visible focus states', () => {

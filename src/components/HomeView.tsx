@@ -10,6 +10,7 @@ import newsBackdrop from '../assets/images/channel_news_studio_1796848327868.jpg
 import sportsBackdrop from '../assets/images/hero_sports_stadium_1796848327618.jpg';
 import kidsBackdrop from '../assets/images/kids_category_backdrop.svg';
 import radioBackdrop from '../assets/images/radio_category_backdrop.svg';
+import musicBackdrop from '../assets/images/music_category_backdrop.svg';
 
 interface HomeViewProps {
   favoritesCount: number;
@@ -43,7 +44,7 @@ const HomeHero: React.FC<{
   onStartWatching: () => void;
   onOpenFavorites: () => void;
 }> = ({ channels, onPlayChannel, onStartWatching, onOpenFavorites }) => (
-  <header className="home-v6-hero" aria-label="Portada de MILTVPLUS">
+  <header className="home-v5-hero home-v6-hero" aria-label="Portada de MILTVPLUS">
     <div className="home-v6-hero-glow" aria-hidden="true" />
     <div className="home-v6-hero-top">
       <div className="home-v6-brand-lockup">
@@ -63,14 +64,15 @@ const HomeHero: React.FC<{
       </div>
     </div>
     <div className="home-v6-hero-bottom">
+      <span className="home-v5-spotlight-count" aria-label={channels.length + " canales destacados"}>{Math.min(channels.length, 4)}</span>
       <span><span className="home-v6-status-dot" aria-hidden="true" />TU ESPACIO DE ENTRETENIMIENTO</span>
       <strong>¡Disfrutá al máximo!</strong>
     </div>
     {channels.length > 0 && (
-      <div className="home-v6-featured-strip" aria-label="Canales destacados">
+      <div className="home-v5-spotlight-list home-v6-featured-strip" aria-label="Canales destacados">
         <span className="home-v6-featured-label">ACCESO RÁPIDO</span>
-        {channels.slice(0, 3).map((channel) => (
-          <button key={channel.id} type="button" onClick={() => onPlayChannel(channel)} className="home-v6-featured-channel tv-focus">
+        {channels.slice(0, 4).map((channel) => (
+          <button key={channel.id} type="button" onClick={() => onPlayChannel(channel)} className="home-v5-spotlight-item home-v6-featured-channel tv-focus">
             <ChannelBrandMark channel={channel} />
             <span>{channel.name}</span>
             <ArrowRight aria-hidden="true" />
@@ -125,7 +127,7 @@ const HomeChannelDirectory: React.FC<{
       )}
 
       {additionalChannels.length > 0 ? (
-        <div className="home-v6-channel-rail" role="region" aria-label={'Canales adicionales ' + directoryLabel}>
+        <div className="home-v5-channel-rail home-v6-channel-rail" role="region" aria-label={'Canales adicionales ' + directoryLabel}>
           {additionalChannels.map((channel) => (
             <button key={channel.id} type="button" onClick={() => onPlayChannel(channel)} className="home-v6-channel-card tv-focus">
               <span className="home-v6-channel-mark"><ChannelBrandMark channel={channel} /></span>
@@ -149,16 +151,16 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
   onOpenZonaPrivada, onLockAdultSession,
 }) => {
   const categories = [
-    { id: 'canales-en-vivo', label: 'CANALES EN VIVO', detail: 'Tus señales favoritas en directo', icon: Tv, action: onStartWatching, image: newsBackdrop },
-    { id: 'modo-cine', label: 'MODO CINE', detail: 'Películas y series para descubrir', icon: Film, action: onOpenCine, image: cinemaBackdrop },
-    { id: 'deportes', label: 'DEPORTES', detail: 'Viví cada competencia', icon: Trophy, action: onOpenSports, image: sportsBackdrop },
-    { id: 'infantil', label: 'INFANTIL', detail: 'Diversión para toda la familia', icon: Baby, action: onOpenKids, image: kidsBackdrop },
-    { id: 'radios', label: 'RADIOS', detail: 'Escuchá tus emisoras favoritas', icon: Radio, action: onOpenRadio, image: radioBackdrop },
-    { id: 'solo-adultos', label: 'SOLO ADULTOS', detail: 'Acceso protegido · Mayores de 18', icon: LockKeyhole, action: onOpenZonaPrivada, image: null },
+    { id: 'tv-en-vivo', label: 'TV EN VIVO', displayLabel: 'CANALES EN VIVO', detail: 'Tus señales favoritas en directo', icon: Tv, action: onStartWatching, image: newsBackdrop },
+    { id: 'modo-cine', label: 'MODO CINE', displayLabel: 'MODO CINE', detail: 'Películas y series para descubrir', icon: Film, action: onOpenCine, image: cinemaBackdrop },
+    { id: 'deportes', label: 'DEPORTES', displayLabel: 'DEPORTES', detail: 'Viví cada competencia', icon: Trophy, action: onOpenSports, image: sportsBackdrop },
+    { id: 'infantil', label: 'INFANTIL', displayLabel: 'INFANTIL', detail: 'Diversión para toda la familia', icon: Baby, action: onOpenKids, image: kidsBackdrop },
+    { id: 'radios', label: 'RADIOS', displayLabel: 'RADIOS', detail: 'Escuchá tus emisoras favoritas', icon: Radio, action: onOpenRadio, image: radioBackdrop },
+    { id: 'solo-adultos', label: 'SOLO ADULTOS', displayLabel: 'SOLO ADULTOS', detail: 'Acceso protegido · Mayores de 18', icon: LockKeyhole, action: onOpenZonaPrivada, image: cinemaBackdrop },
   ];
 
   return (
-    <div className="home-experience-v6">
+    <div className="home-experience-v5 home-experience-v6">
       <HomeHero channels={recommendedChannels} onPlayChannel={onPlayFeaturedChannel} onStartWatching={onStartWatching} onOpenFavorites={onOpenFavorites} />
 
       <section className="home-v6-category-section" aria-label="Secciones principales de MILTVPLUS">
@@ -169,7 +171,7 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
           </div>
           <span className="home-v6-section-note">SELECCIONÁ UNA CATEGORÍA</span>
         </div>
-        <div className="home-v6-category-grid" role="group" aria-label="Categorías principales">
+        <div className="home-v5-category-rail home-v6-category-grid" role="group" aria-label="Categorías principales">
           {categories.map((item) => {
             const Icon = item.icon;
             return (
@@ -178,17 +180,17 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
                 type="button"
                 onClick={item.action}
                 aria-label={'Abrir ' + item.label + ': ' + item.detail}
-                data-category={item.id}
-                className="home-v6-category-card tv-focus"
+                data-category={item.label.toLowerCase().replaceAll(' ', '-')}
+                className="home-v5-category-card home-v6-category-card tv-focus"
               >
                 {item.image && <img className="home-v6-category-image" src={item.image} alt="" aria-hidden="true" loading="lazy" decoding="async" />}
                 <span className="home-v6-category-shade" aria-hidden="true" />
-                <span className="home-v6-category-art" data-art={item.id} aria-hidden="true" />
+                <span className="home-v5-category-art home-v6-category-art" data-art={item.label.toLowerCase().replaceAll(' ', '-')} aria-hidden="true" />
                 <span className="home-v6-category-top">
                   <span className="home-v6-category-icon"><Icon aria-hidden="true" /></span>
                   <ArrowRight className="home-v6-category-arrow" aria-hidden="true" />
                 </span>
-                <span className="home-v6-category-copy"><strong>{item.label}</strong><span>{item.detail}</span><em>Explorar sección</em></span>
+                <span className="home-v6-category-copy"><strong>{item.displayLabel}</strong><span>{item.detail}</span><em>Explorar sección</em></span>
               </button>
             );
           })}
@@ -214,7 +216,7 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
           <ArrowRight aria-hidden="true" />
         </button>
         <button type="button" onClick={onOpenMusic} className="home-v6-quick-card tv-focus">
-          <span className="home-v6-quick-icon"><Music2 aria-hidden="true" /></span>
+          <span className="home-v6-quick-icon home-v6-music-art"><img src={musicBackdrop} alt="" aria-hidden="true" loading="lazy" decoding="async" /><Music2 aria-hidden="true" /></span>
           <span><strong>Música</strong><small>Canales musicales y sonidos.</small></span>
           <ArrowRight aria-hidden="true" />
         </button>
