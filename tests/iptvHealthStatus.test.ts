@@ -296,6 +296,20 @@ test('does not accept HTML or JSON error pages as accessible HLS media segments'
   );
 });
 
+test('does not accept HTML or JSON error pages as progressive media responses', () => {
+  assert.equal(isLikelyNonMediaSegmentResponse('text/html; charset=utf-8', '<html>gateway error</html>'), true);
+  assert.equal(isLikelyNonMediaSegmentResponse('application/json', '{"error":"upstream unavailable"}'), true);
+  assert.equal(isLikelyNonMediaSegmentResponse('application/problem+json', '{"title":"blocked"}'), true);
+  assert.equal(isLikelyNonMediaSegmentResponse('video/mp4', 'binary media prefix'), false);
+  const source = readFileSync(new URL('../scripts/check-iptv-streams.ts', import.meta.url), 'utf8');
+  const start = source.indexOf('async function probeDirectMedia');
+  const end = source.indexOf('async function probeStream', start);
+  const probe = source.slice(start, end);
+  assert.ok(probe.includes('isLikelyNonMediaSegmentResponse('));
+  assert.ok(probe.includes('result.body.subarray(0, 256)'));
+  assert.ok(probe.includes("detail: 'Non-media HTML/JSON response'"));
+});
+
 test('applies the content-bearing HTTP guard to every playlist and media probe stage', () => {
   const source = readFileSync(new URL('../scripts/check-iptv-streams.ts', import.meta.url), 'utf8');
   const guards = source.match(/if \(!isIptvResponseWithContent\((?:response|segmentResult|result)\.status\)\)/g) || [];

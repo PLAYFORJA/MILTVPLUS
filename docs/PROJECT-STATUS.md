@@ -1,3 +1,25 @@
+## Cierre del lote — Android TV remoto, validación HLS y artefactos multiplataforma — 20 de diciembre de 2026
+
+El commit `686a3353a30e8095a33599e1644ae53561007623` normalizó los códigos Android legacy para las acciones reales de Atrás y del reproductor, y rechazó respuestas HTML/JSON servidas como segmentos HLS con HTTP exitoso. Las cuatro ejecuciones naturales del mismo SHA finalizaron con `success`; se revisaron los jobs, pasos y artefactos. No hubo reintentos ni cancelaciones.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50557441156](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50557441156) | TypeScript, ESLint, pruebas, build PWA/Vercel, verificación de salida y smoke test Express API correctos. |
+| Android | [50557441188](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50557441188) | TypeScript, ESLint, pruebas, build web, sincronización Capacitor y APK Debug correctos. Release APK/AAB firmada omitida por falta de keystore de distribución. |
+| Windows x64 | [50557441210](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50557441210) | TypeScript, ESLint, pruebas, runtime Electron/API, instaladores fixture 2.5.9 y 2.6.1, smoke test, actualización entre versiones, segundo inicio, desinstalación NSIS y subida correctos. |
+| Salud IPTV | [50557441153](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50557441153) | 16 listas, 41.133 canales parseados, 188 URLs de directorio y 192 sondeos. 115 aprobados, 19 fallidos y 58 inconclusos; las cuatro señales destacadas decodificaron cinco segundos. |
+
+### Artefactos inspeccionados
+
+- Windows x64 [17338125495](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50557441210/artifacts/17338125495): ZIP de 99.618.137 bytes, SHA-256 `7e2eb7cfa82786497b8dc05ac2b0e3989af12d79c8beaab25568b14973f63971`. Contiene `MILTVPLUS-Setup-2.6.1-x64.exe` de 99.619.741 bytes; se verificó como PE32/NSIS x86 para Windows. El instalador no tiene firma Authenticode comercial.
+- Android Debug APK [17336919744](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50557441188/artifacts/17336919744): ZIP de 9.347.305 bytes, SHA-256 `43f0829f977d90aba32412a6c11de2bdcf1bbb0cb36f39fba244ec321284d2ac`. El APK interno mide 9.822.691 bytes y contiene DEX, configuración Capacitor y recursos web. Es Debug, no release firmada.
+- Web PWA [17338060016](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50557441156/artifacts/17338060016): ZIP de 5.158.223 bytes, SHA-256 `9cbcccf706a02415f2f58ac63327f3efa53f24dde1c8316c120d8596474e4c95`; contiene los módulos de las pantallas y el service worker.
+- Informe IPTV [17337059485](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50557441153/artifacts/17337059485): ZIP de 17.925 bytes, SHA-256 `de2b393b7a59b4961dbb6f8b54340255de8241e8d71b78537e82d36c892e24cc`. Ambos JSON se inspeccionaron. La auditoría fue una muestra programada, no certifica disponibilidad permanente ni derechos de retransmisión.
+
+Los cuatro ZIP pasaron la comprobación de integridad y sus SHA-256 coinciden con los digests publicados por GitHub. La prueba Windows es automatizada en CI, no instalación física en la PC del titular. Siguen pendientes la firma Authenticode, el keystore Android persistente y las pruebas físicas con mando en Android TV/TV Box.
+
+---
+
 ## Cierre del lote — respuesta IPTV con contenido y verificación Windows — 19 de diciembre de 2026
 
 El commit `2ef46491c90fe22ee0744e05ad4ccadd54c854bd` aplicó una misma regla de respuesta HTTP con representación a las cinco etapas del auditor IPTV: playlist, manifiesto HLS, variante, segmento y medio progresivo. HTTP 204/205 ya no se acepta como evidencia de contenido. Las cuatro ejecuciones naturales del SHA terminaron en `success`; se revisaron los jobs, pasos, logs y artefactos. No hubo reintentos ni cancelaciones.

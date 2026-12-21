@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const home = readFileSync(new URL('../src/components/HomeView.tsx', import.meta.url), 'utf8');
+const design = readFileSync(new URL('../src/styles/miltvplus-tv-design.css', import.meta.url), 'utf8');
+
+test('home exposes the six primary sections in the reference order', () => {
+  const labels = ['CANALES EN VIVO', 'MODO CINE', 'DEPORTES', 'INFANTIL', 'RADIOS', 'SOLO ADULTOS'];
+  const positions = labels.map((label) => home.indexOf("label: '" + label + "'"));
+  assert.ok(positions.every((position) => position >= 0), 'Every primary reference category must be present.');
+  assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'Primary categories must keep the reference order.');
+  assert.ok(home.includes('action: onOpenZonaPrivada'), 'The adult tile must enter the existing protected flow.');
+  assert.ok(home.includes('onOpenMusic'), 'Music remains reachable as a secondary shortcut.');
+});
+
+test('home keeps real channel, favorites, directory, privacy and information actions wired', () => {
+  for (const token of ['onPlayFeaturedChannel', 'onOpenFavorites', 'onRetryCountryDirectory', 'onOpenPrivacyControls', 'onMoreInfo']) {
+    assert.ok(home.includes(token), 'Missing real Home action: ' + token);
+  }
+  assert.ok(home.includes('TarjetaAccesoRestringido'), 'The parental access component must remain mounted.');
+});
+
+test('home uses a responsive gold-on-black visual system with visible focus states', () => {
+  for (const token of ['home-v6-category-grid', 'home-v6-category-card', 'home-v6-hero', '#ffc83d', 'focus-visible', '@media (max-width:767px)']) {
+    assert.ok(design.includes(token), 'Missing reference design rule: ' + token);
+  }
+});

@@ -183,12 +183,14 @@ async function probeDirectMedia(rawUrl: string): Promise<ProbeResult> {
     if (!isIptvResponseWithContent(result.status)) {
       return { ok: false, stage: 'media', detail: `HTTP ${result.status}` };
     }
-    const contentType = (result.headers['content-type'] || '').toLowerCase();
-    if (contentType.includes('text/html')) {
-      return { ok: false, stage: 'media', detail: 'The URL returned an HTML page, not media.' };
-    }
     if (result.body.byteLength === 0) {
       return { ok: false, stage: 'media', detail: 'Empty media response' };
+    }
+    if (isLikelyNonMediaSegmentResponse(
+      result.headers['content-type'] || '',
+      result.body.subarray(0, 256).toString('utf8'),
+    )) {
+      return { ok: false, stage: 'media', detail: 'Non-media HTML/JSON response' };
     }
     return { ok: true, stage: 'complete', detail: 'First progressive media bytes accessible; full playback is not decoded' };
   } catch (error) {
