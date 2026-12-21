@@ -287,6 +287,8 @@ test('does not accept HTML or JSON error pages as accessible HLS media segments'
   assert.equal(isLikelyNonMediaSegmentResponse('text/html; charset=utf-8', '<!doctype html><html>error</html>'), true);
   assert.equal(isLikelyNonMediaSegmentResponse('application/json', '{"error":"unauthorized"}'), true);
   assert.equal(isLikelyNonMediaSegmentResponse('application/problem+json', '{"title":"not found"}'), true);
+  assert.equal(isLikelyNonMediaSegmentResponse('text/plain', '[{"error":"blocked"}]'), true);
+  assert.equal(isLikelyNonMediaSegmentResponse('application/octet-stream', '<?xml version="1.0"?><Error>blocked</Error>'), true);
   assert.equal(isLikelyNonMediaSegmentResponse('video/mp2t', 'binary media segment'), false);
   assert.equal(isLikelyNonMediaSegmentResponse('application/octet-stream', 'binary media segment'), false);
   assert.equal(

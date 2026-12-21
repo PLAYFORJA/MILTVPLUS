@@ -14,7 +14,7 @@ export function isLikelyNonMediaSegmentResponse(contentType: string, bodyPrefix:
     normalizedType.endsWith('+json')
   ) return true;
   const prefix = bodyPrefix.trimStart().slice(0, 256).toLowerCase();
-  return prefix.startsWith('<!doctype html') || prefix.startsWith('<html') || prefix.startsWith('{');
+  return prefix.startsWith('<!doctype html') || prefix.startsWith('<html') || prefix.startsWith('{') || prefix.startsWith('[') || prefix.startsWith('<?xml') || prefix.startsWith('<error');
 }
 export type IptvAuditStatus = IptvHealthStatus | 'deduplicated';
 

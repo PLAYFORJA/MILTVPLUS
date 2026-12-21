@@ -1,3 +1,29 @@
+## Cierre del lote — Home Premium Gold, compatibilidad visual y builds multiplataforma — 21 de diciembre de 2026
+
+El commit `604b070fc23c9cfaa09c3b5cc7a226ee5a9e05b4` restauró los hooks de compatibilidad visual v5 que exigían las pruebas antiguas sin revertir el Home v6, y amplió la clasificación de errores HTML/JSON progresivos. Las cuatro ejecuciones terminaron con `success`; no hubo reintentos ni cancelaciones.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50928495185](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50928495185) | TypeScript, ESLint, pruebas, build PWA, verificación de salida y smoke test de API correctos. |
+| Android | [50928494881](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50928494881) | TypeScript, ESLint, pruebas, build web, sincronización Capacitor y APK Debug correctos. |
+| Windows x64 | [50928494906](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50928494906) | TypeScript, ESLint, pruebas, build Electron/NSIS x64, smoke test de API, actualización entre versiones, persistencia de localStorage y desinstalación correctos. |
+| Salud IPTV | [50928494956](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50928494956) | 16 listas, 41.118 canales parseados, 188 URLs de directorio y 192 sondeos. 111 aprobados, 21 fallidos y 60 inconclusos; 4/4 señales destacadas decodificadas durante cinco segundos. |
+
+### Prueba de actualización Windows en CI
+
+El workflow construyó un instalador fixture 2.5.9 (no implica que 2.5.9 se haya publicado) y lo instaló. La versión 2.6.1 se instaló encima sin desinstalar la anterior. El smoke test verificó la marca de `localStorage` creada por 2.5.9, su recuperación en el primer y segundo inicio de 2.6.1, la conservación de los datos de usuario y el mismo origen local en el puerto 52955. La desinstalación silenciosa NSIS eliminó el ejecutable. El instalador de validación permanece sin firma Authenticode comercial (`NotSigned`).
+
+### Artefactos descargados e inspeccionados
+
+- Web/PWA [17490509931](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50928495185/artifacts/17490509931): ZIP de 5.160.674 bytes, SHA-256 `c8bbfac5dbeafac784ba6d84cbc947a8fa9e5ca932977096e1cd5fed6d39d394`. ZIP íntegro; el bundle contiene los seis accesos del Home v6 y sus reglas de estilo negro/dorado.
+- Android Debug [17493062216](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50928494881/artifacts/17493062216): ZIP de 9.351.572 bytes, SHA-256 `1ce239f8bfe2cef9c00ac7e369622bacdf8254458e85b4960785869809a28c7b`. APK interno de 9.826.503 bytes; paquete Debug, no release comercial firmada.
+- Windows x64 [17493280866](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50928494906/artifacts/17493280866): ZIP de 99.621.297 bytes, SHA-256 `65f91273dcd83e512ac63878eae0646dc374b3c8bdf62c8deefc4d11b0d13a2b`. Contiene `MILTVPLUS-Setup-2.6.1-x64.exe` de 99.623.047 bytes; verificado como instalador NSIS PE32 bootstrapper. Firma Authenticode: `NotSigned`.
+- Informe IPTV [17493020990](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50928494956/artifacts/17493020990): ZIP de 17.929 bytes, SHA-256 `6e5215d1ebc669c12cdc5d19ca4ce9ad78d42c27ddfdcd15552f5d9423204771`. Ambos JSON se descargaron y leyeron; ZIP íntegro.
+
+Los cuatro ZIP se verificaron con prueba de integridad y sus SHA-256 coinciden con los digests publicados por GitHub. La validación Windows fue automatizada en CI; todavía requiere instalación física en el PC del titular. El APK de distribución firmado y la firma Authenticode comercial siguen pendientes de sus certificados.
+
+---
+
 ## Cierre del lote — Home Premium Gold y validación de fuentes IPTV progresivas — 21 de diciembre de 2026
 
 El commit `4e28219ccec5921082e921c763c39e98ba4bc060` reconstruyó la pantalla de inicio con seis accesos principales en estilo negro/dorado y reforzó el sondeo de medios progresivos para no aceptar páginas HTML/JSON como contenido audiovisual. Se dispararon exactamente cuatro workflows naturales; las cuatro ejecuciones terminaron. No hubo reintentos ni cancelaciones.

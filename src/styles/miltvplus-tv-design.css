@@ -1318,3 +1318,96 @@
 .home-v6-music-art svg { position:relative;z-index:1;filter:drop-shadow(0 1px 3px rgba(0,0,0,.8)); }
 .home-v6-featured-channel.home-v5-spotlight-item { min-height:0;width:auto;padding:6px 9px;border-radius:9px; }
 @media (max-width:767px) { .home-v6-category-card.home-v5-category-card { min-height:165px;aspect-ratio:auto; } }
+
+
+/* MILTVPLUS section v6 — live TV, sports, kids and radio. */
+.live-tv-experience-v6 { display:grid;grid-template-columns:minmax(168px,196px) minmax(0,1fr);align-items:start;gap:14px; }
+.live-tv-v6-heading { position:relative;isolation:isolate;display:flex;min-height:112px;grid-column:1/-1;align-items:center;justify-content:space-between;gap:16px;overflow:hidden;padding:18px 22px;border:1px solid rgba(255,200,61,.24);border-radius:17px;background:linear-gradient(110deg,#050505 0%,#171106 56%,#070706 100%); }
+.live-tv-v6-heading-art { position:absolute;z-index:-2;inset:0;overflow:hidden; }
+.live-tv-v6-heading-art img { width:100%;height:100%;object-fit:cover;opacity:.34;mask-image:linear-gradient(90deg,black 0%,black 46%,transparent 100%); }
+.live-tv-v6-heading::after { position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.68),rgba(0,0,0,.25) 55%,rgba(0,0,0,.72));content:""; }
+.live-tv-v6-heading-copy span { color:#e4bd5b;font-size:8px;font-weight:950;letter-spacing:.2em; }
+.live-tv-v6-heading-copy h1 { margin-top:5px;color:#fff7e2;font-family:var(--font-display);font-size:clamp(1.35rem,2.4vw,2rem);font-weight:950;letter-spacing:-.04em; }
+.live-tv-v6-heading-copy p { margin-top:5px;max-width:570px;color:#c4b99e;font-size:10px;line-height:1.55; }
+.live-tv-v6-live-badge { display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;padding:9px 13px;border:1px solid rgba(255,88,88,.42);border-radius:999px;color:#ffd9d9;background:rgba(95,14,18,.48);font-size:9px;font-weight:950;letter-spacing:.12em; }
+.live-tv-v6-live-badge span { width:7px;height:7px;border-radius:50%;background:#ff4545;box-shadow:0 0 12px rgba(255,69,69,.85); }
+.live-tv-v6-player { grid-column:2;grid-row:2;min-width:0; }
+.live-tv-v6-filter-shell { position:sticky;top:12px;grid-column:1;grid-row:2 / span 10;display:flex;flex-direction:column;align-self:stretch;gap:12px;min-width:0;padding:12px;border:1px solid rgba(255,200,61,.18);border-radius:16px;background:linear-gradient(180deg,#100e08,#060605);box-shadow:0 14px 30px rgba(0,0,0,.25); }
+.live-tv-v6-category-list { display:flex;width:100%;flex-direction:column;gap:7px;overflow:visible;padding:0; }
+.live-tv-v6-category-list > button { width:100%;min-height:52px;flex:0 0 auto;border:1px solid rgba(255,200,61,.14)!important;border-radius:11px!important;background:linear-gradient(145deg,#19150b,#080807)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.04); }
+.live-tv-v6-category-list > button[aria-pressed="true"] { border-color:rgba(255,213,94,.7)!important;background:linear-gradient(100deg,rgba(255,200,61,.2),rgba(22,16,6,.98))!important;box-shadow:inset 3px 0 0 #ffc83d,0 0 17px rgba(255,190,49,.11); }
+.live-tv-v6-filter-shell > div:last-child { display:flex;flex-direction:column;align-items:stretch;gap:8px; }
+.live-tv-v6-filter-shell > div:last-child > button { width:100%;justify-content:flex-start;border-color:rgba(255,200,61,.2)!important;background:rgba(255,200,61,.06)!important;color:#f5e4b7!important; }
+.live-tv-v6-search,.live-tv-v6-country-panel,.live-tv-v6-country-info,.live-tv-v6-notice,.live-tv-v6-warning,.live-tv-v6-channels { grid-column:2;min-width:0; }
+.live-tv-v6-search,.live-tv-v6-country-panel,.live-tv-v6-country-info { border-color:rgba(255,200,61,.17)!important;background:linear-gradient(145deg,#151108,#080807)!important; }
+.live-tv-v6-search svg,.live-tv-v6-country-panel svg { color:#e6c15f!important; }
+.live-tv-v6-channels .live-channel-rail { display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:11px;overflow:visible;padding:2px; }
+.live-tv-v6-channel-rail > .live-channel-card { min-height:212px;flex:initial;padding:11px;border-color:rgba(255,200,61,.16)!important;border-radius:14px;background:linear-gradient(150deg,#211b0e,#080807)!important;box-shadow:0 12px 25px rgba(0,0,0,.25); }
+.live-tv-v6-channel-rail > .live-channel-card.is-selected { border-color:#ffd45b!important;box-shadow:0 0 0 1px rgba(255,200,61,.18),0 0 20px rgba(255,190,49,.13)!important; }
+.live-tv-v6-channel-rail .live-channel-art { border:1px solid rgba(255,200,61,.13);background:radial-gradient(ellipse at 50% 0%,rgba(255,200,61,.16),transparent 70%),linear-gradient(145deg,#171207,#050505)!important; }
+.live-tv-v6-channel-rail h3 { color:#fff6df; }
+.live-tv-v6-channel-rail .live-channel-status { border-color:rgba(255,200,61,.15); }
+.live-tv-experience-v6 button:focus-visible { outline:2px solid #ffd45b;outline-offset:3px; }
+.category-v6-experience { min-width:0; }
+.category-v6-hero { position:relative;isolation:isolate;overflow:hidden;border-color:rgba(255,200,61,.22)!important;background:linear-gradient(110deg,#050505,#171106 58%,#070706)!important; }
+.category-v6-hero::after { position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.82),rgba(0,0,0,.55) 54%,rgba(0,0,0,.8));content:""; }
+.category-v6-hero-art { position:absolute;z-index:-2;inset:0;overflow:hidden; }
+.category-v6-hero-art img { width:100%;height:100%;object-fit:cover;opacity:.44; }
+.category-v6-hero-content { position:relative;z-index:1; }
+.category-v6-hero-content > div:last-child h1 { color:#fff7e4; }
+.category-v6-hero-content > div:last-child p { color:#d2c5a5; }
+.category-v6-experience .category-v6-subcategory-rail { width:100%;max-width:100%; }
+.category-v6-experience .category-v6-subcategory-rail > button { min-height:66px;flex:0 0 clamp(145px,15vw,184px);border-color:rgba(255,200,61,.18)!important;background:linear-gradient(145deg,#1b160b,#080807)!important; }
+.category-v6-experience .category-v6-subcategory-rail > button[aria-pressed="true"] { border-color:#ffd45b!important;background:linear-gradient(100deg,rgba(255,200,61,.18),#080807)!important;box-shadow:inset 3px 0 0 #ffc83d,0 0 16px rgba(255,190,49,.1); }
+.category-v6-search { border-color:rgba(255,200,61,.17)!important;background:linear-gradient(145deg,#151108,#080807)!important; }
+.category-v6-search svg { color:#e6c15f!important; }
+.category-v6-experience .category-v6-channel-rail { display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:11px;overflow:visible;padding:2px; }
+.category-v6-experience .category-v6-channel-rail > .live-channel-card { min-height:212px;flex:initial;border-color:rgba(255,200,61,.16)!important;background:linear-gradient(150deg,#211b0e,#080807)!important; }
+.category-v6-experience .category-v6-channel-rail .live-channel-art { border:1px solid rgba(255,200,61,.13);background:radial-gradient(ellipse at 50% 0%,rgba(255,200,61,.16),transparent 70%),linear-gradient(145deg,#171207,#050505)!important; }
+.category-v6-experience .live-channel-card.is-selected { border-color:#ffd45b!important;box-shadow:0 0 18px rgba(255,190,49,.13)!important; }
+.category-v6-experience button:focus-visible { outline:2px solid #ffd45b;outline-offset:3px; }
+.radio-v6-hero { position:relative;isolation:isolate;overflow:hidden;border-color:rgba(192,139,255,.28)!important;background:radial-gradient(ellipse at 80% 42%,rgba(139,76,255,.22),transparent 40%),linear-gradient(110deg,#030305,#10091b 55%,#050408)!important; }
+.radio-v6-hero::before { position:absolute;z-index:-1;inset:0;content:"";opacity:.5;background:repeating-linear-gradient(90deg,transparent 0 17px,rgba(166,105,255,.2) 18px 19px,transparent 20px 34px);mask-image:linear-gradient(90deg,transparent,black 35%,black 100%); }
+.radio-v6-hero-art { position:absolute;z-index:-2;top:0;right:0;width:min(54%,620px);height:100%;overflow:hidden; }
+.radio-v6-hero-art img { width:100%;height:100%;object-fit:cover;object-position:center;opacity:.55;mask-image:linear-gradient(90deg,transparent,black 32%); }
+.radio-v6-hero .radio-v6-hero-art + div { position:relative;z-index:1; }
+.radio-v6-hero p { color:#d5c8e8; }
+.radio-v6-hero h1 { color:#fff8e9; }
+.radio-v6-hero .text-\[var\(--accent-cyan\)\] { color:#e6c15f!important; }
+.radio-v6-genres > button { min-height:66px;border-color:rgba(255,200,61,.16)!important;background:linear-gradient(145deg,#21122b,#09070d)!important; }
+.radio-v6-genres > button[aria-pressed="true"] { border-color:#e4c16a!important;background:linear-gradient(100deg,rgba(139,76,255,.24),rgba(255,200,61,.12),#08070b)!important;box-shadow:inset 3px 0 0 #ffc83d,0 0 18px rgba(153,101,255,.12); }
+.radio-v6-genres > button span[class*="text-"] { color:#e4d7f4; }
+.radio-v6-stations-grid { grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); }
+.radio-v6-station-card { min-height:116px;border-color:rgba(192,139,255,.18)!important;background:linear-gradient(145deg,#1b1225,#09070d)!important;box-shadow:0 13px 30px rgba(0,0,0,.25); }
+.radio-v6-station-card:hover,.radio-v6-station-card:focus-within { border-color:rgba(255,200,61,.55)!important;box-shadow:0 16px 32px rgba(0,0,0,.3),0 0 18px rgba(145,90,255,.12); }
+.radio-v6-station-card .radio-station-mark { border-color:rgba(192,139,255,.22);background:radial-gradient(ellipse at 50% 0%,rgba(153,101,255,.24),transparent 72%),#08060c; }
+.radio-v6-station-card .miltv-active-btn { border-color:rgba(255,200,61,.42);background:linear-gradient(145deg,#bd8318,#f4d36d);color:#171006; }
+.radio-v6-player { border-color:rgba(255,200,61,.32)!important;background:linear-gradient(110deg,#100a18,#09070d)!important;box-shadow:0 15px 40px rgba(0,0,0,.5),0 0 22px rgba(153,101,255,.12)!important; }
+.radio-v6-player audio { accent-color:#d6a94b; }
+@media (max-width:1100px) {
+  .live-tv-experience-v6 { grid-template-columns:minmax(145px,170px) minmax(0,1fr);gap:11px; }
+  .live-tv-v6-filter-shell { padding:9px; }
+  .live-tv-v6-category-list > button { min-height:48px; }
+}
+@media (max-width:767px) {
+  .live-tv-experience-v6 { display:flex;flex-direction:column; }
+  .live-tv-v6-heading { width:100%;min-height:130px;align-items:flex-start;flex-direction:column;padding:16px; }
+  .live-tv-v6-live-badge { align-self:flex-start; }
+  .live-tv-v6-player,.live-tv-v6-filter-shell,.live-tv-v6-search,.live-tv-v6-country-panel,.live-tv-v6-country-info,.live-tv-v6-notice,.live-tv-v6-warning,.live-tv-v6-channels { width:100%; }
+  .live-tv-v6-filter-shell { position:static; }
+  .live-tv-v6-category-list { flex-direction:row;overflow-x:auto;padding-bottom:7px; }
+  .live-tv-v6-category-list > button { min-width:145px; }
+  .live-tv-v6-filter-shell > div:last-child { flex-direction:row; }
+  .live-tv-v6-filter-shell > div:last-child > button { width:auto;flex:1; }
+  .live-tv-v6-channels .live-channel-rail,.category-v6-experience .category-v6-channel-rail { display:flex;overflow-x:auto;padding-bottom:12px; }
+  .live-tv-v6-channel-rail > .live-channel-card,.category-v6-experience .category-v6-channel-rail > .live-channel-card { min-width:185px; }
+  .category-v6-hero { align-items:flex-start; }
+  .category-v6-hero-content { align-items:flex-start;flex-direction:column; }
+  .category-v6-experience .category-v6-subcategory-rail > button { flex-basis:145px; }
+  .radio-v6-hero { padding:18px!important; }
+  .radio-v6-hero-art { width:70%;opacity:.6; }
+  .radio-v6-stations-grid { grid-template-columns:1fr; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .live-tv-experience-v6 *, .category-v6-experience *, .radio-v6-experience * { transition-duration:.01ms!important;animation-duration:.01ms!important; }
+}
