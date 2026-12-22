@@ -1,3 +1,25 @@
+## Cierre de la tanda — Persistencia de reproducción y diagnóstico Windows — commit 7904a58 — 22 de diciembre de 2026
+
+Las cuatro ejecuciones de esta tanda terminaron. Web/PWA, Android e IPTV aprobaron; Windows generó el instalador 2.6.3, pero falló en el smoke test de la API local. No se hicieron reintentos ni otro push durante la tanda.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [51075744898](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51075744898) | success. PWA y preview generados y descargados. Artefactos [17554368003](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51075744898/artifacts/17554368003) y [17554077392](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51075744898/artifacts/17554077392). |
+| Android Debug | [51075744735](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51075744735) | success. APK Debug generado y descargado; paquete interno de 9.846.420 bytes. Artefacto [17554630884](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51075744735/artifacts/17554630884). |
+| Salud IPTV | [51075744803](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51075744803) | success. 16 listas, 41.138 canales parseados, 188 streams únicos de directorio, 192 sondeos totales; 119 accesibles, 21 fallidos y 52 inconclusos. Cuatro señales destacadas decodificadas cinco segundos cada una, sin reintentos. Informe [17555195378](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51075744803/artifacts/17555195378). |
+| Windows x64 | [51075744872](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51075744872) | failure en el smoke test de /api/app/version. TypeScript, ESLint, todas las pruebas y los dos empaquetados NSIS terminaron correctamente. El fixture 2.5.9 y el instalador actual 2.6.3 se generaron; el smoke test rechazó la respuesta de versión y no se publicó un artefacto Windows validado. |
+
+### Causa raíz del fallo Windows
+
+El servidor Express tenía un fallback literal 2.6.1 cuando se inicia fuera del proceso npm. El smoke test inicia el bundle server.mjs con node, por lo que no recibe npm_package_version; el instalador empaquetado era 2.6.3, pero la API reportó 2.6.1. La discrepancia fue detectada correctamente y no se debilitó la comprobación.
+
+El artefacto de diagnóstico [17555000853](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51075744872/artifacts/17555000853) se descargó y revisó. Contiene logs del instalador 2.5.9 y 2.6.3, stdout/stderr de la API local, contexto del run e inventario de archivos. Confirma que MILTVPLUS-Setup-2.6.3-x64.exe se generó dentro del runner, pero el EXE no quedó publicado como artefacto porque la validación falló. No debe tratarse como instalador final.
+
+### Artefactos inspeccionados
+
+Los ZIP de Web/PWA, preview, Android Debug e IPTV superaron unzip -t. El APK es Debug, no release firmada. Los artefactos de esta tanda no sustituyen pruebas físicas ni constituyen una distribución firmada. Windows sigue sin firma Authenticode comercial.
+
+---
 ## Revisión de la tanda anterior — commit 36b0435 — 22 de diciembre de 2026
 
 La revisión posterior al lote encontró tres ejecuciones verificables y una anomalía en Windows. El estado final de la rama contiene estas ejecuciones asociadas al commit:

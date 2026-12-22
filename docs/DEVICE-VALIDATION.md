@@ -11,6 +11,12 @@ Este checklist complementa GitHub Actions. Una compilación correcta no demuestr
 
 Los cuatro ZIP de plataforma Web/Android/Windows disponibles para 970fe980 se descargaron y superaron `unzip -t`; sus hashes coinciden con GitHub. No hay ZIP IPTV de este SHA. Descargar el ZIP correspondiente y extraerlo antes de instalar. No publicar estos paquetes como releases de distribución: Windows no está firmado comercialmente y Android es Debug.
 
+## Estado de artefactos por validar — commit 7904a58
+
+- Web/PWA, Android Debug e IPTV aprobaron y sus ZIP se descargaron e inspeccionaron.
+- Windows generó el instalador 2.6.3 pero falló el smoke test de versión API porque el servidor empaquetado devolvía 2.6.1. El EXE no se publicó como artefacto validado.
+- La corrección de versión del servidor está en la siguiente tanda. No usar un EXE de diagnóstico como release.
+
 ## Estado de artefactos por validar — commit 36b0435
 
 - Web/PWA y Android Debug tienen artefactos de CI descargables.
