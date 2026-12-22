@@ -1,3 +1,25 @@
+## Cierre del lote — Home v6, Live TV, Deportes, Infantil y Radios — 21 de diciembre de 2026
+
+El commit `375245ddb5637ef3dec5d2368a4cab72558e7b6d` incorporó las pantallas v6 de Canales en Vivo, Deportes, Infantil y Radios, conservando el HLS real, filtros, selector de país, emisoras, favoritos y controles. Las cuatro ejecuciones terminaron con `success`; no hubo reintentos ni cancelaciones.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50930300228](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50930300228) | TypeScript, ESLint, pruebas, build PWA y smoke test de API correctos. |
+| Android | [50930300176](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50930300176) | TypeScript, ESLint, pruebas, sincronización Capacitor y APK Debug correctos. |
+| Windows x64 | [50930300227](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50930300227) | Build Electron/NSIS x64, smoke test local, actualización 2.5.9 → 2.6.1, persistencia de datos y desinstalación correctos. |
+| Salud IPTV | [50930300238](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50930300238) | 16 listas, 41.118 canales parseados, 188 URLs de directorio y 192 sondeos. 111 aprobados, 19 fallidos y 62 inconclusos; 4/4 señales destacadas decodificadas durante cinco segundos. |
+
+### Artefactos descargados e inspeccionados
+
+- Web/PWA [17494236204](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50930300228/artifacts/17494236204): ZIP de 5.163.895 bytes, SHA-256 `7a3c820a75bfd4d6774c9381d4c8b918aaab05ee8b4fef3dc9267422bcd62157`. ZIP íntegro; el bundle contiene `live-tv-v6-heading`, `category-v6-hero` y `radio-v6-hero`.
+- Android Debug [17494255232](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50930300176/artifacts/17494255232): ZIP de 9.356.282 bytes, SHA-256 `df272eaa55b66945194112078e900717ebdcf94d04f26f300f5e4695572e24dd`. APK interno de 9.830.579 bytes; paquete Debug, no release comercial firmada.
+- Windows x64 [17492549665](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50930300227/artifacts/17492549665): ZIP de 99.622.812 bytes, SHA-256 `1aad7f383e071c47689d14f8fcfdaf0531f961935a076a496d48fd9ee5b8d281`. Contiene `MILTVPLUS-Setup-2.6.1-x64.exe` de 99.624.633 bytes. Firma Authenticode: `NotSigned`.
+- Informe IPTV [17491744428](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50930300238/artifacts/17491744428): ZIP de 17.935 bytes, SHA-256 `7a8206bce52533800c8d28b494fc293c7aba0c864bff2d8fb5b7d8048b601eeb`. Ambos JSON se descargaron y leyeron.
+
+Los cuatro ZIP se probaron con `unzip -t` y sus SHA-256 coinciden con los digests publicados por GitHub. La prueba Windows confirmó actualización in-place 2.5.9 → 2.6.1, datos de usuario conservados, segundo inicio correcto y origen local estable en el puerto 52554; NSIS desinstaló el ejecutable. El instalador sigue sin firma Authenticode comercial y el APK es Debug. La prueba automatizada no sustituye la instalación física en el equipo del titular.
+
+---
+
 ## Cierre del lote — Home Premium Gold, compatibilidad visual y builds multiplataforma — 21 de diciembre de 2026
 
 El commit `604b070fc23c9cfaa09c3b5cc7a226ee5a9e05b4` restauró los hooks de compatibilidad visual v5 que exigían las pruebas antiguas sin revertir el Home v6, y amplió la clasificación de errores HTML/JSON progresivos. Las cuatro ejecuciones terminaron con `success`; no hubo reintentos ni cancelaciones.

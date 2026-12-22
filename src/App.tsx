@@ -9,6 +9,7 @@ const CineView = lazy(() => import('./components/CineView').then((module) => ({ 
 const FavoritesView = lazy(() => import('./components/FavoritesView').then((module) => ({ default: module.FavoritesView })));
 const GlobalSearchModal = lazy(() => import('./components/GlobalSearchModal'));
 const HomeView = lazy(() => import('./components/HomeView').then((module) => ({ default: module.HomeView })));
+const InformationView = lazy(() => import('./components/InformationView').then((module) => ({ default: module.InformationView })));
 const ImportM3uModal = lazy(() => import('./components/ImportM3uModal').then((module) => ({ default: module.ImportM3uModal })));
 const LiveTvView = lazy(() => import('./components/LiveTvView').then((module) => ({ default: module.LiveTvView })));
 const RadioView = lazy(() => import('./components/RadioView').then((module) => ({ default: module.RadioView })));
@@ -638,8 +639,10 @@ export function App() {
               ? 'Música'
               : activeTab === 'radios'
                 ? 'Radios'
-                : activeTab === 'zona-privada'
-                ? 'Zona Privada (+18)'
+                : activeTab === 'informacion'
+                  ? 'Información'
+                  : activeTab === 'zona-privada'
+                    ? 'Zona Privada (+18)'
                 : undefined;
 
   const handleOpenHome = useCallback(() => {
@@ -842,6 +845,19 @@ export function App() {
               setActiveTab('inicio');
             }}
             onBackHome={handleOpenHome}
+          />
+        )}
+
+        {activeTab === 'informacion' && (
+          <InformationView
+            onOpenAbout={() => {
+              setActiveTab('config');
+              setSettingsSubView('acerca');
+            }}
+            onOpenUpdates={() => {
+              setActiveTab('config');
+              setSettingsSubView('actualizaciones');
+            }}
           />
         )}
 

@@ -322,3 +322,14 @@ test('applies the content-bearing HTTP guard to every playlist and media probe s
   const guards = source.match(/if \(!isIptvResponseWithContent\((?:response|segmentResult|result)\.status\)\)/g) || [];
   assert.equal(guards.length, 5, 'playlist, HLS manifest, HLS variant, HLS segment and progressive media probes must reject no-content responses');
 });
+
+
+test('classifies JSON-array and XML response bodies as non-media errors without marking streams offline', () => {
+  assert.equal(isLikelyNonMediaSegmentResponse('text/plain', '[]'), true);
+  assert.equal(isLikelyNonMediaSegmentResponse('text/plain', '[{"error":"forbidden"}]'), true);
+  assert.equal(isLikelyNonMediaSegmentResponse('application/octet-stream', '<?xml version="1.0"?><Error>blocked</Error>'), true);
+  assert.equal(
+    classifyIptvHealthStatus({ ok: false, stage: 'media', detail: 'Non-media XML/JSON response' }),
+    'inconclusive',
+  );
+});

@@ -190,7 +190,7 @@ export const ZonaPrivadaView: React.FC<ZonaPrivadaViewProps> = ({
   };
 
   return (
-    <div className="private-premium-shell private-premium-ultra-shell private-zone space-y-6 pb-20 md:pb-6">
+    <div className="private-zone-v6 private-premium-shell private-premium-ultra-shell private-zone space-y-6 pb-20 md:pb-6">
       <div className="private-premium-atmosphere" aria-hidden="true" />
       {/* Header Crimson Isolated Bar */}
       <div className="private-zone__hero relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-[28px] border border-rose-300/25 bg-gradient-to-r from-[#240512] via-[#31091c] to-[#100713] p-6 shadow-[0_24px_70px_rgba(130,12,52,.28)] sm:p-8">
