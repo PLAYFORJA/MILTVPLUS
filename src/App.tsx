@@ -10,6 +10,7 @@ const FavoritesView = lazy(() => import('./components/FavoritesView').then((modu
 const GlobalSearchModal = lazy(() => import('./components/GlobalSearchModal'));
 const HomeView = lazy(() => import('./components/HomeView').then((module) => ({ default: module.HomeView })));
 const InformationView = lazy(() => import('./components/InformationView').then((module) => ({ default: module.InformationView })));
+const AccountView = lazy(() => import('./components/AccountView').then((module) => ({ default: module.AccountView })));
 const ImportM3uModal = lazy(() => import('./components/ImportM3uModal').then((module) => ({ default: module.ImportM3uModal })));
 const LiveTvView = lazy(() => import('./components/LiveTvView').then((module) => ({ default: module.LiveTvView })));
 const RadioView = lazy(() => import('./components/RadioView').then((module) => ({ default: module.RadioView })));
@@ -639,7 +640,9 @@ export function App() {
               ? 'Música'
               : activeTab === 'radios'
                 ? 'Radios'
-                : activeTab === 'informacion'
+                : activeTab === 'cuenta'
+                  ? 'Cuenta'
+                  : activeTab === 'informacion'
                   ? 'Información'
                   : activeTab === 'zona-privada'
                     ? 'Zona Privada (+18)'
@@ -860,6 +863,8 @@ export function App() {
             }}
           />
         )}
+
+        {activeTab === 'cuenta' && <AccountView />}
 
         {activeTab === 'config' && (
           <SettingsView

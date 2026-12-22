@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { AudioLines, Baby, Film, Home, Info, Music2, Search, Settings, Star, Trophy, Tv } from 'lucide-react';
+import { AudioLines, Baby, Film, Home, Info, Music2, Search, Settings, Star, Trophy, Tv, UserRound } from 'lucide-react';
 import { NavTab } from '../types/tv';
 import { BrandLogo } from './BrandLogo';
 import { getRemoteFocusableElements } from '../utils/tvSpatialNavigation';
@@ -15,6 +15,7 @@ const MENU_ITEMS: { id: NavTab | 'search'; label: string; mobileLabel: string; i
   { id: 'musica', label: 'Música', mobileLabel: 'Música', icon: Music2, description: 'Canales musicales', group: 'explore' },
   { id: 'radios', label: 'Radios', mobileLabel: 'Radio', icon: AudioLines, description: 'Emisoras en directo', group: 'explore' },
   { id: 'favoritos', label: 'Favoritos', mobileLabel: 'Guardados', icon: Star, description: 'Tu biblioteca local', group: 'library' },
+  { id: 'cuenta', label: 'Cuenta', mobileLabel: 'Cuenta', icon: UserRound, description: 'Perfil, acceso y seguridad', group: 'library' },
   { id: 'informacion', label: 'Información', mobileLabel: 'Info', icon: Info, description: 'Acerca de, novedades, ayuda y contacto', group: 'library' },
   { id: 'config', label: 'Configuración', mobileLabel: 'Ajustes', icon: Settings, description: 'Preferencias y privacidad', group: 'library' },
 ];

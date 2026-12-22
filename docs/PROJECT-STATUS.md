@@ -1,3 +1,25 @@
+## Cierre del lote — Corrección de Información, build multiplataforma y auditoría IPTV — 22 de diciembre de 2026
+
+El commit `3fef816bde7ede0863f26bf2a2d8c318579309c5` corrigió el error TypeScript del lote anterior, la clasificación de respuestas XML y la estructura de la pantalla Información. Las cuatro ejecuciones del commit finalizaron con `success`; no hubo reintentos, cancelaciones ni ejecuciones activas al cierre.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50933015966](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50933015966) | TypeScript, ESLint, pruebas, build PWA/Vercel y smoke test correctos. |
+| Android Debug | [50933015963](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50933015963) | TypeScript, ESLint, pruebas, sincronización Capacitor y APK Debug correctos. |
+| Windows x64 | [50933015962](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50933015962) | Build NSIS, smoke test local, arranque Electron, actualización 2.5.9 → 2.6.1, persistencia de datos y desinstalación correctos. |
+| Salud IPTV | [50933015898](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50933015898) | 16 listas, 192 streams sondeados: 111 aprobados, 21 fallidos y 60 inconclusos. Las 4 señales destacadas decodificaron 5 segundos cada una, sin reintentos. |
+
+### Artefactos descargados e inspeccionados
+
+- Web/PWA [17494601518](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50933015966/artifacts/17494601518): ZIP de 5.166.926 bytes, SHA-256 `29009c91240c407fb36614b4d2b4bd11fb9d53ae2f7f2283d2c406d6ac5fcc7d`. ZIP íntegro; bundle incluye Información v6 y Zona Privada v6.
+- Android Debug [17495210310](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50933015963/artifacts/17495210310): ZIP de 9.359.965 bytes, SHA-256 `5009e3dd3a061cf0e87919a37ed48aee477a96b6a245f5b12753a6643d929562`. APK interno de 9.834.225 bytes; contiene DEX, recursos y assets web. Es Debug, no release firmada.
+- Windows x64 [17493214602](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50933015962/artifacts/17493214602): ZIP de 99.625.251 bytes, SHA-256 `9ac6bee62028aab2eecab871233994bc5ab44a2aa77a0c4b912071c17b0f82f4`. Contiene `MILTVPLUS-Setup-2.6.1-x64.exe` de 99.627.058 bytes; PE32/NSIS x86. Authenticode: `NotSigned`.
+- Informe IPTV [17495065736](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50933015898/artifacts/17495065736): ZIP de 17.925 bytes, SHA-256 `3e4dff744b653c738bc1d85b16c8ae62772adb498ac31b6a5fc5fb9fb759d4e4`. Ambos JSON se descargaron y leyeron; 4/4 señales destacadas decodificaron cinco segundos.
+
+Los cuatro ZIP pasaron `unzip -t` y sus SHA-256 coinciden con los digests publicados por GitHub. La prueba Windows es automatizada en CI, no sustituye la instalación física en el equipo del titular. El instalador sigue sin firma Authenticode comercial y el APK es Debug.
+
+---
+
 ## Cierre del lote — Información y Zona Privada — 22 de diciembre de 2026
 
 El commit `47a6d6961e231ba6d336f58a5c61a4177546c96b` agregó la pestaña Información con Acerca de, Novedades, Ayuda y Contacto, y pulió la presentación de Zona Privada. Las cuatro ejecuciones terminaron: tres builds fallaron por un error de TypeScript y la auditoría IPTV terminó correctamente. No hubo reintentos ni cancelaciones.

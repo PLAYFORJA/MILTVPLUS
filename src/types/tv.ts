@@ -8,6 +8,7 @@ export type NavTab =
   | 'radios'
   | 'informacion'
   | 'favoritos'
+  | 'cuenta'
   | 'config'
   | 'zona-privada';
 

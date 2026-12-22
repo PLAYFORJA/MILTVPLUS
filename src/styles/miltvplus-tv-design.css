@@ -1458,3 +1458,52 @@
   .information-v6-card strong { font-size:13px; }
   .information-v6-help-grid { grid-template-columns:1fr; }
 }
+ 
+/* Account and authentication — black glass, warm gold and clear security states. */
+.account-v1 { display:grid;gap:18px;padding-bottom:28px;color:#f8f5ed; }
+.account-v1-header { display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 22px;border:1px solid rgba(255,199,66,.22);border-radius:22px;background:radial-gradient(ellipse at 92% 10%,rgba(255,191,54,.14),transparent 34%),linear-gradient(120deg,#090a0d,#17130b 62%,#090a0d);box-shadow:0 18px 48px rgba(0,0,0,.24); }
+.account-v1-brand { display:flex;align-items:center;gap:14px;min-width:0; }
+.account-v1-mark,.account-v1-icon { display:flex;align-items:center;justify-content:center;flex:none;border:1px solid rgba(255,199,66,.38);border-radius:15px;background:linear-gradient(145deg,rgba(255,198,62,.17),rgba(255,198,62,.045));color:#ffd36b; }
+.account-v1-mark { width:52px;height:52px; }.account-v1-mark svg { width:26px;height:26px; }
+.account-v1-eyebrow { color:#d5ad5b;font-size:9px;font-weight:950;letter-spacing:.2em; }
+.account-v1-header h1 { margin-top:3px;color:#fff4d8;font-family:var(--font-display);font-size:clamp(22px,3vw,30px);font-weight:950;letter-spacing:-.04em; }
+.account-v1-header p:last-child { margin-top:3px;color:#a9a08c;font-size:11px; }
+.account-v1-status { display:flex;align-items:center;gap:7px;flex:none;color:#d9c99f;font-size:9px;font-weight:900;letter-spacing:.12em; }
+.account-v1-status span { width:7px;height:7px;border-radius:50%;background:#71d7a2;box-shadow:0 0 10px rgba(113,215,162,.7); }
+.account-v1-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px; }
+.account-v1-panel { min-width:0;padding:22px;border:1px solid rgba(255,199,66,.18);border-radius:22px;background:radial-gradient(ellipse at 100% 0%,rgba(255,190,48,.07),transparent 34%),linear-gradient(145deg,#14130f,#090a0d 72%);box-shadow:0 18px 48px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.035); }
+.account-v1-loading { padding:34px;text-align:center;color:#ddc78d; }
+.account-v1-card-heading { display:flex;align-items:center;gap:12px;margin-bottom:20px; }
+.account-v1-icon { width:44px;height:44px;border-radius:13px; }.account-v1-icon svg { width:20px;height:20px; }
+.account-v1-card-heading h2 { margin-top:3px;color:#fff1cf;font-size:18px;font-weight:950;letter-spacing:-.03em; }
+.account-v1-user { display:flex;align-items:center;gap:13px;margin:6px 0 18px;padding:15px;border:1px solid rgba(255,199,66,.12);border-radius:15px;background:rgba(0,0,0,.25); }
+.account-v1-avatar { display:flex;width:44px;height:44px;align-items:center;justify-content:center;border-radius:14px;background:linear-gradient(145deg,#ffcf61,#a86a13);color:#171006;font-size:18px;font-weight:950; }
+.account-v1-user strong,.account-v1-user span { display:block;overflow-wrap:anywhere; }.account-v1-user strong { color:#fff1d2;font-size:14px; }.account-v1-user span { margin-top:4px;color:#a99f8b;font-size:11px; }
+.account-v1-account-meta { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin:18px 0;padding:14px 0;border-top:1px solid rgba(255,199,66,.13);border-bottom:1px solid rgba(255,199,66,.13);font-size:10px; }
+.account-v1-account-meta span { color:#a59b87; }.account-v1-account-meta strong { color:#e7d5a9;text-align:right; }
+.account-v1-copy { margin:-5px 0 16px;color:#b8ad99;font-size:11px;line-height:1.7; }
+.account-v1-factor { display:flex;align-items:center;gap:11px;margin:12px 0 16px;padding:14px;border:1px solid rgba(100,211,148,.24);border-radius:14px;background:rgba(35,119,76,.1);color:#7ee0a9; }
+.account-v1-factor svg { width:21px;height:21px;flex:none; }.account-v1-factor strong,.account-v1-factor span { display:block; }.account-v1-factor strong { color:#d9f6e5;font-size:12px; }.account-v1-factor span { margin-top:3px;color:#a6c8b3;font-size:10px; }
+.account-v1-factor-pending { border-color:rgba(255,199,66,.18);background:rgba(255,199,66,.055);color:#eac36a; }.account-v1-factor-pending strong { color:#f6e4b7; }.account-v1-factor-pending span { color:#b6a982; }
+.account-v1-form { display:grid;gap:13px; }.account-v1-form label,.account-v1-enrollment label { display:grid;gap:6px;color:#dfd2b3;font-size:10px;font-weight:850;letter-spacing:.03em; }
+.account-v1-form input,.account-v1-enrollment input { width:100%;min-height:44px;padding:10px 12px;border:1px solid rgba(255,199,66,.2);border-radius:11px;background:linear-gradient(145deg,#08090b,#11100c);color:#fff4d8;font-size:13px;outline:none; }
+.account-v1-form input:focus,.account-v1-enrollment input:focus { border-color:#f3c45a;box-shadow:0 0 0 3px rgba(243,196,90,.13); }
+.account-v1-button { display:inline-flex;min-height:43px;align-items:center;justify-content:center;gap:9px;padding:10px 14px;border:1px solid rgba(255,213,112,.42);border-radius:12px;background:linear-gradient(110deg,#a96b12,#f3c45a 58%,#ffe39a);color:#211606;font-size:11px;font-weight:950;box-shadow:0 8px 20px rgba(191,133,33,.14);transition:filter .15s ease,transform .15s ease; }
+.account-v1-button svg { width:15px;height:15px; }.account-v1-button:hover:not(:disabled) { filter:brightness(1.08);transform:translateY(-1px); }.account-v1-button:disabled { cursor:not-allowed;opacity:.5; }
+.account-v1-button-outline { border-color:rgba(255,199,66,.24);background:rgba(255,199,66,.055);color:#f3d48d;box-shadow:none; }
+.account-v1-button-quiet { border-color:transparent;background:transparent;color:#b9a77c;box-shadow:none; }
+.account-v1-button-danger { border-color:rgba(244,111,111,.3);background:rgba(151,45,45,.13);color:#ffc1b5;box-shadow:none; }
+.account-v1-actions { display:flex;flex-wrap:wrap;gap:8px; }
+.account-v1-enrollment { display:grid;gap:12px;margin-top:16px;padding:15px;border:1px solid rgba(255,199,66,.18);border-radius:15px;background:rgba(0,0,0,.22); }
+.account-v1-enrollment img { width:180px;height:180px;max-width:100%;margin:0 auto;padding:10px;border-radius:12px;background:#fff; }
+.account-v1-enrollment code { display:block;overflow-wrap:anywhere;padding:10px;border:1px dashed rgba(255,199,66,.3);border-radius:9px;color:#ffe4a3;font-size:11px;letter-spacing:.08em;text-align:center; }
+.account-v1-step { color:#d9c18a;font-size:10px;font-weight:850; }
+.account-v1-footnote { margin-top:15px;color:#8f8778;font-size:9px;line-height:1.7; }
+.account-v1-message { padding:12px 14px;border-radius:12px;font-size:11px;line-height:1.55; }.account-v1-error { border:1px solid rgba(255,112,112,.3);background:rgba(120,25,25,.18);color:#ffc0b7; }.account-v1-notice { border:1px solid rgba(255,199,66,.22);background:rgba(255,199,66,.07);color:#f4dca6; }
+.account-v1-auth-wrap { display:grid;grid-template-columns:minmax(0,1.1fr) minmax(230px,.7fr);gap:16px;align-items:stretch;max-width:900px;margin:0 auto; }
+.account-v1-auth { width:100%;max-width:580px;margin:0 auto; }.account-v1-auth .account-v1-form { margin-top:22px; }
+.account-v1-divider { display:flex;align-items:center;gap:12px;margin:4px 0;color:#7f7561;font-size:9px;font-weight:900;letter-spacing:.16em; }.account-v1-divider::before,.account-v1-divider::after { content:"";height:1px;flex:1;background:rgba(255,199,66,.13); }
+.account-v1-side-note { display:flex;flex-direction:column;justify-content:center;padding:24px;border:1px solid rgba(255,199,66,.13);border-radius:20px;background:radial-gradient(ellipse at 80% 10%,rgba(255,190,48,.09),transparent 50%),#0a0a0b; }.account-v1-side-note svg { width:30px;height:30px;color:#eac36a; }.account-v1-side-note h3 { margin-top:14px;color:#f9e6bb;font-size:17px;font-weight:950; }.account-v1-side-note p { margin-top:8px;color:#a49a87;font-size:10px;line-height:1.8; }
+.account-v1 button:focus-visible { outline:2px solid #ffe39a;outline-offset:3px; }
+@media(max-width:850px) { .account-v1-grid { grid-template-columns:1fr; }.account-v1-auth-wrap { grid-template-columns:1fr; }.account-v1-side-note { display:none; } }
+@media(max-width:600px) { .account-v1-header { align-items:flex-start;padding:16px; }.account-v1-status { display:none; }.account-v1-panel { padding:17px; }.account-v1-header p:last-child { max-width:220px; } }
