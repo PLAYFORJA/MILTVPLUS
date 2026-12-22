@@ -231,12 +231,12 @@ export function createAccountService(
     return factors.filter((factor) => factor.factor_type === 'totp');
   }
 
-  async function signUp(email: string, password: string, displayName: string): Promise<{
+  async function signUp(email: string, password: string, displayName: string, redirectTo?: string): Promise<{
     session: AccountSession | null;
     confirmationRequired: boolean;
   }> {
-    const redirectTo = typeof window !== 'undefined' ? window.location.origin + window.location.pathname : undefined;
-    const path = '/signup' + (redirectTo ? '?redirect_to=' + encodeURIComponent(redirectTo) : '');
+    const callbackUrl = redirectTo || (typeof window !== 'undefined' ? window.location.origin + window.location.pathname : undefined);
+    const path = '/signup' + (callbackUrl ? '?redirect_to=' + encodeURIComponent(callbackUrl) : '');
     const payload = await request<unknown>(path, {
       method: 'POST',
       body: {
@@ -288,9 +288,9 @@ export function createAccountService(
     return session;
   }
 
-  async function requestPasswordRecovery(email: string): Promise<void> {
-    const redirectTo = typeof window !== 'undefined' ? window.location.origin + window.location.pathname : undefined;
-    const path = '/recover' + (redirectTo ? '?redirect_to=' + encodeURIComponent(redirectTo) : '');
+  async function requestPasswordRecovery(email: string, redirectTo?: string): Promise<void> {
+    const callbackUrl = redirectTo || (typeof window !== 'undefined' ? window.location.origin + window.location.pathname : undefined);
+    const path = '/recover' + (callbackUrl ? '?redirect_to=' + encodeURIComponent(callbackUrl) : '');
     await request<unknown>(path, {
       method: 'POST',
       body: { email: email.trim().toLowerCase() },

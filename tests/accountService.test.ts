@@ -104,7 +104,7 @@ test('registration requests email confirmation and password recovery uses a same
     return response({ message: 'Unexpected request' }, 500);
   });
 
-  const registration = await service.signUp('NEW@example.com', 'password-123', 'Nuevo perfil');
+  const registration = await service.signUp('NEW@example.com', 'password-123', 'Nuevo perfil', 'https://app.example.test/');
   assert.equal(registration.session, null);
   assert.equal(registration.confirmationRequired, true);
   assert.deepEqual(calls[0].body, {
@@ -113,7 +113,7 @@ test('registration requests email confirmation and password recovery uses a same
     data: { display_name: 'Nuevo perfil' },
   });
 
-  await service.requestPasswordRecovery('NEW@example.com');
+  await service.requestPasswordRecovery('NEW@example.com', 'https://app.example.test/');
   assert.ok(calls[1].url.includes('/recover?redirect_to='));
   assert.equal((calls[1].body as { email: string }).email, 'new@example.com');
 });

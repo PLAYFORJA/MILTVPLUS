@@ -1,3 +1,28 @@
+## Cierre del lote — Cuenta, recuperación, TOTP y auditoría IPTV — 22 de diciembre de 2026
+
+El commit `7b312a9b654222add95d0e202dc7fda5d6ceac42` incorporó la pantalla Cuenta, el cliente de Supabase Auth, registro, inicio de sesión, recuperación de contraseña, perfil, persistencia/renovación de sesión y flujos TOTP de inscripción y desafío de inicio de sesión. Las cuatro ejecuciones terminaron; no hubo reintentos ni cancelaciones.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50943872921](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50943872921) | TypeScript y ESLint correctos; 278/279 pruebas. Falló una aserción del test de recuperación antes de construir la PWA. |
+| Android Debug | [50943872809](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50943872809) | TypeScript y ESLint correctos; misma prueba fallida. No se compiló APK. |
+| Windows x64 | [50943872890](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50943872890) | TypeScript y ESLint correctos; misma prueba fallida. No se empaquetó EXE. |
+| Salud IPTV | [50943872851](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50943872851) | Correcto: 16 listas, 41.139 canales parseados, 188 streams de directorio y 192 sondeos. 111 aprobados, 21 fallidos y 60 inconclusos. Las 4 señales destacadas decodificaron 5 segundos cada una, sin reintentos. |
+
+### Causa única de los tres builds fallidos y corrección
+
+El test `registration requests email confirmation and password recovery uses a same-origin callback` esperaba `redirect_to` al ejecutarse en Node, donde no existe `window`. El cliente de producción solo agrega el redirect automático cuando se ejecuta en el navegador; el fallo estaba en la expectativa de la prueba, no en TypeScript ni ESLint. La corrección expone un argumento opcional `redirectTo` para probar explícitamente el callback sin simular el navegador y agrega el comando `npm run test:account`.
+
+### Artefacto IPTV inspeccionado
+
+- [17498358964](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50943872851/artifacts/17498358964): ZIP de 17.918 bytes, SHA-256 `e1faf448260f74b0887125a4193cae2b54f7eefd3bf68fa09ac38037f8ef8e6e`. ZIP íntegro; contiene los dos informes JSON. Playback: 4/4 señales destacadas decodificadas durante cinco segundos, cero reintentos.
+
+### Validación pendiente de cuenta real
+
+El proyecto Supabase conectado no tenía usuarios Auth registrados al inspeccionarlo. El cliente usa la clave publishable pública; no incorpora `service_role`. El envío SMTP de confirmación/recuperación y la allowlist de URLs de redirección todavía deben comprobarse con una cuenta temporal real. No se inventó ni se creó una cuenta de prueba. El backend de push sigue pendiente y no se considera terminado.
+
+---
+
 ## Cierre del lote — Corrección de Información, build multiplataforma y auditoría IPTV — 22 de diciembre de 2026
 
 El commit `3fef816bde7ede0863f26bf2a2d8c318579309c5` corrigió el error TypeScript del lote anterior, la clasificación de respuestas XML y la estructura de la pantalla Información. Las cuatro ejecuciones del commit finalizaron con `success`; no hubo reintentos, cancelaciones ni ejecuciones activas al cierre.
