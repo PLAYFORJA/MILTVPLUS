@@ -1,3 +1,25 @@
+## Cierre del lote — Información y Zona Privada — 22 de diciembre de 2026
+
+El commit `47a6d6961e231ba6d336f58a5c61a4177546c96b` agregó la pestaña Información con Acerca de, Novedades, Ayuda y Contacto, y pulió la presentación de Zona Privada. Las cuatro ejecuciones terminaron: tres builds fallaron por un error de TypeScript y la auditoría IPTV terminó correctamente. No hubo reintentos ni cancelaciones.
+
+| Workflow | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [50932328664](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50932328664) | Falló en validación TypeScript: `Trophy` estaba importado sin uso en `InformationView.tsx`. No se ejecutaron tests ni build PWA; no se generó artefacto. |
+| Android | [50932328639](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50932328639) | Falló en la misma validación TypeScript por el import `Trophy` sin uso. No se generó APK. |
+| Windows x64 | [50932328605](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50932328605) | Falló en la misma validación TypeScript por el import `Trophy` sin uso. No se generó EXE. |
+| Salud IPTV | [50932328557](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50932328557) | Correcto: 16 listas, 41.118 canales parseados, 188 URLs de directorio y 192 sondeos. 112 aprobados, 21 fallidos y 59 inconclusos; 4/4 señales destacadas decodificadas durante cinco segundos. |
+
+### Causa y correcciones preparadas
+
+Los tres logs de build coinciden: TypeScript `TS6133` señaló el import `Trophy` sin uso en `src/components/InformationView.tsx`. La revisión estática también detectó que el clasificador de salud reconocía el detalle `Non-media HTML/JSON response`, pero no el nuevo detalle `Non-media XML/JSON response`; se amplía esa expresión antes de repetir los builds. La pantalla Información también se cambia a un `section` para evitar un landmark `main` anidado.
+
+### Artefacto disponible
+
+- Informe IPTV [17492649365](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/50932328557/artifacts/17492649365): ZIP de 17.935 bytes, SHA-256 `389d919e1b0d6fb9341fbf5988b5bcbbcd2aa67740132fdb657c2a03e375dd9b`. ZIP íntegro; ambos JSON se descargaron y leyeron. Las cuatro señales destacadas decodificaron cinco segundos.
+- No hay artefactos Web, APK ni EXE de esta tanda porque los tres workflows de build se detuvieron en TypeScript antes de empaquetar.
+
+---
+
 ## Cierre del lote — Home v6, Live TV, Deportes, Infantil y Radios — 21 de diciembre de 2026
 
 El commit `375245ddb5637ef3dec5d2368a4cab72558e7b6d` incorporó las pantallas v6 de Canales en Vivo, Deportes, Infantil y Radios, conservando el HLS real, filtros, selector de país, emisoras, favoritos y controles. Las cuatro ejecuciones terminaron con `success`; no hubo reintentos ni cancelaciones.

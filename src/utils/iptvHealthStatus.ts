@@ -40,7 +40,7 @@ export function classifyIptvHealthStatus(result: {
   if (
     result.stage === 'timeout' ||
     result.stage === 'request' ||
-    /RESPONSE_EXCEEDS_\d+_BYTES|Empty segment response|Non-media HTML\/JSON response/i.test(result.detail)
+    /RESPONSE_EXCEEDS_\d+_BYTES|Empty segment response|Non-media (?:HTML|XML)\/JSON response/i.test(result.detail)
   ) {
     return 'inconclusive';
   }

@@ -14,6 +14,8 @@ test('Information screen exposes About, News, Help and a real project contact de
     assert.ok(info.includes(token), 'Missing Information screen option: ' + token);
   }
   assert.ok(info.includes('https://github.com/PLAYFORJA/MILTVPLUS/issues/new'), 'Contact must open the real project issue form.');
+  assert.ok(info.includes('<section className="information-v6"'), 'Information must be a section inside the application main viewport.');
+  assert.ok(!info.includes('<main'), 'Information must not create a nested main landmark.');
   assert.ok(info.includes('ArrowLeft'), 'The Help panel must provide a working return action.');
 });
 

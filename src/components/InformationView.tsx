@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ArrowRight, Baby, CircleHelp, Film, Info, Mail, Radio, ShieldCheck, Sparkles, Trophy, Tv } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Baby, CircleHelp, Film, Info, Mail, Radio, ShieldCheck, Sparkles, Tv } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 
 interface InformationViewProps {
@@ -11,7 +11,7 @@ export const InformationView: React.FC<InformationViewProps> = ({ onOpenAbout, o
   const [helpOpen, setHelpOpen] = useState(false);
 
   return (
-    <main className="information-v6" aria-label="Información de MILTVPLUS">
+    <section className="information-v6" aria-label="Información de MILTVPLUS">
       <section className="information-v6-hero">
         <div className="information-v6-brand"><BrandLogo /></div>
         <div className="information-v6-copy">
@@ -68,6 +68,6 @@ export const InformationView: React.FC<InformationViewProps> = ({ onOpenAbout, o
           </div>
         </section>
       )}
-    </main>
+    </section>
   );
 };
