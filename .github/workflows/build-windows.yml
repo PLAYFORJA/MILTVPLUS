@@ -168,9 +168,7 @@ jobs:
               $expectedVersion = $Matches[1]
             }
             if (-not $apiResponse -or $apiResponse.version -ne $expectedVersion) {
-              $actualVersion = if ($apiResponse -and $apiResponse.version) { [string]$apiResponse.version } else { "<sin respuesta>" }
-              $responseJson = if ($apiResponse) { ConvertTo-Json -InputObject $apiResponse -Compress -Depth 8 } else { "null" }
-              throw "La API local empaquetada esperaba version $expectedVersion, recibio $actualVersion. Respuesta: $responseJson"
+              throw "La API local empaquetada no respondio con la version esperada ($expectedVersion)."
             }
             $homeResponse = Invoke-WebRequest -Uri "http://127.0.0.1:4179/" -TimeoutSec 10
             if ($homeResponse.StatusCode -ne 200 -or $homeResponse.Content -notmatch 'id="root"') {
@@ -409,124 +407,6 @@ jobs:
           path: ${{ runner.temp }}/miltvplus-windows-diagnostics/
           if-no-files-found: warn
           retention-days: 14
-
-      - name: Preserve unvalidated Windows installer after validation failure
-        if: failure()
-        shell: pwsh
-        run: |
-          $version = (Get-Content "desktop/package.json" -Raw | ConvertFrom-Json).version
-          if ($env:GITHUB_REF_NAME -match '^v([0-9]+[.][0-9]+[.][0-9]+)        uses: actions/upload-artifact@v7
-        with:
-          name: MILTVPLUS-Windows-x64-Installer
-          path: |
-            desktop/release/MILTVPLUS-Setup-*.exe
-            !desktop/release/MILTVPLUS-Setup-*.__uninstaller.exe
-          if-no-files-found: error
-          retention-days: 14
-
-  publish-windows-release:
-    name: Prepare unsigned Windows x64 release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: validate-windows-runtime
-    runs-on: windows-latest
-    timeout-minutes: 30
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          cache: 'npm'
-
-      - name: Set desktop release version from tag
-        shell: pwsh
-        run: |
-          $version = $env:GITHUB_REF_NAME.Substring(1)
-          if ($version -notmatch '^[0-9]+[.][0-9]+[.][0-9]+$') { throw "La etiqueta debe usar formato vX.Y.Z." }
-          "MILTVPLUS_RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          npm pkg set version=$version --prefix desktop
-
-      - name: Build local-first web runtime
-        run: npm run build
-
-      - name: Bundle local Express API for desktop
-        run: npx esbuild server.ts --bundle --platform=node --format=esm --external:vite --banner:js='import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' --outfile=desktop/server.mjs
-
-      - name: Install desktop packaging dependencies
-        run: npm ci --prefix desktop --no-audit --no-fund
-
-      - name: Configure safe manual updates for unsigned distribution
-        shell: pwsh
-        run: |
-          '{"mode":"manual-unsigned"}' | Set-Content -Path "desktop/distribution-mode.json" -Encoding utf8
-
-      - name: Build unsigned Windows x64 installer
-        working-directory: desktop
-        run: |
-          npm pkg set build.win.forceCodeSigning=false
-          npx electron-builder --win nsis --x64 --publish never
-
-      - name: Verify unsigned installer and create SHA-256 checksum
-        shell: pwsh
-        run: |
-          $version = $env:GITHUB_REF_NAME.Substring(1)
-          $installer = Get-Item "desktop/release/MILTVPLUS-Setup-$version-x64.exe"
-          if (-not $installer -or $installer.Length -lt 50000000) { throw "El instalador Windows no existe o su tamaño es anómalo." }
-          $signature = Get-AuthenticodeSignature -FilePath $installer.FullName
-          if ($signature.Status -ne "NotSigned") { throw "Se esperaba una distribución sin firma comercial; estado detectado: $($signature.Status)." }
-          $modeFile = "desktop/release/win-unpacked/resources/distribution-mode.json"
-          if (-not (Test-Path $modeFile)) { throw "Falta el modo de distribución manual dentro del paquete." }
-          $mode = Get-Content $modeFile -Raw | ConvertFrom-Json
-          if ($mode.mode -ne "manual-unsigned") { throw "El paquete no desactivó las actualizaciones automáticas para la distribución sin firma." }
-          $hash = (Get-FileHash -Path $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          $checksum = Join-Path $env:RUNNER_TEMP "MILTVPLUS-Setup-$version-x64.exe.sha256"
-          "$hash  $($installer.Name)" | Set-Content -Path $checksum -Encoding ascii
-          Write-Host "Instalador sin firma comercial verificado: $($installer.Name), $($installer.Length) bytes, SHA-256 $hash."
-          "MILTVPLUS_INSTALLER_PATH=$($installer.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "MILTVPLUS_CHECKSUM_PATH=$checksum" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-
-      - name: Create draft GitHub release for owner review
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: pwsh
-        run: |
-          $version = $env:GITHUB_REF_NAME.Substring(1)
-          $notes = @"
-          MILTVPLUS $version — Windows x64
-
-          Instalador sin firma comercial Authenticode. Windows puede mostrar una advertencia de SmartScreen; verificá el publicador y el SHA-256 antes de ejecutar.
-
-          Esta distribución usa actualizaciones manuales para no aceptar paquetes de actualización sin firma comercial. Descargá el instalador nuevo desde las versiones oficiales y ejecutalo encima de la instalación existente; no desinstales primero si querés conservar los datos locales.
-
-          SHA-256: $(Get-Content $env:MILTVPLUS_CHECKSUM_PATH)
-          "@
-          $notesPath = Join-Path $env:RUNNER_TEMP "MILTVPLUS-release-notes.md"
-          $notes | Set-Content -Path $notesPath -Encoding utf8
-          gh release create "$env:GITHUB_REF_NAME" "$env:MILTVPLUS_INSTALLER_PATH" "$env:MILTVPLUS_CHECKSUM_PATH" --draft --verify-tag --title "MILTVPLUS $version" --notes-file "$notesPath"
-          if ($LASTEXITCODE -ne 0) { throw "No se pudo crear el borrador de release Windows sin firma." }
-) { $version = $Matches[1] }
-          $source = "desktop/release/MILTVPLUS-Setup-$version-x64.exe"
-          if (-not (Test-Path $source)) {
-            Write-Host "No hay instalador para conservar en este fallo."
-            exit 0
-          }
-          $destination = Join-Path $env:RUNNER_TEMP "miltvplus-unvalidated-installer"
-          New-Item -ItemType Directory -Path $destination -Force | Out-Null
-          Copy-Item $source (Join-Path $destination "UNVALIDATED-MILTVPLUS-Setup-$version-x64.exe") -Force
-          Write-Warning "El instalador se conserva solo para diagnóstico; no debe distribuirse hasta pasar todas las validaciones."
-
-      - name: Upload unvalidated Windows installer for diagnosis
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: MILTVPLUS-Windows-UNVALIDATED-installer
-          path: ${{ runner.temp }}/miltvplus-unvalidated-installer/
-          if-no-files-found: warn
-          retention-days: 7
 
       - name: Upload validated Windows x64 installer
         uses: actions/upload-artifact@v7

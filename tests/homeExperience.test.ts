@@ -4,34 +4,55 @@ import { readFileSync } from 'node:fs';
 
 const home = readFileSync(new URL('../src/components/HomeView.tsx', import.meta.url), 'utf8');
 const design = readFileSync(new URL('../src/styles/miltvplus-tv-design.css', import.meta.url), 'utf8');
+const brand = readFileSync(new URL('../src/components/BrandLogo.tsx', import.meta.url), 'utf8');
 
-test('home exposes the six primary sections in the reference order', () => {
-  const labels = ['TV EN VIVO', 'MODO CINE', 'DEPORTES', 'INFANTIL', 'RADIOS', 'SOLO ADULTOS'];
-  const positions = labels.map((label) => home.indexOf("label: '" + label + "'"));
-  assert.ok(positions.every((position) => position >= 0), 'Every primary reference category must be present.');
-  assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'Primary categories must keep the reference order.');
-  assert.ok(home.includes('action: onOpenZonaPrivada'), 'The adult tile must enter the existing protected flow.');
-  assert.ok(home.includes('onOpenMusic'), 'Music remains reachable as a secondary shortcut.');
-});
-
-test('home keeps real channel, favorites, directory, privacy and information actions wired', () => {
-  for (const token of ['onPlayFeaturedChannel', 'onOpenFavorites', 'onRetryCountryDirectory', 'onOpenPrivacyControls', 'onMoreInfo']) {
-    assert.ok(home.includes(token), 'Missing real Home action: ' + token);
+test('home exposes six public destinations in the requested order with working callbacks', () => {
+  const labels = ["label: 'TV EN VIVO'", "label: 'MODO CINE'", "label: 'DEPORTES'", "label: 'INFANTIL'", "label: 'MÚSICA'", "label: 'RADIOS'"];
+  const positions = labels.map((label) => home.indexOf(label));
+  assert.ok(positions.every((position) => position >= 0), 'Every public category must exist.');
+  assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'Public categories must keep the reference order.');
+  for (const token of ['action: onStartWatching', 'action: onOpenCine', 'action: onOpenSports', 'action: onOpenKids', 'action: onOpenMusic', 'action: onOpenRadio']) {
+    assert.ok(home.includes(token), 'Missing category action: ' + token);
   }
-  assert.ok(home.includes('TarjetaAccesoRestringido'), 'The parental access component must remain mounted.');
-  assert.ok(home.includes("displayLabel: 'CANALES EN VIVO'"), 'The visible live-TV label must follow the reference design.');
-  assert.ok(home.includes('home-experience-v5'), 'Existing automated TV navigation selectors must remain compatible.');
-});
-
-test('home uses a responsive gold-on-black visual system with visible focus states', () => {
-  for (const token of ['home-v6-category-grid', 'home-v6-category-card', 'home-v6-hero', '#ffc83d', 'focus-visible', '@media (max-width:767px)']) {
-    assert.ok(design.includes(token), 'Missing reference design rule: ' + token);
+  for (const token of ['home-v7-category-grid', 'home-v7-category-card', 'home-v7-category-art', 'data-category-id={item.id}']) {
+    assert.ok(home.includes(token), 'Missing v7 category markup: ' + token);
   }
+  assert.ok(home.includes("data-art={item.label.toLowerCase().replaceAll(' ', '-')}"));
 });
 
+test('adult-only access stays separate and retains its actual PIN-protected actions', () => {
+  assert.ok(home.includes('TarjetaAccesoRestringido'));
+  assert.ok(home.includes('onEntrarZonaPrivada={onOpenZonaPrivada}'));
+  assert.ok(home.includes('onBloquear={onLockAdultSession}'));
+  assert.ok(home.includes('parentalLockEnabled={parentalLockEnabled}'));
+  assert.ok(home.includes('isUnlocked={isAdultUnlocked}'));
+  assert.doesNotMatch(home, /label: 'SOLO ADULTOS'/);
+  assert.doesNotMatch(home, /import adultBackdrop/);
+});
 
-test('adult-only category has its own dedicated artwork and keeps the protected entry action', () => {
-  assert.ok(home.includes("import adultBackdrop from '../assets/images/adult_category_backdrop.svg';"));
-  assert.ok(home.includes("image: adultBackdrop"), 'The +18 card must not reuse cinema artwork.');
-  assert.ok(home.includes("action: onOpenZonaPrivada"), 'The dedicated art must not bypass the existing PIN gate.');
+test('hero CTAs, real featured channels and secondary navigation remain actionable', () => {
+  for (const token of ['onStartWatching', 'onMoreInfo', 'onPlayChannel(channel)', 'channels.slice(0, 4)', 'onOpenFavorites', 'onOpenPrivacyControls']) {
+    assert.ok(home.includes(token), 'Missing functional action or real data hook: ' + token);
+  }
+  assert.ok(home.includes('Empezar a ver'));
+  assert.ok(home.includes('Más información'));
+  assert.ok(home.includes('onRetryCountryDirectory'));
+  assert.ok(home.includes('countryDirectoryStatus'));
+  assert.ok(home.includes('availableChannels'));
+});
+
+test('home uses the navy, blue and cyan reference system with responsive remote focus', () => {
+  for (const token of ['home-experience-v7', 'home-v7-hero', 'home-v7-hero-art', 'home-v7-category-grid', 'home-v7-category-card', '#43d5c4', 'focus-visible', '@media (max-width:767px)', 'prefers-reduced-motion']) {
+    assert.ok(design.includes(token), 'Missing visual rule: ' + token);
+  }
+  assert.ok(home.includes('home_hero_neon_backdrop.svg'));
+});
+
+test('MILTVPLUS logo is accessible and uses the cyan blue TV-play identity', () => {
+  assert.ok(brand.includes('role="img"'));
+  assert.ok(brand.includes('aria-label="Símbolo de pantalla MILTVPLUS"'));
+  assert.ok(brand.includes('#43D5C4'));
+  assert.ok(brand.includes('#238BFF'));
+  assert.ok(brand.includes('MILTV'));
+  assert.ok(brand.includes('PLUS'));
 });

@@ -212,16 +212,17 @@ test('home exposes additional country channels and a visible retry when the dire
 });
 
 
-test('Premium Gold visual identity is layered over the existing functional application', () => {
+test('MILTVPLUS navigation and Home v7 use the navy, signal-blue and cyan identity', () => {
   const brand = readFileSync('src/components/BrandLogo.tsx', 'utf8');
   const layout = readFileSync('src/components/Layout.tsx', 'utf8');
   const styles = readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
-  assert.match(brand, /#FFC83D/);
-  assert.match(brand, /#FFF1A8/);
-  assert.match(layout, /data-active-tab=\{activeTab\}/);
-  assert.match(styles, /MILTVPLUS Premium Gold interface/);
+  assert.ok(brand.includes('#43D5C4'));
+  assert.ok(brand.includes('#238BFF'));
+  assert.ok(layout.includes('data-active-tab={activeTab}'));
+  assert.ok(styles.includes('MILTVPLUS Home v7 — deep navy, signal blue and cyan'));
+  assert.ok(styles.includes('.sidebar-nav-item.is-active'));
+  assert.ok(styles.includes('outline:2.5px solid #43d5c4'));
   for (const section of ['inicio','tv','cine','deportes','infantil','musica','radios','zona-privada','config']) {
-    assert.ok(styles.includes('data-active-tab="' + section + '"'), 'Falta el ambiente visual de ' + section + '.');
+    assert.ok(styles.includes('data-active-tab="' + section + '"'), 'Missing screen style: ' + section);
   }
-  assert.match(styles, /outline:3px solid #ffd76b/);
 });

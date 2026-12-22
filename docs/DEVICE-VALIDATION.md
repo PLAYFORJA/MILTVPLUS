@@ -11,6 +11,17 @@ Este checklist complementa GitHub Actions. Una compilación correcta no demuestr
 
 Los cuatro ZIP de plataforma Web/Android/Windows disponibles para 970fe980 se descargaron y superaron `unzip -t`; sus hashes coinciden con GitHub. No hay ZIP IPTV de este SHA. Descargar el ZIP correspondiente y extraerlo antes de instalar. No publicar estos paquetes como releases de distribución: Windows no está firmado comercialmente y Android es Debug.
 
+## Estado de la tanda `eb31a0f` — incompleta 3/4
+
+- Web/PWA: CI aprobado; PWA y preview disponibles en [51078513783](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51078513783).
+- Android: CI aprobado; [APK Debug 17556285502](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51078513221/artifacts/17556285502). No es una release firmada.
+- IPTV: CI aprobado; informe [17556545069](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51078513011/artifacts/17556545069).
+- Windows: no se creó una ejecución válida porque el YAML tenía dos jobs de publicación con la misma clave y un bloque PowerShell truncado. No hay instalador de este commit que pueda instalarse o distribuirse.
+
+La reparación restaura el workflow desde la última versión válida y agrega una prueba estructural. La prueba CI de actualización entre versiones no sustituye una instalación física en la PC del titular. La firma comercial Authenticode sigue pendiente.
+
+---
+
 ## Estado de artefactos por validar — commit 7904a58
 
 - Web/PWA, Android Debug e IPTV aprobaron y sus ZIP se descargaron e inspeccionaron.
@@ -26,7 +37,7 @@ Los cuatro ZIP de plataforma Web/Android/Windows disponibles para 970fe980 se de
 ## Windows x64
 
 - [ ] Si ya existe una instalación anterior, anotar su versión y probar la actualización encima, sin desinstalar primero.
-- [ ] Confirmar que la app abre y muestra la versión 2.6.1. La actualización automatizada 2.5.9 → 2.6.1 de CI no reemplaza esta prueba física.
+- [ ] Confirmar que la app abre y muestra la versión 2.6.3 cuando se genere un instalador validado de ese build. La actualización automatizada 2.5.9 → 2.6.1 de CI no reemplaza esta prueba física.
 - [ ] Abrir TV en Vivo y probar una señal destacada.
 - [ ] Probar reproducción, pausa, reanudación y pantalla completa.
 - [ ] Cambiar velocidad desde el reproductor y confirmar que se aplica.

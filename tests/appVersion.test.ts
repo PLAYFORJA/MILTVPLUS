@@ -21,3 +21,14 @@ test('blank environment values fall through to the generated build version', () 
 test('development remains explicit only when every version source is absent', () => {
   assert.equal(resolveMiltvplusVersion({ releaseVersion: '', packageVersion: ' ', buildVersion: null }), 'development');
 });
+
+import { readFileSync } from 'node:fs';
+
+test('build metadata generator embeds the package version for bundled Windows runtime', () => {
+  const script = readFileSync(new URL('../scripts/write-build-date.mjs', import.meta.url), 'utf8');
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version?: string };
+  assert.ok(typeof pkg.version === 'string' && pkg.version.trim().length > 0);
+  assert.ok(script.includes('packageJson.version'));
+  assert.ok(script.includes('BUILD_VERSION'));
+  assert.ok(script.includes('JSON.stringify(buildVersion)'));
+});

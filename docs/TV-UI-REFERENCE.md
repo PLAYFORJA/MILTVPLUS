@@ -1,12 +1,12 @@
 # Referencia visual y funcional de MILTVPLUS
 
-Este documento convierte la referencia visual compartida en un contrato de implementación para Web/PWA, Windows y Android/Android TV/TV Box. Mantener el lenguaje visual negro profundo + oro cálido, fondos temáticos por categoría, tarjetas legibles a distancia y foco visible para control remoto. Samsung Tizen y LG webOS permanecen fuera del alcance activo.
+Este documento convierte la referencia visual compartida en un contrato de implementación para Web/PWA, Windows y Android/Android TV/TV Box. Mantener el lenguaje visual azul marino profundo + azul eléctrico + cian, fondos temáticos por categoría, tarjetas legibles a distancia y foco visible para control remoto. Samsung Tizen y LG webOS permanecen fuera del alcance activo.
 
 ## 1. Inicio
 - Componente: `src/components/HomeView.tsx`.
-- Marca y portada MILTVPLUS, frase principal y accesos de acción rápida.
-- Seis tarjetas en este orden: Canales en Vivo, Modo Cine, Deportes, Infantil, Radios y Solo Adultos.
-- Cada tarjeta lleva icono propio, imagen de fondo temática, sombreado para contraste, borde dorado y foco remoto evidente.
+- Marca y portada panorámica MILTVPLUS con ilustración original de TV/señal; CTAs "Empezar a ver" y "Más información".
+- Seis tarjetas públicas en este orden: Canales en Vivo, Modo Cine, Deportes, Infantil, Música y Radios. La tarjeta +18 queda fuera de esta cuadrícula y en su bloque de acceso protegido.
+- Cada tarjeta lleva icono propio, imagen de fondo temática, sombreado para contraste, borde azul/cian, contraste alto y foco remoto cian evidente. Usar seis columnas en desktop amplio, tres en pantallas medianas y dos en móvil.
 - +18 conserva su flujo protegido existente; su imagen decorativa es independiente y no sustituye ni elimina el PIN.
 - Accesos secundarios: favoritos/biblioteca, música, privacidad/control parental e información.
 - Mostrar el estado real del directorio de canales (cargando, parcial, vacío, error o disponible); nunca inventar canales.
@@ -43,7 +43,7 @@ Este documento convierte la referencia visual compartida en un contrato de imple
 
 ## 7. Solo Adultos (+18)
 - Componentes: `src/components/PinGateModal.tsx`, `src/components/ZonaPrivadaView.tsx` y protección en `src/App.tsx`.
-- Tarjeta de inicio con arte abstracto +18 propio, oscuro y rojo/oro; no usar imágenes explícitas como fondo de navegación.
+- Acceso independiente +18 con arte abstracto propio; mantener el PIN parental y sus acciones de bloqueo, sin imágenes explícitas como fondo de navegación.
 - Entrada, desbloqueo, cierre y cambio de sección conservan la comprobación del PIN.
 - Bloquear de nuevo al salir, al ocultar/minimizar la app o al perder el foco, según la protección actual.
 - Nunca hacer accesible la ruta saltando la puerta de PIN ni eliminar el bloqueo para resolver un fallo local.
@@ -70,7 +70,7 @@ Este documento convierte la referencia visual compartida en un contrato de imple
 | Deportes | `hero_sports_stadium_1796848327618.jpg` |
 | Infantil | `kids_category_backdrop.svg` |
 | Radios | `radio_category_backdrop.svg` |
-| Música (acceso secundario) | `music_category_backdrop.svg` |
+| Música (categoría pública) | `music_category_backdrop.svg` |
 | Solo Adultos (+18) | `adult_category_backdrop.svg` (arte abstracto dedicado) |
 
 La referencia visual es una guía de composición y estilo, no autorización para usar marcas, posters, logotipos de terceros o material audiovisual sin derechos.

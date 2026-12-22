@@ -43,34 +43,39 @@ const HomeHero: React.FC<{
   channels: Channel[];
   onPlayChannel: (channel: Channel) => void;
   onStartWatching: () => void;
-  onOpenFavorites: () => void;
-}> = ({ channels, onPlayChannel, onStartWatching, onOpenFavorites }) => (
-  <header className="home-v5-hero home-v6-hero" aria-label="Portada de MILTVPLUS">
-    <div className="home-v6-hero-glow" aria-hidden="true" />
-    <div className="home-v6-hero-top">
-      <div className="home-v6-brand-lockup">
+  onMoreInfo: () => void;
+}> = ({ channels, onPlayChannel, onStartWatching, onMoreInfo }) => (
+  <header className="home-v5-hero home-v6-hero home-v7-hero" aria-label="Portada de MILTVPLUS">
+    <img className="home-v7-hero-art" src={homeHeroBackdrop} alt="" aria-hidden="true" decoding="async" />
+    <div className="home-v6-hero-glow home-v7-hero-glow" aria-hidden="true" />
+    <div className="home-v6-hero-top home-v7-hero-top">
+      <div className="home-v6-brand-lockup home-v7-brand-lockup">
         <BrandLogo />
-        <div className="home-v6-brand-copy">
+        <div className="home-v6-brand-copy home-v7-brand-copy">
           <p>Tu entretenimiento sin límites</p>
-          <span>TV EN VIVO · CINE · DEPORTES · RADIOS</span>
+          <span>TV EN VIVO · CINE · DEPORTES · MÚSICA · RADIOS</span>
         </div>
       </div>
-      <div className="home-v6-hero-actions">
-        <button type="button" onClick={onStartWatching} className="home-v6-primary-action tv-focus">
-          <Tv aria-hidden="true" />Canales en Vivo<ArrowRight aria-hidden="true" />
+    </div>
+    <div className="home-v7-hero-main">
+      <span className="home-v7-eyebrow"><span aria-hidden="true" /> MILTVPLUS · ENTRETENIMIENTO</span>
+      <h2>Todo lo que te gusta, en un solo lugar.</h2>
+      <p>Explorá canales, deportes, música y mucho más desde una experiencia simple y rápida.</p>
+      <div className="home-v6-hero-actions home-v7-hero-actions">
+        <button type="button" onClick={onStartWatching} className="home-v6-primary-action home-v7-primary-action tv-focus">
+          <Tv aria-hidden="true" />Empezar a ver<ArrowRight aria-hidden="true" />
         </button>
-        <button type="button" onClick={onOpenFavorites} className="home-v6-secondary-action tv-focus">
-          <Star aria-hidden="true" />Mis favoritos
+        <button type="button" onClick={onMoreInfo} className="home-v6-secondary-action home-v7-secondary-action tv-focus">
+          <Info aria-hidden="true" />Más información
         </button>
       </div>
     </div>
-    <div className="home-v6-hero-bottom">
-      <span className="home-v5-spotlight-count" aria-label={channels.length + " canales destacados"}>{Math.min(channels.length, 4)}</span>
-      <span><span className="home-v6-status-dot" aria-hidden="true" />TU ESPACIO DE ENTRETENIMIENTO</span>
-      <strong>¡Disfrutá al máximo!</strong>
+    <div className="home-v6-hero-bottom home-v7-hero-bottom">
+      <span><span className="home-v6-status-dot home-v7-status-dot" aria-hidden="true" />TU ESPACIO DE ENTRETENIMIENTO</span>
+      <strong>Una experiencia para disfrutar en cada pantalla.</strong>
     </div>
     {channels.length > 0 && (
-      <div className="home-v5-spotlight-list home-v6-featured-strip" aria-label="Canales destacados">
+      <div className="home-v5-spotlight-list home-v6-featured-strip home-v7-featured-strip" aria-label="Canales destacados">
         <span className="home-v6-featured-label">ACCESO RÁPIDO</span>
         {channels.slice(0, 4).map((channel) => (
           <button key={channel.id} type="button" onClick={() => onPlayChannel(channel)} className="home-v5-spotlight-item home-v6-featured-channel tv-focus">
@@ -83,6 +88,8 @@ const HomeHero: React.FC<{
     )}
   </header>
 );
+
+
 
 const HomeChannelDirectory: React.FC<{
   spotlightChannels: Channel[];
@@ -172,7 +179,7 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
           </div>
           <span className="home-v6-section-note">SELECCIONÁ UNA CATEGORÍA</span>
         </div>
-        <div className="home-v5-category-rail home-v6-category-grid" role="group" aria-label="Categorías principales">
+        <div className="home-v5-category-rail home-v6-category-grid home-v7-category-grid" role="group" aria-label="Categorías principales">
           {categories.map((item) => {
             const Icon = item.icon;
             return (
@@ -182,11 +189,11 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
                 onClick={item.action}
                 aria-label={'Abrir ' + item.label + ': ' + item.detail}
                 data-category={item.label.toLowerCase().replaceAll(' ', '-')}
-                className="home-v5-category-card home-v6-category-card tv-focus"
+                className="home-v5-category-card home-v6-category-card home-v7-category-card tv-focus"
               >
                 {item.image && <img className="home-v6-category-image" src={item.image} alt="" aria-hidden="true" loading="lazy" decoding="async" />}
                 <span className="home-v6-category-shade" aria-hidden="true" />
-                <span className="home-v5-category-art home-v6-category-art" data-art={item.label.toLowerCase().replaceAll(' ', '-')} aria-hidden="true" />
+                <span className="home-v5-category-art home-v6-category-art home-v7-category-art" data-art={item.label.toLowerCase().replaceAll(' ', '-')} aria-hidden="true" />
                 <span className="home-v6-category-top">
                   <span className="home-v6-category-icon"><Icon aria-hidden="true" /></span>
                   <ArrowRight className="home-v6-category-arrow" aria-hidden="true" />

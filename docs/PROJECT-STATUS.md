@@ -1,3 +1,22 @@
+## Cierre de auditoría — lote `eb31a0f` incompleto (3/4) — 22 de diciembre de 2026
+
+La revisión directa de GitHub confirmó que esta tanda terminó con **3 de 4 workflows reales**. Web/PWA, Android Debug e IPTV finalizaron correctamente. Windows no creó una ejecución ni un check-run válido; la tanda no se considera 4/4 ni habilita una distribución Windows.
+
+| Workflow | Ejecución | Resultado y artefactos |
+|---|---:|---|
+| Web/PWA | [51078513783](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51078513783) | `success`; PWA [17556061573](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51078513783/artifacts/17556061573) y preview [17555507531](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51078513783/artifacts/17555507531). |
+| Android Debug | [51078513221](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51078513221) | `success`; APK Debug [17556285502](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51078513221/artifacts/17556285502). No es release firmada. |
+| Salud IPTV | [51078513011](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51078513011) | `success`; informe [17556545069](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51078513011/artifacts/17556545069). Se ejecutaron sondeos y decodificación FFmpeg de señales destacadas. |
+| Windows x64 | Sin ejecución | No se creó un run ni un check-run Windows asociado al SHA. No existe un EXE validado para esta tanda. |
+
+**Causa atribuible al repositorio:** `.github/workflows/build-windows.yml` tenía dos claves `publish-windows-release`, un bloque de PowerShell truncado al insertar la preservación diagnóstica y un fragmento de cierre suelto. El error de edición impidió que GitHub interpretara el workflow correctamente. No se atribuye a un fallo del runner; es un error de mantenimiento del proyecto y queda asumido.
+
+La tanda correctiva restaura el workflow Windows completo desde la última definición válida, añade una prueba de unicidad/estructura y conserva la comprobación real de versión del servidor empaquetado. También amplía la prueba del generador `BUILD_VERSION` dentro del filtro de rutas IPTV para validar los cambios de versión junto con el lote. Al revisar `eb31a0f`, no quedaban ejecuciones activas ni en cola.
+
+Los artefactos Web y Android son resultados de CI, no pruebas en hardware físico. El APK es Debug. Windows queda pendiente hasta obtener un workflow válido y un instalador generado y validado; Authenticode comercial y pruebas físicas siguen siendo tareas separadas.
+
+---
+
 ## Cierre de la tanda — Persistencia de reproducción y diagnóstico Windows — commit 7904a58 — 22 de diciembre de 2026
 
 Las cuatro ejecuciones de esta tanda terminaron. Web/PWA, Android e IPTV aprobaron; Windows generó el instalador 2.6.3, pero falló en el smoke test de la API local. No se hicieron reintentos ni otro push durante la tanda.
