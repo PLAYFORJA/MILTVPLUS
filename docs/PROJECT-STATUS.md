@@ -1,3 +1,20 @@
+## Revisión de la tanda anterior — commit 36b0435 — 22 de diciembre de 2026
+
+La revisión posterior al lote encontró tres ejecuciones verificables y una anomalía en Windows. El estado final de la rama contiene estas ejecuciones asociadas al commit:
+
+| Workflow | Ejecución | Resultado comprobado |
+|---|---:|---|
+| Web/PWA | [51070238722](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51070238722) | success; PWA y preview generados. Artefactos [17551472790](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51070238722/artifacts/17551472790) y [17550898955](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51070238722/artifacts/17550898955). |
+| Android Debug | [51070238568](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51070238568) | success; APK Debug generado. Artefacto [17552920579](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51070238568/artifacts/17552920579). |
+| Salud IPTV | [51070238687](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51070238687) | success; cuatro señales destacadas decodificadas durante cinco segundos. Informe [17552291432](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51070238687/artifacts/17552291432). |
+| Windows x64 | 51070238657 (observado transitoriamente) | El run se observó en curso y luego como failure, pero GitHub dejó de resolver su ID y no fue posible recuperar job, pasos, logs ni artefacto. No existe un check-run Windows persistido en la lista final asociada al SHA. **No se considera validado ni se afirma que haya generado un EXE.** |
+
+La definición del workflow Windows sigue activa y declara push para main; la falta del resultado recuperable no se atribuye a un cambio de filtros sin evidencia. Se añadió captura de logs y un artefacto de diagnóstico en la siguiente ejecución para conservar la causa de cualquier fallo de empaquetado.
+
+Los ZIP Web, Android e IPTV de esa tanda se descargaron para inspección. El APK es Debug; no se trata de una release Android firmada. El build Web desplegó el preview; no sustituye la validación física. Los cuatro workflows no se consideran 4/4 aprobados porque Windows quedó sin resultado verificable.
+
+---
+
 ## Cierre del lote — Cuenta, recuperación, TOTP y auditoría IPTV — 22 de diciembre de 2026
 
 El commit `7b312a9b654222add95d0e202dc7fda5d6ceac42` incorporó la pantalla Cuenta, el cliente de Supabase Auth, registro, inicio de sesión, recuperación de contraseña, perfil, persistencia/renovación de sesión y flujos TOTP de inscripción y desafío de inicio de sesión. Las cuatro ejecuciones terminaron; no hubo reintentos ni cancelaciones.

@@ -11,6 +11,12 @@ Este checklist complementa GitHub Actions. Una compilación correcta no demuestr
 
 Los cuatro ZIP de plataforma Web/Android/Windows disponibles para 970fe980 se descargaron y superaron `unzip -t`; sus hashes coinciden con GitHub. No hay ZIP IPTV de este SHA. Descargar el ZIP correspondiente y extraerlo antes de instalar. No publicar estos paquetes como releases de distribución: Windows no está firmado comercialmente y Android es Debug.
 
+## Estado de artefactos por validar — commit 36b0435
+
+- Web/PWA y Android Debug tienen artefactos de CI descargables.
+- IPTV generó un informe y decodificó las cuatro señales destacadas durante cinco segundos.
+- Windows no tiene un artefacto verificable asociado a ese commit. No instalar un EXE anterior creyendo que corresponde a esta tanda.
+
 ## Windows x64
 
 - [ ] Si ya existe una instalación anterior, anotar su versión y probar la actualización encima, sin desinstalar primero.
@@ -18,9 +24,10 @@ Los cuatro ZIP de plataforma Web/Android/Windows disponibles para 970fe980 se de
 - [ ] Abrir TV en Vivo y probar una señal destacada.
 - [ ] Probar reproducción, pausa, reanudación y pantalla completa.
 - [ ] Cambiar velocidad desde el reproductor y confirmar que se aplica.
+- [ ] Cambiar volumen y silencio; comprobar el volumen real del medio, no solo el icono.
 - [ ] Probar audio automático y las pistas disponibles.
 - [ ] Activar/desactivar subtítulos cuando la señal tenga pistas.
-- [ ] Guardar un favorito y una preferencia local, cerrar y volver a abrir.
+- [ ] Guardar volumen, silencio, velocidad, calidad, audio y subtítulos; cerrar y volver a abrir.
 - [ ] Confirmar que favoritos y preferencias siguen presentes después del reinicio.
 - [ ] Si se está probando una actualización, confirmar que los datos locales anteriores se conservaron.
 

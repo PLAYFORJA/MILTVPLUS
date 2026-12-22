@@ -1,4 +1,5 @@
 name: Build MILTVPLUS Windows Installer
+run-name: Windows x64 validation · ${{ github.sha }}
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: false
@@ -27,7 +28,7 @@ jobs:
   validate-windows-runtime:
     name: Build and validate Windows desktop runtime
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -84,8 +85,9 @@ jobs:
           npm pkg set build.nsis.runAfterFinish=false --prefix desktop
           Push-Location desktop
           try {
-            npx electron-builder --win nsis --x64 --publish never
-            if ($LASTEXITCODE -ne 0) { throw "No se pudo construir el instalador anterior 2.5.9." }
+            $previousBuildLog = Join-Path $env:RUNNER_TEMP "miltvplus-windows-previous-build.log"
+            npx electron-builder --win nsis --x64 --publish never 2>&1 | Tee-Object -FilePath $previousBuildLog
+            if ($LASTEXITCODE -ne 0) { throw "No se pudo construir el instalador anterior 2.5.9. Revisá el artefacto de diagnóstico Windows." }
             $legacyInstaller = Get-ChildItem -Path "release" -Filter "MILTVPLUS-Setup-2.5.9-x64.exe" -File | Select-Object -First 1
             if (-not $legacyInstaller) { throw "No se encontró el instalador anterior 2.5.9." }
             Copy-Item $legacyInstaller.FullName (Join-Path $env:RUNNER_TEMP "MILTVPLUS-Setup-2.5.9-x64.exe") -Force
@@ -99,10 +101,14 @@ jobs:
           }
 
       - name: Build current Windows x64 installer for CI validation
+        shell: pwsh
         working-directory: desktop
         run: |
+          $currentBuildLog = Join-Path $env:RUNNER_TEMP "miltvplus-windows-current-build.log"
           npm pkg set build.nsis.runAfterFinish=false
-          npx electron-builder --win nsis --x64 --publish never
+          if ($LASTEXITCODE -ne 0) { throw "No se pudo configurar NSIS para la compilación actual." }
+          npx electron-builder --win nsis --x64 --publish never 2>&1 | Tee-Object -FilePath $currentBuildLog
+          if ($LASTEXITCODE -ne 0) { throw "Falló la compilación actual NSIS x64. Revisá el artefacto de diagnóstico Windows." }
 
       - name: Verify installer files and smoke-test packaged local API
         shell: pwsh
@@ -368,6 +374,39 @@ jobs:
           if ($uninstallResult.ExitCode -ne 0) { throw "El desinstalador NSIS termino con codigo $($uninstallResult.ExitCode)." }
           if (Test-Path $installedExe) { throw "El desinstalador NSIS no elimino el ejecutable instalado." }
           Write-Host "Prueba NSIS correcta: instalacion silenciosa y desinstalacion verificadas."
+
+      - name: Collect Windows build diagnostics
+        if: always()
+        shell: pwsh
+        run: |
+          $diagnostics = Join-Path $env:RUNNER_TEMP "miltvplus-windows-diagnostics"
+          New-Item -ItemType Directory -Path $diagnostics -Force | Out-Null
+          "Commit: $env:GITHUB_SHA" | Set-Content -Path (Join-Path $diagnostics "run-context.txt") -Encoding utf8
+          "Workflow: $env:GITHUB_WORKFLOW" | Add-Content -Path (Join-Path $diagnostics "run-context.txt") -Encoding utf8
+          "Run ID: $env:GITHUB_RUN_ID" | Add-Content -Path (Join-Path $diagnostics "run-context.txt") -Encoding utf8
+          foreach ($logName in @("miltvplus-windows-previous-build.log", "miltvplus-windows-current-build.log", "miltvplus-desktop-api.stdout.log", "miltvplus-desktop-api.stderr.log")) {
+            $logPath = Join-Path $env:RUNNER_TEMP $logName
+            if (Test-Path $logPath) { Copy-Item $logPath (Join-Path $diagnostics $logName) -Force }
+          }
+          $desktopLog = Join-Path $env:APPDATA "miltvplus-desktop/miltvplus-desktop.log"
+          if (Test-Path $desktopLog) { Copy-Item $desktopLog (Join-Path $diagnostics "miltvplus-desktop.log") -Force }
+          if (Test-Path "desktop/release") {
+            Get-ChildItem -Path "desktop/release" -File -Recurse -ErrorAction SilentlyContinue |
+              Select-Object -First 300 FullName, Length |
+              Format-Table -AutoSize |
+              Out-String |
+              Set-Content -Path (Join-Path $diagnostics "release-file-inventory.txt") -Encoding utf8
+          }
+          Write-Host "Diagnósticos Windows reunidos en $diagnostics"
+
+      - name: Upload Windows build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: MILTVPLUS-Windows-build-diagnostics
+          path: ${{ runner.temp }}/miltvplus-windows-diagnostics/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload validated Windows x64 installer
         uses: actions/upload-artifact@v7

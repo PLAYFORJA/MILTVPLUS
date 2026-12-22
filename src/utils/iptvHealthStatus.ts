@@ -35,7 +35,7 @@ export function isLikelyNonMediaSegmentResponse(contentType: string, bodyPrefix:
     normalizedType === 'application/octet-stream' ||
     normalizedType === ''
   ) {
-    return /^(?:access denied|access forbidden|forbidden|unauthorized|not found|service unavailable|bad gateway|gateway timeout|request blocked|request rejected|too many requests|rate.?limit(?:ed)?|upstream (?:error|connect error)|origin error|cloudflare error|error\s+(?:403|404|5\d\d))(?:[\s.:!/-]|$)/i.test(prefix);
+    return /^(?:access denied|access forbidden|forbidden|unauthorized|not found|page not found|service unavailable|temporarily unavailable|bad gateway|gateway timeout|upstream timed out|upstream (?:error|connect error)|origin (?:error|is unreachable)|cloudflare error|edge error|request blocked|request rejected|connection reset|unable to connect|too many requests|rate.?limit(?:ed)?|network error|bad request|(?:http\s+)?(?:403|404|429|500|502|503|504))(?:[\s.:!/-]|$)/i.test(prefix);
   }
   return false;
 }

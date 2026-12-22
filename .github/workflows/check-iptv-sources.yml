@@ -1,4 +1,5 @@
 name: MILTVPLUS live IPTV source health
+run-name: IPTV source health · ${{ github.sha }}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}

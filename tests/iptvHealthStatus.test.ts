@@ -349,3 +349,17 @@ test('rejects plain-text CDN errors served with HTTP 200 without rejecting real 
     'A plain-text gateway error is not proof that the broadcaster is offline',
   );
 });
+
+
+test('recognizes additional CDN and upstream text errors while keeping ordinary text media untouched', () => {
+  assert.equal(isLikelyNonMediaSegmentResponse('text/plain', 'Origin is unreachable'), true);
+  assert.equal(isLikelyNonMediaSegmentResponse('text/plain', 'Upstream timed out'), true);
+  assert.equal(isLikelyNonMediaSegmentResponse('text/plain', 'HTTP 502 Bad Gateway'), true);
+  assert.equal(isLikelyNonMediaSegmentResponse('text/plain', 'Connection reset by peer'), true);
+  assert.equal(isLikelyNonMediaSegmentResponse('text/plain', 'A live radio metadata line'), false);
+  assert.equal(isLikelyNonMediaSegmentResponse('video/mp4', 'Upstream timed out'), false);
+  assert.equal(
+    classifyIptvHealthStatus({ ok: false, stage: 'media', detail: 'Non-media markup or text error response' }),
+    'inconclusive',
+  );
+});

@@ -20,7 +20,8 @@ import {
 import { Channel } from '../types/tv';
 import { DEFAULT_PLAYBACK_PREFERENCES, loadPlaybackPreferencesLocal, PlaybackPreferences, savePlaybackPreferencesLocal } from '../lib/localState';
 import { applyNativeAudioTrackPreference, applyNativeSubtitleTrackPreference, resolveAudioTrackSelection, resolvePreferredAudioTrackIndex, resolvePreferredSubtitleTrackIndex, setNativeAudioTrackIndex } from '../utils/playbackTrackPreferences';
-import { playbackQualityFromHeight } from '../utils/playbackPreferences';
+import { playbackQualityFromHeight, resolvePreferredPlaybackLevelIndex } from '../utils/playbackPreferences';
+import { createSerializedWriter } from '../utils/serializedPreferenceWriter';
 import { findNextRemoteFocusableButton, getTopVisibleRemoteDialog, isRemotePlayerInActiveDialog } from '../utils/tvSpatialNavigation';
 import { classifyStreamUrl } from '../utils/streamClassification';
 import { getPlaybackSessionKey, shouldReportPlaybackStarted } from '../utils/playbackSession';
@@ -167,9 +168,9 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
   const [retryStatus, setRetryStatus] = useState<string | null>(null);
-  const [isMuted, setIsMuted] = useState(false);
+  const [isMuted, setIsMuted] = useState(DEFAULT_PLAYBACK_PREFERENCES.muted);
   const [autoplayMutedNotice, setAutoplayMutedNotice] = useState(false);
-  const [volume, setVolume] = useState(85);
+  const [volume, setVolume] = useState(DEFAULT_PLAYBACK_PREFERENCES.volume);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [skipCountdown, setSkipCountdown] = useState<number | null>(null);
@@ -180,11 +181,32 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   const [duration, setDuration] = useState(0);
   const [playbackPreferences, setPlaybackPreferences] = useState<PlaybackPreferences>(DEFAULT_PLAYBACK_PREFERENCES);
   const playbackPreferencesRef = useRef<PlaybackPreferences>(DEFAULT_PLAYBACK_PREFERENCES);
+  const savePlaybackPreferences = useMemo(
+    () => createSerializedWriter(savePlaybackPreferencesLocal),
+    [],
+  );
   const [isSubtitlesEnabled, setIsSubtitlesEnabled] = useState(DEFAULT_PLAYBACK_PREFERENCES.subtitlesEnabled);
   const [audioTracks, setAudioTracks] = useState<{ index: number; label: string; language: string }[]>([]);
   const [currentAudioTrack, setCurrentAudioTrack] = useState(-1);
   const [isAudioAutomatic, setIsAudioAutomatic] = useState(DEFAULT_PLAYBACK_PREFERENCES.audioLanguage === 'Original');
   const [subtitleTrackCount, setSubtitleTrackCount] = useState(0);
+
+  const persistPlaybackPreferencePatch = useCallback((patch: Partial<PlaybackPreferences>) => {
+    const nextPreferences = { ...playbackPreferencesRef.current, ...patch };
+    playbackPreferencesRef.current = nextPreferences;
+    setPlaybackPreferences(nextPreferences);
+    void savePlaybackPreferences(nextPreferences).catch((error) => {
+      console.warn('[MILTVPLUS] No se pudo guardar la preferencia de reproducción:', error);
+    });
+    return nextPreferences;
+  }, [savePlaybackPreferences]);
+
+  const handleToggleMute = useCallback(() => {
+    const nextMuted = !isMuted;
+    setIsMuted(nextMuted);
+    setAutoplayMutedNotice(false);
+    persistPlaybackPreferencePatch({ muted: nextMuted });
+  }, [isMuted, persistPlaybackPreferencePatch]);
 
   const clearStallTimer = useCallback(() => {
     if (stallTimerRef.current !== null) {
@@ -198,8 +220,11 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     void loadPlaybackPreferencesLocal()
       .then((preferences) => {
         if (!cancelled) {
+          playbackPreferencesRef.current = preferences;
           setPlaybackPreferences(preferences);
           setIsAudioAutomatic(preferences.audioLanguage === 'Original');
+          setVolume(preferences.volume);
+          setIsMuted(preferences.muted);
         }
       })
       .catch(() => {
@@ -256,9 +281,11 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     }
     const hls = hlsRef.current;
     if (hls) {
-      const targetHeight = playbackPreferences.playbackQuality === 'auto' ? 0 : Math.min(Number.parseInt(playbackPreferences.playbackQuality, 10), engineProfile.maxHeight);
-      const matchingLevels = hls.levels.map((level, index) => ({ index, height: level.height || 0 })).filter((level) => targetHeight > 0 && level.height > 0 && level.height <= targetHeight).sort((a, b) => b.height - a.height);
-      const selectedLevel = targetHeight === 0 ? -1 : matchingLevels[0]?.index ?? 0;
+      const selectedLevel = resolvePreferredPlaybackLevelIndex(
+        hls.levels.map((level, index) => ({ index, height: level.height || 0 })),
+        playbackPreferences.playbackQuality,
+        engineProfile.maxHeight,
+      );
       hls.currentLevel = selectedLevel;
       setCurrentLevel(selectedLevel);
       if (hls.audioTracks.length > 0) {
@@ -528,13 +555,11 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
             label: level.height ? `${level.height}p` : `Nivel ${level.index + 1}`,
           })));
           const preference = playbackPreferencesRef.current;
-          const targetHeight = preference.playbackQuality === 'auto'
-            ? 0
-            : Math.min(Number.parseInt(preference.playbackQuality, 10), engineProfile.maxHeight);
-          const matchingLevels = eligibleLevels
-            .filter((level) => targetHeight > 0 && level.height > 0 && level.height <= targetHeight)
-            .sort((a, b) => b.height - a.height);
-          const selectedLevel = targetHeight === 0 ? -1 : matchingLevels[0]?.index ?? eligibleLevels[0]?.index ?? 0;
+          const selectedLevel = resolvePreferredPlaybackLevelIndex(
+            data.levels.map((level, index) => ({ index, height: level.height || 0 })),
+            preference.playbackQuality,
+            engineProfile.maxHeight,
+          );
           hls.currentLevel = selectedLevel;
           setCurrentLevel(selectedLevel);
         }
@@ -740,7 +765,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
         e.preventDefault();
         onNextRef.current?.();
       } else if (key === 'm' || key === 'M') {
-        setIsMuted((m) => !m);
+        handleToggleMute();
       } else if (key === 'f' || key === 'F') {
         handleFullscreen();
       } else if (key === 'k' || key === 'K') {
@@ -750,7 +775,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleFullscreen, handleTogglePlay, safePlay]);
+  }, [handleFullscreen, handleToggleMute, handleTogglePlay, safePlay]);
 
   const handleChangeQuality = (levelIndex: number) => {
     setCurrentLevel(levelIndex);
@@ -758,30 +783,16 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
       hlsRef.current.currentLevel = levelIndex;
     }
     const selectedLevel = levels.find((level) => level.index === levelIndex);
-    const nextPreferences: PlaybackPreferences = {
-      ...playbackPreferencesRef.current,
+    persistPlaybackPreferencePatch({
       playbackQuality: levelIndex === -1
         ? 'auto'
         : playbackQualityFromHeight(selectedLevel?.height ?? 480),
-    };
-    playbackPreferencesRef.current = nextPreferences;
-    setPlaybackPreferences(nextPreferences);
-    void savePlaybackPreferencesLocal(nextPreferences).catch((error) => {
-      console.warn('[MILTVPLUS] No se pudo guardar la preferencia de calidad:', error);
     });
   };
 
   const handleChangePlaybackSpeed = (speed: PlaybackPreferences['playbackSpeed']) => {
-    const nextPreferences: PlaybackPreferences = {
-      ...playbackPreferencesRef.current,
-      playbackSpeed: speed,
-    };
-    playbackPreferencesRef.current = nextPreferences;
-    setPlaybackPreferences(nextPreferences);
+    persistPlaybackPreferencePatch({ playbackSpeed: speed });
     if (videoRef.current) videoRef.current.playbackRate = speed;
-    void savePlaybackPreferencesLocal(nextPreferences).catch((error) => {
-      console.warn('[MILTVPLUS] No se pudo guardar la velocidad de reproducción:', error);
-    });
   };
 
   const handleSwitchServer = () => {
@@ -1126,15 +1137,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                     } else if (nativeTracks.length > 0) {
                       setNativeAudioTrackIndex(nativeTracks, selection.index);
                     }
-                    const nextPreferences: PlaybackPreferences = {
-                      ...playbackPreferencesRef.current,
-                      audioLanguage: selection.preference,
-                    };
-                    playbackPreferencesRef.current = nextPreferences;
-                    setPlaybackPreferences(nextPreferences);
-                    void savePlaybackPreferencesLocal(nextPreferences).catch((error) => {
-                      console.warn('[MILTVPLUS] No se pudo guardar la preferencia de audio:', error);
-                    });
+                    persistPlaybackPreferencePatch({ audioLanguage: selection.preference });
                   }}
                   className="tv-focus max-w-36 rounded-md border border-white/25 bg-[#071430]/90 px-2 py-1 font-mono text-[11px] font-semibold text-white"
                 >
@@ -1157,15 +1160,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                     const selectedIndex = resolvePreferredSubtitleTrackIndex(hlsRef.current.subtitleTracks.map((track) => ({ language: track.lang, label: track.name, isDefault: track.default })), playbackPreferencesRef.current.subtitleLanguage);
                     hlsRef.current.subtitleTrack = enabled ? selectedIndex : -1;
                   }
-                  const nextPreferences: PlaybackPreferences = {
-                    ...playbackPreferencesRef.current,
-                    subtitlesEnabled: enabled,
-                  };
-                  playbackPreferencesRef.current = nextPreferences;
-                  setPlaybackPreferences(nextPreferences);
-                  void savePlaybackPreferencesLocal(nextPreferences).catch((error) => {
-                    console.warn('[MILTVPLUS] No se pudo guardar la preferencia de subtítulos:', error);
-                  });
+                  persistPlaybackPreferencePatch({ subtitlesEnabled: enabled });
                 }}
                 className={`tv-focus flex h-8 w-8 items-center justify-center rounded-lg border text-white disabled:opacity-40 ${isSubtitlesEnabled ? 'border-[var(--accent-cyan)] bg-[var(--accent)]/30' : 'border-white/20 hover:bg-white/10'}`}
               >
@@ -1174,10 +1169,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsMuted((m) => !m);
-                    setAutoplayMutedNotice(false);
-                  }}
+                  onClick={handleToggleMute}
                   aria-label={isMuted ? 'Activar sonido' : 'Silenciar'}
                   className="tv-focus flex h-8 w-8 items-center justify-center rounded-lg text-white hover:bg-white/10"
                 >
@@ -1195,10 +1187,15 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                   onChange={(e) => {
                     const v = Number(e.target.value);
                     setVolume(v);
-                    if (v > 0 && isMuted) {
+                    const shouldUnmute = v > 0 && isMuted;
+                    if (shouldUnmute) {
                       setIsMuted(false);
                       setAutoplayMutedNotice(false);
                     }
+                    persistPlaybackPreferencePatch({
+                      volume: v,
+                      ...(shouldUnmute ? { muted: false } : {}),
+                    });
                   }}
                   aria-label="Volumen"
                   className="hidden w-20 accent-[var(--accent-cyan)] sm:block"

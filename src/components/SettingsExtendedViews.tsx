@@ -164,6 +164,33 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({ vi
               </select>
             </label>
 
+            <div className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 text-sm font-semibold text-[var(--text-primary)] sm:col-span-2">
+              <div className="flex items-center justify-between gap-3">
+                <span>Volumen preferido</span>
+                <strong className="font-mono text-[var(--accent-cyan)]">{preferences.volume}%</strong>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={preferences.volume}
+                onChange={(event) => void updatePreferences({ volume: Number(event.target.value) })}
+                aria-label="Volumen preferido"
+                className="tv-focus w-full accent-[var(--accent-cyan)]"
+              />
+            </div>
+
+            <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 text-sm font-semibold text-[var(--text-primary)] sm:col-span-2">
+              <span>Iniciar la reproducción en silencio</span>
+              <input
+                type="checkbox"
+                checked={preferences.muted}
+                onChange={(event) => void updatePreferences({ muted: event.target.checked })}
+                className="h-5 w-5 accent-[var(--accent-cyan)]"
+              />
+            </label>
+
             <label className="space-y-2 text-sm font-semibold text-[var(--text-primary)]">
               <span>Idioma de subtítulos preferido</span>
               <select
