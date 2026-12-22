@@ -11,10 +11,33 @@ export function isLikelyNonMediaSegmentResponse(contentType: string, bodyPrefix:
   if (
     normalizedType === 'text/html' ||
     normalizedType === 'application/json' ||
-    normalizedType.endsWith('+json')
+    normalizedType.endsWith('+json') ||
+    normalizedType === 'application/xml' ||
+    normalizedType === 'text/xml' ||
+    normalizedType.endsWith('+xml')
   ) return true;
-  const prefix = bodyPrefix.trimStart().slice(0, 256).toLowerCase();
-  return prefix.startsWith('<!doctype html') || prefix.startsWith('<html') || prefix.startsWith('{') || prefix.startsWith('[') || prefix.startsWith('<?xml') || prefix.startsWith('<error');
+
+  const prefix = bodyPrefix.replace(/^\uFEFF/, '').trimStart().slice(0, 1024).toLowerCase();
+  if (
+    prefix.startsWith('<!doctype html') ||
+    prefix.startsWith('<html') ||
+    prefix.startsWith('{') ||
+    prefix.startsWith('[') ||
+    prefix.startsWith('<?xml') ||
+    prefix.startsWith('<error')
+  ) return true;
+
+  // Some CDNs and reverse proxies return a plain-text error with HTTP 200.
+  // Only inspect text/plain or unlabelled/octet-stream prefixes, not arbitrary
+  // binary media bytes, to avoid classifying a real stream from random payload data.
+  if (
+    normalizedType === 'text/plain' ||
+    normalizedType === 'application/octet-stream' ||
+    normalizedType === ''
+  ) {
+    return /^(?:access denied|access forbidden|forbidden|unauthorized|not found|service unavailable|bad gateway|gateway timeout|request blocked|request rejected|too many requests|rate.?limit(?:ed)?|upstream (?:error|connect error)|origin error|cloudflare error|error\s+(?:403|404|5\d\d))(?:[\s.:!/-]|$)/i.test(prefix);
+  }
+  return false;
 }
 export type IptvAuditStatus = IptvHealthStatus | 'deduplicated';
 
@@ -40,7 +63,7 @@ export function classifyIptvHealthStatus(result: {
   if (
     result.stage === 'timeout' ||
     result.stage === 'request' ||
-    /RESPONSE_EXCEEDS_\d+_BYTES|Empty segment response|Non-media (?:HTML|XML)\/JSON response/i.test(result.detail)
+    /RESPONSE_EXCEEDS_\d+_BYTES|Empty segment response|Non-media (?:HTML|XML)\/JSON response|Non-media markup or text error response/i.test(result.detail)
   ) {
     return 'inconclusive';
   }

@@ -11,6 +11,7 @@ import sportsBackdrop from '../assets/images/hero_sports_stadium_1796848327618.j
 import kidsBackdrop from '../assets/images/kids_category_backdrop.svg';
 import radioBackdrop from '../assets/images/radio_category_backdrop.svg';
 import musicBackdrop from '../assets/images/music_category_backdrop.svg';
+import adultBackdrop from '../assets/images/adult_category_backdrop.svg';
 
 interface HomeViewProps {
   favoritesCount: number;
@@ -156,7 +157,7 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
     { id: 'deportes', label: 'DEPORTES', displayLabel: 'DEPORTES', detail: 'Viví cada competencia', icon: Trophy, action: onOpenSports, image: sportsBackdrop },
     { id: 'infantil', label: 'INFANTIL', displayLabel: 'INFANTIL', detail: 'Diversión para toda la familia', icon: Baby, action: onOpenKids, image: kidsBackdrop },
     { id: 'radios', label: 'RADIOS', displayLabel: 'RADIOS', detail: 'Escuchá tus emisoras favoritas', icon: Radio, action: onOpenRadio, image: radioBackdrop },
-    { id: 'solo-adultos', label: 'SOLO ADULTOS', displayLabel: 'SOLO ADULTOS', detail: 'Acceso protegido · Mayores de 18', icon: LockKeyhole, action: onOpenZonaPrivada, image: cinemaBackdrop },
+    { id: 'solo-adultos', label: 'SOLO ADULTOS', displayLabel: 'SOLO ADULTOS', detail: 'Acceso protegido · Mayores de 18', icon: LockKeyhole, action: onOpenZonaPrivada, image: adultBackdrop },
   ];
 
   return (

@@ -28,3 +28,10 @@ test('home uses a responsive gold-on-black visual system with visible focus stat
     assert.ok(design.includes(token), 'Missing reference design rule: ' + token);
   }
 });
+
+
+test('adult-only category has its own dedicated artwork and keeps the protected entry action', () => {
+  assert.ok(home.includes("import adultBackdrop from '../assets/images/adult_category_backdrop.svg';"));
+  assert.ok(home.includes("image: adultBackdrop"), 'The +18 card must not reuse cinema artwork.');
+  assert.ok(home.includes("action: onOpenZonaPrivada"), 'The dedicated art must not bypass the existing PIN gate.');
+});

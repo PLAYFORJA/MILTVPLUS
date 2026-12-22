@@ -333,3 +333,19 @@ test('classifies JSON-array and XML response bodies as non-media errors without 
     'inconclusive',
   );
 });
+
+
+test('rejects plain-text CDN errors served with HTTP 200 without rejecting real media prefixes', () => {
+  assert.equal(isLikelyNonMediaSegmentResponse('text/plain; charset=utf-8', 'Access Denied by edge policy'), true);
+  assert.equal(isLikelyNonMediaSegmentResponse('text/plain', 'Service Unavailable'), true);
+  assert.equal(isLikelyNonMediaSegmentResponse('application/octet-stream', 'Bad Gateway'), true);
+  assert.equal(isLikelyNonMediaSegmentResponse('', 'Request blocked by upstream'), true);
+  assert.equal(isLikelyNonMediaSegmentResponse('text/plain', 'A real public radio stream segment'), false);
+  assert.equal(isLikelyNonMediaSegmentResponse('video/mp2t', 'binary media segment'), false);
+  assert.equal(isLikelyNonMediaSegmentResponse('text/vtt', 'WEBVTT\\n\\n00:00:00.000 --> 00:00:02.000\\nCaptions'), false);
+  assert.equal(
+    classifyIptvHealthStatus({ ok: false, stage: 'segment', detail: 'Non-media markup or text error response' }),
+    'inconclusive',
+    'A plain-text gateway error is not proof that the broadcaster is offline',
+  );
+});
