@@ -373,3 +373,9 @@ test('recognizes additional CDN and upstream text errors while keeping ordinary 
     'inconclusive',
   );
 });
+
+
+test('treats HTTP 206 Partial Content as inconclusive when the stream probe did not validate the full stream', () => {
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: 'HTTP 206' }), 'inconclusive');
+  assert.equal(classifyIptvAuditStatus({ ok: false, stage: 'manifest', detail: 'HTTP 206' }, 'Canal de prueba'), 'inconclusive');
+});

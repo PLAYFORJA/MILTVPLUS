@@ -82,7 +82,7 @@ test('Live TV, category channels and Cine use horizontal streaming rails', () =>
 });
 
 
-test('startup and player surfaces use the original MILTVPLUS cinematic aqua identity', () => {
+test('startup and player surfaces use the original MILTVPLUS cinematic gold identity', () => {
   const startup = readFileSync('src/components/StartupScreen.tsx', 'utf8');
   const player = readFileSync('src/components/HlsPlayer.tsx', 'utf8');
   const styles = readFileSync('src/index.css', 'utf8') + readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
@@ -224,4 +224,25 @@ test('MILTVPLUS navigation and Home v7 use the black and metallic-gold identity'
   for (const section of ['inicio','tv','cine','deportes','infantil','musica','radios','zona-privada','config']) {
     assert.ok(styles.includes('data-active-tab="' + section + '"'), 'Missing screen style: ' + section);
   }
+});
+
+
+test('all active screens share the black-and-gold visual system without cyan UI chrome', () => {
+  const foundation = readFileSync('src/index.css', 'utf8');
+  const design = readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
+  const topbar = readFileSync('src/components/TopUtilityBar.tsx', 'utf8');
+  const sidebar = readFileSync('src/components/Sidebar.tsx', 'utf8');
+  for (const selector of [
+    '.miltvplus-design-v5.miltv-bg', '.sidebar-nav-item.is-active',
+    '.home-v5-category-card', '.live-tv-v6-search', '.category-v6-hero',
+    '.cine-featured-hero', '.radio-v6-hero', '.settings-premium-shell',
+    '.private-premium-shell', '.miltv-player-premium',
+  ]) assert.ok(design.includes(selector), 'Falta el acabado Premium Gold en ' + selector);
+  assert.ok(design.includes('[data-screen-mode="light"]'));
+  assert.ok(design.includes('[data-theme="morado"]'));
+  assert.ok(foundation.includes('rgba(245,196,81,.14)!important'));
+  assert.ok(topbar.includes('#F5C451'));
+  assert.ok(sidebar.includes('#F5C451'));
+  assert.doesNotMatch(topbar, /#78e5d7|text-cyan-200|hover:border-cyan-300/);
+  assert.doesNotMatch(sidebar, /#4ce0ca|#8deee0/);
 });

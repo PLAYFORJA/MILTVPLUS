@@ -2420,3 +2420,27 @@ Las cuatro ejecuciones finalizaron; no quedaron jobs activos.
 | IPTV | [51334923705](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51334923705) | Éxito: 16 listas, 40.447 canales parseados, 186 streams únicos, 190 sondeos: 120 correctos, 15 fallidos, 55 inconclusos. Las 4 señales destacadas decodificaron cinco segundos cada una; sin reintentos. |
 
 La corrección sustituye el ICO de 32×32 por un recurso real de 256×256 y añade una prueba que comprueba la resolución en la cabecera ICO. Se mantiene la validación de actualización in-place; no se elimina ni se omite el paso que falló.
+
+
+---
+
+## Auditoría del estado de main antes del lote de acabado premium — commit `9fbee218` — 23 de diciembre de 2026
+
+Se verificó la rama `main` directamente en GitHub: HEAD `9fbee2183f1bdf1c1ad289016a4071ab098f7ece`. No había ejecuciones `queued` ni `in_progress` al iniciar esta tanda.
+
+| Verificación | Estado comprobado |
+|---|---|
+| Commit anterior `d4fb34d` | Cuatro workflows completados con `success`: Web/PWA, Android Debug, Windows x64 e IPTV. El APK Debug y el instalador Windows 2.6.3 se descargaron e inspeccionaron. |
+| Commit `d8fb204` | Web/PWA, Android e IPTV aparecen como `success` en la consulta de ejecuciones. El registro anterior cita un run Windows `51334923763` como fallido por el ICO de 32×32; la API no devolvió ese run al consultarlo (404), por lo que su log/artefacto no se pudo revalidar de forma independiente. |
+| Commit actual `9fbee218` | Se encontró únicamente el workflow de salud IPTV `51336815654`, con `success`. No se encontraron ejecuciones Web, Android ni Windows asociadas a este SHA; este commit no constituye una validación 4/4. |
+| Supabase | Proyecto `MILTVPLUS` activo, PostgreSQL 17.12, cero tablas expuestas en `public`, 17 migraciones registradas y los tres grupos de chequeos (seguridad, rendimiento y salud) completos sin incidencias. |
+| Edge Function `send-push` | La función desplegada está activa (v7), pero el código recuperado devuelve HTTP 410 con `Cache-Control: no-store`; es un endpoint retirado/inactivo, no una función de notificaciones operativa. No hay tablas públicas de dispositivos o suscripciones. No se declara push ni sincronización de perfiles como función disponible. |
+
+No se alteró el esquema Supabase: el modelo vigente mantiene favoritos, historial y preferencias en cada dispositivo, y la migración más reciente eliminó las tablas/hook de perfiles y notificaciones. Crear tablas nuevas sin un modelo de producto y políticas RLS definidas reintroduciría funciones que el contrato actual del proyecto no promete.
+
+### Pendientes reales
+- Ejecutar y validar las cuatro plataformas después de este commit: Web/PWA, Android, Windows x64 e IPTV.
+- Confirmar el icono Windows de 256×256 en una compilación Windows real y validar el instalador actualizado.
+- Probar físicamente la instalación/actualización Windows y Android TV/TV Box; CI no sustituye esas pruebas.
+- Authenticode comercial y keystore Android de distribución siguen pendientes.
+- La Edge Function `send-push` es un stub HTTP 410 y no se presenta como feature funcional.

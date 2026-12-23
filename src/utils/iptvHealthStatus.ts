@@ -41,8 +41,9 @@ export function isLikelyNonMediaSegmentResponse(contentType: string, bodyPrefix:
 }
 export type IptvAuditStatus = IptvHealthStatus | 'deduplicated';
 
+// Partial Content confirms only a byte range, not a complete playable stream.
 const INCONCLUSIVE_HTTP_CODES = new Set([
-  400, 401, 402, 403, 405, 406, 407, 408, 409, 411, 412, 413, 414, 415, 416,
+  206, 400, 401, 402, 403, 405, 406, 407, 408, 409, 411, 412, 413, 414, 415, 416,
   417, 418, 421, 422, 423, 424, 425, 426, 428, 429, 431, 441, 449, 451, 499,
 ]);
 

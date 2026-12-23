@@ -5,10 +5,10 @@ Este documento convierte la referencia visual compartida en un contrato de imple
 ## 1. Inicio
 - Componente: `src/components/HomeView.tsx`.
 - Marca y portada panorámica MILTVPLUS con ilustración original de TV/señal; CTAs "Empezar a ver" y "Más información".
-- Seis tarjetas públicas en este orden: Canales en Vivo, Modo Cine, Deportes, Infantil, Música y Radios. La tarjeta +18 queda fuera de esta cuadrícula y en su bloque de acceso protegido.
+- Seis tarjetas principales en este orden: Canales en Vivo, Modo Cine, Deportes, Infantil, Radios y Solo Adultos (+18). La tarjeta +18 aparece en la cuadrícula de inicio, pero su acción siempre pasa por el control parental/PIN existente. Música permanece como acceso secundario; no reemplaza Radios en la cuadrícula principal.
 - Cada tarjeta lleva icono propio, imagen de fondo temática, sombreado para contraste, borde dorado, contraste alto y foco remoto dorado evidente. Usar seis columnas en desktop amplio, tres en pantallas medianas y dos en móvil.
-- +18 conserva su flujo protegido existente; su imagen decorativa es independiente y no sustituye ni elimina el PIN.
-- Accesos secundarios: favoritos/biblioteca, música, privacidad/control parental e información.
+- +18 conserva su flujo protegido existente; el fondo decorativo no sustituye, omite ni debilita el PIN. No cargar contenido adulto sin una sesión autorizada.
+- Accesos secundarios: favoritos/biblioteca, Música, privacidad/control parental, Información y Configuración.
 - Mostrar el estado real del directorio de canales (cargando, parcial, vacío, error o disponible); nunca inventar canales.
 
 ## 2. Canales en Vivo
