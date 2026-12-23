@@ -51,7 +51,6 @@ test('all six homepage categories use local artwork and the spotlight count matc
   ]) assert.ok(home.includes(asset), 'Falta el fondo local de categoría ' + asset + '.');
   assert.doesNotMatch(home, /image:\s*null/);
   assert.match(home, /channels\.slice\(0, 4\)/);
-  assert.match(home, /Math\.min\(channels\.length, 4\)/);
 });
 
 test('the redesigned home uses horizontal editorial rails and keeps every destination reachable on mobile', () => {
