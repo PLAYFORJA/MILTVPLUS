@@ -132,7 +132,7 @@ test('browser HTTP checks do not label authorization or server errors as offline
   assert.equal(classifyBrowserHttpStatus(304), 'inconclusive');
   assert.equal(classifyBrowserHttpStatus(404), 'unavailable');
   assert.equal(classifyBrowserHttpStatus(410), 'unavailable');
-  for (const status of [401, 403, 408, 429, 500, 502, 503, 504]) {
+  for (const status of [300, 301, 302, 303, 307, 308, 401, 403, 408, 429, 500, 502, 503, 504]) {
     assert.equal(classifyBrowserHttpStatus(status), 'inconclusive', `HTTP ${status} is not proof of an offline stream`);
   }
 });

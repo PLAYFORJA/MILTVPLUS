@@ -1,22 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
   <title id="title">MILTVPLUS</title>
-  <desc id="desc">Símbolo original de reproducción MILTVPLUS en dorado metálico sobre negro.</desc>
+  <desc id="desc">Símbolo original de MILTVPLUS en aqua, coral y azul medianoche.</desc>
   <defs>
     <radialGradient id="miltv-bg" cx="50%" cy="18%" r="82%">
-      <stop offset="0%" stop-color="#241A08"/>
-      <stop offset="58%" stop-color="#100C05"/>
-      <stop offset="100%" stop-color="#050505"/>
+      <stop offset="0%" stop-color="#17384a"/>
+      <stop offset="58%" stop-color="#0b1c2c"/>
+      <stop offset="100%" stop-color="#07111d"/>
     </radialGradient>
     <linearGradient id="miltv-mark" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FFF0B0"/>
-      <stop offset="54%" stop-color="#F5C451"/>
-      <stop offset="100%" stop-color="#A87512"/>
+      <stop offset="0%" stop-color="#a8fff0"/>
+      <stop offset="54%" stop-color="#43d5c4"/>
+      <stop offset="100%" stop-color="#159d98"/>
+    </linearGradient>
+    <linearGradient id="miltv-screen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#14394a"/>
+      <stop offset="100%" stop-color="#091725"/>
     </linearGradient>
   </defs>
   <rect width="512" height="512" rx="112" fill="url(#miltv-bg)"/>
-  <circle cx="384" cy="126" r="68" fill="#F5C451" opacity=".08"/>
-  <circle cx="384" cy="126" r="39" fill="none" stroke="#F5C451" stroke-width="2" opacity=".2"/>
-  <path d="M116 55 416 229c27 15 27 39 0 54L116 457c-26 15-48 1-48-29V84c0-30 22-44 48-29Z" fill="url(#miltv-mark)" stroke="#FFE7A0" stroke-width="8"/>
-  <path d="M176 154 326 256 176 358Z" fill="#080704" opacity=".94"/>
-  <text x="256" y="475" text-anchor="middle" font-family="Outfit,Arial,sans-serif" font-weight="900" font-size="51" letter-spacing="-2.5" fill="#FFF8E8">MILTV<tspan fill="#F5C451">PLUS</tspan></text>
+  <circle cx="384" cy="126" r="68" fill="#43d5c4" opacity=".08"/>
+  <circle cx="384" cy="126" r="39" fill="none" stroke="#43d5c4" stroke-width="2" opacity=".18"/>
+  <rect x="72" y="76" width="368" height="304" rx="62" fill="url(#miltv-screen)" stroke="#7cebdc" stroke-opacity=".22" stroke-width="3"/>
+  <path d="M130 302V158l126 110 126-110v144" fill="none" stroke="url(#miltv-mark)" stroke-width="31" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M235 194L326 251L235 308Z" fill="#f5fbfc" stroke="#dffff8" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="379" cy="132" r="18" fill="#ff806d"/>
+  <circle cx="379" cy="132" r="31" fill="none" stroke="#ff806d" stroke-width="3" opacity=".18"/>
+  <text x="256" y="447" text-anchor="middle" font-family="Outfit,Arial,sans-serif" font-weight="900" font-size="51" letter-spacing="-2.5" fill="#f5fbfc">MILTV<tspan fill="#78e5d7">PLUS</tspan></text>
 </svg>

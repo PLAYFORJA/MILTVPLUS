@@ -170,7 +170,7 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
 
   return (
     <div className="home-experience-v5 home-experience-v6 home-experience-v7">
-      <HomeHero channels={recommendedChannels} onPlayChannel={onPlayFeaturedChannel} onStartWatching={onStartWatching} onOpenFavorites={onOpenFavorites} />
+      <HomeHero channels={recommendedChannels} onPlayChannel={onPlayFeaturedChannel} onStartWatching={onStartWatching} onMoreInfo={onMoreInfo} />
 
       <section className="home-v6-category-section" aria-label="Secciones principales de MILTVPLUS">
         <div className="home-v6-section-heading">
