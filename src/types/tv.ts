@@ -6,7 +6,9 @@ export type NavTab =
   | 'infantil'
   | 'musica'
   | 'radios'
+  | 'informacion'
   | 'favoritos'
+  | 'cuenta'
   | 'config'
   | 'zona-privada';
 
@@ -19,7 +21,8 @@ export type SettingsSubView =
   | 'acerca'
   | 'actualizaciones'
   | 'reproduccion'
-  | 'almacenamiento';
+  | 'almacenamiento'
+  | 'diagnostico';
 
 export type AppTheme = 'azul-neon' | 'morado' | 'oscuro';
 export type ScreenMode = 'auto' | 'light' | 'dark';

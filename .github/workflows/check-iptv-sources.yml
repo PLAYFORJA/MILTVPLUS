@@ -1,4 +1,5 @@
 name: MILTVPLUS live IPTV source health
+run-name: IPTV source health · ${{ github.sha }}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
@@ -20,6 +21,12 @@ on:
       - 'src/utils/iptvHealthStatus.ts'
       - 'src/utils/iptvChannelMatchers.ts'
       - 'src/server/security.ts'
+      - 'src/server/appVersion.ts'
+      - 'src/generated/buildInfo.ts'
+      - 'server.ts'
+      - 'scripts/write-build-date.mjs'
+      - 'tests/appVersion.test.ts'
+      - 'tests/serverApi.test.ts'
       - 'tests/iptvHealthStatus.test.ts'
       - 'tests/iptvChannelMatchers.test.ts'
       - 'scripts/check-iptv-streams.ts'

@@ -1,15 +1,18 @@
 import React from 'react';
-import { AlertTriangle, ArrowRight, AudioLines, Baby, ChevronRight, Film, Info, Loader2, Music2, Play, Radio, RefreshCw, ShieldCheck, Sparkles, Star, Trophy, Tv } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Baby, Film, Info, Loader2, LockKeyhole, Music2, Radio, RefreshCw, ShieldCheck, Sparkles, Star, Trophy, Tv } from 'lucide-react';
 import { Channel } from '../types/tv';
 import type { PlaylistDirectoryStatus } from '../utils/playlistLoadStatus';
+import { BrandLogo } from './BrandLogo';
 import { ChannelBrandMark } from './ChannelBrandMark';
 import { TarjetaAccesoRestringido } from './TarjetaAccesoRestringido';
 import cinemaBackdrop from '../assets/images/channel_cinema_backdrop_1796848328139.jpg';
 import newsBackdrop from '../assets/images/channel_news_studio_1796848327868.jpg';
 import sportsBackdrop from '../assets/images/hero_sports_stadium_1796848327618.jpg';
 import kidsBackdrop from '../assets/images/kids_category_backdrop.svg';
-import musicBackdrop from '../assets/images/music_category_backdrop.svg';
 import radioBackdrop from '../assets/images/radio_category_backdrop.svg';
+import musicBackdrop from '../assets/images/music_category_backdrop.svg';
+import adultBackdrop from '../assets/images/adult_category_backdrop.svg';
+import homeHeroBackdrop from '../assets/images/home_hero_neon_backdrop.svg';
 
 interface HomeViewProps {
   favoritesCount: number;
@@ -41,40 +44,53 @@ const HomeHero: React.FC<{
   channels: Channel[];
   onPlayChannel: (channel: Channel) => void;
   onStartWatching: () => void;
-  onOpenFavorites: () => void;
-}> = ({ channels, onPlayChannel, onStartWatching, onOpenFavorites }) => (
-  <section className="home-v5-hero" aria-label="Portada de MILTVPLUS">
-    <div className="home-v5-hero-shade" aria-hidden="true" />
-    <div className="home-v5-hero-grid">
-      <div className="home-v5-hero-copy">
-        <span className="home-v5-kicker"><span className="home-v5-kicker-mark" aria-hidden="true" />MILTVPLUS OFICIAL</span>
-        <p className="home-v5-overline">TU PANTALLA PRINCIPAL</p>
-        <h1>Lo que querés ver. <span>Más cerca.</span></h1>
-        <p className="home-v5-intro">Entrá a TV en Vivo, explorá radios y descubrí los catálogos disponibles. Todo organizado para llegar rápido a lo que te interesa.</p>
-        <div className="home-v5-actions">
-          <button type="button" onClick={onStartWatching} className="home-v5-primary-action tv-focus"><Play className="h-4 w-4 fill-current" aria-hidden="true" />Ir a TV en Vivo<ArrowRight className="h-4 w-4" aria-hidden="true" /></button>
-          <button type="button" onClick={onOpenFavorites} className="home-v5-secondary-action tv-focus"><Star className="h-4 w-4" aria-hidden="true" />Mis favoritos</button>
+  onMoreInfo: () => void;
+}> = ({ channels, onPlayChannel, onStartWatching, onMoreInfo }) => (
+  <header className="home-v5-hero home-v6-hero home-v7-hero" aria-label="Portada de MILTVPLUS">
+    <img className="home-v7-hero-art" src={homeHeroBackdrop} alt="" aria-hidden="true" decoding="async" />
+    <div className="home-v6-hero-glow home-v7-hero-glow" aria-hidden="true" />
+    <div className="home-v6-hero-top home-v7-hero-top">
+      <div className="home-v6-brand-lockup home-v7-brand-lockup">
+        <BrandLogo />
+        <div className="home-v6-brand-copy home-v7-brand-copy">
+          <p>Tu entretenimiento sin límites</p>
+          <span>TV EN VIVO · CINE · DEPORTES · MÚSICA · RADIOS</span>
         </div>
-        <div className="home-v5-feature-points" aria-label="Secciones disponibles"><span><Tv aria-hidden="true" />Televisión</span><span><Radio aria-hidden="true" />Radio</span><span><Film aria-hidden="true" />Catálogos</span></div>
       </div>
-      <aside className="home-v5-spotlight" aria-label="Señales destacadas">
-        <div className="home-v5-spotlight-heading"><div><span className="home-v5-section-kicker">ACCESO DIRECTO</span><h2>Señales destacadas</h2></div><span className="home-v5-spotlight-count">{Math.min(channels.length, 4)}</span></div>
-        {channels.length > 0 ? (
-          <div className="home-v5-spotlight-list">
-            {channels.slice(0, 4).map((channel, index) => (
-              <button key={channel.id} type="button" onClick={() => onPlayChannel(channel)} className="home-v5-spotlight-item tv-focus">
-                <span className="home-v5-spotlight-mark"><ChannelBrandMark channel={channel} /></span>
-                <span className="home-v5-spotlight-copy"><strong>{channel.name}</strong><span>{channel.country || channel.group || 'Canal configurado'}</span></span>
-                <span className="home-v5-spotlight-number">{String(index + 1).padStart(2, '0')}</span><ChevronRight className="home-v5-spotlight-arrow" aria-hidden="true" />
-              </button>
-            ))}
-          </div>
-        ) : <div className="home-v5-spotlight-empty"><Tv aria-hidden="true" /><strong>Tu selección está por comenzar</strong><span>Entrá a TV en Vivo para explorar las listas disponibles.</span></div>}
-        <button type="button" onClick={onStartWatching} className="home-v5-spotlight-footer tv-focus">Explorar todas las señales <ArrowRight aria-hidden="true" /></button>
-      </aside>
     </div>
-  </section>
+    <div className="home-v7-hero-main">
+      <span className="home-v7-eyebrow"><span aria-hidden="true" /> MILTVPLUS · ENTRETENIMIENTO</span>
+      <h2>Todo lo que te gusta, en un solo lugar.</h2>
+      <p>Explorá canales, deportes, música y mucho más desde una experiencia simple y rápida.</p>
+      <div className="home-v6-hero-actions home-v7-hero-actions">
+        <button type="button" onClick={onStartWatching} className="home-v6-primary-action home-v7-primary-action tv-focus">
+          <Tv aria-hidden="true" />Empezar a ver<ArrowRight aria-hidden="true" />
+        </button>
+        <button type="button" onClick={onMoreInfo} className="home-v6-secondary-action home-v7-secondary-action tv-focus">
+          <Info aria-hidden="true" />Más información
+        </button>
+      </div>
+    </div>
+    <div className="home-v6-hero-bottom home-v7-hero-bottom">
+      <span><span className="home-v6-status-dot home-v7-status-dot" aria-hidden="true" />TU ESPACIO DE ENTRETENIMIENTO</span>
+      <strong>Una experiencia para disfrutar en cada pantalla.</strong>
+    </div>
+    {channels.length > 0 && (
+      <div className="home-v5-spotlight-list home-v6-featured-strip home-v7-featured-strip" aria-label="Canales destacados">
+        <span className="home-v6-featured-label">ACCESO RÁPIDO</span>
+        {channels.slice(0, 4).map((channel) => (
+          <button key={channel.id} type="button" onClick={() => onPlayChannel(channel)} className="home-v5-spotlight-item home-v6-featured-channel tv-focus">
+            <ChannelBrandMark channel={channel} />
+            <span>{channel.name}</span>
+            <ArrowRight aria-hidden="true" />
+          </button>
+        ))}
+      </div>
+    )}
+  </header>
 );
+
+
 
 const HomeChannelDirectory: React.FC<{
   spotlightChannels: Channel[];
@@ -91,46 +107,46 @@ const HomeChannelDirectory: React.FC<{
   const additionalChannels = availableChannels
     .filter((channel) => !channel.isAdult && !spotlightIds.has(channel.id))
     .slice(0, 8);
-  const directoryLabel = selectedCountryName === 'Todos los países' ? 'del mundo' : `de ${selectedCountryName}`;
+  const directoryLabel = selectedCountryName === 'Todos los países' ? 'del mundo' : 'de ' + selectedCountryName;
 
   return (
-    <section className="home-v5-channel-section" aria-label={`Más canales ${directoryLabel}`}>
-      <div className="home-v5-channel-heading">
+    <section className="home-v6-channel-section" aria-label={'Más canales ' + directoryLabel}>
+      <div className="home-v6-channel-heading">
         <div>
-          <span className="home-v5-section-kicker">DIRECTORIO EN VIVO</span>
+          <span className="home-v6-section-kicker">DIRECTORIO EN VIVO</span>
           <h2>Más señales {directoryLabel}</h2>
           <p>{channelCount} señales de directorio cargadas · {availableChannels.length} señales visibles en total.</p>
         </div>
-        <button type="button" onClick={onOpenAll} className="home-v5-channel-all tv-focus">Ver catálogo completo <ArrowRight aria-hidden="true" /></button>
+        <button type="button" onClick={onOpenAll} className="home-v6-channel-all tv-focus">Ver catálogo completo <ArrowRight aria-hidden="true" /></button>
       </div>
 
       {status === 'loading' && (
-        <div className="home-v5-directory-status" role="status" aria-live="polite">
+        <div className="home-v6-directory-status" role="status" aria-live="polite">
           <Loader2 className="animate-spin" aria-hidden="true" />
           <span>Consultando las listas de {selectedCountryName}…</span>
         </div>
       )}
 
       {(status === 'partial' || status === 'empty' || status === 'error') && (
-        <div className="home-v5-directory-status home-v5-directory-warning" role="status" aria-live="polite">
+        <div className="home-v6-directory-status home-v6-directory-warning" role="status" aria-live="polite">
           <AlertTriangle aria-hidden="true" />
-          <span>{error || `No se pudo completar el directorio de ${selectedCountryName}.`}</span>
+          <span>{error || 'No se pudo completar el directorio de ' + selectedCountryName + '.'}</span>
           <button type="button" onClick={onRetry} className="tv-focus"><RefreshCw aria-hidden="true" />Reintentar</button>
         </div>
       )}
 
       {additionalChannels.length > 0 ? (
-        <div className="home-v5-channel-rail" role="region" aria-label={`Canales adicionales ${directoryLabel}`}>
+        <div className="home-v5-channel-rail home-v6-channel-rail" role="region" aria-label={'Canales adicionales ' + directoryLabel}>
           {additionalChannels.map((channel) => (
-            <button key={channel.id} type="button" onClick={() => onPlayChannel(channel)} className="home-v5-channel-card tv-focus">
-              <span className="home-v5-channel-mark"><ChannelBrandMark channel={channel} /></span>
-              <span className="home-v5-channel-copy"><strong>{channel.name}</strong><span>{channel.country || channel.group || 'Señal en vivo'}</span></span>
-              <ArrowRight className="home-v5-channel-arrow" aria-hidden="true" />
+            <button key={channel.id} type="button" onClick={() => onPlayChannel(channel)} className="home-v6-channel-card tv-focus">
+              <span className="home-v6-channel-mark"><ChannelBrandMark channel={channel} /></span>
+              <span className="home-v6-channel-copy"><strong>{channel.name}</strong><span>{channel.country || channel.group || 'Señal en vivo'}</span></span>
+              <ArrowRight className="home-v6-channel-arrow" aria-hidden="true" />
             </button>
           ))}
         </div>
       ) : status === 'ready' ? (
-        <div className="home-v5-channel-empty"><Tv aria-hidden="true" /><span>Estas son todas las señales compatibles cargadas para esta selección.</span></div>
+        <div className="home-v6-channel-empty"><Tv aria-hidden="true" /><span>Estas son todas las señales compatibles cargadas para esta selección.</span></div>
       ) : null}
     </section>
   );
@@ -144,16 +160,52 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
   onOpenZonaPrivada, onLockAdultSession,
 }) => {
   const categories = [
-    { label: 'TV EN VIVO', detail: 'Señales, países y categorías', icon: Tv, action: onStartWatching, image: newsBackdrop },
-    { label: 'MODO CINE', detail: 'Películas y series para descubrir', icon: Film, action: onOpenCine, image: cinemaBackdrop },
-    { label: 'DEPORTES', detail: 'Señales y contenido deportivo', icon: Trophy, action: onOpenSports, image: sportsBackdrop },
-    { label: 'INFANTIL', detail: 'Un espacio para toda la familia', icon: Baby, action: onOpenKids, image: kidsBackdrop },
-    { label: 'MÚSICA', detail: 'Canales y sonidos', icon: Music2, action: onOpenMusic, image: musicBackdrop },
-    { label: 'RADIOS', detail: 'Emisoras para escuchar', icon: AudioLines, action: onOpenRadio, image: radioBackdrop },
+    { id: 'tv-en-vivo', label: 'TV EN VIVO', displayLabel: 'CANALES EN VIVO', detail: 'Tus señales favoritas en directo', icon: Tv, action: onStartWatching, image: newsBackdrop },
+    { id: 'modo-cine', label: 'MODO CINE', displayLabel: 'MODO CINE', detail: 'Películas y series para descubrir', icon: Film, action: onOpenCine, image: cinemaBackdrop },
+    { id: 'deportes', label: 'DEPORTES', displayLabel: 'DEPORTES', detail: 'Viví cada competencia', icon: Trophy, action: onOpenSports, image: sportsBackdrop },
+    { id: 'infantil', label: 'INFANTIL', displayLabel: 'INFANTIL', detail: 'Diversión para toda la familia', icon: Baby, action: onOpenKids, image: kidsBackdrop },
+    { id: 'radios', label: 'RADIOS', displayLabel: 'RADIOS', detail: 'Escuchá tus emisoras favoritas', icon: Radio, action: onOpenRadio, image: radioBackdrop },
+    { id: 'solo-adultos', label: 'SOLO ADULTOS', displayLabel: 'SOLO ADULTOS', detail: 'Acceso protegido · Mayores de 18', icon: LockKeyhole, action: onOpenZonaPrivada, image: adultBackdrop },
   ];
+
   return (
-    <div className="home-experience-v5">
+    <div className="home-experience-v5 home-experience-v6 home-experience-v7">
       <HomeHero channels={recommendedChannels} onPlayChannel={onPlayFeaturedChannel} onStartWatching={onStartWatching} onOpenFavorites={onOpenFavorites} />
+
+      <section className="home-v6-category-section" aria-label="Secciones principales de MILTVPLUS">
+        <div className="home-v6-section-heading">
+          <div>
+            <span className="home-v6-section-kicker"><Sparkles aria-hidden="true" />EXPLORÁ MILTVPLUS</span>
+            <h1>Todo tu entretenimiento, en un solo lugar</h1>
+          </div>
+          <span className="home-v6-section-note">SELECCIONÁ UNA CATEGORÍA</span>
+        </div>
+        <div className="home-v5-category-rail home-v6-category-grid home-v7-category-grid" role="group" aria-label="Categorías principales">
+          {categories.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={item.action}
+                aria-label={'Abrir ' + item.label + ': ' + item.detail}
+                data-category={item.label.toLowerCase().replaceAll(' ', '-')}
+                className="home-v5-category-card home-v6-category-card home-v7-category-card tv-focus"
+              >
+                {item.image && <img className="home-v6-category-image" src={item.image} alt="" aria-hidden="true" loading="lazy" decoding="async" />}
+                <span className="home-v6-category-shade" aria-hidden="true" />
+                <span className="home-v5-category-art home-v6-category-art home-v7-category-art" data-art={item.label.toLowerCase().replaceAll(' ', '-')} aria-hidden="true" />
+                <span className="home-v6-category-top">
+                  <span className="home-v6-category-icon"><Icon aria-hidden="true" /></span>
+                  <ArrowRight className="home-v6-category-arrow" aria-hidden="true" />
+                </span>
+                <span className="home-v6-category-copy"><strong>{item.displayLabel}</strong><span>{item.detail}</span><em>Explorar sección</em></span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       <HomeChannelDirectory
         spotlightChannels={recommendedChannels}
         availableChannels={availableChannels}
@@ -165,31 +217,44 @@ export const HomeView: React.FC<HomeViewProps> = React.memo(({
         onPlayChannel={onPlayFeaturedChannel}
         onOpenAll={onStartWatching}
       />
-      <section className="home-v5-section" aria-label="Explorar secciones">
-        <div className="home-v5-section-heading"><div><span className="home-v5-section-kicker"><Sparkles aria-hidden="true" />DESCUBRÍ MILTVPLUS</span><h2>Explorá por categoría</h2><p>Entrá directamente a cada espacio de entretenimiento.</p></div></div>
-        <div className="home-v5-category-rail" role="region" aria-label="Categorías de MILTVPLUS">
-          {categories.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button key={item.label} type="button" onClick={item.action} aria-label={'Abrir ' + item.label + ': ' + item.detail} data-category={item.label.toLowerCase().replaceAll(' ', '-')} className="home-v5-category-card tv-focus">
-                {item.image && <img className="home-v5-category-image" src={item.image} alt="" aria-hidden="true" loading="lazy" decoding="async" />}
-                <span className="home-v5-category-shade" aria-hidden="true" />
-                <span className="home-v5-category-art" data-art={item.label.toLowerCase().replaceAll(' ', '-')} aria-hidden="true" />
-                <span className="home-v5-category-top"><span className="home-v5-category-icon"><Icon aria-hidden="true" /></span><ArrowRight className="home-v5-category-arrow" aria-hidden="true" /></span>
-                <span className="home-v5-category-copy"><strong>{item.label}</strong><span>{item.detail}</span><em>Explorar sección</em></span>
-              </button>
-            );
-          })}
-        </div>
+
+      <section className="home-v6-quick-links" aria-label="Accesos personales">
+        <button type="button" onClick={onOpenFavorites} className="home-v6-quick-card tv-focus">
+          <span className="home-v6-quick-icon"><Star aria-hidden="true" /></span>
+          <span><strong>Mi biblioteca</strong><small>{favoritesCount} elementos guardados en este dispositivo.</small></span>
+          <ArrowRight aria-hidden="true" />
+        </button>
+        <button type="button" onClick={onOpenMusic} className="home-v6-quick-card tv-focus">
+          <span className="home-v6-quick-icon home-v6-music-art"><img src={musicBackdrop} alt="" aria-hidden="true" loading="lazy" decoding="async" /><Music2 aria-hidden="true" /></span>
+          <span><strong>Música</strong><small>Canales musicales y sonidos.</small></span>
+          <ArrowRight aria-hidden="true" />
+        </button>
+        <button type="button" onClick={onOpenPrivacyControls} className="home-v6-quick-card tv-focus">
+          <span className="home-v6-quick-icon"><ShieldCheck aria-hidden="true" /></span>
+          <span><strong>Privacidad y control parental</strong><small>Administrá el PIN local y las opciones de privacidad.</small></span>
+          <ArrowRight aria-hidden="true" />
+        </button>
+        <button type="button" onClick={onMoreInfo} className="home-v6-quick-card tv-focus">
+          <span className="home-v6-quick-icon"><Info aria-hidden="true" /></span>
+          <span><strong>Información</strong><small>Novedades, ayuda y contacto.</small></span>
+          <ArrowRight aria-hidden="true" />
+        </button>
       </section>
-      <section className="home-v5-library-grid" aria-label="Biblioteca y privacidad">
-        <button type="button" onClick={onOpenFavorites} className="home-v5-library-card tv-focus"><span className="home-v5-library-icon"><Star aria-hidden="true" /></span><span className="home-v5-library-copy"><strong>Tu biblioteca</strong><span>{favoritesCount} elementos guardados en este dispositivo.</span></span><ArrowRight className="home-v5-library-arrow" aria-hidden="true" /></button>
-        <button type="button" onClick={onOpenPrivacyControls} className="home-v5-library-card tv-focus"><span className="home-v5-library-icon"><ShieldCheck aria-hidden="true" /></span><span className="home-v5-library-copy"><strong>Privacidad y control parental</strong><span>Administrá el PIN local y las opciones de privacidad.</span></span><ArrowRight className="home-v5-library-arrow" aria-hidden="true" /></button>
+
+      <section className="home-v6-parental-section" aria-label="Control de acceso para mayores de 18">
+        <TarjetaAccesoRestringido
+          parentalLockEnabled={parentalLockEnabled}
+          isUnlocked={isAdultUnlocked}
+          privateCount={privateCount}
+          onEntrarZonaPrivada={onOpenZonaPrivada}
+          onBloquear={onLockAdultSession}
+        />
       </section>
-      <section className="home-v5-parental-section" aria-label="Acceso restringido mayores de 18">
-        <TarjetaAccesoRestringido parentalLockEnabled={parentalLockEnabled} isUnlocked={isAdultUnlocked} privateCount={privateCount} onEntrarZonaPrivada={onOpenZonaPrivada} onBloquear={onLockAdultSession} />
-      </section>
-      <footer className="home-v5-footer"><span>MILTVPLUS OFICIAL · Tu televisión, a tu manera.</span><button type="button" onClick={onMoreInfo} className="tv-focus"><Info aria-hidden="true" />Acerca de MILTVPLUS</button></footer>
+
+      <footer className="home-v6-footer">
+        <span>MILTVPLUS OFICIAL · Tu entretenimiento sin límites.</span>
+        <span>Experiencia optimizada para TV, Android y Windows.</span>
+      </footer>
     </div>
   );
 });

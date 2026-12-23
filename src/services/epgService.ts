@@ -1,5 +1,6 @@
 import { Channel } from '../types/tv';
 import { resolveApiUrl } from '../utils/apiConfig';
+import { readResponseTextBounded, ResponseTextTooLargeError } from '../utils/boundedResponseText';
 
 export interface EpgProgramme {
   channelId: string;
@@ -40,6 +41,7 @@ export function formatEpgTime(timestamp: number, locale = 'es-AR', timeZone?: st
 const EPG_CACHE_TTL_MS = 15 * 60 * 1000;
 const MAX_CACHED_FEEDS = 24;
 const MAX_XMLTV_BYTES = 3_500_000;
+const EPG_REQUEST_TIMEOUT_MS = 12_000;
 const feedCache = new Map<string, { expiresAt: number; promise: Promise<string> }>();
 
 function readAttribute(attributes: string, name: string): string | undefined {
@@ -157,15 +159,26 @@ async function loadXmltvFeed(epgUrl: string): Promise<string> {
     if (oldestKey) feedCache.delete(oldestKey);
   }
 
-  const promise = fetch(resolveApiUrl('/api/epg?url=' + encodeURIComponent(epgUrl)), {
-    headers: { Accept: 'application/xml' },
-    cache: 'no-store',
-  }).then(async (response) => {
-    if (!response.ok) throw new Error('La guía XMLTV no está disponible.');
-    const xml = await response.text();
-    if (xml.length > MAX_XMLTV_BYTES) throw new Error('La guía XMLTV supera el límite permitido.');
-    return xml;
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), EPG_REQUEST_TIMEOUT_MS);
+  const promise = Promise.resolve()
+    .then(() => fetch(resolveApiUrl('/api/epg?url=' + encodeURIComponent(epgUrl)), {
+      headers: { Accept: 'application/xml' },
+      cache: 'no-store',
+      signal: controller.signal,
+    }))
+    .then(async (response) => {
+      if (!response.ok) throw new Error('La guía XMLTV no está disponible.');
+      try {
+        return await readResponseTextBounded(response, MAX_XMLTV_BYTES);
+      } catch (error) {
+        if (error instanceof ResponseTextTooLargeError) {
+          throw new Error('La guía XMLTV supera el límite permitido.');
+        }
+        throw error;
+      }
+    })
+    .finally(() => clearTimeout(timeout));
 
   feedCache.set(epgUrl, { expiresAt: Date.now() + EPG_CACHE_TTL_MS, promise });
   try {
@@ -176,7 +189,7 @@ async function loadXmltvFeed(epgUrl: string): Promise<string> {
   }
 }
 
-export async function getChannelEpgNowNext(channel: Channel): Promise<EpgNowNext | null> {
+export async function getChannelEpgNowNext(channel: Pick<Channel, 'epgUrl' | 'tvgId'>): Promise<EpgNowNext | null> {
   if (!channel.epgUrl || !channel.tvgId) return null;
   const xml = await loadXmltvFeed(channel.epgUrl);
   return parseXmltvNowNext(xml, channel.tvgId);

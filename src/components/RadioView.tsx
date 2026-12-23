@@ -3,6 +3,7 @@ import { AlertCircle, AudioLines, Guitar, Heart, Loader2, Mic2, Music2, Newspape
 import type { Channel } from '../types/tv';
 import { fetchRadioStations, type RadioStation } from '../services/radioService';
 import { getPlaybackSessionKey, shouldReportPlaybackStarted } from '../utils/playbackSession';
+import radioBackdrop from '../assets/images/radio_category_backdrop.svg';
 
 interface RadioViewProps {
   favoriteIds: string[];
@@ -157,8 +158,9 @@ export const RadioView: React.FC<RadioViewProps> = ({
   };
 
   return (
-    <div className="radio-premium-shell space-y-6 pb-28 md:pb-8">
-      <section className="radio-hero miltv-panel relative overflow-hidden rounded-3xl border border-[var(--border-neon)] p-6 sm:p-8">
+    <div className="radio-v6-experience radio-premium-shell space-y-6 pb-28 md:pb-8">
+      <section className="radio-v6-hero radio-hero miltv-panel relative overflow-hidden rounded-3xl border border-[var(--border-neon)] p-6 sm:p-8">
+        <div className="radio-v6-hero-art" aria-hidden="true"><img src={radioBackdrop} alt="" loading="lazy" decoding="async" /></div>
         <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-16 h-64 w-64 rounded-full bg-cyan-400/10 blur-3xl" />
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
@@ -179,7 +181,7 @@ export const RadioView: React.FC<RadioViewProps> = ({
       </section>
 
       <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+        <div className="radio-v6-genres grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
           {RADIO_GENRES.map((genre) => {
             const active = activeGenre === genre.tag;
             const visual = RADIO_GENRE_VISUALS[genre.tag] ?? RADIO_GENRE_VISUALS.Todas;
@@ -233,13 +235,13 @@ export const RadioView: React.FC<RadioViewProps> = ({
       {loading ? (
         <div className="miltv-panel flex items-center justify-center gap-3 rounded-2xl p-12 text-sm text-white"><Loader2 className="h-5 w-5 animate-spin text-[var(--accent-cyan)]" /> Buscando emisoras compatibles…</div>
       ) : stations.length > 0 ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="radio-v6-stations-grid grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {stations.map((station) => {
             const channel = stationToChannel(station);
             const isFavorite = favoriteSet.has(channel.id);
             const isSelected = selectedStation?.stationuuid === station.stationuuid;
             return (
-              <article key={station.stationuuid} className={`radio-station-card miltv-card group relative flex min-w-0 items-center gap-3 overflow-hidden rounded-2xl border p-3 transition hover:-translate-y-0.5 hover:border-[var(--border-neon)] ${isSelected ? 'border-[var(--accent-cyan)] shadow-[var(--glow-panel)]' : 'border-[var(--border-subtle)]'}`}>
+              <article key={station.stationuuid} className={`radio-v6-station-card radio-station-card miltv-card group relative flex min-w-0 items-center gap-3 overflow-hidden rounded-2xl border p-3 transition hover:-translate-y-0.5 hover:border-[var(--border-neon)] ${isSelected ? 'border-[var(--accent-cyan)] shadow-[var(--glow-panel)]' : 'border-[var(--border-subtle)]'}`}>
                 <div className="radio-station-mark flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 text-[var(--accent-cyan)]">
                   {station.favicon && !failedLogos[station.stationuuid] ? <img src={station.favicon} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailedLogos((prev) => ({ ...prev, [station.stationuuid]: true }))} className="h-full w-full object-contain" /> : <AudioLines className="h-6 w-6" />}
                 </div>
@@ -269,7 +271,7 @@ export const RadioView: React.FC<RadioViewProps> = ({
       ) : null}
 
       {selectedStation && selectedChannel && (
-        <section className="miltv-panel fixed inset-x-3 bottom-3 z-30 mx-auto max-w-5xl rounded-2xl border border-[var(--border-neon)] p-3 shadow-[var(--glow-active)] md:bottom-5">
+        <section className="radio-v6-player miltv-panel fixed inset-x-3 bottom-3 z-30 mx-auto max-w-5xl rounded-2xl border border-[var(--border-neon)] p-3 shadow-[var(--glow-active)] md:bottom-5">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-card)] text-[var(--accent-cyan)]"><Volume2 className="h-5 w-5" /></div>
             <div className="min-w-0 flex-1">

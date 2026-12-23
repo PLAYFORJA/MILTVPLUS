@@ -186,13 +186,13 @@ test('native subtitle preference falls back to the currently showing track then 
   assert.deepEqual(noDefault.map((track) => track.mode), ['showing', 'hidden']);
 });
 
-test('disabling native subtitles hides every track and reports no selected track', () => {
+test('disabling native subtitles turns every native track off and reports no selected track', () => {
   const tracks = [
     { language: 'en', label: 'English', mode: 'showing' as const },
     { language: 'es', label: 'Español', mode: 'hidden' as const },
   ];
   assert.equal(applyNativeSubtitleTrackPreference(tracks, 'es', false), -1);
-  assert.deepEqual(tracks.map((track) => track.mode), ['hidden', 'hidden']);
+  assert.deepEqual(tracks.map((track) => track.mode), ['disabled', 'disabled']);
 });
 
 
@@ -223,4 +223,13 @@ test('subtitle label fallback uses complete normalized words and supports Japane
   ];
   assert.equal(resolvePreferredSubtitleTrackIndex(tracks, 'fr'), 0);
   assert.equal(resolvePreferredSubtitleTrackIndex(tracks, 'ja'), 1);
+});
+
+test('re-enabling native subtitles selects the requested language after tracks were disabled', () => {
+  const tracks = [
+    { language: 'en-US', label: 'English', mode: 'disabled' as const },
+    { language: 'es-419', label: 'Español latino', mode: 'disabled' as const },
+  ];
+  assert.equal(applyNativeSubtitleTrackPreference(tracks, 'es', true), 1);
+  assert.deepEqual(tracks.map((track) => track.mode), ['hidden', 'showing']);
 });

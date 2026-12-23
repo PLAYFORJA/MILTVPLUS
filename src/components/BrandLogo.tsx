@@ -4,7 +4,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({compact=false}) => {
   const markId = React.useId().replace(/:/g, '');
   return (
     <div className="flex select-none flex-col items-center" aria-label="MILTVPLUS">
-      <svg viewBox="0 0 96 76" className={compact?'h-12 w-[68px]':'h-[68px] w-[92px]'} role="img" aria-label="Símbolo de reproducción MILTVPLUS">
+      <svg viewBox="0 0 96 76" className={compact?'h-12 w-[68px]':'h-[68px] w-[92px]'} role="img" aria-label="Símbolo de pantalla MILTVPLUS">
         <defs>
           <linearGradient id={markId + '-gold-mark'} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#FFF0B0" />

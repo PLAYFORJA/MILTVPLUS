@@ -1,7 +1,7 @@
 {
   "name": "miltvplus",
   "private": true,
-  "version": "2.6.1",
+  "version": "2.6.3",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -18,7 +18,8 @@
     "validate:iptv:full": "node --import tsx scripts/run-iptv-full-audit.mjs",
     "package:smart-tv": "node scripts/package-smart-tv.mjs",
     "validate:smart-tv": "node scripts/validate-smart-tv.mjs",
-    "validate:iptv:playback": "tsx scripts/check-iptv-playback.ts"
+    "validate:iptv:playback": "tsx scripts/check-iptv-playback.ts",
+    "test:account": "node --import tsx --test tests/accountService.test.ts"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.1",

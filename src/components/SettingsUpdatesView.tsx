@@ -289,12 +289,19 @@ export const SettingsUpdatesView: React.FC = () => {
                 <p className="text-xs text-[var(--text-secondary)]">MILTVPLUS Desktop · versión instalada {INSTALLED_APP_VERSION}</p>
               </div>
             </div>
-            <button type="button" onClick={() => void runDesktopUpdateAction('check')}
-              disabled={desktopBusy || desktopUpdate?.state === 'checking'}
-              className="tv-focus inline-flex items-center gap-2 rounded-xl miltv-active-btn px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
-              <RefreshCw className={`h-3.5 w-3.5 ${desktopUpdate?.state === 'checking' ? 'animate-spin' : ''}`} />
-              Buscar versión
-            </button>
+            {desktopUpdate?.supported === false ? (
+              <a href="https://github.com/PLAYFORJA/MILTVPLUS/releases/latest" target="_blank" rel="noopener noreferrer"
+                className="tv-focus inline-flex items-center gap-2 rounded-xl miltv-active-btn px-3 py-2 text-xs font-semibold text-white">
+                <Download className="h-3.5 w-3.5" />Descargas oficiales
+              </a>
+            ) : (
+              <button type="button" onClick={() => void runDesktopUpdateAction('check')}
+                disabled={desktopBusy || desktopUpdate?.state === 'checking'}
+                className="tv-focus inline-flex items-center gap-2 rounded-xl miltv-active-btn px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                <RefreshCw className={`h-3.5 w-3.5 ${desktopUpdate?.state === 'checking' ? 'animate-spin' : ''}`} />
+                Buscar versión
+              </button>
+            )}
           </div>
           <div className="rounded-xl border border-[var(--border-subtle)] bg-black/20 p-3 text-xs text-[var(--text-secondary)]" role="status">
             <div className="flex items-start gap-2">
@@ -322,7 +329,9 @@ export const SettingsUpdatesView: React.FC = () => {
             </button>
           )}
           <p className="text-[11px] text-[var(--text-secondary)]">
-            Las comprobaciones automáticas se realizan al iniciar y cada 6 horas. La descarga y el reinicio se controlan desde esta pantalla; el instalador oficial verifica la firma y los hashes del manifiesto de publicación.
+            {desktopUpdate?.supported === false
+              ? 'Esta distribución no tiene firma comercial: las actualizaciones automáticas se desactivan por seguridad. Descargá la nueva versión desde GitHub y ejecutá el instalador encima de la existente para conservar tus datos.'
+              : 'Las comprobaciones automáticas se realizan al iniciar y cada 6 horas. La descarga y el reinicio se controlan desde esta pantalla; el actualizador verifica los paquetes de publicación.'}
           </p>
         </div>
       )}

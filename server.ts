@@ -1,5 +1,6 @@
 import express from 'express';
-import { BUILD_DATE } from './src/generated/buildInfo.js';
+import { BUILD_DATE, BUILD_VERSION } from './src/generated/buildInfo.js';
+import { resolveMiltvplusVersion } from './src/server/appVersion.ts';
 import type { Request, Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,9 +24,11 @@ try {
   // Ignore if .env does not exist or cannot be loaded
 }
 
-const MILTVPLUS_VERSION = process.env.MILTVPLUS_RELEASE_VERSION?.trim()
-  || process.env.npm_package_version
-  || '2.6.1';
+const MILTVPLUS_VERSION = resolveMiltvplusVersion({
+  releaseVersion: process.env.MILTVPLUS_RELEASE_VERSION,
+  packageVersion: process.env.npm_package_version,
+  buildVersion: BUILD_VERSION,
+});
 const GENERATED_BUILD_DATE: string = String(BUILD_DATE);
 const MILTVPLUS_BUILD_DATE = process.env.MILTVPLUS_BUILD_DATE?.trim()
   || (GENERATED_BUILD_DATE !== 'development'

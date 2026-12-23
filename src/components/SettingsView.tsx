@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Activity,
   ArrowLeft,
   PlayCircle,
   MonitorSmartphone,
@@ -26,6 +27,7 @@ import {
   Star,
   Sun,
   Tv,
+  Upload,
 } from 'lucide-react';
 import {
   AppearanceState,
@@ -42,8 +44,14 @@ import { SettingsExtendedViews } from './SettingsExtendedViews';
 import { loadPlaybackPreferencesLocal } from '../lib/localState';
 import { setLocalParentalPin } from '../utils/localParentalPin';
 import { SettingsUpdatesView } from './SettingsUpdatesView';
+import { DeviceDiagnosticsView } from './DeviceDiagnosticsView';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 import { formatTimeInTimeZone } from '../utils/dateTime';
+import {
+  MAX_LOCAL_DATA_BACKUP_FILE_BYTES,
+  parseLocalDataBackupText,
+  type LocalDataBackupPayload,
+} from '../utils/localDataBackup';
 
 const TIME_ZONE_OPTIONS = [
   { value: 'America/Argentina/Buenos_Aires', label: 'Argentina · Buenos Aires' },
@@ -92,6 +100,7 @@ interface SettingsViewProps {
   customChannels: Channel[];
   onClearHistory: () => void;
   onResetLocalData: () => void;
+  onImportLocalData: (backup: LocalDataBackupPayload) => Promise<void>;
   isAdultUnlocked: boolean;
   onToggleAdultLockSession: () => void;
 }
@@ -134,6 +143,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   customChannels,
   onClearHistory,
   onResetLocalData,
+  onImportLocalData,
   isAdultUnlocked,
   onToggleAdultLockSession,
 }) => {
@@ -174,6 +184,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [pinError, setPinError] = useState<string | null>(null);
   const [showLocalResetConfirmation, setShowLocalResetConfirmation] = useState(false);
   const [privacyExportMessage, setPrivacyExportMessage] = useState<string | null>(null);
+  const localBackupInputRef = useRef<HTMLInputElement | null>(null);
+  const [pendingLocalImport, setPendingLocalImport] = useState<LocalDataBackupPayload | null>(null);
+  const [privacyImportMessage, setPrivacyImportMessage] = useState<string | null>(null);
 
   const handleExportPrivacyData = async () => {
     try {
@@ -206,6 +219,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setPrivacyExportMessage('Se exportaron las preferencias, favoritos, canales importados y el historial de este dispositivo. El PIN parental no se incluye.');
     } catch {
       setPrivacyExportMessage('No se pudo exportar la información. Volvé a intentarlo.');
+    }
+  };
+
+  const handleSelectLocalBackup = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (file.size > MAX_LOCAL_DATA_BACKUP_FILE_BYTES) {
+      setPrivacyImportMessage('El archivo supera el límite de 25 MB.');
+      setPendingLocalImport(null);
+      return;
+    }
+    try {
+      const parsed = parseLocalDataBackupText(await file.text());
+      setPendingLocalImport(parsed);
+      setPrivacyImportMessage(null);
+    } catch (error) {
+      setPendingLocalImport(null);
+      setPrivacyImportMessage(error instanceof Error ? error.message : 'El archivo no es un respaldo válido.');
+    }
+  };
+
+  const handleConfirmLocalImport = async () => {
+    if (!pendingLocalImport) return;
+    try {
+      await onImportLocalData(pendingLocalImport);
+      setPendingLocalImport(null);
+      setPrivacyImportMessage('Respaldo restaurado correctamente. El PIN parental de este dispositivo no fue modificado.');
+    } catch {
+      setPrivacyImportMessage('No se pudo restaurar el respaldo. Los datos anteriores se conservaron; revisá el espacio disponible e intentá nuevamente.');
     }
   };
 
@@ -310,6 +354,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         icon: <MonitorSmartphone className="h-9 w-9" />,
       },
       {
+        id: 'diagnostico',
+        title: 'Diagnóstico del dispositivo',
+        desc: 'Hardware, API, reproducción y PWA',
+        icon: <Activity className="h-9 w-9" />,
+      },
+      {
         id: 'actualizaciones',
         title: 'Actualizaciones',
         desc: 'Versiones y cambios disponibles',
@@ -356,6 +406,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
     );
+  }
+
+  if (subView === 'diagnostico') {
+    return <DeviceDiagnosticsView onBack={() => onChangeSubView('menu')} />;
   }
 
   if (subView === 'reproduccion' || subView === 'almacenamiento') {
@@ -411,11 +465,47 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       <div className="text-xs font-semibold text-[var(--text-primary)]">Exportación de datos personales</div>
                       <p className="mt-1 text-[11px] text-[var(--text-secondary)]">Descarga las preferencias, favoritos, canales importados y el historial de este dispositivo. El PIN parental se conserva fuera del archivo.</p>
                     </div>
-                    <button type="button" onClick={handleExportPrivacyData}
-                      className="tv-focus inline-flex items-center gap-2 rounded-xl border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)]">
-                      <Download className="h-3.5 w-3.5" />Exportar mis datos
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        ref={localBackupInputRef}
+                        type="file"
+                        accept="application/json,.json"
+                        aria-label="Seleccionar respaldo MILTVPLUS"
+                        className="sr-only"
+                        onChange={handleSelectLocalBackup}
+                      />
+                      <button type="button" onClick={() => localBackupInputRef.current?.click()}
+                        className="tv-focus inline-flex items-center gap-2 rounded-xl border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)]">
+                        <Upload className="h-3.5 w-3.5" />Importar respaldo
+                      </button>
+                      <button type="button" onClick={handleExportPrivacyData}
+                        className="tv-focus inline-flex items-center gap-2 rounded-xl border border-[var(--border-neon)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)]">
+                        <Download className="h-3.5 w-3.5" />Exportar mis datos
+                      </button>
+                    </div>
                   </div>
+                  {pendingLocalImport && (
+                    <div className="space-y-3 rounded-xl border border-[var(--border-neon)] bg-black/20 p-4">
+                      <div className="text-xs font-semibold text-[var(--text-primary)]">Respaldo válido listo para restaurar</div>
+                      <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                        {pendingLocalImport.favorites.length} favoritos · {pendingLocalImport.customChannels.length} canales propios · {pendingLocalImport.watchHistory.length} registros de historial.
+                      </p>
+                      <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                        Esta operación reemplaza los datos locales equivalentes. El PIN parental actual y el bloqueo de esta instalación se conservan.
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" onClick={() => void handleConfirmLocalImport()}
+                          className="tv-focus rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-bold text-black">
+                          Restaurar respaldo
+                        </button>
+                        <button type="button" onClick={() => setPendingLocalImport(null)}
+                          className="tv-focus rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)]">
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {privacyImportMessage && <p className="text-xs text-[var(--accent-cyan)]" role="status">{privacyImportMessage}</p>}
                   {privacyExportMessage && <p className="text-xs text-[var(--accent-cyan)]" role="status">{privacyExportMessage}</p>}
                   <p className="text-[11px] text-[var(--text-secondary)]">El archivo excluye únicamente el PIN parental. Las preferencias y el historial exportados proceden de este dispositivo.</p>
                 </div>

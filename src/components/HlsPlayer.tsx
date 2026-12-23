@@ -20,11 +20,14 @@ import {
 import { Channel } from '../types/tv';
 import { DEFAULT_PLAYBACK_PREFERENCES, loadPlaybackPreferencesLocal, PlaybackPreferences, savePlaybackPreferencesLocal } from '../lib/localState';
 import { applyNativeAudioTrackPreference, applyNativeSubtitleTrackPreference, resolveAudioTrackSelection, resolvePreferredAudioTrackIndex, resolvePreferredSubtitleTrackIndex, setNativeAudioTrackIndex } from '../utils/playbackTrackPreferences';
-import { playbackQualityFromHeight } from '../utils/playbackPreferences';
+import { playbackQualityFromHeight, resolvePreferredPlaybackLevelIndex } from '../utils/playbackPreferences';
+import { createSerializedWriter } from '../utils/serializedPreferenceWriter';
 import { findNextRemoteFocusableButton, getTopVisibleRemoteDialog, isRemotePlayerInActiveDialog } from '../utils/tvSpatialNavigation';
 import { classifyStreamUrl } from '../utils/streamClassification';
 import { getPlaybackSessionKey, shouldReportPlaybackStarted } from '../utils/playbackSession';
 import { detectDeviceProfile, DeviceProfile, getPlaybackEngineProfile } from '../utils/deviceProfile';
+import { resolveHlsPlaybackEngine } from '../utils/hlsPlaybackEngine';
+import { resolveRemoteInputKey } from '../utils/remoteControlDiagnostics';
 
 interface NativeAudioTrackLike {
   enabled: boolean;
@@ -165,9 +168,9 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
   const [retryStatus, setRetryStatus] = useState<string | null>(null);
-  const [isMuted, setIsMuted] = useState(false);
+  const [isMuted, setIsMuted] = useState(DEFAULT_PLAYBACK_PREFERENCES.muted);
   const [autoplayMutedNotice, setAutoplayMutedNotice] = useState(false);
-  const [volume, setVolume] = useState(85);
+  const [volume, setVolume] = useState(DEFAULT_PLAYBACK_PREFERENCES.volume);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [skipCountdown, setSkipCountdown] = useState<number | null>(null);
@@ -178,11 +181,32 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   const [duration, setDuration] = useState(0);
   const [playbackPreferences, setPlaybackPreferences] = useState<PlaybackPreferences>(DEFAULT_PLAYBACK_PREFERENCES);
   const playbackPreferencesRef = useRef<PlaybackPreferences>(DEFAULT_PLAYBACK_PREFERENCES);
+  const savePlaybackPreferences = useMemo(
+    () => createSerializedWriter(savePlaybackPreferencesLocal),
+    [],
+  );
   const [isSubtitlesEnabled, setIsSubtitlesEnabled] = useState(DEFAULT_PLAYBACK_PREFERENCES.subtitlesEnabled);
   const [audioTracks, setAudioTracks] = useState<{ index: number; label: string; language: string }[]>([]);
   const [currentAudioTrack, setCurrentAudioTrack] = useState(-1);
   const [isAudioAutomatic, setIsAudioAutomatic] = useState(DEFAULT_PLAYBACK_PREFERENCES.audioLanguage === 'Original');
   const [subtitleTrackCount, setSubtitleTrackCount] = useState(0);
+
+  const persistPlaybackPreferencePatch = useCallback((patch: Partial<PlaybackPreferences>) => {
+    const nextPreferences = { ...playbackPreferencesRef.current, ...patch };
+    playbackPreferencesRef.current = nextPreferences;
+    setPlaybackPreferences(nextPreferences);
+    void savePlaybackPreferences(nextPreferences).catch((error) => {
+      console.warn('[MILTVPLUS] No se pudo guardar la preferencia de reproducción:', error);
+    });
+    return nextPreferences;
+  }, [savePlaybackPreferences]);
+
+  const handleToggleMute = useCallback(() => {
+    const nextMuted = !isMuted;
+    setIsMuted(nextMuted);
+    setAutoplayMutedNotice(false);
+    persistPlaybackPreferencePatch({ muted: nextMuted });
+  }, [isMuted, persistPlaybackPreferencePatch]);
 
   const clearStallTimer = useCallback(() => {
     if (stallTimerRef.current !== null) {
@@ -196,8 +220,11 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     void loadPlaybackPreferencesLocal()
       .then((preferences) => {
         if (!cancelled) {
+          playbackPreferencesRef.current = preferences;
           setPlaybackPreferences(preferences);
           setIsAudioAutomatic(preferences.audioLanguage === 'Original');
+          setVolume(preferences.volume);
+          setIsMuted(preferences.muted);
         }
       })
       .catch(() => {
@@ -254,9 +281,11 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     }
     const hls = hlsRef.current;
     if (hls) {
-      const targetHeight = playbackPreferences.playbackQuality === 'auto' ? 0 : Math.min(Number.parseInt(playbackPreferences.playbackQuality, 10), engineProfile.maxHeight);
-      const matchingLevels = hls.levels.map((level, index) => ({ index, height: level.height || 0 })).filter((level) => targetHeight > 0 && level.height > 0 && level.height <= targetHeight).sort((a, b) => b.height - a.height);
-      const selectedLevel = targetHeight === 0 ? -1 : matchingLevels[0]?.index ?? 0;
+      const selectedLevel = resolvePreferredPlaybackLevelIndex(
+        hls.levels.map((level, index) => ({ index, height: level.height || 0 })),
+        playbackPreferences.playbackQuality,
+        engineProfile.maxHeight,
+      );
       hls.currentLevel = selectedLevel;
       setCurrentLevel(selectedLevel);
       if (hls.audioTracks.length > 0) {
@@ -439,7 +468,14 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
     }
 
     const isHlsStream = streamClass.kind === 'hls';
-    const shouldUseHlsJs = isHlsStream && Hls.isSupported() && !engineProfile.preferNativeHls;
+    const hlsPlaybackEngine = isHlsStream
+      ? resolveHlsPlaybackEngine({
+        preferNativeHls: engineProfile.preferNativeHls,
+        nativeHlsSupported: Boolean(videoEl.canPlayType('application/vnd.apple.mpegurl')),
+        hlsJsSupported: Hls.isSupported(),
+      })
+      : 'unsupported';
+    const shouldUseHlsJs = isHlsStream && hlsPlaybackEngine === 'hls-js';
 
     if (shouldUseHlsJs) {
       const hls = new Hls({
@@ -519,13 +555,11 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
             label: level.height ? `${level.height}p` : `Nivel ${level.index + 1}`,
           })));
           const preference = playbackPreferencesRef.current;
-          const targetHeight = preference.playbackQuality === 'auto'
-            ? 0
-            : Math.min(Number.parseInt(preference.playbackQuality, 10), engineProfile.maxHeight);
-          const matchingLevels = eligibleLevels
-            .filter((level) => targetHeight > 0 && level.height > 0 && level.height <= targetHeight)
-            .sort((a, b) => b.height - a.height);
-          const selectedLevel = targetHeight === 0 ? -1 : matchingLevels[0]?.index ?? eligibleLevels[0]?.index ?? 0;
+          const selectedLevel = resolvePreferredPlaybackLevelIndex(
+            data.levels.map((level, index) => ({ index, height: level.height || 0 })),
+            preference.playbackQuality,
+            engineProfile.maxHeight,
+          );
           hls.currentLevel = selectedLevel;
           setCurrentLevel(selectedLevel);
         }
@@ -587,7 +621,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
           hlsRef.current.startLoad();
         }
       }, engineProfile.stallTimeoutMs);
-    } else if (isHlsStream && videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+    } else if (isHlsStream && hlsPlaybackEngine === 'native') {
       videoEl.src = activeStreamUrl;
       if (autoPlay) safePlay(videoEl);
       else setIsBuffering(false);
@@ -676,6 +710,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      const key = resolveRemoteInputKey(e.key, e.code, e.keyCode);
       const activeEl = document.activeElement as HTMLElement | null;
       const tag = activeEl?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
@@ -687,60 +722,60 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
       if (activeDialog && !isRemotePlayerInActiveDialog(activeEl, activeDialog)) return;
       if (!activeDialog && activeEl?.closest('[role="dialog"], [aria-modal="true"]')) return;
 
-      if (e.key === 'ChannelUp' || e.key === 'PageUp' || e.key === 'MediaTrackPrevious') {
+      if (key === 'ChannelUp' || key === 'PageUp' || key === 'MediaTrackPrevious') {
         e.preventDefault();
         onPrevRef.current?.();
-      } else if (e.key === 'ChannelDown' || e.key === 'PageDown' || e.key === 'MediaTrackNext') {
+      } else if (key === 'ChannelDown' || key === 'PageDown' || key === 'MediaTrackNext') {
         e.preventDefault();
         onNextRef.current?.();
-      } else if (e.key === 'Escape' || e.key === 'Backspace') {
+      } else if (key === 'Escape' || key === 'Backspace' || key === 'Back' || key === 'BrowserBack' || key === 'GoBack') {
         e.preventDefault();
         if (document.fullscreenElement) {
           void document.exitFullscreen().catch(() => undefined);
         } else {
           onCloseRef.current?.();
         }
-      } else if (e.key === 'MediaPlayPause' || e.key === 'PlayPause') {
+      } else if (key === 'MediaPlayPause' || key === 'PlayPause') {
         e.preventDefault();
         handleTogglePlay();
-      } else if (e.key === 'MediaPlay') {
+      } else if (key === 'MediaPlay') {
         e.preventDefault();
         if (videoRef.current) safePlay(videoRef.current);
-      } else if (e.key === 'MediaPause' || e.key === 'MediaStop') {
+      } else if (key === 'MediaPause' || key === 'MediaStop') {
         e.preventDefault();
         videoRef.current?.pause();
         setIsPlaying(false);
-      } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && activeEl?.closest('[data-player-container]')) {
+      } else if ((key === 'ArrowLeft' || key === 'ArrowRight') && activeEl?.closest('[data-player-container]')) {
         const player = activeEl.closest<HTMLElement>('[data-player-container]');
         if (player) {
           const nextControl = findNextRemoteFocusableButton(
             player,
             activeEl.closest<HTMLButtonElement>('button'),
-            e.key,
+            key,
           );
           if (nextControl) {
             e.preventDefault();
             nextControl.focus();
           }
         }
-      } else if (e.key === 'ArrowUp' && activeEl?.closest('[data-player-container]')) {
+      } else if (key === 'ArrowUp' && activeEl?.closest('[data-player-container]')) {
         e.preventDefault();
         onPrevRef.current?.();
-      } else if (e.key === 'ArrowDown' && activeEl?.closest('[data-player-container]')) {
+      } else if (key === 'ArrowDown' && activeEl?.closest('[data-player-container]')) {
         e.preventDefault();
         onNextRef.current?.();
-      } else if (e.key === 'm' || e.key === 'M') {
-        setIsMuted((m) => !m);
-      } else if (e.key === 'f' || e.key === 'F') {
+      } else if (key === 'm' || key === 'M') {
+        handleToggleMute();
+      } else if (key === 'f' || key === 'F') {
         handleFullscreen();
-      } else if (e.key === 'k' || e.key === 'K') {
+      } else if (key === 'k' || key === 'K') {
         handleTogglePlay();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleFullscreen, handleTogglePlay, safePlay]);
+  }, [handleFullscreen, handleToggleMute, handleTogglePlay, safePlay]);
 
   const handleChangeQuality = (levelIndex: number) => {
     setCurrentLevel(levelIndex);
@@ -748,30 +783,16 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
       hlsRef.current.currentLevel = levelIndex;
     }
     const selectedLevel = levels.find((level) => level.index === levelIndex);
-    const nextPreferences: PlaybackPreferences = {
-      ...playbackPreferencesRef.current,
+    persistPlaybackPreferencePatch({
       playbackQuality: levelIndex === -1
         ? 'auto'
         : playbackQualityFromHeight(selectedLevel?.height ?? 480),
-    };
-    playbackPreferencesRef.current = nextPreferences;
-    setPlaybackPreferences(nextPreferences);
-    void savePlaybackPreferencesLocal(nextPreferences).catch((error) => {
-      console.warn('[MILTVPLUS] No se pudo guardar la preferencia de calidad:', error);
     });
   };
 
   const handleChangePlaybackSpeed = (speed: PlaybackPreferences['playbackSpeed']) => {
-    const nextPreferences: PlaybackPreferences = {
-      ...playbackPreferencesRef.current,
-      playbackSpeed: speed,
-    };
-    playbackPreferencesRef.current = nextPreferences;
-    setPlaybackPreferences(nextPreferences);
+    persistPlaybackPreferencePatch({ playbackSpeed: speed });
     if (videoRef.current) videoRef.current.playbackRate = speed;
-    void savePlaybackPreferencesLocal(nextPreferences).catch((error) => {
-      console.warn('[MILTVPLUS] No se pudo guardar la velocidad de reproducción:', error);
-    });
   };
 
   const handleSwitchServer = () => {
@@ -809,7 +830,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   const progressGradient =
     variant === 'crimson'
       ? 'from-rose-600 to-pink-500 shadow-[0_0_12px_rgba(244,63,94,0.85)]'
-      : 'from-[#118c87] via-[#43d5c4] to-[#b6fff4] shadow-[0_0_14px_rgba(67,213,196,0.42)]';
+      : 'from-[#a87512] via-[#f5c451] to-[#fff0b0] shadow-[0_0_14px_rgba(67,213,196,0.42)]';
 
   return (
     <div
@@ -870,7 +891,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
             setIsPlaying(false);
           }}
           onError={() => {
-            if (!shouldUseHlsNativeFallback(activeStreamUrl, engineProfile.preferNativeHls)) {
+            if (!shouldUseHlsJsEngine(activeStreamUrl, videoRef.current, engineProfile.preferNativeHls)) {
               if (canTryNextServer) {
                 setServerIndex((prev) => prev + 1);
                 return;
@@ -1116,15 +1137,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                     } else if (nativeTracks.length > 0) {
                       setNativeAudioTrackIndex(nativeTracks, selection.index);
                     }
-                    const nextPreferences: PlaybackPreferences = {
-                      ...playbackPreferencesRef.current,
-                      audioLanguage: selection.preference,
-                    };
-                    playbackPreferencesRef.current = nextPreferences;
-                    setPlaybackPreferences(nextPreferences);
-                    void savePlaybackPreferencesLocal(nextPreferences).catch((error) => {
-                      console.warn('[MILTVPLUS] No se pudo guardar la preferencia de audio:', error);
-                    });
+                    persistPlaybackPreferencePatch({ audioLanguage: selection.preference });
                   }}
                   className="tv-focus max-w-36 rounded-md border border-white/25 bg-[#071430]/90 px-2 py-1 font-mono text-[11px] font-semibold text-white"
                 >
@@ -1147,15 +1160,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                     const selectedIndex = resolvePreferredSubtitleTrackIndex(hlsRef.current.subtitleTracks.map((track) => ({ language: track.lang, label: track.name, isDefault: track.default })), playbackPreferencesRef.current.subtitleLanguage);
                     hlsRef.current.subtitleTrack = enabled ? selectedIndex : -1;
                   }
-                  const nextPreferences: PlaybackPreferences = {
-                    ...playbackPreferencesRef.current,
-                    subtitlesEnabled: enabled,
-                  };
-                  playbackPreferencesRef.current = nextPreferences;
-                  setPlaybackPreferences(nextPreferences);
-                  void savePlaybackPreferencesLocal(nextPreferences).catch((error) => {
-                    console.warn('[MILTVPLUS] No se pudo guardar la preferencia de subtítulos:', error);
-                  });
+                  persistPlaybackPreferencePatch({ subtitlesEnabled: enabled });
                 }}
                 className={`tv-focus flex h-8 w-8 items-center justify-center rounded-lg border text-white disabled:opacity-40 ${isSubtitlesEnabled ? 'border-[var(--accent-cyan)] bg-[var(--accent)]/30' : 'border-white/20 hover:bg-white/10'}`}
               >
@@ -1164,10 +1169,7 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsMuted((m) => !m);
-                    setAutoplayMutedNotice(false);
-                  }}
+                  onClick={handleToggleMute}
                   aria-label={isMuted ? 'Activar sonido' : 'Silenciar'}
                   className="tv-focus flex h-8 w-8 items-center justify-center rounded-lg text-white hover:bg-white/10"
                 >
@@ -1185,10 +1187,15 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
                   onChange={(e) => {
                     const v = Number(e.target.value);
                     setVolume(v);
-                    if (v > 0 && isMuted) {
+                    const shouldUnmute = v > 0 && isMuted;
+                    if (shouldUnmute) {
                       setIsMuted(false);
                       setAutoplayMutedNotice(false);
                     }
+                    persistPlaybackPreferencePatch({
+                      volume: v,
+                      ...(shouldUnmute ? { muted: false } : {}),
+                    });
                   }}
                   aria-label="Volumen"
                   className="hidden w-20 accent-[var(--accent-cyan)] sm:block"
@@ -1235,9 +1242,18 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({
   );
 };
 
-function shouldUseHlsNativeFallback(streamUrl: string, preferNativeHls: boolean): boolean {
+function shouldUseHlsJsEngine(
+  streamUrl: string,
+  videoEl: HTMLVideoElement | null,
+  preferNativeHls: boolean,
+): boolean {
   const kind = classifyStreamUrl(streamUrl, { requireHttps: true }).kind;
-  return kind === 'hls' && Hls.isSupported() && !preferNativeHls;
+  if (kind !== 'hls') return false;
+  return resolveHlsPlaybackEngine({
+    preferNativeHls,
+    nativeHlsSupported: Boolean(videoEl?.canPlayType('application/vnd.apple.mpegurl')),
+    hlsJsSupported: Hls.isSupported(),
+  }) === 'hls-js';
 }
 
 function streamClassBadge(streamUrl: string): string {

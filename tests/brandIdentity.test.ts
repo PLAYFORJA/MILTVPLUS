@@ -94,7 +94,7 @@ test('startup and player surfaces use the original MILTVPLUS cinematic aqua iden
   assert.match(styles, /\.startup-v4-panel/);
   assert.match(styles, /\.startup-v4-diagnostics/);
   assert.match(styles, /\.miltv-player-premium/);
-  assert.match(player, /from-\[#118c87\] via-\[#43d5c4\] to-\[#b6fff4\]/);
+  assert.match(player, /from-\[#a87512\] via-\[#f5c451\] to-\[#fff0b0\]/);
 });
 
 
@@ -221,7 +221,7 @@ test('MILTVPLUS navigation and Home v7 use the black and metallic-gold identity'
   assert.ok(layout.includes('data-active-tab={activeTab}'));
   assert.ok(styles.includes('MILTVPLUS Premium Gold — shared visual finish'));
   assert.ok(styles.includes('.sidebar-nav-item.is-active'));
-  assert.ok(styles.includes('outline-color: #ffe29a'));
+  assert.ok(styles.includes('outline:2.5px solid #f5c451'));
   for (const section of ['inicio','tv','cine','deportes','infantil','musica','radios','zona-privada','config']) {
     assert.ok(styles.includes('data-active-tab="' + section + '"'), 'Missing screen style: ' + section);
   }

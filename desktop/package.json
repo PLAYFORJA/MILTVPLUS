@@ -1,6 +1,6 @@
 {
   "name": "miltvplus-desktop",
-  "version": "2.6.1",
+  "version": "2.6.3",
   "private": true,
   "description": "MILTVPLUS para Windows",
   "main": "main.cjs",
@@ -23,7 +23,8 @@
       "main.cjs",
       "preload.cjs",
       "package.json",
-      "node_modules/**/*"
+      "node_modules/**/*",
+      "distribution-mode.json"
     ],
     "extraResources": [
       {
@@ -36,6 +37,10 @@
       {
         "from": "server.mjs",
         "to": "server.mjs"
+      },
+      {
+        "from": "distribution-mode.json",
+        "to": "distribution-mode.json"
       }
     ],
     "win": {
