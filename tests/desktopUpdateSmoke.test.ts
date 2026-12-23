@@ -126,8 +126,20 @@ test('Windows app, title bar, installer and uninstaller use the MILTVPLUS icon',
   assert.ok(packageJson.build.files.includes('build/icon.ico'));
   assert.ok(packageJson.build.files.includes('updatePolicy.cjs'));
   assert.ok(main.includes("path.join(__dirname, 'build', 'icon.ico')"));
-  assert.ok(icon.length > 1000);
+  assert.ok(icon.length > 3000);
   assert.equal(icon.readUInt16LE(0), 0);
   assert.equal(icon.readUInt16LE(2), 1);
-  assert.ok(icon.readUInt16LE(4) >= 1);
+  assert.equal(icon.readUInt16LE(4), 1);
+  // In ICO metadata, zero width/height bytes represent 256 pixels.
+  assert.equal(icon.readUInt8(6), 0);
+  assert.equal(icon.readUInt8(7), 0);
+  assert.equal(icon.readUInt16LE(12), 32);
+});
+
+
+test('Windows update settings show a clear non-error state while the first public release is unavailable', () => {
+  const settings = readFileSync(new URL('../src/components/SettingsUpdatesView.tsx', import.meta.url), 'utf8');
+  assert.ok(settings.includes("desktopUpdate?.state === 'unavailable'"));
+  assert.ok(settings.includes('Sin versión estable publicada todavía'));
+  assert.ok(settings.includes('Todavía no hay una versión estable publicada en GitHub Releases'));
 });

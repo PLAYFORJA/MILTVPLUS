@@ -303,6 +303,12 @@ export const SettingsUpdatesView: React.FC = () => {
               </button>
             )}
           </div>
+          {desktopUpdate?.state === 'unavailable' && (
+            <div className="inline-flex items-center gap-2 rounded-lg border border-[#F5C451]/35 bg-[#F5C451]/10 px-3 py-2 text-xs font-semibold text-[#F5C451]" role="status">
+              <Info className="h-3.5 w-3.5" />
+              Sin versión estable publicada todavía
+            </div>
+          )}
           <div className="rounded-xl border border-[var(--border-subtle)] bg-black/20 p-3 text-xs text-[var(--text-secondary)]" role="status">
             <div className="flex items-start gap-2">
               {desktopUpdate?.state === 'error' || desktopError

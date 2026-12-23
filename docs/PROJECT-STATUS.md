@@ -2404,3 +2404,19 @@ Las cuatro ejecuciones finalizaron con `success`; se inspeccionaron jobs, pasos,
 La inspección del EXE encontró que Electron Builder usó el icono predeterminado. El feed de GitHub Releases respondió `No published versions on GitHub` porque aún no existe una release pública. Esta condición esperable se presentará como actualización no disponible, no como fallo del producto. Supabase está activo, Postgres 17.12, cero tablas públicas, 17 migraciones y sin lints de seguridad/rendimiento; no se promete sincronización de perfiles. Favoritos, historial y preferencias siguen locales.
 
 Pendientes: Authenticode comercial, keystore Android persistente, pruebas físicas Windows y Android TV/TV Box, modelo/RLS Supabase antes de crear tablas y verificación de derechos/disponibilidad IPTV. Modo Cine sigue informativo; Tizen y webOS siguen pausados.
+
+
+---
+
+## Validación del lote `d8fb204` — 23 de diciembre de 2026
+
+Las cuatro ejecuciones finalizaron; no quedaron jobs activos.
+
+| Plataforma | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [51334923615](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51334923615) | Éxito: pruebas, PWA/Vercel, verificación y smoke API. Artefactos PWA 5.181.035 bytes y preview 5.222.584 bytes. |
+| Android | [51334923619](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51334923619) | Éxito: APK Debug generado. Artefacto `MILTVPLUS-debug.apk`, 9.376.456 bytes (ZIP; APK interno 9.851.068 bytes). No es release firmada. |
+| Windows x64 | [51334923763](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51334923763) | Fallo en `Build previous-version installer for upgrade validation`: Electron Builder rechazó el ICO porque solo medía 32×32 y exige al menos 256×256. TypeScript, ESLint, pruebas, runtime web, bundle Express, dependencias y sintaxis Electron pasaron. No se generó ni validó un instalador nuevo. Diagnóstico: artefacto 17661474841. |
+| IPTV | [51334923705](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51334923705) | Éxito: 16 listas, 40.447 canales parseados, 186 streams únicos, 190 sondeos: 120 correctos, 15 fallidos, 55 inconclusos. Las 4 señales destacadas decodificaron cinco segundos cada una; sin reintentos. |
+
+La corrección sustituye el ICO de 32×32 por un recurso real de 256×256 y añade una prueba que comprueba la resolución en la cabecera ICO. Se mantiene la validación de actualización in-place; no se elimina ni se omite el paso que falló.

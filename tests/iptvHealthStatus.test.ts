@@ -48,7 +48,7 @@ test('classifies malformed HLS manifests and missing media segments as failed', 
 });
 
 test('keeps HTTP redirects inconclusive because they do not prove a stream is offline', () => {
-  for (const code of [300, 301, 302, 303, 305, 306, 307, 308, 399]) {
+  for (const code of Array.from({ length: 100 }, (_, index) => 300 + index)) {
     assert.equal(
       classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: `HTTP ${code}` }),
       'inconclusive',
