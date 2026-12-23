@@ -14,9 +14,6 @@ import { checkStreamInBrowser, fetchPlaylistChannelsCached } from '../services/p
 import type { DeviceProfile } from '../utils/deviceProfile';
 import { ChannelBrandMark } from './ChannelBrandMark';
 import { HlsPlayer } from './HlsPlayer';
-import sportsBackdrop from '../assets/images/hero_sports_stadium_1796848327618.jpg';
-import kidsBackdrop from '../assets/images/kids_category_backdrop.svg';
-import musicBackdrop from '../assets/images/music_category_backdrop.svg';
 
 interface CategoryChannelsViewProps {
   section: CategorySectionKey;
@@ -296,11 +293,10 @@ export const CategoryChannelsView: React.FC<CategoryChannelsViewProps> = ({
   }, []);
 
   return (
-    <div className="category-v6-experience space-y-5 pb-20 md:pb-6" data-section={config.key}>
+    <div className="space-y-5 pb-20 md:pb-6">
       {/* Dedicated Inicio Category Header */}
-      <section className="category-v6-hero miltv-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4 sm:p-5">
-        <div className="category-v6-hero-art" aria-hidden="true"><img src={config.key === 'deportes' ? sportsBackdrop : config.key === 'infantil' ? kidsBackdrop : musicBackdrop} alt="" loading="lazy" decoding="async" /></div>
-        <div className="category-v6-hero-content flex items-center gap-3.5">
+      <section className="miltv-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4 sm:p-5">
+        <div className="flex items-center gap-3.5">
           <button
             type="button"
             onClick={onBackHome}
@@ -318,7 +314,7 @@ export const CategoryChannelsView: React.FC<CategoryChannelsViewProps> = ({
           </div>
         </div>
 
-        <div className="live-tv-filter-rail live-tv-subcategory-rail category-v6-subcategory-rail" role="region" aria-label="Subcategorías">
+        <div className="live-tv-filter-rail live-tv-subcategory-rail" role="region" aria-label="Subcategorías">
           {config.subcategories.map((sub) => {
             const active = selectedSubId === sub.id;
             const visual = SUBCATEGORY_VISUALS[sub.id] ?? SUBCATEGORY_VISUALS[config.key === 'deportes' ? 'sports' : config.key === 'infantil' ? 'kids' : 'music'];
@@ -366,7 +362,7 @@ export const CategoryChannelsView: React.FC<CategoryChannelsViewProps> = ({
         />
       )}
 
-      <div className="category-v6-search miltv-card flex items-center gap-3 rounded-2xl px-4 py-3">
+      <div className="miltv-card flex items-center gap-3 rounded-2xl px-4 py-3">
         <Search className="h-4 w-4 text-[var(--accent-cyan)]" />
         <input
           type="search"
@@ -404,7 +400,7 @@ export const CategoryChannelsView: React.FC<CategoryChannelsViewProps> = ({
                 {selectedCountryCode === 'ALL' && (
                   <h2 className="border-b border-[var(--border-neon)]/60 pb-2 text-sm font-bold text-white">{country}</h2>
                 )}
-                <div className="live-channel-rail category-v6-channel-rail" role="region" aria-label={`Canales de ${country}`}>
+                <div className="live-channel-rail" role="region" aria-label={`Canales de ${country}`}>
                   {channels.map((ch) => (
                     <CategoryChannelCard
                       key={ch.id}

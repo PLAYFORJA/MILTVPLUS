@@ -77,6 +77,8 @@ export function classifyIptvHealthStatus(result: {
     const code = Number(httpStatus[1]);
     // No-content and not-modified responses do not contain evidence about stream availability.
     if (code === 204 || code === 205 || code === 304) return 'inconclusive';
+    // Redirect responses are not proof that the configured stream is offline.
+    if (code >= 300 && code < 400) return 'inconclusive';
     // Access controls, payment gates, request/precondition limits, proxy/range/header restrictions,
     // geo/legal restrictions, client aborts, throttling and server errors do not prove a stream is offline.
     if (INCONCLUSIVE_HTTP_CODES.has(code) || code >= 500) {

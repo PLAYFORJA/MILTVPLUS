@@ -1,12 +1,12 @@
 # Referencia visual y funcional de MILTVPLUS
 
-Este documento convierte la referencia visual compartida en un contrato de implementación para Web/PWA, Windows y Android/Android TV/TV Box. Mantener el lenguaje visual azul marino profundo + azul eléctrico + cian, fondos temáticos por categoría, tarjetas legibles a distancia y foco visible para control remoto. Samsung Tizen y LG webOS permanecen fuera del alcance activo.
+Este documento convierte la referencia visual compartida en un contrato de implementación para Web/PWA, Windows y Android/Android TV/TV Box. Mantener el lenguaje visual negro profundo + dorado metálico + ámbar, fondos temáticos por categoría, tarjetas premium legibles a distancia y foco dorado visible para control remoto. La imagen de referencia del usuario define la composición objetivo; los recursos de terceros se sustituyen por arte original o licenciado. Samsung Tizen y LG webOS permanecen fuera del alcance activo.
 
 ## 1. Inicio
 - Componente: `src/components/HomeView.tsx`.
 - Marca y portada panorámica MILTVPLUS con ilustración original de TV/señal; CTAs "Empezar a ver" y "Más información".
 - Seis tarjetas públicas en este orden: Canales en Vivo, Modo Cine, Deportes, Infantil, Música y Radios. La tarjeta +18 queda fuera de esta cuadrícula y en su bloque de acceso protegido.
-- Cada tarjeta lleva icono propio, imagen de fondo temática, sombreado para contraste, borde azul/cian, contraste alto y foco remoto cian evidente. Usar seis columnas en desktop amplio, tres en pantallas medianas y dos en móvil.
+- Cada tarjeta lleva icono propio, imagen de fondo temática, sombreado para contraste, borde dorado, contraste alto y foco remoto dorado evidente. Usar seis columnas en desktop amplio, tres en pantallas medianas y dos en móvil.
 - +18 conserva su flujo protegido existente; su imagen decorativa es independiente y no sustituye ni elimina el PIN.
 - Accesos secundarios: favoritos/biblioteca, música, privacidad/control parental e información.
 - Mostrar el estado real del directorio de canales (cargando, parcial, vacío, error o disponible); nunca inventar canales.

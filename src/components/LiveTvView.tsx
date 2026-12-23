@@ -28,7 +28,6 @@ import type { DeviceProfile } from '../utils/deviceProfile';
 import type { PlaylistDirectoryStatus } from '../utils/playlistLoadStatus';
 import { ChannelBrandMark } from './ChannelBrandMark';
 import { HlsPlayer } from './HlsPlayer';
-import liveTvBackdrop from '../assets/images/channel_news_studio_1796848327868.jpg';
 
 const PILL_VISUALS: Record<LiveTvPillId, {
   icon: React.ComponentType<{ className?: string }>;
@@ -99,21 +98,19 @@ const LiveChannelCard = React.memo<LiveChannelCardProps>(({
   onImageError,
 }) => {
   const [epgInfo, setEpgInfo] = useState<EpgNowNext | null>(null);
-  const epgUrl = channel.epgUrl;
-  const tvgId = channel.tvgId;
-  const hasCurrentProgramme = Boolean(epgInfo?.current);
+  const epgChannel = useMemo(() => channel, [channel.id, channel.epgUrl, channel.tvgId]);
 
   const [epgNow, setEpgNow] = useState(() => Date.now());
 
   useEffect(() => {
     let active = true;
     setEpgInfo(null);
-    if (!epgUrl || !tvgId) {
+    if (!epgChannel.epgUrl || !epgChannel.tvgId) {
       return () => { active = false; };
     }
 
     const refreshGuide = () => {
-      void getChannelEpgNowNext({ epgUrl, tvgId })
+      void getChannelEpgNowNext(epgChannel)
         .then((info) => { if (active) setEpgInfo(info); })
         .catch(() => { if (active) setEpgInfo(null); });
     };
@@ -124,13 +121,13 @@ const LiveChannelCard = React.memo<LiveChannelCardProps>(({
       active = false;
       window.clearInterval(refreshTimer);
     };
-  }, [epgUrl, tvgId]);
+  }, [epgChannel]);
 
   useEffect(() => {
-    if (!hasCurrentProgramme) return;
+    if (!epgInfo?.current) return;
     const timer = window.setInterval(() => setEpgNow(Date.now()), 60 * 1000);
     return () => window.clearInterval(timer);
-  }, [hasCurrentProgramme]);
+  }, [Boolean(epgInfo?.current)]);
 
   return (
   <div
@@ -502,20 +499,9 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   }, [countryQuery]);
 
   return (
-    <div className="live-tv-experience-v6 space-y-5 pb-20 md:pb-6">
-      <section className="live-tv-v6-heading" aria-label="Canales en vivo">
-        <div className="live-tv-v6-heading-art" aria-hidden="true"><img src={liveTvBackdrop} alt="" loading="lazy" decoding="async" /></div>
-        <div className="live-tv-v6-heading-copy">
-          <span>MILTVPLUS · TRANSMISIÓN EN DIRECTO</span>
-          <h1>Canales en Vivo</h1>
-          <p>Explorá señales internacionales, elegí tu país y disfrutá la programación disponible.</p>
-        </div>
-        <div className="live-tv-v6-live-badge"><span aria-hidden="true" />EN VIVO</div>
-      </section>
-
+    <div className="space-y-5 pb-20 md:pb-6">
       {/* Main Panoramic Live Video Player */}
       {safeActiveChannel && (
-        <div className="live-tv-v6-player">
         <HlsPlayer
           channel={safeActiveChannel}
           isFavorite={favoriteSet.has(safeActiveChannel.id)}
@@ -528,12 +514,11 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
           onPrev={() => handleStep(-1)}
           onNext={() => handleStep(1)}
         />
-        </div>
       )}
 
       {/* Live TV Category Filters & Country Selector */}
-      <div className="live-tv-v6-filter-shell flex flex-wrap items-center justify-between gap-3">
-        <div className="live-tv-filter-rail live-tv-v6-category-list" role="region" aria-label="Filtros de televisión en vivo">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="live-tv-filter-rail" role="region" aria-label="Filtros de televisión en vivo">
           {LIVE_TV_PILL_FILTERS.map((pill) => {
             const isActive = selectedPlaylist?.scope !== 'country' && activePill === pill.id;
             const visual = PILL_VISUALS[pill.id];
@@ -545,7 +530,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
                 type="button"
                 aria-pressed={isImportAction ? undefined : isActive}
                 onClick={() => handlePillClick(pill.id, pill.playlistId)}
-                className={`tv-focus live-tv-v6-category-card group relative isolate flex min-h-[82px] items-center gap-2.5 overflow-hidden rounded-xl border bg-gradient-to-br ${visual.tone} p-3 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-white/45 hover:shadow-lg ${
+                className={`tv-focus group relative isolate flex min-h-[82px] items-center gap-2.5 overflow-hidden rounded-xl border bg-gradient-to-br ${visual.tone} p-3 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-white/45 hover:shadow-lg ${
                   isActive ? 'border-white/65 ring-1 ring-white/25' : 'border-white/15'
                 }`}
               >
@@ -597,7 +582,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
 
       {/* Expandable Search Bar */}
       {showSearchBar && (
-        <div className="live-tv-v6-search miltv-card flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3">
+        <div className="miltv-card flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3">
           <Search className="h-4 w-4 text-[var(--accent-cyan)]" />
           <input
             type="search"
@@ -618,7 +603,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       )}
 
       {countrySelectorOpen && (
-        <section className="live-tv-v6-country-panel miltv-panel space-y-3 rounded-2xl p-4">
+        <section className="miltv-panel space-y-3 rounded-2xl p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-xs font-bold text-white">
               <Globe className="h-4 w-4 text-[var(--accent-cyan)]" />
@@ -691,7 +676,7 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       )}
 
       {selectedCountryCode !== 'ALL' && (
-        <div className="live-tv-v6-country-info miltv-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
+        <div className="miltv-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
           <div className="flex items-center gap-3">
             <img
               src={getCountryFlagUrl(selectedCountryCode.toLowerCase())}
@@ -716,13 +701,13 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
       )}
 
       {playlistNotice && (
-        <div className="live-tv-v6-notice rounded-xl border border-amber-400/40 bg-amber-950/30 px-4 py-2.5 text-xs text-amber-200">
+        <div className="rounded-xl border border-amber-400/40 bg-amber-950/30 px-4 py-2.5 text-xs text-amber-200">
           {playlistNotice}
         </div>
       )}
 
       {!selectedPlaylist && (countryDirectoryStatus === 'partial' || countryDirectoryStatus === 'empty' || countryDirectoryStatus === 'error') && (
-        <div className="live-tv-v6-warning miltv-panel flex flex-col gap-3 rounded-2xl border border-amber-400/25 bg-amber-950/15 p-4 sm:flex-row sm:items-center sm:justify-between" role="status" aria-live="polite">
+        <div className="miltv-panel flex flex-col gap-3 rounded-2xl border border-amber-400/25 bg-amber-950/15 p-4 sm:flex-row sm:items-center sm:justify-between" role="status" aria-live="polite">
           <div className="flex min-w-0 items-start gap-3">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" aria-hidden="true" />
             <div className="min-w-0">
@@ -765,13 +750,13 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
         </div>
       ) : (
         <>
-          <div className="live-tv-v6-channels space-y-5">
+          <div className="space-y-5">
             {groupedDisplayedChannels.map(([country, channels]) => (
               <section key={country} className="space-y-3">
                 {selectedCountryCode === 'ALL' && (
                   <h2 className="border-b border-[var(--border-neon)]/60 pb-2 text-sm font-bold text-white">{country}</h2>
                 )}
-                <div className="live-channel-rail live-tv-v6-channel-rail" role="region" aria-label={`Canales de ${country}`}>
+                <div className="live-channel-rail" role="region" aria-label={`Canales de ${country}`}>
                   {channels.map((ch) => (
                     <LiveChannelCard
                       key={ch.id}

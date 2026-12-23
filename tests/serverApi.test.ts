@@ -1,8 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { BUILD_VERSION } from '../src/generated/buildInfo.ts';
-import { resolveMiltvplusVersion } from '../src/server/appVersion.ts';
 import type { AddressInfo } from 'node:net';
 import {
   assertSafePublicHttpUrl,
@@ -140,11 +138,6 @@ test('Express API routes return accurate status and block SSRF playlist probes',
       cinePlaybackConfigured: boolean;
     };
     assert.ok(versionBody.version.length > 0);
-    assert.equal(versionBody.version, resolveMiltvplusVersion({
-      releaseVersion: process.env.MILTVPLUS_RELEASE_VERSION,
-      packageVersion: process.env.npm_package_version,
-      buildVersion: BUILD_VERSION,
-    }));
     assert.equal(versionBody.buildDate, '2026-12-13');
     assert.equal(typeof versionBody.tmdbConfigured, 'boolean');
     assert.equal(typeof versionBody.cinePlaybackConfigured, 'boolean');

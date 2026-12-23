@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowLeft, HardDrive, PlayCircle } from 'lucide-react';
 import {
   DEFAULT_PLAYBACK_PREFERENCES,
@@ -8,7 +8,6 @@ import {
   loadPlaybackPreferencesLocal,
   savePlaybackPreferencesLocal,
 } from '../lib/localState';
-import { createSerializedWriter } from '../utils/serializedPreferenceWriter';
 
 type SettingsExtendedView = 'reproduccion' | 'almacenamiento';
 
@@ -32,9 +31,6 @@ function formatBytes(value: number): string {
 
 export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({ view, onBack }) => {
   const [preferences, setPreferences] = useState<PlaybackPreferences>(DEFAULT_PLAYBACK_PREFERENCES);
-  const preferencesRef = useRef<PlaybackPreferences>(DEFAULT_PLAYBACK_PREFERENCES);
-  const saveQueueRef = useRef(createSerializedWriter(savePlaybackPreferencesLocal));
-  const saveRevisionRef = useRef(0);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [storage, setStorage] = useState<{ usage: number; quota: number } | null>(null);
@@ -42,10 +38,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({ vi
   useEffect(() => {
     let active = true;
     void loadPlaybackPreferencesLocal().then((value) => {
-      if (active) {
-        preferencesRef.current = value;
-        setPreferences(value);
-      }
+      if (active) setPreferences(value);
     });
     return () => { active = false; };
   }, []);
@@ -63,24 +56,17 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({ vi
     return () => { active = false; };
   }, [view]);
 
-  const updatePreferences = async (patch: Partial<PlaybackPreferences>) => {
-    // Merge against the latest snapshot: rapid remote-control changes must not
-    // overwrite a different preference before React renders the next frame.
-    const next = { ...preferencesRef.current, ...patch };
-    preferencesRef.current = next;
+  const updatePreferences = async (next: PlaybackPreferences) => {
     setPreferences(next);
-    const revision = ++saveRevisionRef.current;
     setSaving(true);
     setMessage(null);
     try {
-      await saveQueueRef.current(next);
-      if (revision === saveRevisionRef.current) setMessage('Preferencias guardadas en este dispositivo.');
+      await savePlaybackPreferencesLocal(next);
+      setMessage('Preferencias guardadas en este dispositivo.');
     } catch {
-      if (revision === saveRevisionRef.current) {
-        setMessage('No se pudieron guardar las preferencias locales. Revisá el espacio disponible e intentá nuevamente.');
-      }
+      setMessage('No se pudieron guardar las preferencias locales.');
     } finally {
-      if (revision === saveRevisionRef.current) setSaving(false);
+      setSaving(false);
     }
   };
 
@@ -119,6 +105,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({ vi
               <select
                 value={preferences.playbackQuality}
                 onChange={(event) => void updatePreferences({
+                  ...preferences,
                   playbackQuality: event.target.value as PlaybackPreferences['playbackQuality'],
                 })}
                 className="tv-focus w-full rounded-xl border border-[var(--border-subtle)] bg-[#07101e] px-3 py-3 text-sm text-white"
@@ -135,6 +122,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({ vi
               <select
                 value={String(preferences.playbackSpeed)}
                 onChange={(event) => void updatePreferences({
+                  ...preferences,
                   playbackSpeed: Number(event.target.value) as PlaybackPreferences['playbackSpeed'],
                 })}
                 className="tv-focus w-full rounded-xl border border-[var(--border-subtle)] bg-[#07101e] px-3 py-3 text-sm text-white"
@@ -153,6 +141,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({ vi
               <select
                 value={preferences.audioLanguage}
                 onChange={(event) => void updatePreferences({
+                  ...preferences,
                   audioLanguage: event.target.value as PlaybackPreferences['audioLanguage'],
                 })}
                 className="tv-focus w-full rounded-xl border border-[var(--border-subtle)] bg-[#07101e] px-3 py-3 text-sm text-white"
@@ -164,38 +153,12 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({ vi
               </select>
             </label>
 
-            <div className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 text-sm font-semibold text-[var(--text-primary)] sm:col-span-2">
-              <div className="flex items-center justify-between gap-3">
-                <span>Volumen preferido</span>
-                <strong className="font-mono text-[var(--accent-cyan)]">{preferences.volume}%</strong>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                step={1}
-                value={preferences.volume}
-                onChange={(event) => void updatePreferences({ volume: Number(event.target.value) })}
-                aria-label="Volumen preferido"
-                className="tv-focus w-full accent-[var(--accent-cyan)]"
-              />
-            </div>
-
-            <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 text-sm font-semibold text-[var(--text-primary)] sm:col-span-2">
-              <span>Iniciar la reproducción en silencio</span>
-              <input
-                type="checkbox"
-                checked={preferences.muted}
-                onChange={(event) => void updatePreferences({ muted: event.target.checked })}
-                className="h-5 w-5 accent-[var(--accent-cyan)]"
-              />
-            </label>
-
             <label className="space-y-2 text-sm font-semibold text-[var(--text-primary)]">
               <span>Idioma de subtítulos preferido</span>
               <select
                 value={preferences.subtitleLanguage}
                 onChange={(event) => void updatePreferences({
+                  ...preferences,
                   subtitleLanguage: event.target.value as PlaybackPreferences['subtitleLanguage'],
                 })}
                 className="tv-focus w-full rounded-xl border border-[var(--border-subtle)] bg-[#07101e] px-3 py-3 text-sm text-white"
@@ -217,6 +180,7 @@ export const SettingsExtendedViews: React.FC<SettingsExtendedViewsProps> = ({ vi
                 type="checkbox"
                 checked={preferences.subtitlesEnabled}
                 onChange={(event) => void updatePreferences({
+                  ...preferences,
                   subtitlesEnabled: event.target.checked,
                 })}
                 className="h-5 w-5 accent-[var(--accent-cyan)]"

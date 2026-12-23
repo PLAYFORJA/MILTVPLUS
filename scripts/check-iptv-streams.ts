@@ -9,7 +9,7 @@ import {
 import { parseM3uPlaylist } from '../src/utils/m3uParser.ts';
 import { isTargetedIptvRecheckChannel } from '../src/utils/iptvChannelMatchers.ts';
 import { classifyStreamUrl } from '../src/utils/streamClassification.ts';
-import { classifyIptvAuditStatus, isIptvResponseWithContent, isLikelyNonMediaSegmentResponse, summarizeIptvResultsByCountry, summarizeIptvResultsBySource, type IptvAuditStatus } from '../src/utils/iptvHealthStatus.ts';
+import { classifyIptvAuditStatus, summarizeIptvResultsByCountry, summarizeIptvResultsBySource, type IptvAuditStatus } from '../src/utils/iptvHealthStatus.ts';
 import {
   MAX_PLAYLIST_BYTES,
   PayloadTooLargeError,
@@ -61,7 +61,7 @@ async function fetchPlaylist(url: string): Promise<string> {
       Accept: 'application/vnd.apple.mpegurl, audio/mpegurl, text/plain, */*',
     },
   });
-  if (!isIptvResponseWithContent(response.status)) {
+  if (response.status < 200 || response.status >= 300) {
     throw new Error(`Playlist HTTP ${response.status}`);
   }
   const text = response.body.toString('utf8');
@@ -83,7 +83,7 @@ async function probeHls(rawUrl: string): Promise<ProbeResult> {
         Accept: 'application/vnd.apple.mpegurl, audio/mpegurl, */*',
       },
     });
-    if (!isIptvResponseWithContent(response.status)) {
+    if (response.status < 200 || response.status >= 300) {
       return { ok: false, stage: 'manifest', detail: `HTTP ${response.status}` };
     }
     let manifest = response.body.toString('utf8');
@@ -108,7 +108,7 @@ async function probeHls(rawUrl: string): Promise<ProbeResult> {
           Accept: 'application/vnd.apple.mpegurl, audio/mpegurl, */*',
         },
       });
-      if (!isIptvResponseWithContent(response.status)) {
+      if (response.status < 200 || response.status >= 300) {
         return { ok: false, stage: 'variant', detail: `HTTP ${response.status}` };
       }
       manifest = response.body.toString('utf8');
@@ -138,17 +138,11 @@ async function probeHls(rawUrl: string): Promise<ProbeResult> {
         Range: 'bytes=0-2047',
       },
     });
-    if (!isIptvResponseWithContent(segmentResult.status)) {
+    if (segmentResult.status < 200 || segmentResult.status >= 300) {
       return { ok: false, stage: 'segment', detail: `HTTP ${segmentResult.status}` };
     }
     if (segmentResult.body.byteLength === 0) {
       return { ok: false, stage: 'segment', detail: 'Empty segment response' };
-    }
-    if (isLikelyNonMediaSegmentResponse(
-      segmentResult.headers['content-type'] || '',
-      segmentResult.body.subarray(0, 256).toString('utf8'),
-    )) {
-      return { ok: false, stage: 'segment', detail: 'Non-media HTML/JSON response' };
     }
     return { ok: true, stage: 'complete', detail: 'Manifest and first media segment accessible' };
   } catch (error) {
@@ -180,17 +174,15 @@ async function probeDirectMedia(rawUrl: string): Promise<ProbeResult> {
         Range: 'bytes=0-2047',
       },
     });
-    if (!isIptvResponseWithContent(result.status)) {
+    if (result.status < 200 || result.status >= 300) {
       return { ok: false, stage: 'media', detail: `HTTP ${result.status}` };
+    }
+    const contentType = (result.headers['content-type'] || '').toLowerCase();
+    if (contentType.includes('text/html')) {
+      return { ok: false, stage: 'media', detail: 'The URL returned an HTML page, not media.' };
     }
     if (result.body.byteLength === 0) {
       return { ok: false, stage: 'media', detail: 'Empty media response' };
-    }
-    if (isLikelyNonMediaSegmentResponse(
-      result.headers['content-type'] || '',
-      result.body.subarray(0, 256).toString('utf8'),
-    )) {
-      return { ok: false, stage: 'media', detail: 'Non-media HTML/JSON response' };
     }
     return { ok: true, stage: 'complete', detail: 'First progressive media bytes accessible; full playback is not decoded' };
   } catch (error) {

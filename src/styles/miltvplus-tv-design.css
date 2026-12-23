@@ -1583,3 +1583,43 @@
   .home-v7-category-card { min-height:160px;padding:11px; }.home-v7-quick-links { grid-template-columns:1fr; }
 }
 @media (prefers-reduced-motion:reduce) { .home-experience-v7 *, .home-experience-v7 *::before, .home-experience-v7 *::after { transition-duration:.01ms!important;animation-duration:.01ms!important;scroll-behavior:auto!important; } }
+
+
+/* MILTVPLUS Premium Gold — shared visual finish for every active platform. */
+[data-sidebar] { background: linear-gradient(180deg, #100d07 0%, #050505 100%) !important; border-color: rgba(245,196,81,.16) !important; }
+.sidebar-brand { background: linear-gradient(145deg, rgba(42,30,10,.94), rgba(8,7,5,.99)); border: 1px solid rgba(245,196,81,.2); }
+.sidebar-nav-item.is-active { background: linear-gradient(100deg, rgba(245,196,81,.2), rgba(115,72,8,.1) 68%, transparent) !important; box-shadow: inset 3px 0 0 #f5c451 !important; }
+.home-v7-hero { border-color: rgba(245,196,81,.48) !important; background: linear-gradient(145deg, #151006 0%, #050505 64%, #100b04 100%) !important; box-shadow: 0 26px 72px rgba(0,0,0,.52), 0 0 36px rgba(245,196,81,.09), inset 0 1px 0 rgba(255,235,174,.1) !important; }
+.home-v7-hero::before { background: radial-gradient(ellipse at 82% 18%, rgba(245,196,81,.2), transparent 38%), linear-gradient(90deg, rgba(4,4,4,.98) 0%, rgba(8,7,5,.9) 42%, rgba(5,5,5,.35) 100%) !important; }
+.home-v7-hero-art { opacity: .58 !important; filter: saturate(.78) contrast(1.08); }
+.home-v7-hero-glow { background: radial-gradient(ellipse at 78% 35%, rgba(245,196,81,.18), transparent 54%) !important; }
+.home-v7-brand-copy p { color: #fff8e8 !important; }
+.home-v7-brand-copy span, .home-v7-eyebrow { color: #e8c66e !important; }
+.home-v7-eyebrow > span { background: #f5c451 !important; box-shadow: 0 0 14px rgba(245,196,81,.8) !important; }
+.home-v7-primary-action { color: #171006 !important; border-color: #ffe29a !important; background: linear-gradient(110deg, #bd8118, #f5c451 58%, #fff0b0) !important; box-shadow: 0 8px 26px rgba(245,196,81,.2), inset 0 1px 0 rgba(255,255,255,.55) !important; }
+.home-v7-secondary-action { color: #f8e8bd !important; border-color: rgba(245,196,81,.38) !important; background: rgba(12,10,6,.78) !important; }
+.home-v7-status-dot { background: #f5c451 !important; box-shadow: 0 0 12px rgba(245,196,81,.8) !important; }
+.home-v7-featured-channel { border-color: rgba(245,196,81,.22) !important; color: #f3e5c1 !important; }
+.home-v7-category-card { min-height: 205px; border-color: rgba(245,196,81,.28) !important; background: linear-gradient(145deg, #191306, #050505) !important; box-shadow: 0 16px 36px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,231,173,.07) !important; }
+.home-v7-category-card:hover, .home-v7-category-card:focus-visible { border-color: #f5c451 !important; box-shadow: 0 20px 42px rgba(0,0,0,.5), 0 0 24px rgba(245,196,81,.2) !important; }
+.home-v7-category-card .home-v6-category-image { opacity: .8 !important; }
+.home-v7-category-card .home-v6-category-shade { background: linear-gradient(180deg, rgba(4,4,4,.06), rgba(4,4,4,.22) 36%, rgba(4,4,4,.97) 100%) !important; }
+.home-v7-category-card .home-v6-category-icon { color: #ffe29a !important; border-color: rgba(245,196,81,.5) !important; background: linear-gradient(145deg, rgba(245,196,81,.25), rgba(22,15,5,.92)) !important; box-shadow: 0 5px 16px rgba(0,0,0,.3), 0 0 18px rgba(245,196,81,.12) !important; }
+.home-v7-category-card .home-v6-category-arrow, .home-v7-category-card .home-v6-category-copy em { color: #f5c451 !important; }
+.home-v7-category-card .home-v6-category-copy strong { color: #fff8e8 !important; }
+.home-v7-category-card .home-v6-category-copy span { color: #d7c8a4 !important; }
+.home-v7-category-art { opacity: .95 !important; }
+.home-v7-category-art[data-art="tv-en-vivo"] { background: radial-gradient(circle at 76% 28%, transparent 0 15%, rgba(245,196,81,.82) 15.4% 16%, transparent 16.4% 25%, rgba(245,196,81,.34) 25.4% 26%, transparent 26.4%) !important; }
+.home-v7-category-art[data-art="modo-cine"] { background: radial-gradient(ellipse at 76% 32%, rgba(197,129,28,.42), transparent 32%), linear-gradient(90deg, transparent 63%, rgba(245,196,81,.22) 64% 65%, transparent 66%) !important; }
+.home-v7-category-art[data-art="deportes"] { background: radial-gradient(circle at 78% 32%, transparent 0 16%, rgba(255,224,145,.76) 16.4% 17%, transparent 17.4% 25%, rgba(255,224,145,.3) 25.4% 26%, transparent 26.4%) !important; }
+.home-v7-category-art[data-art="infantil"] { background: radial-gradient(circle at 75% 25%, rgba(255,226,137,.52) 0 8px, transparent 9px), radial-gradient(circle at 90% 55%, rgba(255,178,120,.32) 0 19px, transparent 20px) !important; }
+.home-v7-category-art[data-art="radios"] { background: radial-gradient(circle at 76% 33%, transparent 0 16%, rgba(245,196,81,.7) 16.4% 17%, transparent 17.4% 26%, rgba(245,196,81,.3) 26.4% 27%, transparent 27.4%), repeating-linear-gradient(90deg, transparent 0 13px, rgba(245,196,81,.14) 14px 15px, transparent 16px 27px) !important; }
+.home-v7-category-art[data-art="solo-adultos"] { background: radial-gradient(ellipse at 76% 32%, rgba(184,25,45,.4), transparent 28%), radial-gradient(circle at 78% 33%, transparent 0 18%, rgba(255,67,85,.78) 18.5% 19.5%, transparent 20% 27%, rgba(255,67,85,.28) 27.5% 28.5%, transparent 29%) !important; }
+.miltv-card, .miltv-panel, .miltv-grid-card { border-color: rgba(245,196,81,.18) !important; background-color: rgba(14,11,6,.94); box-shadow: 0 16px 38px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,235,174,.035); }
+.live-tv-v6-heading, .category-v6-hero, .radio-v6-hero, .cine-featured-hero, .live-tv-v6-search, .category-v6-search, .radio-v6-player { border-color: rgba(245,196,81,.34) !important; }
+.live-channel-card, .cine-poster-card, .radio-station-card, .home-v6-channel-card, .home-v6-quick-card { border-color: rgba(245,196,81,.2) !important; background: linear-gradient(150deg, rgba(30,22,9,.97), rgba(7,7,6,.99)) !important; }
+.live-channel-card:hover, .cine-poster-card:hover, .radio-station-card:hover, .home-v6-channel-card:hover, .home-v6-quick-card:hover { border-color: rgba(245,196,81,.62) !important; box-shadow: 0 16px 36px rgba(0,0,0,.38), 0 0 20px rgba(245,196,81,.1) !important; }
+.tv-focus:focus-visible, button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline-color: #ffe29a !important; box-shadow: 0 0 0 1px rgba(245,196,81,.22), 0 0 22px rgba(245,196,81,.18) !important; }
+@media (max-width: 1100px) { .home-v7-category-card { min-height: 190px; } }
+@media (max-width: 767px) { .home-v7-category-card { min-height: 166px; } .home-v7-hero { border-radius: 20px; } }
+@media (prefers-reduced-motion: reduce) { .home-v7-category-card, .home-v7-hero, .live-channel-card, .cine-poster-card { transition: none !important; } }

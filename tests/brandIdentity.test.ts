@@ -2,19 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-test('MILTVPLUS brand assets use the original midnight, aqua and coral identity', () => {
+test('MILTVPLUS brand assets use the premium black and metallic-gold identity', () => {
   const icon = readFileSync('public/icon.svg', 'utf8');
   const brand = readFileSync('src/components/BrandLogo.tsx', 'utf8');
   const styles = readFileSync('src/index.css', 'utf8') + readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
   const html = readFileSync('index.html', 'utf8');
 
-  assert.match(icon, /#07111D/i);
-  assert.match(icon, /#43D5C4/i);
-  assert.match(icon, /#FF806D/i);
+  assert.match(icon, /#050505/i);
+  assert.match(icon, /#F5C451/i);
+  assert.match(icon, /#A87512/i);
   assert.match(brand, /MILTV/);
-  assert.match(styles, /--bg-canvas:\s*#07111d/i);
-  assert.match(styles, /--accent-bright:\s*#43d5c4/i);
-  assert.match(html, /theme-color" content="#07111D"/i);
+  assert.match(styles, /--bg-canvas:\s*#050505/i);
+  assert.match(styles, /--accent-bright:\s*#f5c451/i);
+  assert.match(html, /theme-color" content="#050505"/i);
 });
 
 test('the homepage exposes original artwork hooks for every real destination', () => {
@@ -212,16 +212,16 @@ test('home exposes additional country channels and a visible retry when the dire
 });
 
 
-test('MILTVPLUS navigation and Home v7 use the navy, signal-blue and cyan identity', () => {
+test('MILTVPLUS navigation and Home v7 use the black and metallic-gold identity', () => {
   const brand = readFileSync('src/components/BrandLogo.tsx', 'utf8');
   const layout = readFileSync('src/components/Layout.tsx', 'utf8');
   const styles = readFileSync('src/styles/miltvplus-tv-design.css', 'utf8');
-  assert.ok(brand.includes('#43D5C4'));
-  assert.ok(brand.includes('#238BFF'));
+  assert.ok(brand.includes('#F5C451'));
+  assert.ok(brand.includes('#A87512'));
   assert.ok(layout.includes('data-active-tab={activeTab}'));
-  assert.ok(styles.includes('MILTVPLUS Home v7 — deep navy, signal blue and cyan'));
+  assert.ok(styles.includes('MILTVPLUS Premium Gold — shared visual finish'));
   assert.ok(styles.includes('.sidebar-nav-item.is-active'));
-  assert.ok(styles.includes('outline:2.5px solid #43d5c4'));
+  assert.ok(styles.includes('outline-color: #ffe29a'));
   for (const section of ['inicio','tv','cine','deportes','infantil','musica','radios','zona-privada','config']) {
     assert.ok(styles.includes('data-active-tab="' + section + '"'), 'Missing screen style: ' + section);
   }

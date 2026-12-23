@@ -9,8 +9,6 @@ const CineView = lazy(() => import('./components/CineView').then((module) => ({ 
 const FavoritesView = lazy(() => import('./components/FavoritesView').then((module) => ({ default: module.FavoritesView })));
 const GlobalSearchModal = lazy(() => import('./components/GlobalSearchModal'));
 const HomeView = lazy(() => import('./components/HomeView').then((module) => ({ default: module.HomeView })));
-const InformationView = lazy(() => import('./components/InformationView').then((module) => ({ default: module.InformationView })));
-const AccountView = lazy(() => import('./components/AccountView').then((module) => ({ default: module.AccountView })));
 const ImportM3uModal = lazy(() => import('./components/ImportM3uModal').then((module) => ({ default: module.ImportM3uModal })));
 const LiveTvView = lazy(() => import('./components/LiveTvView').then((module) => ({ default: module.LiveTvView })));
 const RadioView = lazy(() => import('./components/RadioView').then((module) => ({ default: module.RadioView })));
@@ -22,7 +20,6 @@ import { resolveCountryCode } from './data/countries';
 import { filterChannelsForCountryScope } from './utils/channelFilters';
 import { canEnterPrivateZone, shouldLockPrivateSessionOnNavigation } from './utils/privateSessionGuard';
 import { resolveRemoteBackAction } from './utils/remoteBackNavigation';
-import { resolveRemoteInputKey } from './utils/remoteControlDiagnostics';
 import { resolveScreenModePreference } from './utils/appearancePreferences';
 import { clearPlaylistCache, fetchPlaylistChannelsCached } from './services/playlistCache';
 import { checkBackendHealth } from './services/backendHealth';
@@ -32,11 +29,8 @@ import {
   loadPersistedState,
   type PersistedAppState,
   savePersistedState,
-  savePlaybackPreferencesLocal,
-  loadPlaybackPreferencesLocal,
 } from './lib/localState';
 import type { Channel, CineItem, NavTab, PlaylistSource, SettingsSubView } from './types/tv';
-import type { LocalDataBackupPayload } from './utils/localDataBackup';
 import type { RadioStation } from './services/radioService';
 import { shouldRecordSharedWatchHistory } from './utils/watchHistoryPrivacy';
 import { hasLocalParentalPin, setLocalParentalPin, verifyLocalParentalPin } from './utils/localParentalPin';
@@ -232,11 +226,10 @@ export function App() {
 
   useEffect(() => {
     const handleRemoteBack = (event: KeyboardEvent) => {
-      const key = resolveRemoteInputKey(event.key, event.code, event.keyCode);
-      if (!['Escape', 'BrowserBack', 'GoBack', 'Backspace', 'Back'].includes(key)) return;
+      if (!['Escape', 'BrowserBack', 'GoBack', 'Backspace'].includes(event.key)) return;
       const target = event.target as HTMLElement | null;
       const editableTarget = Boolean(target?.closest('input, textarea, select, [contenteditable="true"]'));
-      if (key === 'Backspace' && editableTarget) return;
+      if (event.key === 'Backspace' && editableTarget) return;
 
       const dialogOpen = Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"]')).some((dialog) => {
         const rect = dialog.getBoundingClientRect();
@@ -640,12 +633,8 @@ export function App() {
               ? 'Música'
               : activeTab === 'radios'
                 ? 'Radios'
-                : activeTab === 'cuenta'
-                  ? 'Cuenta'
-                  : activeTab === 'informacion'
-                  ? 'Información'
-                  : activeTab === 'zona-privada'
-                    ? 'Zona Privada (+18)'
+                : activeTab === 'zona-privada'
+                ? 'Zona Privada (+18)'
                 : undefined;
 
   const handleOpenHome = useCallback(() => {
@@ -851,21 +840,6 @@ export function App() {
           />
         )}
 
-        {activeTab === 'informacion' && (
-          <InformationView
-            onOpenAbout={() => {
-              setActiveTab('config');
-              setSettingsSubView('acerca');
-            }}
-            onOpenUpdates={() => {
-              setActiveTab('config');
-              setSettingsSubView('actualizaciones');
-            }}
-          />
-        )}
-
-        {activeTab === 'cuenta' && <AccountView />}
-
         {activeTab === 'config' && (
           <SettingsView
             subView={settingsSubView}
@@ -887,27 +861,6 @@ export function App() {
             onResetLocalData={async () => {
               resetLocalPersistedState();
               await hydrateFromStorage();
-            }}
-            onImportLocalData={async (backup: LocalDataBackupPayload) => {
-              const nextState: PersistedAppState = {
-                ...stateRef.current,
-                privacy: { ...backup.preferences.privacy, parentalLockEnabled: true },
-                appearance: backup.preferences.appearance,
-                controls: backup.preferences.controls,
-                favorites: backup.favorites,
-                customChannels: backup.customChannels,
-                history: backup.watchHistory,
-              };
-              const previousPlayback = await loadPlaybackPreferencesLocal();
-              await savePlaybackPreferencesLocal(backup.preferences.playback);
-              try {
-                await savePersistedState(nextState);
-              } catch (error) {
-                await savePlaybackPreferencesLocal(previousPlayback);
-                throw error;
-              }
-              stateRef.current = nextState;
-              setState(nextState);
             }}
             isAdultUnlocked={isAdultUnlocked}
             onToggleAdultLockSession={() => setIsAdultUnlocked(false)}

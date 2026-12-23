@@ -13,7 +13,7 @@ test('TV sidebar uses vertical arrows for sections and ArrowRight to enter the m
   assert.match(sidebar, /mainViewport\.focus\(\)/);
   assert.doesNotMatch(sidebar, /e\.key === 'ArrowDown' \|\| e\.key === 'ArrowRight'/);
   assert.doesNotMatch(sidebar, /e\.key === 'ArrowUp' \|\| e\.key === 'ArrowLeft'/);
-  for (const section of ['deportes', 'infantil', 'musica', 'cuenta']) {
+  for (const section of ['deportes', 'infantil', 'musica']) {
     assert.ok(sidebar.includes(`id: '${section}'`), `La navegación lateral debe exponer ${section}.`);
   }
   assert.match(sidebar, /\{MENU_ITEMS\.map\(item=>/);

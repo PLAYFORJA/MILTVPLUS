@@ -79,21 +79,3 @@ test('Windows installer smoke validation derives the current version from deskto
   assert.ok(workflow.includes('La actualización 2.5.9 -> $expectedInstallerVersion'));
   assert.match(packageJson.version, /^\d+\.\d+\.\d+$/);
 });
-
-
-test('unsigned Windows distribution disables automatic updates and exposes official manual downloads', () => {
-  const main = readFileSync(new URL('../desktop/main.cjs', import.meta.url), 'utf8');
-  const packageJson = JSON.parse(readFileSync(new URL('../desktop/package.json', import.meta.url), 'utf8'));
-  const distribution = JSON.parse(readFileSync(new URL('../desktop/distribution-mode.json', import.meta.url), 'utf8'));
-  const settings = readFileSync(new URL('../src/components/SettingsUpdatesView.tsx', import.meta.url), 'utf8');
-  const workflow = readFileSync(new URL('../.github/workflows/build-windows.yml', import.meta.url), 'utf8');
-  assert.equal(distribution.mode, 'automatic');
-  assert.ok(packageJson.build.extraResources.some((item) => item.from === 'distribution-mode.json'));
-  assert.ok(main.includes("readDesktopDistributionMode() === 'manual-unsigned'"));
-  assert.ok(main.includes('Por seguridad, las actualizaciones automáticas están desactivadas'));
-  assert.ok(settings.includes('https://github.com/PLAYFORJA/MILTVPLUS/releases/latest'));
-  assert.ok(workflow.includes('manual-unsigned'));
-  assert.ok(workflow.includes('Get-AuthenticodeSignature'));
-  assert.ok(workflow.includes('gh release create'));
-  assert.ok(!workflow.includes('WINDOWS_CERTIFICATE_BASE64'));
-});

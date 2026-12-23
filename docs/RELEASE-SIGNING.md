@@ -1,49 +1,44 @@
-# Distribución de MILTVPLUS sin presupuesto para certificados comerciales
+# Preparación de releases firmadas de MILTVPLUS
 
-MILTVPLUS mantiene una vía de distribución gratuita. No se exige pagar suscripciones ni comprar certificados comerciales para compilar o instalar la aplicación.
+Los builds de ramas y PR son artefactos de validación. No se deben distribuir como producción. Los flujos de release por etiqueta `vX.Y.Z` exigen certificados privados y fallan deliberadamente si faltan.
 
-## Windows x64 — instalador sin Authenticode
+### Alcance de la prueba de actualización de Windows en CI
 
-El workflow de etiqueta `vX.Y.Z` prepara un borrador de GitHub Release con el instalador NSIS x64 sin firma comercial y su checksum SHA-256. El titular puede revisar el borrador y publicarlo cuando la versión esté aceptada.
+El workflow de validación genera un instalador de prueba con versión `2.5.9` a partir del código Electron disponible en la propia rama y después instala `2.6.1` sobre el mismo directorio de datos de Windows. Esto verifica el comportamiento de NSIS, la continuidad de `localStorage` de Chromium y la persistencia del origen local entre dos instalaciones versionadas. **No equivale a actualizar desde un instalador histórico distribuido a usuarios**, porque el instalador anterior es una fixture de CI y no una release publicada. Antes de declarar compatibilidad con una versión pública anterior, hay que repetir la prueba con su instalador oficial y en una PC Windows física. Actualmente no hay releases oficiales publicadas en GitHub.
 
-- Windows puede mostrar una advertencia de SmartScreen porque el editor no está identificado mediante Authenticode. Esto no significa por sí solo que el archivo sea malware; verificá que provenga del repositorio oficial y compará su SHA-256.
-- Para evitar actualizaciones automáticas de paquetes sin firma comercial, el build de distribución establece `manual-unsigned`. La app enlaza a las descargas oficiales y no instala actualizaciones automáticas.
-- Para actualizar, descargar el nuevo instalador oficial y ejecutarlo sobre la instalación existente. No desinstalar antes; NSIS conserva los datos de usuario.
-- El build de CI de cada commit sigue siendo solo validación interna. El borrador de release requiere revisión explícita antes de hacerse público.
+## Android / Android TV / TV Box
 
-No se intenta fabricar ni simular una firma Authenticode.
+Configurar estos secretos en GitHub → Settings → Secrets and variables → Actions:
 
-## Android / Android TV / TV Box — clave de publicación gratuita
+- `ANDROID_KEYSTORE_BASE64`: archivo JKS/PKCS12 codificado en Base64.
+- `ANDROID_KEYSTORE_PASSWORD`: contraseña del keystore.
+- `ANDROID_KEY_ALIAS`: alias de la clave de publicación.
+- `ANDROID_KEY_PASSWORD`: contraseña de la clave.
 
-La firma de Android no requiere una suscripción ni un certificado comercial: se genera una clave local con `keytool`, incluido en Java/JDK. La clave debe generarse una sola vez, guardarse fuera del repositorio y conservarse para todas las actualizaciones.
+La clave de publicación debe ser propiedad del titular de MILTVPLUS, estar respaldada de forma segura y conservarse para todas las actualizaciones futuras. No generar un keystore nuevo para cada versión. No subir el archivo ni las contraseñas al repositorio.
 
-Para generarla en Windows:
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\generate-android-release-keystore.ps1
-```
+Al crear una etiqueta `vX.Y.Z`, el flujo compila APK y AAB de release, verifica las firmas y publica ambos como artefactos de GitHub Actions. El código de versión Android se deriva de la versión semántica para mantenerlo monotónico dentro del rango admitido.
 
-El script crea un almacén PKCS#12 en `%USERPROFILE%\.miltvplus\` y un archivo Base64 local para configurar GitHub Actions. No subas el keystore, el Base64 ni las contraseñas al repositorio.
+## Windows
 
-Configurar una sola vez estos secretos en GitHub → Settings → Secrets and variables → Actions:
-- `ANDROID_KEYSTORE_BASE64`: contenido del archivo `.p12.base64` generado.
-- `ANDROID_KEYSTORE_PASSWORD`: contraseña elegida al generar el almacén.
-- `ANDROID_KEY_ALIAS`: `miltvplus-release`.
-- `ANDROID_KEY_PASSWORD`: la misma contraseña si se aceptó la opción predeterminada de keytool.
+Configurar:
 
-Conservar una copia de seguridad cifrada del archivo P12. Si se pierde, no se podrán publicar actualizaciones compatibles con instalaciones firmadas con esa clave. Los secretos de Actions se pueden usar en el repositorio sin contratar una suscripción.
+- `WINDOWS_CERTIFICATE_BASE64`: certificado de firma de código Authenticode en formato PFX, codificado en Base64.
+- `WINDOWS_CERTIFICATE_PASSWORD`: contraseña del PFX.
 
-Las etiquetas `vX.Y.Z` compilan APK y AAB de release y verifican sus firmas. La APK Debug generada en CI sigue siendo solo de validación; su clave temporal no sirve como identidad persistente de actualización. No se exige un dominio propio ni una variable `VITE_API_BASE_URL` para compilar Android: la app usa el endpoint nativo predeterminado si no se configura esa variable.
+El flujo de release por etiqueta `vX.Y.Z` exige ambos secretos, firma el ejecutable y el instalador, comprueba que Authenticode informe `Valid`, exige verificación de firma para las actualizaciones y recién entonces crea un borrador de release de Windows. La publicación pública queda pendiente de aprobación explícita. Los builds normales de CI siguen siendo unsigned y solo sirven para validar el instalador.
 
-## Pruebas de actualización de Windows en CI
+El certificado debe identificar al editor real de la aplicación y estar vigente. No se puede fabricar una firma comercial válida desde el repositorio.
 
-El workflow genera una fixture 2.5.9 a partir del código Electron actual y después instala 2.6.1 sobre el mismo directorio. Verifica continuidad de `localStorage`, origen local estable, segundo inicio y desinstalación NSIS. No equivale a actualizar desde una versión histórica distribuida a usuarios ni sustituye la prueba física en Windows.
 
 ## Samsung Tizen y LG webOS — pausado
 
-Fuera del alcance activo por decisión del proyecto. No generar ni distribuir paquetes Tizen/webOS.
+Estas plataformas están fuera del alcance activo por decisión del proyecto. No generar, firmar ni distribuir paquetes Tizen/webOS hasta que se reactive expresamente ese trabajo. Los archivos y requisitos históricos se conservan como referencia.
 
-## Pruebas físicas antes de considerar cerrada la plataforma
+## Pruebas físicas requeridas antes de producción
 
-- Windows: instalar en el PC objetivo, probar reproducción, preferencias y actualización encima de la versión anterior; confirmar que los datos siguen presentes.
-- Android teléfono y Android TV/TV Box: instalar APK, probar D-pad, Back, audio, HLS, suspensión/reanudación, Wi-Fi inestable y persistencia local.
-- No marcar un canal como reproducible solo porque aparece en una lista o responde HTTP.
+- Android TV / TV Box: navegación D-pad, botón Back, audio, HLS, suspensión/reanudación, Wi-Fi inestable y memoria.
+- Samsung Tizen y LG webOS: pruebas pausadas; no son criterios de aceptación de esta etapa.
+- Windows: instalación, actualización desde una versión anterior, firma del actualizador y desinstalación.
+
+No marcar un canal como reproducible solo porque aparece en una lista ni una plataforma como probada solo porque compila.

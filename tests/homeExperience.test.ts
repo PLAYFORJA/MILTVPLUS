@@ -41,17 +41,17 @@ test('hero CTAs, real featured channels and secondary navigation remain actionab
   assert.ok(home.includes('availableChannels'));
 });
 
-test('home uses the navy, blue and cyan reference system with responsive remote focus', () => {
-  for (const token of ['home-experience-v7', 'home-v7-hero', 'home-v7-hero-art', 'home-v7-category-grid', 'home-v7-category-card', '#43d5c4', 'focus-visible', '@media (max-width:767px)', 'prefers-reduced-motion']) {
+test('home uses the black and metallic-gold reference system with responsive remote focus', () => {
+  for (const token of ['home-experience-v7', 'home-v7-hero', 'home-v7-hero-art', 'home-v7-category-grid', 'home-v7-category-card', '#43d5c4', '#f5c451', 'Premium Gold', 'focus-visible', '@media (max-width:767px)', 'prefers-reduced-motion']) {
     assert.ok(design.includes(token), 'Missing visual rule: ' + token);
   }
   assert.ok(home.includes('home_hero_neon_backdrop.svg'));
 });
 
-test('MILTVPLUS logo is accessible and uses the cyan blue TV-play identity', () => {
+test('MILTVPLUS logo is accessible and uses the metallic-gold play identity', () => {
   assert.ok(brand.includes('role="img"'));
   assert.ok(brand.includes('aria-label="Símbolo de pantalla MILTVPLUS"'));
-  assert.ok(brand.includes('#43D5C4'));
+  assert.ok(brand.includes('#F5C451'));
   assert.ok(brand.includes('#238BFF'));
   assert.ok(brand.includes('MILTV'));
   assert.ok(brand.includes('PLUS'));

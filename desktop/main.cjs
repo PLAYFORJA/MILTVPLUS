@@ -444,44 +444,8 @@ function createMainWindow(origin, onReady = () => {}, onLoadFailure = () => {}) 
   });
 }
 
-function readDesktopDistributionMode() {
-  try {
-    const modePath = path.join(process.resourcesPath, 'distribution-mode.json');
-    const config = JSON.parse(fs.readFileSync(modePath, 'utf8'));
-    return config?.mode === 'manual-unsigned' ? 'manual-unsigned' : 'automatic';
-  } catch {
-    return 'automatic';
-  }
-}
-
 function configureAutomaticUpdates() {
   if (!app.isPackaged || process.platform !== 'win32') return;
-
-  if (readDesktopDistributionMode() === 'manual-unsigned') {
-    desktopUpdateStatus = {
-      supported: false,
-      state: 'current',
-      version: app.getVersion(),
-      message: 'Esta versión no tiene firma comercial. Por seguridad, las actualizaciones automáticas están desactivadas. Descargá manualmente el instalador desde las versiones oficiales de MILTVPLUS.',
-    };
-    ipcMain.handle('miltvplus:updates:get-status', (event) => {
-      assertTrustedUpdateSender(event);
-      return desktopUpdateStatus;
-    });
-    ipcMain.handle('miltvplus:updates:check', (event) => {
-      assertTrustedUpdateSender(event);
-      return desktopUpdateStatus;
-    });
-    ipcMain.handle('miltvplus:updates:download', (event) => {
-      assertTrustedUpdateSender(event);
-      throw new Error('Esta distribución se actualiza manualmente desde las versiones oficiales de MILTVPLUS.');
-    });
-    ipcMain.handle('miltvplus:updates:install', (event) => {
-      assertTrustedUpdateSender(event);
-      throw new Error('Esta distribución se actualiza manualmente desde las versiones oficiales de MILTVPLUS.');
-    });
-    return;
-  }
 
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;

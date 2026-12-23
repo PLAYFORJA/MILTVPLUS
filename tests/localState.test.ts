@@ -200,16 +200,11 @@ test('general reset clears app and playback preferences but preserves the +18 pa
   storage.setItem('miltvplus_playback_preferences_v1', JSON.stringify({
     ...DEFAULT_PLAYBACK_PREFERENCES,
     playbackSpeed: 1.5,
-    volume: 37,
-    muted: true,
   }));
   storage.setItem('miltvplus.parental-pin.v1', 'salt:hash');
   storage.setItem('unrelated-site-setting', 'preserved');
 
-  const restoredPlayback = await loadPlaybackPreferencesLocal();
-  assert.equal(restoredPlayback.playbackSpeed, 1.5);
-  assert.equal(restoredPlayback.volume, 37);
-  assert.equal(restoredPlayback.muted, true);
+  assert.equal((await loadPlaybackPreferencesLocal()).playbackSpeed, 1.5);
   resetLocalPersistedState();
 
   assert.equal(storage.getItem('miltvplus_app_state_v3'), null);
