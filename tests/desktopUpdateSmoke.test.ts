@@ -137,9 +137,12 @@ test('Windows app, title bar, installer and uninstaller use the MILTVPLUS icon',
 });
 
 
-test('Windows update settings show a clear non-error state while the first public release is unavailable', () => {
+test('Windows update settings show the non-error unavailable state and render the message from the updater policy', () => {
   const settings = readFileSync(new URL('../src/components/SettingsUpdatesView.tsx', import.meta.url), 'utf8');
+  const updatePolicy = readFileSync(new URL('../desktop/updatePolicy.cjs', import.meta.url), 'utf8');
   assert.ok(settings.includes("desktopUpdate?.state === 'unavailable'"));
   assert.ok(settings.includes('Sin versión estable publicada todavía'));
-  assert.ok(settings.includes('Todavía no hay una versión estable publicada en GitHub Releases'));
+  assert.ok(settings.includes('desktopUpdate?.message'));
+  assert.ok(settings.includes("desktopUpdate?.state === 'error' || desktopError"));
+  assert.ok(updatePolicy.includes('Todavía no hay una versión estable publicada en GitHub Releases'));
 });

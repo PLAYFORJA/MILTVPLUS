@@ -2444,3 +2444,21 @@ No se alteró el esquema Supabase: el modelo vigente mantiene favoritos, histori
 - Probar físicamente la instalación/actualización Windows y Android TV/TV Box; CI no sustituye esas pruebas.
 - Authenticode comercial y keystore Android de distribución siguen pendientes.
 - La Edge Function `send-push` es un stub HTTP 410 y no se presenta como feature funcional.
+
+
+---
+
+## Cierre del lote `6f2378a` — 23 de diciembre de 2026
+
+Las cuatro ejecuciones finalizaron; no quedaron jobs `queued` ni `in_progress`.
+
+| Plataforma | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [51343018492](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51343018492) | Falló únicamente la prueba `Windows update settings show a clear non-error state...`. TypeScript, ESLint y las pruebas nuevas de identidad dorada e IPTV 206 pasaron. Build PWA omitido por el fallo de pruebas. |
+| Android | [51343018487](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51343018487) | Mismo fallo de la prueba del actualizador Windows. TypeScript, ESLint, tests de identidad dorada y HTTP 206 pasaron. APK no generado en esta ejecución. |
+| Windows x64 | [51343018475](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51343018475) | Mismo fallo de la prueba del actualizador Windows. TypeScript y ESLint pasaron; runtime/instalador omitidos. Artefacto de diagnóstico 17666428001, sin instalador. |
+| IPTV | [51343018589](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51343018589) | Éxito. 16 listas, 40.447 canales parseados, 186 streams únicos y 190 sondeos: 121 correctos, 15 fallidos, 54 inconclusos. Las cuatro señales destacadas decodificaron cinco segundos cada una, sin reintentos. Artefacto de informe 17667097896. |
+
+La causa del fallo de pruebas fue localizada: la frase completa de versión no publicada pertenece a `desktop/updatePolicy.cjs`; `SettingsUpdatesView.tsx` muestra el estado `unavailable`, el rótulo no-error y renderiza `desktopUpdate.message`. El test buscaba erróneamente la frase completa dentro del archivo de interfaz. La corrección de esta tanda comprueba cada responsabilidad en su archivo correcto.
+
+El skin Premium Gold y la regresión HTTP 206 pasaron en las tres plataformas que ejecutaron la suite. La siguiente validación debe volver a generar Web/PWA, APK Debug, instalador Windows e informe IPTV antes de continuar con otra tanda.

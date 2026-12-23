@@ -123,10 +123,11 @@ test('classifies malformed HLS manifests as failed and rejects unsupported media
   assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'unsupported', detail: 'Unsupported media format' }), 'failed');
 });
 
-test('browser HTTP checks do not label redirects, authorization or server errors as offline', async () => {
+test('browser byte-range checks accept progressive HTTP 206 while full-stream audit remains inconclusive', async () => {
   const { classifyBrowserHttpStatus } = await import('../src/utils/iptvHealthStatus.ts');
   assert.equal(classifyBrowserHttpStatus(200), 'ready');
   assert.equal(classifyBrowserHttpStatus(206), 'ready');
+  assert.equal(classifyIptvHealthStatus({ ok: false, stage: 'manifest', detail: 'HTTP 206' }), 'inconclusive');
   assert.equal(classifyBrowserHttpStatus(204), 'inconclusive');
   assert.equal(classifyBrowserHttpStatus(205), 'inconclusive');
   assert.equal(classifyBrowserHttpStatus(304), 'inconclusive');
