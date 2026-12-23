@@ -3,11 +3,11 @@ import { PWAInstallButton } from './PWAInstallButton';
 import { AlertCircle, CheckCircle2, Download, Info, RefreshCw, ShieldCheck, Smartphone, Wifi } from 'lucide-react';
 import { hasApiBackend, resolveApiUrl } from '../utils/apiConfig';
 
-const INSTALLED_APP_VERSION = import.meta.env.VITE_APP_VERSION || '2.6.1';
+const INSTALLED_APP_VERSION = import.meta.env.VITE_APP_VERSION || '2.6.3';
 
 interface DesktopUpdateStatus {
   supported: boolean;
-  state: 'idle' | 'checking' | 'available' | 'current' | 'downloading' | 'downloaded' | 'installing' | 'error';
+  state: 'idle' | 'checking' | 'available' | 'current' | 'unavailable' | 'downloading' | 'downloaded' | 'installing' | 'error';
   version: string;
   message: string;
   percent?: number;
@@ -207,7 +207,7 @@ export const SettingsUpdatesView: React.FC = () => {
       <div className="miltv-card rounded-2xl border border-[var(--border-neon)]/70 p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#071a42] text-[var(--accent-cyan)]">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#211806] text-[#F5C451]">
               <Wifi className="h-5 w-5" />
             </div>
             <div>
@@ -283,7 +283,7 @@ export const SettingsUpdatesView: React.FC = () => {
         <div className="miltv-card rounded-2xl border border-[var(--border-neon)]/70 p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#071a42] text-[var(--accent-cyan)]"><Download className="h-5 w-5" /></div>
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#211806] text-[#F5C451]"><Download className="h-5 w-5" /></div>
               <div>
                 <h2 className="font-display text-base font-bold text-white">Actualizaciones de Windows</h2>
                 <p className="text-xs text-[var(--text-secondary)]">MILTVPLUS Desktop · versión instalada {INSTALLED_APP_VERSION}</p>
@@ -312,7 +312,7 @@ export const SettingsUpdatesView: React.FC = () => {
             </div>
             {typeof desktopUpdate?.percent === 'number' && desktopUpdate.state === 'downloading' && (
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-800">
-                <div className="h-full rounded-full bg-cyan-400 transition-all" style={{ width: `${desktopUpdate.percent}%` }} />
+                <div className="h-full rounded-full bg-[#F5C451] transition-all" style={{ width: `${desktopUpdate.percent}%` }} />
               </div>
             )}
           </div>
@@ -338,7 +338,7 @@ export const SettingsUpdatesView: React.FC = () => {
 
       <div className="miltv-card rounded-2xl p-5 space-y-3">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#071a42] text-[var(--accent-cyan)]"><Smartphone className="h-5 w-5" /></div>
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#211806] text-[#F5C451]"><Smartphone className="h-5 w-5" /></div>
           <div>
             <h2 className="font-display text-base font-bold text-white">Actualización Android (APK)</h2>
             <p className="text-xs text-[var(--text-secondary)]">Canal de instalación independiente de la web</p>

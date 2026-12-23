@@ -24,7 +24,9 @@
       "preload.cjs",
       "package.json",
       "node_modules/**/*",
-      "distribution-mode.json"
+      "distribution-mode.json",
+      "build/icon.ico",
+      "updatePolicy.cjs"
     ],
     "extraResources": [
       {
@@ -53,7 +55,8 @@
         }
       ],
       "artifactName": "MILTVPLUS-Setup-${version}-x64.${ext}",
-      "forceCodeSigning": false
+      "forceCodeSigning": false,
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -65,7 +68,10 @@
       "shortcutName": "MILTVPLUS",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
-      "differentialPackage": false
+      "differentialPackage": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico"
     },
     "publish": [
       {

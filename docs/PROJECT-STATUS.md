@@ -2386,3 +2386,21 @@ Las tres ejecuciones naturales de plataforma finalizaron con conclusión `succes
 - Verificar disponibilidad real y procedencia/derechos de las fuentes IPTV; clasificación del formato no garantiza que una señal esté emitiendo ni que pueda reproducirse en todos los dispositivos.
 - Confirmar dominio HTTPS estable y API pública para Web/PWA.
 - Samsung Tizen y LG webOS siguen pausados. Modo Cine sigue informativo y reservado para el final. No se reintroducen cuentas, perfiles, login, recuperación, MFA, push ni sincronización remota.
+
+
+---
+
+## Lote validado — Web/PWA, Android Debug, Windows x64 e IPTV — commit `d4fb34d773f67346775d6a7eade625ae98242b33` — 23 de diciembre de 2026
+
+Las cuatro ejecuciones finalizaron con `success`; se inspeccionaron jobs, pasos, logs y artefactos.
+
+| Plataforma | Ejecución | Resultado |
+|---|---:|---|
+| Web/PWA | [51329953433](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51329953433) | Build PWA/Vercel, pruebas, verificación de salida y smoke API correctos; artefactos PWA 5.180.993 bytes y preview 5.222.542 bytes. |
+| Android | [51329952855](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51329952855) | APK Debug correcto, 9.851.020 bytes; SHA-256 `7d38a0392323e648c305c4f8743e234493bdc2eaecf07046843bf12fc5cbd8d8`. No es release firmada. |
+| Windows | [51329952790](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51329952790) | Instalador NSIS x64 2.6.3 correcto, 99.637.179 bytes; SHA-256 `d80b5f60ee0b13daa2d69b809a16c13c6b9eab8af6294e275589434e759c20ac`. Sin firma Authenticode comercial. |
+| IPTV | [51329952807](https://github.com/PLAYFORJA/MILTVPLUS/actions/runs/51329952807) | 190 sondeos: 121 correctos, 14 fallidos, 55 inconclusos; 4/4 señales destacadas decodificaron cinco segundos. |
+
+La inspección del EXE encontró que Electron Builder usó el icono predeterminado. El feed de GitHub Releases respondió `No published versions on GitHub` porque aún no existe una release pública. Esta condición esperable se presentará como actualización no disponible, no como fallo del producto. Supabase está activo, Postgres 17.12, cero tablas públicas, 17 migraciones y sin lints de seguridad/rendimiento; no se promete sincronización de perfiles. Favoritos, historial y preferencias siguen locales.
+
+Pendientes: Authenticode comercial, keystore Android persistente, pruebas físicas Windows y Android TV/TV Box, modelo/RLS Supabase antes de crear tablas y verificación de derechos/disponibilidad IPTV. Modo Cine sigue informativo; Tizen y webOS siguen pausados.

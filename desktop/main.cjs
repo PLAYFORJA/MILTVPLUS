@@ -3,6 +3,8 @@ const { autoUpdater } = require('electron-updater');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const path = require('node:path');
+const { getDesktopUpdateErrorStatus } = require('./updatePolicy.cjs');
+const desktopIconPath = path.join(__dirname, 'build', 'icon.ico');
 
 let mainWindow = null;
 let splashWindow = null;
@@ -13,6 +15,12 @@ function publishDesktopUpdateStatus(patch) {
   if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
     mainWindow.webContents.send('miltvplus:updates:status', desktopUpdateStatus);
   }
+}
+function publishDesktopUpdaterError(label, error) {
+  const status = getDesktopUpdateErrorStatus(error);
+  if (status.state === 'error') writeRuntimeLog(label, error);
+  publishDesktopUpdateStatus(status);
+  return status;
 }
 
 function assertTrustedUpdateSender(event) {
@@ -28,9 +36,9 @@ const STARTUP_SPLASH_HTML = [
   '<meta name="viewport" content="width=device-width,initial-scale=1">',
   '<title>MILTVPLUS</title>',
   '<style>',
-  ':root{color-scheme:dark;font-family:Segoe UI,Arial,sans-serif;background:#07111d;color:#f8fbff}',
+  ':root{color-scheme:dark;font-family:Segoe UI,Arial,sans-serif;background:#050505;color:#fff8e8}',
   '*{box-sizing:border-box}',
-  'body{margin:0;min-height:100vh;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 15% 5%,rgba(67,213,196,.14),transparent 42%),radial-gradient(circle at 95% 100%,rgba(22,83,105,.16),transparent 45%),#07111d}',
+  'body{margin:0;min-height:100vh;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 15% 5%,rgba(245,196,81,.16),transparent 42%),radial-gradient(circle at 95% 100%,rgba(22,83,105,.16),transparent 45%),#07111d}',
   'main{width:100%;padding:34px 38px;text-align:center}',
   '.logo{width:76px;height:76px;margin:0 auto 20px;display:grid;place-items:center;border:1px solid rgba(120,235,220,.45);border-radius:22px;background:linear-gradient(145deg,#143c4a,#0b1b2a 65%,#091b2a);box-shadow:0 0 34px rgba(67,213,196,.16);font-size:19px;font-weight:900;font-style:italic;letter-spacing:-1px}',
   '.logo span{color:#78e5d7}',
@@ -70,8 +78,9 @@ async function createSplashWindow() {
     movable: true,
     show: false,
     autoHideMenuBar: true,
-    backgroundColor: '#07111D',
+    backgroundColor: '#050505',
     title: 'MILTVPLUS · Iniciando',
+    icon: desktopIconPath,
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -390,8 +399,9 @@ function createMainWindow(origin, onReady = () => {}, onLoadFailure = () => {}) 
     minHeight: 640,
     show: false,
     autoHideMenuBar: true,
-    backgroundColor: '#07111D',
+    backgroundColor: '#050505',
     title: 'MILTVPLUS',
+    icon: desktopIconPath,
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -505,8 +515,7 @@ function configureAutomaticUpdates() {
     message: `La versión ${info.version} está descargada y lista para instalar.`
   }));
   autoUpdater.on('error', (error) => {
-    writeRuntimeLog('Actualizador automático', error);
-    publishDesktopUpdateStatus({ state: 'error', message: error instanceof Error ? error.message : 'Error del actualizador.' });
+    publishDesktopUpdaterError('Actualizador automático', error);
   });
 
   ipcMain.handle('miltvplus:updates:get-status', (event) => {
@@ -520,8 +529,9 @@ function configureAutomaticUpdates() {
       await autoUpdater.checkForUpdates();
       return desktopUpdateStatus;
     } catch (error) {
-      publishDesktopUpdateStatus({ state: 'error', message: error instanceof Error ? error.message : 'No se pudo comprobar.' });
-      throw error;
+      const status = publishDesktopUpdaterError('Comprobación manual de actualizaciones', error);
+      if (status.state === 'error') throw error;
+      return desktopUpdateStatus;
     }
   });
   ipcMain.handle('miltvplus:updates:download', async (event) => {
@@ -540,12 +550,11 @@ function configureAutomaticUpdates() {
   });
 
   void autoUpdater.checkForUpdates().catch((error) => {
-    writeRuntimeLog('Comprobación inicial de actualizaciones', error);
-    publishDesktopUpdateStatus({ state: 'error', message: error instanceof Error ? error.message : 'No se pudo comprobar.' });
+    publishDesktopUpdaterError('Comprobación inicial de actualizaciones', error);
   });
   const updateTimer = setInterval(() => {
     void autoUpdater.checkForUpdates().catch((error) => {
-      writeRuntimeLog('Comprobación programada de actualizaciones', error);
+      publishDesktopUpdaterError('Comprobación programada de actualizaciones', error);
     });
   }, 6 * 60 * 60 * 1000);
   updateTimer.unref();

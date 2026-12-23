@@ -188,5 +188,7 @@ export function classifyBrowserHttpStatus(status: number): BrowserStreamHealth {
   if (status === 204 || status === 205 || status === 304) return 'inconclusive';
   if (status >= 200 && status < 300) return 'ready';
   if (status === 404 || status === 410) return 'unavailable';
+  // A redirect can be an intermediate playlist/CDN hop, not proof of an offline stream.
+  if (status >= 300 && status < 400) return 'inconclusive';
   return 'inconclusive';
 }

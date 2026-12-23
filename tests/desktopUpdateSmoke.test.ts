@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const requireFromTest = createRequire(import.meta.url);
+const updatePolicy = requireFromTest('../desktop/updatePolicy.cjs') as { getDesktopUpdateErrorStatus: (error: unknown) => { state: string; message: string } };
 
 test('desktop upgrade smoke mode can close Electron gracefully to flush browser storage', () => {
   const source = readFileSync(new URL('../desktop/main.cjs', import.meta.url), 'utf8');
@@ -96,4 +99,35 @@ test('unsigned Windows distribution disables automatic updates and exposes offic
   assert.ok(workflow.includes('Get-AuthenticodeSignature'));
   assert.ok(workflow.includes('gh release create'));
   assert.ok(!workflow.includes('WINDOWS_CERTIFICATE_BASE64'));
+});
+
+
+test('desktop updater treats an unpublished first GitHub Release as unavailable, not as an application error', () => {
+  const status = updatePolicy.getDesktopUpdateErrorStatus(new Error('No published versions on GitHub'));
+  assert.equal(status.state, 'unavailable');
+  assert.match(status.message, /Todavía no hay una versión estable publicada/);
+  assert.match(status.message, /MILTVPLUS sigue funcionando/);
+});
+
+test('desktop updater still reports genuine network and feed errors', () => {
+  const status = updatePolicy.getDesktopUpdateErrorStatus(new Error('ECONNRESET'));
+  assert.equal(status.state, 'error');
+  assert.equal(status.message, 'ECONNRESET');
+});
+
+test('Windows app, title bar, installer and uninstaller use the MILTVPLUS icon', () => {
+  const main = readFileSync(new URL('../desktop/main.cjs', import.meta.url), 'utf8');
+  const packageJson = JSON.parse(readFileSync(new URL('../desktop/package.json', import.meta.url), 'utf8'));
+  const icon = readFileSync(new URL('../desktop/build/icon.ico', import.meta.url));
+  assert.equal(packageJson.build.win.icon, 'build/icon.ico');
+  assert.equal(packageJson.build.nsis.installerIcon, 'build/icon.ico');
+  assert.equal(packageJson.build.nsis.uninstallerIcon, 'build/icon.ico');
+  assert.equal(packageJson.build.nsis.installerHeaderIcon, 'build/icon.ico');
+  assert.ok(packageJson.build.files.includes('build/icon.ico'));
+  assert.ok(packageJson.build.files.includes('updatePolicy.cjs'));
+  assert.ok(main.includes("path.join(__dirname, 'build', 'icon.ico')"));
+  assert.ok(icon.length > 1000);
+  assert.equal(icon.readUInt16LE(0), 0);
+  assert.equal(icon.readUInt16LE(2), 1);
+  assert.ok(icon.readUInt16LE(4) >= 1);
 });
