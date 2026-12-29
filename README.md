@@ -28,10 +28,12 @@ Las tablas del esquema `public` tienen RLS activado. Las tablas de usuario se fi
 
 No usar `service_role` ni una secret key en `VITE_*`, en el navegador o en GitHub.
 
-## Comprobaciones
+## Comprobaciones y ejecuciones programadas
 
 - `npm run typecheck`
 - `npm run build`
+- GitHub Actions ejecuta cuatro trabajos independientes: control del historial de migraciones, seguridad de configuración cliente, TypeScript y compilación de producción.
+- El workflow corre al publicar en `main`, al abrir o actualizar un pull request contra `main`, manualmente y cuatro veces por día (cada seis horas, UTC).
 
 El arranque secuencial ejecuta comprobaciones reales de entorno, almacenamiento, configuración, lectura de categorías, catálogo/EPG y registro de diagnóstico. El porcentaje solo aumenta después de que la comprobación correspondiente finaliza correctamente.
 
