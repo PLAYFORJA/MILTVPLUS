@@ -6,71 +6,529 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[]
 
-type Table<Row, Insert> = {
-  Row: Row
-  Insert: Insert
-  Update: Partial<Row>
-  Relationships: []
-}
-
-type ContentCategory = {
-  id: string; slug: string; title: string; sort_order: number
-  is_enabled: boolean; created_at: string
-}
-type ContentItem = {
-  id: string; category_id: string; title: string; description: string | null
-  artwork_url: string | null; country_code: string | null; language_code: string | null
-  is_featured: boolean; is_active: boolean; sort_order: number; metadata: Json
-  created_at: string; updated_at: string; display_number: number | null
-  content_rating: string | null; is_premium: boolean; available_from: string | null
-  available_until: string | null; timezone: string | null
-}
-type UserProfile = {
-  user_id: string; display_name: string | null; avatar_url: string | null
-  preferred_language: string; created_at: string; updated_at: string
-}
-type UserPreference = {
-  user_id: string; autoplay: boolean; startup_sound: boolean; preferred_quality: string
-  updated_at: string; subtitles_enabled: boolean; preferred_language: string; startup_section: string
-}
-type UserFavorite = { user_id: string; content_item_id: string; created_at: string }
-type PlaybackHistory = {
-  id: string; user_id: string; content_item_id: string; last_position_seconds: number; played_at: string
-}
-type DeviceSession = {
-  id: string; user_id: string; device_label: string | null; platform: string
-  last_seen_at: string; created_at: string; app_version: string | null
-  os_version: string | null; device_model: string | null
-}
-type ContentGenre = {
-  id: string; slug: string; title: string; category_id: string | null
-  is_enabled: boolean; sort_order: number; created_at: string
-}
-type ContentItemGenre = { content_item_id: string; genre_id: string; created_at: string }
-type EpgProgram = {
-  id: string; content_item_id: string; title: string; description: string | null
-  starts_at: string; ends_at: string; poster_url: string | null
-  content_rating: string | null; created_at: string
-}
-
 export type Database = {
-  __InternalSupabase: { PostgrestVersion: '17.2' }
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "17.2"
+  }
   public: {
     Tables: {
-      content_categories: Table<ContentCategory, Pick<ContentCategory, 'slug' | 'title'> & Partial<Omit<ContentCategory, 'slug' | 'title'>>>
-      content_items: Table<ContentItem, Pick<ContentItem, 'category_id' | 'title'> & Partial<Omit<ContentItem, 'category_id' | 'title'>>>
-      user_profiles: Table<UserProfile, Pick<UserProfile, 'user_id'> & Partial<Omit<UserProfile, 'user_id'>>>
-      user_preferences: Table<UserPreference, Pick<UserPreference, 'user_id'> & Partial<Omit<UserPreference, 'user_id'>>>
-      user_favorites: Table<UserFavorite, Pick<UserFavorite, 'user_id' | 'content_item_id'> & Partial<Omit<UserFavorite, 'user_id' | 'content_item_id'>>>
-      playback_history: Table<PlaybackHistory, Pick<PlaybackHistory, 'user_id' | 'content_item_id'> & Partial<Omit<PlaybackHistory, 'user_id' | 'content_item_id'>>>
-      device_sessions: Table<DeviceSession, Pick<DeviceSession, 'user_id' | 'platform'> & Partial<Omit<DeviceSession, 'user_id' | 'platform'>>>
-      content_genres: Table<ContentGenre, Pick<ContentGenre, 'slug' | 'title'> & Partial<Omit<ContentGenre, 'slug' | 'title'>>>
-      content_item_genres: Table<ContentItemGenre, Pick<ContentItemGenre, 'content_item_id' | 'genre_id'> & Partial<Omit<ContentItemGenre, 'content_item_id' | 'genre_id'>>>
-      epg_programs: Table<EpgProgram, Pick<EpgProgram, 'content_item_id' | 'title' | 'starts_at' | 'ends_at'> & Partial<Omit<EpgProgram, 'content_item_id' | 'title' | 'starts_at' | 'ends_at'>>>
+      content_categories: {
+        Row: {
+          created_at: string
+          id: string
+          is_enabled: boolean
+          slug: string
+          sort_order: number
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          is_enabled?: boolean
+          slug: string
+          sort_order?: number
+          title: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_enabled?: boolean
+          slug?: string
+          sort_order?: number
+          title?: string
+        }
+        Relationships: []
+      }
+      content_genres: {
+        Row: {
+          category_id: string | null
+          created_at: string
+          id: string
+          is_enabled: boolean
+          slug: string
+          sort_order: number
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_id?: string | null
+          created_at?: string
+          id?: string
+          is_enabled?: boolean
+          slug: string
+          sort_order?: number
+          title: string
+        }
+        Update: {
+          category_id?: string | null
+          created_at?: string
+          id?: string
+          is_enabled?: boolean
+          slug?: string
+          sort_order?: number
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_genres_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "content_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      content_item_genres: {
+        Row: {
+          content_item_id: string
+          created_at: string
+          genre_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content_item_id: string
+          created_at?: string
+          genre_id: string
+        }
+        Update: {
+          content_item_id?: string
+          created_at?: string
+          genre_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_item_genres_content_item_id_fkey"
+            columns: ["content_item_id"]
+            isOneToOne: false
+            referencedRelation: "content_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "content_item_genres_genre_id_fkey"
+            columns: ["genre_id"]
+            isOneToOne: false
+            referencedRelation: "content_genres"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      content_items: {
+        Row: {
+          artwork_url: string | null
+          available_from: string | null
+          available_until: string | null
+          category_id: string
+          content_rating: string | null
+          country_code: string | null
+          created_at: string
+          description: string | null
+          display_number: number | null
+          id: string
+          is_active: boolean
+          is_featured: boolean
+          is_premium: boolean
+          language_code: string | null
+          metadata: NonNullable<Json>
+          sort_order: number
+          timezone: string | null
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          artwork_url?: string | null
+          available_from?: string | null
+          available_until?: string | null
+          category_id: string
+          content_rating?: string | null
+          country_code?: string | null
+          created_at?: string
+          description?: string | null
+          display_number?: number | null
+          id?: string
+          is_active?: boolean
+          is_featured?: boolean
+          is_premium?: boolean
+          language_code?: string | null
+          metadata?: NonNullable<Json>
+          sort_order?: number
+          timezone?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          artwork_url?: string | null
+          available_from?: string | null
+          available_until?: string | null
+          category_id?: string
+          content_rating?: string | null
+          country_code?: string | null
+          created_at?: string
+          description?: string | null
+          display_number?: number | null
+          id?: string
+          is_active?: boolean
+          is_featured?: boolean
+          is_premium?: boolean
+          language_code?: string | null
+          metadata?: NonNullable<Json>
+          sort_order?: number
+          timezone?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_items_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "content_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      device_sessions: {
+        Row: {
+          app_version: string | null
+          created_at: string
+          device_label: string | null
+          device_model: string | null
+          id: string
+          last_seen_at: string
+          os_version: string | null
+          platform: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          app_version?: string | null
+          created_at?: string
+          device_label?: string | null
+          device_model?: string | null
+          id?: string
+          last_seen_at?: string
+          os_version?: string | null
+          platform: string
+          user_id: string
+        }
+        Update: {
+          app_version?: string | null
+          created_at?: string
+          device_label?: string | null
+          device_model?: string | null
+          id?: string
+          last_seen_at?: string
+          os_version?: string | null
+          platform?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      epg_programs: {
+        Row: {
+          content_item_id: string
+          content_rating: string | null
+          created_at: string
+          description: string | null
+          ends_at: string
+          id: string
+          poster_url: string | null
+          starts_at: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          content_item_id: string
+          content_rating?: string | null
+          created_at?: string
+          description?: string | null
+          ends_at: string
+          id?: string
+          poster_url?: string | null
+          starts_at: string
+          title: string
+        }
+        Update: {
+          content_item_id?: string
+          content_rating?: string | null
+          created_at?: string
+          description?: string | null
+          ends_at?: string
+          id?: string
+          poster_url?: string | null
+          starts_at?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "epg_programs_content_item_id_fkey"
+            columns: ["content_item_id"]
+            isOneToOne: false
+            referencedRelation: "content_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      playback_history: {
+        Row: {
+          content_item_id: string
+          id: string
+          last_position_seconds: number
+          played_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content_item_id: string
+          id?: string
+          last_position_seconds?: number
+          played_at?: string
+          user_id: string
+        }
+        Update: {
+          content_item_id?: string
+          id?: string
+          last_position_seconds?: number
+          played_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "playback_history_content_item_id_fkey"
+            columns: ["content_item_id"]
+            isOneToOne: false
+            referencedRelation: "content_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_favorites: {
+        Row: {
+          content_item_id: string
+          created_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content_item_id: string
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          content_item_id?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_favorites_content_item_id_fkey"
+            columns: ["content_item_id"]
+            isOneToOne: false
+            referencedRelation: "content_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_preferences: {
+        Row: {
+          autoplay: boolean
+          preferred_language: string
+          preferred_quality: string
+          startup_section: string
+          startup_sound: boolean
+          subtitles_enabled: boolean
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          autoplay?: boolean
+          preferred_language?: string
+          preferred_quality?: string
+          startup_section?: string
+          startup_sound?: boolean
+          subtitles_enabled?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          autoplay?: boolean
+          preferred_language?: string
+          preferred_quality?: string
+          startup_section?: string
+          startup_sound?: boolean
+          subtitles_enabled?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          display_name: string | null
+          preferred_language: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          display_name?: string | null
+          preferred_language?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          display_name?: string | null
+          preferred_language?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
-    Views: Record<never, never>
-    Functions: Record<never, never>
-    Enums: Record<never, never>
-    CompositeTypes: Record<never, never>
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
   }
 }
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const
