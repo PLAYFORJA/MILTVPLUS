@@ -399,7 +399,29 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      admin_list_content_sources: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          auth_method: string
+          base_url: string
+          created_at: string
+          id: string
+          is_enabled: boolean
+          license_reference: string
+          license_verified_at: string
+          provider_name: string
+          updated_at: string
+        }[]
+      }
+      admin_register_content_source: {
+        Args: {
+          p_actor_user_id: string
+          p_base_url: string
+          p_license_reference: string
+          p_provider_name: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never
