@@ -1,5 +1,7 @@
 import ReactDOM from 'react-dom/client'
 import App from './App'
+import Admin from './Admin'
 import './styles.css'
 
-ReactDOM.createRoot(document.getElementById('root')!).render(<App />)
+const isAdminRoute = window.location.pathname.replace(/\/+$/, '') === '/admin'
+ReactDOM.createRoot(document.getElementById('root')!).render(isAdminRoute ? <Admin /> : <App />)

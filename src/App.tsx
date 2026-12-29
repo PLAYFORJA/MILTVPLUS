@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Activity, AlertCircle, ArrowLeft, AudioLines, CheckCircle2, LoaderCircle, RadioTower, RefreshCw, Tv2 } from 'lucide-react'
 import { runStartup, type StartupUpdate } from './startup/runStartup'
 import { supabase } from './lib/supabase'
@@ -21,6 +21,8 @@ export default function App() {
   const [items, setItems] = useState<CatalogItem[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const requestSequence = useRef(0)
+  const backButtonRef = useRef<HTMLButtonElement | null>(null)
 
   async function start() {
     if (busy) return
@@ -33,6 +35,7 @@ export default function App() {
   useEffect(() => { void start() }, [])
 
   async function load(section: Section) {
+    const requestId = ++requestSequence.current
     if (!supabase) { setError('Falta configurar la conexión con Supabase.'); return }
     setLoading(true); setError(null); setItems([])
     try {
@@ -41,9 +44,12 @@ export default function App() {
       if (!category.data) throw new Error('Esta sección no está habilitada en el catálogo.')
       const result = await supabase.from('content_items').select('id,title,description,artwork_url,display_number').eq('category_id', category.data.id).eq('is_active', true).order('sort_order')
       if (result.error) throw result.error
-      setItems(result.data ?? [])
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo consultar el catálogo.') }
-    finally { setLoading(false) }
+      if (requestId === requestSequence.current) setItems(result.data ?? [])
+    } catch (cause) {
+      if (requestId === requestSequence.current) setError(cause instanceof Error ? cause.message : 'No se pudo consultar el catálogo.')
+    } finally {
+      if (requestId === requestSequence.current) setLoading(false)
+    }
   }
 
   useEffect(() => {
@@ -52,19 +58,58 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (['Escape', 'Backspace'].includes(event.key) && screen !== 'home' && screen !== 'startup') {
-        event.preventDefault(); setScreen('home'); return
+      const backKeys = ['Escape', 'Backspace', 'BrowserBack', 'GoBack']
+      if (backKeys.includes(event.key) && screen !== 'home' && screen !== 'startup') {
+        event.preventDefault()
+        setScreen('home')
+        return
       }
-      if (!['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'].includes(event.key)) return
-      const buttons = Array.from(document.querySelectorAll<HTMLElement>('button:not(:disabled)')).filter(el => el.offsetParent !== null)
-      const index = buttons.indexOf(document.activeElement as HTMLElement)
+
+      const directions = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft']
+      if (!directions.includes(event.key)) return
+      const buttons = Array.from(document.querySelectorAll<HTMLElement>('button:not(:disabled)'))
+        .filter(element => element.offsetParent !== null)
       if (!buttons.length) return
-      const direction = ['ArrowDown', 'ArrowRight'].includes(event.key) ? 1 : -1
-      buttons[(index + direction + buttons.length) % buttons.length]?.focus()
+
+      const active = document.activeElement as HTMLElement | null
+      const currentIndex = active ? buttons.indexOf(active) : -1
+      if (currentIndex < 0) {
+        const first = ['ArrowDown', 'ArrowRight'].includes(event.key) ? buttons[0] : buttons[buttons.length - 1]
+        first?.focus()
+        event.preventDefault()
+        return
+      }
+
+      const currentRect = buttons[currentIndex].getBoundingClientRect()
+      const currentX = currentRect.left + currentRect.width / 2
+      const currentY = currentRect.top + currentRect.height / 2
+      const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
+      const sign = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1
+      const scored = buttons
+        .filter((_, index) => index !== currentIndex)
+        .map(element => {
+          const rect = element.getBoundingClientRect()
+          const x = rect.left + rect.width / 2
+          const y = rect.top + rect.height / 2
+          const primary = horizontal ? (x - currentX) * sign : (y - currentY) * sign
+          const cross = horizontal ? Math.abs(y - currentY) : Math.abs(x - currentX)
+          return { element, primary, cross }
+        })
+      const forward = scored.filter(item => item.primary > 1)
+      const pool = forward.length ? forward : scored
+      pool.sort((a, b) => {
+        if (!forward.length && Math.abs(a.primary - b.primary) > 1) return a.primary - b.primary
+        return (a.primary + a.cross * 1.8) - (b.primary + b.cross * 1.8)
+      })
+      pool[0]?.element.focus()
       event.preventDefault()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
+  }, [screen])
+
+  useEffect(() => {
+    if (screen !== 'home' && screen !== 'startup') backButtonRef.current?.focus()
   }, [screen])
 
   if (screen === 'home') return <main className="home-shell">
@@ -78,7 +123,7 @@ export default function App() {
     const module = modules.find(entry => entry.id === screen)!
     const Icon = module.icon
     return <main className="section-shell">
-      <header className="section-topbar"><button className="back-button" onClick={() => setScreen('home')}><ArrowLeft size={19} /> Inicio</button><div className="brand"><span className="brand-mark">M</span><span>MILTV<span className="gold">PLUS</span></span></div></header>
+      <header className="section-topbar"><button ref={backButtonRef} className="back-button" onClick={() => setScreen('home')}><ArrowLeft size={19} /> Inicio</button><div className="brand"><span className="brand-mark">M</span><span>MILTV<span className="gold">PLUS</span></span></div></header>
       <section className="section-heading"><span className="module-icon large"><Icon /></span><div><div className="eyebrow">MILTVPLUS · CATÁLOGO</div><h1>{labels[screen]}</h1></div></section>
       {loading ? <div className="catalog-state"><LoaderCircle className="spin" size={28} /><p>Consultando el catálogo…</p></div> : error ? <div className="catalog-state error-state"><AlertCircle size={28} /><p>{error}</p><button className="retry" onClick={() => void load(screen)}><RefreshCw size={16} /> Reintentar</button></div> : items.length === 0 ? <div className="catalog-empty"><div className="empty-orbit"><Icon size={34} /></div><h2>Estamos preparando esta sección</h2><p>El catálogo de {labels[screen]} todavía no tiene contenido publicado.</p><button className="retry" onClick={() => void load(screen)}><RefreshCw size={16} /> Actualizar catálogo</button></div> : <section className="catalog-grid">{items.map(item => <article className="catalog-card" key={item.id}>{item.artwork_url ? <img src={item.artwork_url} alt="" loading="lazy" /> : <div className="catalog-art"><Icon size={30} /></div>}<div><h2>{item.display_number ? `${item.display_number}. ` : ''}{item.title}</h2>{item.description && <p>{item.description}</p>}</div></article>)}</section>}
     </main>
