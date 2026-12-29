@@ -42,6 +42,7 @@ jobs:
           PY
 
   client-safety:
+    needs: migration-order
     name: 2 - Client configuration and admin/playback safety
     runs-on: ubuntu-latest
     steps:
@@ -100,6 +101,7 @@ jobs:
           JS
 
   typecheck:
+    needs: client-safety
     name: 3 - TypeScript typecheck (app + all Edge Functions)
     runs-on: ubuntu-latest
     steps:
@@ -111,6 +113,7 @@ jobs:
       - run: npm run typecheck
 
   production-build:
+    needs: typecheck
     name: 4 - Production build
     runs-on: ubuntu-latest
     steps:
@@ -124,14 +127,17 @@ jobs:
           VITE_SUPABASE_URL: https://jubarndejgkwmwovqmzt.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_6vd9PsUmCcAj_Bkd86pfWw_XkZi-CWN
         run: npm run build
+      - name: Upload dependency lockfile for repository pinning
+        uses: actions/upload-artifact@v4
+        with:
+          name: miltvplus-package-lock-${{ github.sha }}
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 1
 
   android-tv-debug:
     name: 5 - Android TV debug APK (after the mandatory four)
-    needs:
-      - migration-order
-      - client-safety
-      - typecheck
-      - production-build
+    needs: production-build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
