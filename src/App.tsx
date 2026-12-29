@@ -1,18 +1,57 @@
 import { useEffect, useRef, useState } from 'react'
-import { Activity, AlertCircle, ArrowLeft, AudioLines, CheckCircle2, LoaderCircle, RadioTower, RefreshCw, Tv2 } from 'lucide-react'
+import {
+  Activity, AlertCircle, ArrowLeft, AudioLines, CheckCircle2,
+  LoaderCircle, Play, RadioTower, RefreshCw, Tv2,
+} from 'lucide-react'
 import { runStartup, type StartupUpdate } from './startup/runStartup'
 import { supabase } from './lib/supabase'
+import PlaybackPlayer, { type PlaybackPayload } from './PlaybackPlayer'
 
 type Section = 'live_tv' | 'radio' | 'music'
 type Screen = 'startup' | 'home' | Section
-type CatalogItem = { id: string; title: string; description: string | null; artwork_url: string | null; display_number: number | null }
+type CatalogItem = {
+  id: string
+  title: string
+  description: string | null
+  artwork_url: string | null
+  display_number: number | null
+}
+
 const initial: StartupUpdate = { percent: 0, current: 'Preparando el sistema…', completed: [] }
 const modules = [
   { id: 'live_tv' as const, title: 'TV en vivo', eyebrow: 'EN DIRECTO', description: 'Canales y programación en tiempo real.', icon: Tv2, theme: 'tv' },
   { id: 'radio' as const, title: 'Radios', eyebrow: 'SONIDO EN TODAS PARTES', description: 'Emisoras para acompañar cada momento.', icon: RadioTower, theme: 'radio' },
   { id: 'music' as const, title: 'Música', eyebrow: 'TU BANDA SONORA', description: 'Una selección musical para disfrutar.', icon: AudioLines, theme: 'music' },
 ]
-const labels: Record<Section, string> = { live_tv: 'TV en vivo', radio: 'Radios', music: 'Música' }
+const labels: Record<Section, string> = {
+  live_tv: 'TV en vivo',
+  radio: 'Radios',
+  music: 'Música',
+}
+
+async function playbackErrorLabel(error: unknown): Promise<string> {
+  const context = (error as { context?: unknown } | null)?.context
+  if (context instanceof Response) {
+    try {
+      const body = await context.clone().json() as { error?: string }
+      switch (body.error) {
+        case 'content_not_published_or_stream_unavailable':
+          return 'Este contenido no está publicado o su señal no está disponible.'
+        case 'provider_requires_server_side_playback_proxy':
+          return 'Esta fuente necesita el servidor seguro de reproducción, que todavía no está habilitado.'
+        case 'valid_publishable_api_key_required':
+          return 'La aplicación no pudo validar su conexión pública con el servicio.'
+        case 'playback_backend_not_configured':
+          return 'El servicio de reproducción necesita configuración del backend.'
+        default:
+          return body.error ?? 'No se pudo iniciar la reproducción.'
+      }
+    } catch {
+      return 'No se pudo interpretar la respuesta del servicio de reproducción.'
+    }
+  }
+  return error instanceof Error ? error.message : 'No se pudo iniciar la reproducción.'
+}
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('startup')
@@ -21,60 +60,130 @@ export default function App() {
   const [items, setItems] = useState<CatalogItem[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [playback, setPlayback] = useState<PlaybackPayload | null>(null)
+  const [playbackBusyItemId, setPlaybackBusyItemId] = useState<string | null>(null)
+  const [playbackError, setPlaybackError] = useState<string | null>(null)
   const requestSequence = useRef(0)
   const backButtonRef = useRef<HTMLButtonElement | null>(null)
 
   async function start() {
     if (busy) return
-    setBusy(true); setStartup(initial); setScreen('startup')
-    try { await runStartup(setStartup); setScreen('home') }
-    catch { /* The startup runner reports the exact error in its state. */ }
-    finally { setBusy(false) }
+    setBusy(true)
+    setStartup(initial)
+    setScreen('startup')
+    try {
+      await runStartup(setStartup)
+      setScreen('home')
+    } catch {
+      // The startup runner reports the exact error in its visible state.
+    } finally {
+      setBusy(false)
+    }
   }
 
-  useEffect(() => { void start() }, [])
+  useEffect(() => {
+    void start()
+  }, [])
 
   async function load(section: Section) {
     const requestId = ++requestSequence.current
-    if (!supabase) { setError('Falta configurar la conexión con Supabase.'); return }
-    setLoading(true); setError(null); setItems([])
+    setPlayback(null)
+    setPlaybackError(null)
+    setItems([])
+    setError(null)
+    if (!supabase) {
+      setError('Falta configurar la conexión con Supabase.')
+      return
+    }
+
+    setLoading(true)
     try {
-      const category = await supabase.from('content_categories').select('id').eq('slug', section).eq('is_enabled', true).maybeSingle()
+      const category = await supabase
+        .from('content_categories')
+        .select('id')
+        .eq('slug', section)
+        .eq('is_enabled', true)
+        .maybeSingle()
+
       if (category.error) throw category.error
       if (!category.data) throw new Error('Esta sección no está habilitada en el catálogo.')
-      const result = await supabase.from('content_items').select('id,title,description,artwork_url,display_number').eq('category_id', category.data.id).eq('is_active', true).order('sort_order')
+
+      const result = await supabase
+        .from('content_items')
+        .select('id,title,description,artwork_url,display_number')
+        .eq('category_id', category.data.id)
+        .eq('is_active', true)
+        .order('sort_order')
+
       if (result.error) throw result.error
       if (requestId === requestSequence.current) setItems(result.data ?? [])
     } catch (cause) {
-      if (requestId === requestSequence.current) setError(cause instanceof Error ? cause.message : 'No se pudo consultar el catálogo.')
+      if (requestId === requestSequence.current) {
+        setError(cause instanceof Error ? cause.message : 'No se pudo consultar el catálogo.')
+      }
     } finally {
       if (requestId === requestSequence.current) setLoading(false)
     }
   }
 
+  async function playItem(item: CatalogItem) {
+    if (!supabase || playbackBusyItemId) return
+    setPlaybackError(null)
+    setPlaybackBusyItemId(item.id)
+    try {
+      const { data, error } = await supabase.functions.invoke<PlaybackPayload>('public-playback', {
+        body: { contentItemId: item.id },
+      })
+      if (error) throw new Error(await playbackErrorLabel(error))
+      if (!data || !data.streamUrl || !data.itemId) {
+        throw new Error('El servicio no devolvió una señal de reproducción válida.')
+      }
+      setPlayback(data)
+    } catch (cause) {
+      setPlaybackError(await playbackErrorLabel(cause))
+    } finally {
+      setPlaybackBusyItemId(null)
+    }
+  }
+
   useEffect(() => {
-    if (screen === 'live_tv' || screen === 'radio' || screen === 'music') void load(screen)
+    if (screen === 'live_tv' || screen === 'radio' || screen === 'music') {
+      void load(screen)
+    }
   }, [screen])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const backKeys = ['Escape', 'Backspace', 'BrowserBack', 'GoBack']
+      if (playback && backKeys.includes(event.key)) {
+        event.preventDefault()
+        setPlayback(null)
+        return
+      }
       if (backKeys.includes(event.key) && screen !== 'home' && screen !== 'startup') {
         event.preventDefault()
         setScreen('home')
         return
       }
 
+      if (playback && (event.target instanceof HTMLMediaElement)) return
+
       const directions = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft']
       if (!directions.includes(event.key)) return
-      const buttons = Array.from(document.querySelectorAll<HTMLElement>('button:not(:disabled)'))
+
+      const selector = playback
+        ? '.player-overlay button:not(:disabled)'
+        : 'button:not(:disabled)'
+      const buttons = Array.from(document.querySelectorAll<HTMLElement>(selector))
         .filter(element => element.offsetParent !== null)
       if (!buttons.length) return
 
       const active = document.activeElement as HTMLElement | null
       const currentIndex = active ? buttons.indexOf(active) : -1
       if (currentIndex < 0) {
-        const first = ['ArrowDown', 'ArrowRight'].includes(event.key) ? buttons[0] : buttons[buttons.length - 1]
+        const first = ['ArrowDown', 'ArrowRight'].includes(event.key)
+          ? buttons[0]
+          : buttons[buttons.length - 1]
         first?.focus()
         event.preventDefault()
         return
@@ -95,6 +204,7 @@ export default function App() {
           const cross = horizontal ? Math.abs(y - currentY) : Math.abs(x - currentX)
           return { element, primary, cross }
         })
+
       const forward = scored.filter(item => item.primary > 1)
       const pool = forward.length ? forward : scored
       pool.sort((a, b) => {
@@ -104,38 +214,185 @@ export default function App() {
       pool[0]?.element.focus()
       event.preventDefault()
     }
+
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [screen])
+  }, [screen, playback])
 
   useEffect(() => {
-    if (screen !== 'home' && screen !== 'startup') backButtonRef.current?.focus()
-  }, [screen])
+    if (!playback && screen !== 'home' && screen !== 'startup') {
+      backButtonRef.current?.focus()
+    }
+  }, [screen, playback])
 
-  if (screen === 'home') return <main className="home-shell">
-    <header className="topbar"><div className="brand"><span className="brand-mark">M</span><span>MILTV<span className="gold">PLUS</span></span></div><span className="live-pill"><i /> SISTEMA EN LÍNEA</span></header>
-    <section className="hero"><div className="eyebrow">TU ENTRETENIMIENTO · UNA EXPERIENCIA</div><h1>Todo lo que te gusta.<br /><em>En un solo lugar.</em></h1><p>Una experiencia premium para televisión, radio y música.</p></section>
-    <section className="modules" aria-label="Secciones principales">{modules.map(({ id, title, eyebrow, description, icon: Icon, theme }) => <button key={id} className={`module-card ${theme}`} onClick={() => setScreen(id)}><span className="module-icon"><Icon /></span><span className="module-card-copy"><span className="card-kicker">{eyebrow}</span><span className="module-title">{title}</span><span className="module-description">{description}</span></span><span className="arrow">↗</span></button>)}</section>
-    <footer className="footer"><span>MILTVPLUS</span><span>Experiencia premium de entretenimiento</span></footer>
-  </main>
-
-  if (screen !== 'startup') {
-    const module = modules.find(entry => entry.id === screen)!
-    const Icon = module.icon
-    return <main className="section-shell">
-      <header className="section-topbar"><button ref={backButtonRef} className="back-button" onClick={() => setScreen('home')}><ArrowLeft size={19} /> Inicio</button><div className="brand"><span className="brand-mark">M</span><span>MILTV<span className="gold">PLUS</span></span></div></header>
-      <section className="section-heading"><span className="module-icon large"><Icon /></span><div><div className="eyebrow">MILTVPLUS · CATÁLOGO</div><h1>{labels[screen]}</h1></div></section>
-      {loading ? <div className="catalog-state"><LoaderCircle className="spin" size={28} /><p>Consultando el catálogo…</p></div> : error ? <div className="catalog-state error-state"><AlertCircle size={28} /><p>{error}</p><button className="retry" onClick={() => void load(screen)}><RefreshCw size={16} /> Reintentar</button></div> : items.length === 0 ? <div className="catalog-empty"><div className="empty-orbit"><Icon size={34} /></div><h2>Estamos preparando esta sección</h2><p>El catálogo de {labels[screen]} todavía no tiene contenido publicado.</p><button className="retry" onClick={() => void load(screen)}><RefreshCw size={16} /> Actualizar catálogo</button></div> : <section className="catalog-grid">{items.map(item => <article className="catalog-card" key={item.id}>{item.artwork_url ? <img src={item.artwork_url} alt="" loading="lazy" /> : <div className="catalog-art"><Icon size={30} /></div>}<div><h2>{item.display_number ? `${item.display_number}. ` : ''}{item.title}</h2>{item.description && <p>{item.description}</p>}</div></article>)}</section>}
-    </main>
+  if (screen === 'home') {
+    return (
+      <main className="home-shell">
+        <header className="topbar">
+          <div className="brand"><span className="brand-mark">M</span><span>MILTV<span className="gold">PLUS</span></span></div>
+          <span className="live-pill"><i /> SISTEMA EN LÍNEA</span>
+        </header>
+        <section className="hero">
+          <div className="eyebrow">TU ENTRETENIMIENTO · UNA EXPERIENCIA</div>
+          <h1>Todo lo que te gusta.<br /><em>En un solo lugar.</em></h1>
+          <p>Una experiencia premium para televisión, radio y música.</p>
+        </section>
+        <section className="modules" aria-label="Secciones principales">
+          {modules.map(({ id, title, eyebrow, description, icon: Icon, theme }) => (
+            <button key={id} className={'module-card ' + theme} onClick={() => setScreen(id)}>
+              <span className="module-icon"><Icon /></span>
+              <span className="module-card-copy">
+                <span className="card-kicker">{eyebrow}</span>
+                <span className="module-title">{title}</span>
+                <span className="module-description">{description}</span>
+              </span>
+              <span className="arrow">↗</span>
+            </button>
+          ))}
+        </section>
+        <footer className="footer">
+          <span>MILTVPLUS</span>
+          <span>Experiencia premium de entretenimiento</span>
+        </footer>
+      </main>
+    )
   }
 
-  return <main className="startup-screen"><div className="ambient ambient-one" /><div className="ambient ambient-two" /><section className="startup-panel">
-    <div className="brand startup-brand"><span className="brand-mark">M</span><span>MILTV<span className="gold">PLUS</span></span></div><div className="loader-orbit"><div className="orbit-ring" /><div className="orbit-core"><AudioLines size={34} /></div></div>
-    <div className="eyebrow">SISTEMA DE INICIO INTELIGENTE</div><h1>{startup.error ? 'No pudimos completar el inicio' : 'Una experiencia extraordinaria'}</h1><p className="startup-copy">{startup.error ? 'Revisá la configuración o la conexión y volvé a intentarlo.' : 'Estamos verificando los servicios y preparando tu entretenimiento.'}</p>
-    <div className="progress-meta"><span>{startup.error ? 'ARRANQUE INTERRUMPIDO' : 'PREPARANDO MILTVPLUS'}</span><strong>{startup.percent}%</strong></div><div className="progress-track"><div className="progress-fill" style={{ width: `${startup.percent}%` }} /></div>
-    <div className="current-step">{busy ? <LoaderCircle className="spin" size={16} /> : startup.error ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}<span>{startup.error ?? startup.current}</span></div>
-    <div className="steps">{[['runtime','Entorno y compatibilidad'],['storage','Almacenamiento local'],['configuration','Configuración de servicios'],['backend','Conexión segura al backend'],['catalog','Módulos y catálogo'],['ready','Preparación final']].map(([id,label]) => <div className={`step ${startup.completed.includes(id) ? 'done' : ''}`} key={id}><span className="step-dot">{startup.completed.includes(id) ? '✓' : '·'}</span>{label}</div>)}</div>
-    {startup.error && <button className="retry" onClick={() => void start()} disabled={busy}><RefreshCw size={16} /> Reintentar arranque</button>}
-    <div className="secure-note"><Activity size={13} /> El progreso avanza únicamente cuando cada comprobación termina correctamente.</div>
-  </section><div className="bottom-note">MILTVPLUS <span>·</span> ENTRETENIMIENTO SIN LÍMITES</div></main>
+  if (screen === 'startup') {
+    return (
+      <main className="startup-screen">
+        <div className="ambient ambient-one" />
+        <div className="ambient ambient-two" />
+        <section className="startup-panel">
+          <div className="brand startup-brand"><span className="brand-mark">M</span><span>MILTV<span className="gold">PLUS</span></span></div>
+          <div className="loader-orbit"><div className="orbit-ring" /><div className="orbit-core"><AudioLines size={34} /></div></div>
+          <div className="eyebrow">SISTEMA DE INICIO INTELIGENTE</div>
+          <h1>{startup.error ? 'No pudimos completar el inicio' : 'Una experiencia extraordinaria'}</h1>
+          <p className="startup-copy">
+            {startup.error
+              ? 'Revisá la configuración o la conexión y volvé a intentarlo.'
+              : 'Estamos verificando los servicios y preparando tu entretenimiento.'}
+          </p>
+          <div className="progress-meta">
+            <span>{startup.error ? 'ARRANQUE INTERRUMPIDO' : 'PREPARANDO MILTVPLUS'}</span>
+            <strong>{startup.percent}%</strong>
+          </div>
+          <div className="progress-track">
+            <div className="progress-fill" style={{ width: startup.percent + '%' }} />
+          </div>
+          <div className="current-step">
+            {busy
+              ? <LoaderCircle className="spin" size={16} />
+              : startup.error ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}
+            <span>{startup.error ?? startup.current}</span>
+          </div>
+          <div className="steps">
+            {[
+              ['runtime', 'Entorno y compatibilidad'],
+              ['storage', 'Almacenamiento local'],
+              ['configuration', 'Configuración de servicios'],
+              ['backend', 'Conexión segura al backend'],
+              ['catalog', 'Módulos y catálogo'],
+              ['ready', 'Preparación final'],
+            ].map(([id, label]) => (
+              <div className={'step ' + (startup.completed.includes(id) ? 'done' : '')} key={id}>
+                <span className="step-dot">{startup.completed.includes(id) ? '✓' : '·'}</span>
+                {label}
+              </div>
+            ))}
+          </div>
+          {startup.error && (
+            <button className="retry" onClick={() => void start()} disabled={busy}>
+              <RefreshCw size={16} /> Reintentar arranque
+            </button>
+          )}
+          <div className="secure-note">
+            <Activity size={13} /> El progreso avanza únicamente cuando cada comprobación termina correctamente.
+          </div>
+        </section>
+        <div className="bottom-note">MILTVPLUS <span>·</span> ENTRETENIMIENTO SIN LÍMITES</div>
+      </main>
+    )
+  }
+
+  const module = modules.find(entry => entry.id === screen)!
+  const Icon = module.icon
+
+  return (
+    <main className="section-shell">
+      <header className="section-topbar">
+        <button ref={backButtonRef} className="back-button" onClick={() => setScreen('home')}>
+          <ArrowLeft size={19} /> Inicio
+        </button>
+        <div className="brand"><span className="brand-mark">M</span><span>MILTV<span className="gold">PLUS</span></span></div>
+      </header>
+
+      <section className="section-heading">
+        <span className="module-icon large"><Icon /></span>
+        <div>
+          <div className="eyebrow">MILTVPLUS · CATÁLOGO</div>
+          <h1>{labels[screen]}</h1>
+        </div>
+      </section>
+
+      {playbackError && (
+        <div className="catalog-state error-state playback-error" role="alert">
+          <AlertCircle size={24} />
+          <p>{playbackError}</p>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="catalog-state"><LoaderCircle className="spin" size={28} /><p>Consultando el catálogo…</p></div>
+      ) : error ? (
+        <div className="catalog-state error-state">
+          <AlertCircle size={28} />
+          <p>{error}</p>
+          <button className="retry" onClick={() => void load(screen)}>
+            <RefreshCw size={16} /> Reintentar
+          </button>
+        </div>
+      ) : items.length === 0 ? (
+        <div className="catalog-empty">
+          <div className="empty-orbit"><Icon size={34} /></div>
+          <h2>Estamos preparando esta sección</h2>
+          <p>El catálogo de {labels[screen]} todavía no tiene contenido publicado.</p>
+          <button className="retry" onClick={() => void load(screen)}>
+            <RefreshCw size={16} /> Actualizar catálogo
+          </button>
+        </div>
+      ) : (
+        <section className="catalog-grid">
+          {items.map(item => (
+            <article className="catalog-card" key={item.id}>
+              <button
+                type="button"
+                className="catalog-play-button"
+                onClick={() => void playItem(item)}
+                disabled={playbackBusyItemId !== null}
+                aria-label={'Reproducir ' + item.title}
+              >
+                {item.artwork_url
+                  ? <img src={item.artwork_url} alt="" loading="lazy" />
+                  : <div className="catalog-art"><Icon size={30} /></div>}
+                <div className="catalog-card-copy">
+                  <h2>{item.display_number ? String(item.display_number) + '. ' : ''}{item.title}</h2>
+                  {item.description && <p>{item.description}</p>}
+                  <span className="catalog-play-cta">
+                    {playbackBusyItemId === item.id
+                      ? <><LoaderCircle className="spin" size={15} /> Conectando…</>
+                      : <><Play size={15} fill="currentColor" /> Reproducir</>}
+                  </span>
+                </div>
+              </button>
+            </article>
+          ))}
+        </section>
+      )}
+
+      {playback && (
+        <PlaybackPlayer playback={playback} onClose={() => setPlayback(null)} />
+      )}
+    </main>
+  )
 }

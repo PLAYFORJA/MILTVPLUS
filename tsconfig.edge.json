@@ -10,6 +10,7 @@
   },
   "files": [
     "supabase/functions/deno-env.d.ts",
-    "supabase/functions/admin-content/index.ts"
+    "supabase/functions/admin-content/index.ts",
+    "supabase/functions/public-playback/index.ts"
   ]
 }

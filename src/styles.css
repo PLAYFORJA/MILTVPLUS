@@ -22,3 +22,38 @@
 @media(max-width:800px){.modules{grid-template-columns:1fr}.module-card{min-height:185px}.hero{padding-top:55px}.footer{gap:15px;flex-wrap:wrap}.section-heading{padding-top:38px}}
 @media(max-width:480px){.startup-panel{padding:26px 19px 22px}.steps{grid-template-columns:1fr}.home-shell{padding:0 20px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+
+.catalog-play-button{display:block;width:100%;height:100%;padding:0;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer}
+.catalog-play-button:disabled{cursor:wait;opacity:.7}
+.catalog-play-button:focus-visible{outline:3px solid #f0d59a;outline-offset:-4px;border-radius:16px}
+.catalog-card-copy{padding:16px}
+.catalog-card-copy h2{font:700 17px Manrope;margin:0 0 7px}
+.catalog-card-copy p{color:#a2a3ad;font-size:12px;margin:0 0 12px;line-height:1.5}
+.catalog-play-cta{display:inline-flex;align-items:center;gap:7px;margin-top:10px;color:#e4c98f;font-size:11px;font-weight:700;letter-spacing:.5px}
+.playback-error{min-height:100px;margin-bottom:18px;padding:18px;border:1px solid #e59c8844;border-radius:16px;background:#e59c8810}
+.player-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;overflow:auto;padding:clamp(14px,3vw,42px);background:radial-gradient(ellipse at 50% 0%,#29251d 0,#10121a 45%,#05060a 100%);color:#f5f2eb}
+.player-shell{width:min(100%,1440px);display:flex;flex-direction:column;gap:18px}
+.player-header{display:flex;align-items:center;justify-content:space-between;gap:22px;border-bottom:1px solid #ffffff18;padding-bottom:18px}
+.player-back{display:inline-flex;align-items:center;gap:9px;min-height:46px;padding:10px 16px;border:1px solid #ffffff25;border-radius:12px;background:#ffffff08;color:#eee;cursor:pointer;white-space:nowrap}
+.player-back:focus-visible,.catalog-play-button:focus-visible{outline:3px solid #f0d59a;outline-offset:3px}
+.player-heading{text-align:right}
+.player-kicker{font-size:10px;letter-spacing:2px;color:#d2b579;font-weight:700}
+.player-heading h2{font:700 clamp(19px,3vw,30px) Manrope;margin:5px 0 0}
+.player-video-panel{width:100%;display:flex;flex-direction:column;align-items:center;gap:12px}
+.player-video{display:block;width:min(100%,1280px);max-height:72vh;aspect-ratio:16/9;object-fit:contain;background:#000;border:1px solid #ffffff20;border-radius:18px;box-shadow:0 24px 70px #0009}
+.player-description{max-width:1000px;width:100%;margin:0;color:#aaaeb8;font-size:13px;line-height:1.6}
+.player-audio-panel{width:min(100%,900px);align-self:center;display:flex;flex-direction:column;align-items:center;gap:18px;padding:clamp(22px,5vw,50px);border:1px solid #ffffff18;border-radius:24px;background:linear-gradient(145deg,#1c202b,#10131c);box-shadow:0 24px 70px #0008}
+.player-artwork,.player-audio-mark{width:clamp(150px,28vw,270px);height:clamp(150px,28vw,270px);border-radius:20px;object-fit:cover;box-shadow:0 18px 42px #0007}
+.player-audio-mark{display:grid;place-items:center;background:radial-gradient(circle,#4b3d2b,#161923 70%);color:#e6c78d;border:1px solid #d0b47a55}
+.player-audio-copy{text-align:center}
+.player-live-indicator{display:inline-flex;align-items:center;gap:8px;color:#d6bc88;font-size:10px;letter-spacing:1.5px;font-weight:700}
+.player-live-indicator i{width:7px;height:7px;border-radius:50%;background:#73d69b;box-shadow:0 0 12px #73d69b}
+.player-audio-copy h3{font:700 clamp(22px,4vw,34px) Manrope;margin:11px 0 4px}
+.player-audio-copy p{color:#a5a8b2;font-size:13px;line-height:1.5;margin:0}
+.player-audio{width:min(100%,600px);margin-top:6px}
+.player-status{align-self:center;display:flex;align-items:center;gap:9px;color:#d6c49c;font-size:12px;text-align:center;line-height:1.6}
+.player-status-error{max-width:850px;padding:12px 16px;border:1px solid #e59c8844;border-radius:12px;background:#e59c8810;color:#efb3a5}
+.player-footer{margin:4px 0 0;text-align:center;color:#696d79;font-size:9px;letter-spacing:1.8px}
+@media(max-width:700px){.player-header{align-items:flex-start;flex-direction:column}.player-heading{text-align:left}.player-video{max-height:58vh}.player-audio-panel{padding:22px 16px}}
+@media(prefers-reduced-motion:reduce){.player-overlay *{animation-duration:.01ms!important;transition-duration:.01ms!important}}

@@ -1,34 +1,40 @@
 # MILTVPLUS
 
-Base inicial de la plataforma de entretenimiento para **Smart TV con Android y TV Box**. El alcance contiene exclusivamente **TV en vivo, Radios y Música**.
+Aplicación de entretenimiento para **Smart TV con Android y TV Box**. El alcance se mantiene limitado a **TV en vivo, Radios y Música**.
 
 ## Arquitectura de datos
 
-Supabase (Postgres 17) es el backend. Las nueve migraciones de `supabase/migrations/` están alineadas con el historial remoto del proyecto `jubarndejgkwmwovqmzt`.
+Supabase (Postgres 17) es el backend. Las diez migraciones de `supabase/migrations/` están alineadas con el ledger remoto del proyecto `jubarndejgkwmwovqmzt`.
 
 | Área | Tablas | Uso |
 |---|---|---|
-| Catálogo | `content_categories`, `content_items` | Tres módulos y elementos de contenido |
-| Clasificación | `content_genres`, `content_item_genres` | Géneros compartidos |
+| Catálogo | `content_categories`, `content_items` | Los tres módulos y sus elementos |
+| Clasificación | `content_genres`, `content_item_genres` | Géneros |
 | TV | `epg_programs` | Guía electrónica de programación |
 | Cuenta | `user_profiles`, `user_preferences` | Perfil y preferencias |
 | Actividad | `user_favorites`, `playback_history`, `device_sessions` | Favoritos, reanudación y dispositivos |
-| Proveedores | `private.content_sources`, `private.content_streams` | Proveedores y rutas internas |
-| Auditoría | `private.admin_audit_log` | Registro de altas, verificaciones y publicaciones |
+| Proveedores | `private.content_sources`, `private.content_streams` | Fuentes y rutas de señal privadas |
+| Auditoría | `private.admin_audit_log` | Altas, verificaciones y publicaciones |
 
-Las tablas expuestas en `public` tienen RLS y permisos limitados. El esquema `private` no está expuesto al cliente; sus tablas tienen RLS y permisos explícitos reservados al backend confiable.
+Las tablas expuestas en `public` tienen RLS. El esquema `private` no está expuesto a los clientes. El resolver SQL de reproducción es `SECURITY INVOKER` y solo puede ejecutarlo `service_role`.
 
 **El catálogo sigue vacío:** no hay canales, emisoras, canciones, programas EPG ni proveedores cargados. No se importan listas o enlaces de terceros sin autorización para distribuir ese contenido.
 
 ## Panel administrativo
 
-El panel está disponible en `/admin`. No hay registro público: se necesita una cuenta Supabase Auth a la que un operador autorizado haya asignado `app_metadata.role = "admin"`. El backend vuelve a verificar el JWT y el rol en cada operación; no utiliza `user_metadata`.
+El panel está disponible en `/admin`. No hay registro público: se necesita una cuenta Supabase Auth a la que un operador autorizado haya asignado `app_metadata.role = "admin"`. El backend valida el JWT y el rol en cada operación; no utiliza `user_metadata`.
 
-El panel permite registrar proveedores, confirmar expresamente los derechos de distribución, crear borradores para los tres módulos, publicar o retirar contenido y revisar el catálogo. Una fuente nueva queda deshabilitada hasta su verificación. Una pieza nueva queda como borrador con su stream deshabilitado; solo se publica si la fuente está habilitada y tiene una fecha de verificación de derechos.
+Permite registrar proveedores, confirmar expresamente derechos de distribución, crear borradores, publicar o retirar contenido y revisar el catálogo. Un proveedor nuevo queda deshabilitado hasta su verificación. Un elemento nuevo queda como borrador con el stream deshabilitado.
 
-Las rutas de reproducción se guardan en `private.content_streams`. La interfaz registra únicamente rutas relativas; no recibe URLs completas con tokens, contraseñas ni credenciales. Las claves secretas permanecen en variables del entorno Edge Function y nunca se incluyen en `VITE_*` ni en el repositorio.
+La verificación de derechos es una declaración expresa del operador y queda auditada; no sustituye una revisión contractual independiente.
 
-La verificación de derechos es una declaración expresa del operador y queda auditada; no sustituye una revisión contractual o legal independiente.
+## Reproducción
+
+Al seleccionar un canal o contenido publicado, el frontend llama a la Edge Function `public-playback`. Esta función está configurada con `verify_jwt = false` porque sirve señales públicas ya publicadas; aun así, exige el encabezado `apikey` con la publishable key del proyecto. Esa clave identifica el proyecto, no es una credencial secreta.
+
+El backend utiliza `service_role` únicamente dentro de la Edge Function para llamar a `resolve_public_content_stream`. El resolver solo devuelve elementos activos, con stream habilitado y fuente con derechos verificados. El navegador recibe la URL final de señal solo cuando la fuente usa `auth_method = none`. Las fuentes protegidas con Vault devuelven un error controlado hasta que exista un proxy de reproducción del lado servidor; no se exponen credenciales.
+
+El reproductor integrado utiliza HLS.js para HLS, dash.js para MPEG-DASH y el reproductor multimedia HTML5 para audio y señales directas. En dispositivos Android TV/TV Box se utilizan los controles multimedia del navegador y navegación con mando. Las señales HLS/DASH y sus segmentos deben permitir CORS desde el origen donde se publique MILTVPLUS.
 
 ## Configuración local
 
@@ -37,19 +43,20 @@ La verificación de derechos es una declaración expresa del operador y queda au
 3. Ejecutar `npm install`.
 4. Ejecutar `npm run dev`.
 
-No usar `service_role` ni una secret key en el navegador o en GitHub.
+No usar `service_role` ni una secret key en el navegador, variables `VITE_*` o GitHub.
 
-## Comprobaciones y ejecuciones programadas
+## Comprobaciones y ejecuciones
 
-- `npm run typecheck`: comprueba TypeScript del frontend y de la Edge Function.
+- `npm run typecheck`: comprueba TypeScript de la aplicación y las dos Edge Functions.
 - `npm run build`: compila la aplicación de producción.
-- GitHub Actions mantiene cuatro trabajos separados: historial de migraciones, seguridad de cliente y administración, TypeScript de frontend/backend y compilación de producción.
+- GitHub Actions mantiene cuatro ejecuciones obligatorias: (1) historial de migraciones, (2) seguridad de cliente y autorización, (3) TypeScript de frontend/backend y (4) compilación de producción.
 - El workflow corre al publicar en `main`, al abrir o actualizar un pull request, manualmente y cuatro veces por día (cada seis horas, UTC).
 
-El arranque secuencial de la app ejecuta comprobaciones reales de entorno, almacenamiento, configuración, módulos, catálogo/EPG y registro del diagnóstico. El porcentaje solo aumenta después de completar cada comprobación.
+El arranque secuencial de la aplicación realiza comprobaciones de entorno, almacenamiento, configuración, módulos, catálogo/EPG y registro del diagnóstico. El porcentaje aumenta solo después de completar cada comprobación.
 
 ## Estado de entrega
 
-Backend administrativo: la Edge Function `admin-content` está desplegada en Supabase, versión 3, con JWT obligatorio. Incluye verificación expresa de proveedores, alta de contenido como borrador y acciones de publicación y retirada.
+Las diez migraciones figuran en el historial remoto de Supabase. `admin-content` y `public-playback` están desplegadas. La reproducción ya está conectada a la selección de contenido publicada en la aplicación web.
 
-La infraestructura y el backend administrativo están desplegados; todavía no existe un APK de Android TV ni un reproductor de streams en producción. La siguiente fase debe implementar y probar la reproducción real en Smart TV Android y TV Box con fuentes autorizadas.
+**Todavía no existe un APK nativo de Android TV ni hay contenido activo para probar señales reales.** La siguiente fase debe empaquetar y probar la aplicación en dispositivos Android TV/TV Box y habilitar el proxy para fuentes que necesiten credenciales.
+

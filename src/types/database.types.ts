@@ -473,6 +473,20 @@ export type Database = {
         }
         Returns: boolean
       }
+      resolve_public_content_stream: {
+        Args: { p_content_item_id: string }
+        Returns: {
+          artwork_url: string
+          auth_method: string
+          base_url: string
+          category_slug: string
+          description: string
+          item_id: string
+          relative_path: string
+          stream_type: string
+          title: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

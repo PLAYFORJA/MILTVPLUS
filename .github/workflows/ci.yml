@@ -21,57 +21,75 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Validate migration names and unique versions
+      - name: Validate migration names, required versions and unique versions
         run: |
           python - <<'PY'
           from pathlib import Path
           files = sorted(Path('supabase/migrations').glob('*.sql'))
           versions = [p.name.split('_', 1)[0] for p in files]
+          required = {
+              '20261229131503', '20261229132900', '20261229133018',
+              '20261229133119', '20261229133209', '20261229135554',
+              '20261229140258', '20261229140944', '20261229142631',
+              '20261229143757',
+          }
           assert files, 'No SQL migrations found'
           assert all(v.isdigit() and len(v) == 14 for v in versions), versions
           assert len(versions) == len(set(versions)), 'Duplicate migration versions'
-          print('Validated', len(files), 'migration files')
+          missing = required.difference(versions)
+          assert not missing, f'Missing baseline migrations: {sorted(missing)}'
+          print('Validated', len(files), 'migration files and all 10 baseline versions')
           PY
 
   client-safety:
-    name: 2 - Client configuration and admin safety
+    name: 2 - Client configuration and admin/playback safety
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
-      - name: Check client secrets, admin authorization and catalog publication controls
+      - name: Check client secrets, administrator gates and playback resolver
         run: |
           node --input-type=module <<'JS'
           import fs from 'node:fs'
           const env = fs.readFileSync('.env.example', 'utf8')
           const ignore = fs.readFileSync('.gitignore', 'utf8')
-          const edge = fs.readFileSync('supabase/functions/admin-content/index.ts', 'utf8')
+          const adminEdge = fs.readFileSync('supabase/functions/admin-content/index.ts', 'utf8')
+          const publicEdge = fs.readFileSync('supabase/functions/public-playback/index.ts', 'utf8')
           const sourceMigration = fs.readFileSync('supabase/migrations/20261229140944_miltvplus_admin_source_onboarding.sql', 'utf8')
           const catalogMigration = fs.readFileSync('supabase/migrations/20261229142631_miltvplus_catalog_management.sql', 'utf8')
+          const playbackMigration = fs.readFileSync('supabase/migrations/20261229143757_miltvplus_public_playback_resolution.sql', 'utf8')
           const admin = fs.readFileSync('src/Admin.tsx', 'utf8')
+          const app = fs.readFileSync('src/App.tsx', 'utf8')
+          const player = fs.readFileSync('src/PlaybackPlayer.tsx', 'utf8')
           if (!env.includes('VITE_SUPABASE_URL=https://jubarndejgkwmwovqmzt.supabase.co')) throw new Error('Supabase URL missing from template')
           if (!env.includes('VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_ME')) throw new Error('Publishable-key placeholder missing')
           if (!ignore.includes('.env.*') || !ignore.includes('!.env.example')) throw new Error('Environment secrets are not ignored correctly')
           for (const path of ['.env.local', '.env', 'supabase/functions/.env']) {
             if (fs.existsSync(path)) throw new Error(path + ' must never be committed')
           }
-          if (!edge.includes("user.app_metadata?.role === 'admin'")) throw new Error('Server-managed administrator claim check missing')
-          if (edge.includes('user_metadata')) throw new Error('User-editable metadata must never authorize admins')
-          if (!edge.includes("readDefaultKey('SUPABASE_SECRET_KEYS')")) throw new Error('Server-side secret key access missing')
+          if (/service_role|sb_secret_/i.test(fs.readFileSync('src/lib/supabase.ts', 'utf8'))) throw new Error('Privileged secret found in browser client')
+          if (!adminEdge.includes("user.app_metadata?.role === 'admin'") || adminEdge.includes('user_metadata')) throw new Error('Server-managed admin authorization check missing or unsafe')
+          if (!adminEdge.includes("readDefaultKey('SUPABASE_SECRET_KEYS')")) throw new Error('Admin secret key must remain server-side')
           if (!sourceMigration.includes('REVOKE ALL ON FUNCTION public.admin_register_content_source(text, text, text, uuid) FROM PUBLIC, anon, authenticated')) throw new Error('Source admin RPC is not restricted from client roles')
           for (const name of ['admin_verify_content_source', 'admin_register_content_item', 'admin_publish_content_item', 'admin_unpublish_content_item', 'admin_list_content_items']) {
             if (!catalogMigration.includes('FUNCTION public.' + name)) throw new Error('Catalog RPC missing: ' + name)
           }
-          if (!edge.includes("'content.publish'") || !edge.includes('confirmPublication !== true')) throw new Error('Publishing confirmation is missing')
-          if (!edge.includes('confirmDistributionRights !== true')) throw new Error('Distribution-rights confirmation is missing')
-          if (!admin.includes("'source.verify'") || !admin.includes("'content.register'")) throw new Error('Admin panel does not call new catalog actions')
-          console.log('Client, admin and content-publication safety checks passed')
+          if (!adminEdge.includes("'content.publish'") || !adminEdge.includes('confirmPublication !== true')) throw new Error('Publishing confirmation is missing')
+          if (!adminEdge.includes('confirmDistributionRights !== true')) throw new Error('Distribution-rights confirmation is missing')
+          if (!admin.includes("'source.verify'") || !admin.includes("'content.register'")) throw new Error('Admin panel does not call catalog actions')
+          if (!publicEdge.includes("request.headers.get('apikey') !== publishableKey")) throw new Error('Public playback endpoint must validate the project publishable API key')
+          if (!publicEdge.includes("admin.rpc('resolve_public_content_stream'")) throw new Error('Public playback endpoint must use the server-only resolver')
+          if (!publicEdge.includes("row.auth_method !== 'none'")) throw new Error('Vault-backed stream credentials must never be returned to clients')
+          if (!playbackMigration.includes('REVOKE ALL ON FUNCTION public.resolve_public_content_stream(uuid) FROM PUBLIC, anon, authenticated')) throw new Error('Playback resolver is not restricted from client roles')
+          if (!app.includes("functions.invoke<PlaybackPayload>('public-playback'")) throw new Error('Catalog cards do not invoke playback resolution')
+          if (!player.includes('Hls.isSupported()') || !player.includes('MediaPlayer().create()')) throw new Error('HLS and DASH playback engines are missing')
+          console.log('Client, admin and playback safety checks passed')
           JS
 
   typecheck:
-    name: 3 - TypeScript typecheck (app + Edge Function)
+    name: 3 - TypeScript typecheck (app + all Edge Functions)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
