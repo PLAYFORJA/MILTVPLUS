@@ -41,14 +41,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
-      - name: Check client secrets, admin authorization and migration grants
+      - name: Check client secrets, admin authorization and catalog publication controls
         run: |
           node --input-type=module <<'JS'
           import fs from 'node:fs'
           const env = fs.readFileSync('.env.example', 'utf8')
           const ignore = fs.readFileSync('.gitignore', 'utf8')
           const edge = fs.readFileSync('supabase/functions/admin-content/index.ts', 'utf8')
-          const migration = fs.readFileSync('supabase/migrations/20261229140944_miltvplus_admin_source_onboarding.sql', 'utf8')
+          const sourceMigration = fs.readFileSync('supabase/migrations/20261229140944_miltvplus_admin_source_onboarding.sql', 'utf8')
+          const catalogMigration = fs.readFileSync('supabase/migrations/20261229142631_miltvplus_catalog_management.sql', 'utf8')
+          const admin = fs.readFileSync('src/Admin.tsx', 'utf8')
           if (!env.includes('VITE_SUPABASE_URL=https://jubarndejgkwmwovqmzt.supabase.co')) throw new Error('Supabase URL missing from template')
           if (!env.includes('VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_ME')) throw new Error('Publishable-key placeholder missing')
           if (!ignore.includes('.env.*') || !ignore.includes('!.env.example')) throw new Error('Environment secrets are not ignored correctly')
@@ -58,8 +60,14 @@ jobs:
           if (!edge.includes("user.app_metadata?.role === 'admin'")) throw new Error('Server-managed administrator claim check missing')
           if (edge.includes('user_metadata')) throw new Error('User-editable metadata must never authorize admins')
           if (!edge.includes("readDefaultKey('SUPABASE_SECRET_KEYS')")) throw new Error('Server-side secret key access missing')
-          if (!migration.includes('REVOKE ALL ON FUNCTION public.admin_register_content_source(text, text, text, uuid) FROM PUBLIC, anon, authenticated')) throw new Error('Admin RPC is not restricted from client roles')
-          console.log('Client and admin security checks passed')
+          if (!sourceMigration.includes('REVOKE ALL ON FUNCTION public.admin_register_content_source(text, text, text, uuid) FROM PUBLIC, anon, authenticated')) throw new Error('Source admin RPC is not restricted from client roles')
+          for (const name of ['admin_verify_content_source', 'admin_register_content_item', 'admin_publish_content_item', 'admin_unpublish_content_item', 'admin_list_content_items']) {
+            if (!catalogMigration.includes('FUNCTION public.' + name)) throw new Error('Catalog RPC missing: ' + name)
+          }
+          if (!edge.includes("'content.publish'") || !edge.includes('confirmPublication !== true')) throw new Error('Publishing confirmation is missing')
+          if (!edge.includes('confirmDistributionRights !== true')) throw new Error('Distribution-rights confirmation is missing')
+          if (!admin.includes("action: 'source.verify'") || !admin.includes("action: 'content.register'")) throw new Error('Admin panel does not call new catalog actions')
+          console.log('Client, admin and content-publication safety checks passed')
           JS
 
   typecheck:

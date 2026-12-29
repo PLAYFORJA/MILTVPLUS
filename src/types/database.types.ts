@@ -399,6 +399,24 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_list_content_items: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          artwork_url: string
+          category_slug: string
+          created_at: string
+          description: string
+          display_number: number
+          is_active: boolean
+          is_featured: boolean
+          item_id: string
+          source_id: string
+          source_name: string
+          stream_enabled: boolean
+          stream_type: string
+          title: string
+        }[]
+      }
       admin_list_content_sources: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -413,6 +431,26 @@ export type Database = {
           updated_at: string
         }[]
       }
+      admin_publish_content_item: {
+        Args: { p_actor_user_id: string; p_content_item_id: string }
+        Returns: boolean
+      }
+      admin_register_content_item: {
+        Args: {
+          p_actor_user_id: string
+          p_artwork_url?: string
+          p_category_slug: string
+          p_description?: string
+          p_display_number?: number
+          p_is_featured?: boolean
+          p_relative_path: string
+          p_sort_order?: number
+          p_source_id: string
+          p_stream_type: string
+          p_title: string
+        }
+        Returns: string
+      }
       admin_register_content_source: {
         Args: {
           p_actor_user_id: string
@@ -421,6 +459,19 @@ export type Database = {
           p_provider_name: string
         }
         Returns: string
+      }
+      admin_unpublish_content_item: {
+        Args: { p_actor_user_id: string; p_content_item_id: string }
+        Returns: boolean
+      }
+      admin_verify_content_source: {
+        Args: {
+          p_actor_user_id: string
+          p_confirm_distribution_rights: boolean
+          p_license_reference: string
+          p_source_id: string
+        }
+        Returns: boolean
       }
     }
     Enums: {

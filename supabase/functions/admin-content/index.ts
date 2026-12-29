@@ -6,6 +6,20 @@ type RequestPayload = {
   providerName?: unknown
   baseUrl?: unknown
   licenseReference?: unknown
+  sourceId?: unknown
+  confirmDistributionRights?: unknown
+  categorySlug?: unknown
+  title?: unknown
+  description?: unknown
+  artworkUrl?: unknown
+  relativePath?: unknown
+  streamType?: unknown
+  displayNumber?: unknown
+  isFeatured?: unknown
+  sortOrder?: unknown
+  contentItemId?: unknown
+  confirmPublication?: unknown
+  confirmUnpublish?: unknown
 }
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')?.trim()
@@ -50,6 +64,15 @@ function validAdmin(user: User): boolean {
   return user.app_metadata?.role === 'admin'
 }
 
+function validUuid(value: unknown): value is string {
+  return typeof value === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+}
+
+function readText(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : ''
+}
+
 function normalizeProviderUrl(value: unknown): string | null {
   if (typeof value !== 'string' || value.trim().length === 0 || value.length > 500) return null
   try {
@@ -68,86 +91,190 @@ function normalizeProviderUrl(value: unknown): string | null {
   }
 }
 
+function rpcError(error: { code?: string; message?: string }): Response {
+  if (error.code === '23505') return respond(409, { error: 'duplicate_record' })
+  if (error.code === 'P0002') return respond(404, { error: 'record_not_found' })
+  if (error.code === '22023' || error.code === '23503' || error.code === '23514') {
+    return respond(400, { error: error.message ?? 'invalid_request' })
+  }
+  return respond(500, { error: 'admin_operation_failed' })
+}
+
 Deno.serve(async (request: Request) => {
-  if (request.method === 'OPTIONS') {
-    return new Response(null, { status: 204, headers: corsHeaders })
-  }
-  if (request.method !== 'POST') return respond(405, { error: 'method_not_allowed' })
-
-  const contentLength = Number(request.headers.get('content-length') ?? '0')
-  if (Number.isFinite(contentLength) && contentLength > 16_384) {
-    return respond(413, { error: 'request_too_large' })
-  }
-  if (!request.headers.get('content-type')?.toLowerCase().includes('application/json')) {
-    return respond(415, { error: 'application_json_required' })
-  }
-  if (!supabaseUrl || !publishableKey || !secretKey) {
-    return respond(503, { error: 'admin_backend_not_configured' })
-  }
-
-  const authorization = request.headers.get('authorization') ?? ''
-  const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i)
-  const accessToken = tokenMatch?.[1]?.trim()
-  if (!accessToken) return respond(401, { error: 'authentication_required' })
-
-  let payload: RequestPayload
   try {
-    payload = await request.json() as RequestPayload
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: corsHeaders })
+    }
+    if (request.method !== 'POST') return respond(405, { error: 'method_not_allowed' })
+
+    const contentLength = Number(request.headers.get('content-length') ?? '0')
+    if (Number.isFinite(contentLength) && contentLength > 16_384) {
+      return respond(413, { error: 'request_too_large' })
+    }
+    if (!request.headers.get('content-type')?.toLowerCase().includes('application/json')) {
+      return respond(415, { error: 'application_json_required' })
+    }
+    if (!supabaseUrl || !publishableKey || !secretKey) {
+      return respond(503, { error: 'admin_backend_not_configured' })
+    }
+
+    const authorization = request.headers.get('authorization') ?? ''
+    const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i)
+    const accessToken = tokenMatch?.[1]?.trim()
+    if (!accessToken) return respond(401, { error: 'authentication_required' })
+
+    let payload: RequestPayload
+    try {
+      payload = await request.json() as RequestPayload
+    } catch {
+      return respond(400, { error: 'invalid_json' })
+    }
+
+    const actions = [
+      'source.list', 'source.register', 'source.verify',
+      'content.list', 'content.register', 'content.publish', 'content.unpublish',
+    ]
+    if (typeof payload.action !== 'string' || !actions.includes(payload.action)) {
+      return respond(400, { error: 'unsupported_action' })
+    }
+
+    const userClient = createClient(supabaseUrl, publishableKey, {
+      auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false },
+    })
+    const { data: userData, error: authError } = await userClient.auth.getUser(accessToken)
+    const user = userData.user
+    if (authError || !user) return respond(401, { error: 'invalid_or_expired_session' })
+    if (!validAdmin(user)) return respond(403, { error: 'administrator_role_required' })
+
+    const adminClient = createClient(supabaseUrl, secretKey, {
+      auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false },
+    })
+
+    switch (payload.action) {
+      case 'source.list': {
+        const { data, error } = await adminClient.rpc('admin_list_content_sources')
+        if (error) return rpcError(error)
+        return respond(200, { sources: data ?? [] })
+      }
+
+      case 'source.register': {
+        const providerName = readText(payload.providerName)
+        const licenseReference = readText(payload.licenseReference)
+        const baseUrl = normalizeProviderUrl(payload.baseUrl)
+        if (providerName.length < 2 || providerName.length > 120) return respond(400, { error: 'invalid_provider_name' })
+        if (!baseUrl) return respond(400, { error: 'provider_url_must_be_https_without_credentials_or_query' })
+        if (licenseReference.length < 3 || licenseReference.length > 300) return respond(400, { error: 'license_reference_required' })
+
+        const { data, error } = await adminClient.rpc('admin_register_content_source', {
+          p_provider_name: providerName,
+          p_base_url: baseUrl,
+          p_license_reference: licenseReference,
+          p_actor_user_id: user.id,
+        })
+        if (error) return rpcError(error)
+        return respond(201, {
+          sourceId: data,
+          enabled: false,
+          licenseVerified: false,
+          message: 'Proveedor registrado como pendiente de verificación.',
+        })
+      }
+
+      case 'source.verify': {
+        if (!validUuid(payload.sourceId)) return respond(400, { error: 'invalid_source_id' })
+        const licenseReference = readText(payload.licenseReference)
+        if (licenseReference.length < 3 || licenseReference.length > 300) return respond(400, { error: 'license_reference_required' })
+        if (payload.confirmDistributionRights !== true) return respond(400, { error: 'distribution_rights_confirmation_required' })
+
+        const { data, error } = await adminClient.rpc('admin_verify_content_source', {
+          p_source_id: payload.sourceId,
+          p_license_reference: licenseReference,
+          p_actor_user_id: user.id,
+          p_confirm_distribution_rights: true,
+        })
+        if (error) return rpcError(error)
+        return respond(200, { verified: data === true, enabled: data === true })
+      }
+
+      case 'content.list': {
+        const { data, error } = await adminClient.rpc('admin_list_content_items')
+        if (error) return rpcError(error)
+        return respond(200, { items: data ?? [] })
+      }
+
+      case 'content.register': {
+        const categorySlug = payload.categorySlug
+        const title = readText(payload.title)
+        const description = readText(payload.description)
+        const artworkUrl = readText(payload.artworkUrl)
+        const relativePath = readText(payload.relativePath)
+        const streamType = payload.streamType
+
+        if (typeof categorySlug !== 'string' || !['live_tv', 'radio', 'music'].includes(categorySlug)) {
+          return respond(400, { error: 'invalid_content_category' })
+        }
+        if (title.length < 1 || title.length > 140) return respond(400, { error: 'invalid_content_title' })
+        if (description.length > 2000) return respond(400, { error: 'invalid_content_description' })
+        if (artworkUrl.length > 1000) return respond(400, { error: 'invalid_artwork_url' })
+        if (!validUuid(payload.sourceId)) return respond(400, { error: 'invalid_source_id' })
+        if (!relativePath || relativePath.length > 1000) return respond(400, { error: 'relative_stream_path_required' })
+        if (typeof streamType !== 'string' || !['hls', 'dash', 'mp3', 'aac', 'direct'].includes(streamType)) {
+          return respond(400, { error: 'invalid_stream_type' })
+        }
+
+        const displayNumber = payload.displayNumber === null || payload.displayNumber === undefined
+          ? null
+          : payload.displayNumber
+        if (displayNumber !== null && (typeof displayNumber !== 'number' || !Number.isInteger(displayNumber))) {
+          return respond(400, { error: 'invalid_display_number' })
+        }
+        const sortOrder = payload.sortOrder === undefined ? 0 : payload.sortOrder
+        if (typeof sortOrder !== 'number' || !Number.isInteger(sortOrder)) return respond(400, { error: 'invalid_sort_order' })
+
+        const { data, error } = await adminClient.rpc('admin_register_content_item', {
+          p_actor_user_id: user.id,
+          p_category_slug: categorySlug,
+          p_title: title,
+          p_source_id: payload.sourceId,
+          p_relative_path: relativePath,
+          p_stream_type: streamType,
+          p_description: description || null,
+          p_artwork_url: artworkUrl || null,
+          p_display_number: displayNumber,
+          p_is_featured: payload.isFeatured === true,
+          p_sort_order: sortOrder,
+        })
+        if (error) return rpcError(error)
+        return respond(201, {
+          contentItemId: data,
+          published: false,
+          message: 'Contenido registrado como borrador. Revisalo antes de publicarlo.',
+        })
+      }
+
+      case 'content.publish': {
+        if (!validUuid(payload.contentItemId)) return respond(400, { error: 'invalid_content_item_id' })
+        if (payload.confirmPublication !== true) return respond(400, { error: 'publication_confirmation_required' })
+        const { data, error } = await adminClient.rpc('admin_publish_content_item', {
+          p_content_item_id: payload.contentItemId,
+          p_actor_user_id: user.id,
+        })
+        if (error) return rpcError(error)
+        return respond(200, { published: data === true })
+      }
+
+      case 'content.unpublish': {
+        if (!validUuid(payload.contentItemId)) return respond(400, { error: 'invalid_content_item_id' })
+        if (payload.confirmUnpublish !== true) return respond(400, { error: 'unpublish_confirmation_required' })
+        const { data, error } = await adminClient.rpc('admin_unpublish_content_item', {
+          p_content_item_id: payload.contentItemId,
+          p_actor_user_id: user.id,
+        })
+        if (error) return rpcError(error)
+        return respond(200, { published: !(data === true) })
+      }
+    }
   } catch {
-    return respond(400, { error: 'invalid_json' })
+    return respond(500, { error: 'admin_backend_unexpected_error' })
   }
-  if (payload.action !== 'source.list' && payload.action !== 'source.register') {
-    return respond(400, { error: 'unsupported_action' })
-  }
-
-  const userClient = createClient(supabaseUrl, publishableKey, {
-    auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false },
-  })
-  const { data: userData, error: authError } = await userClient.auth.getUser(accessToken)
-  const user = userData.user
-  if (authError || !user) return respond(401, { error: 'invalid_or_expired_session' })
-  if (!validAdmin(user)) return respond(403, { error: 'administrator_role_required' })
-
-  const adminClient = createClient(supabaseUrl, secretKey, {
-    auth: { autoRefreshToken: false, detectSessionInUrl: false, persistSession: false },
-  })
-
-  if (payload.action === 'source.list') {
-    const { data, error } = await adminClient.rpc('admin_list_content_sources')
-    if (error) return respond(500, { error: 'provider_list_failed' })
-    return respond(200, { sources: data ?? [] })
-  }
-
-  const providerName = typeof payload.providerName === 'string' ? payload.providerName.trim() : ''
-  const licenseReference = typeof payload.licenseReference === 'string' ? payload.licenseReference.trim() : ''
-  const baseUrl = normalizeProviderUrl(payload.baseUrl)
-
-  if (providerName.length < 2 || providerName.length > 120) {
-    return respond(400, { error: 'invalid_provider_name' })
-  }
-  if (!baseUrl) {
-    return respond(400, { error: 'provider_url_must_be_https_without_credentials_or_query' })
-  }
-  if (licenseReference.length < 3 || licenseReference.length > 300) {
-    return respond(400, { error: 'license_reference_required' })
-  }
-
-  const { data: sourceId, error } = await adminClient.rpc('admin_register_content_source', {
-    p_provider_name: providerName,
-    p_base_url: baseUrl,
-    p_license_reference: licenseReference,
-    p_actor_user_id: user.id,
-  })
-  if (error) {
-    if (error.code === '23505') return respond(409, { error: 'provider_already_registered' })
-    if (error.code === '22023') return respond(400, { error: error.message })
-    return respond(500, { error: 'provider_registration_failed' })
-  }
-
-  return respond(201, {
-    sourceId,
-    enabled: false,
-    licenseVerified: false,
-    message: 'Provider registered as disabled. Distribution rights must be verified before activation.',
-  })
 })
