@@ -7,5 +7,8 @@ Estas versiones coinciden con el ledger remoto de Supabase. No renumerar ni volv
 3. `20261229133018_miltvplus_catalog_and_stream_security.sql`
 4. `20261229133119_miltvplus_private_source_indexes.sql`
 5. `20261229133209_miltvplus_catalog_metadata_privacy.sql`
+6. `20261229135554_miltvplus_backend_private_access.sql`
+
+La sexta migración reserva el acceso de `private.content_sources` y `private.content_streams` al rol de backend `service_role`, y mantiene el catálogo público limitado a columnas explícitamente autorizadas.
 
 Al desarrollar una nueva modificación, crear una migración nueva y versionada; no editar una migración que ya se aplicó en producción.
