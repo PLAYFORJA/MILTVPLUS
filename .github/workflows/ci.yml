@@ -1,0 +1,75 @@
+name: MILTVPLUS validation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  migration-order:
+    name: 1 - Migration ledger
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate migration names and unique versions
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          files = sorted(Path('supabase/migrations').glob('*.sql'))
+          versions = [p.name.split('_', 1)[0] for p in files]
+          assert files, 'No SQL migrations found'
+          assert all(v.isdigit() and len(v) == 14 for v in versions), versions
+          assert len(versions) == len(set(versions)), 'Duplicate migration versions'
+          print('Validated', len(files), 'migration files')
+          PY
+
+  client-safety:
+    name: 2 - Client configuration safety
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Check public environment template and ignore rules
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs'
+          const env = fs.readFileSync('.env.example', 'utf8')
+          const ignore = fs.readFileSync('.gitignore', 'utf8')
+          if (!env.includes('VITE_SUPABASE_URL=https://jubarndejgkwmwovqmzt.supabase.co')) throw new Error('Supabase URL missing from template')
+          if (!env.includes('VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_ME')) throw new Error('Publishable-key placeholder missing')
+          if (!ignore.includes('.env.*') || !ignore.includes('!.env.example')) throw new Error('Environment secrets are not ignored correctly')
+          for (const path of ['.env.local', '.env']) if (fs.existsSync(path)) throw new Error(`${path} must never be committed`)
+          console.log('Client configuration safety checks passed')
+          JS
+
+  typecheck:
+    name: 3 - TypeScript typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+
+  production-build:
+    name: 4 - Production build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
