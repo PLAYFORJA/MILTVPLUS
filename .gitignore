@@ -6,3 +6,6 @@ dist/
 *.log
 .DS_Store
 *.tsbuildinfo
+
+# Capacitor Android project is generated from the pinned CLI and configured by the TV setup script.
+android/

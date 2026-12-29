@@ -63,6 +63,10 @@ jobs:
           const admin = fs.readFileSync('src/Admin.tsx', 'utf8')
           const app = fs.readFileSync('src/App.tsx', 'utf8')
           const player = fs.readFileSync('src/PlaybackPlayer.tsx', 'utf8')
+          const capacitor = fs.readFileSync('capacitor.config.ts', 'utf8')
+          const androidPrep = fs.readFileSync('scripts/prepare-android-tv.mjs', 'utf8')
+          const androidAssets = fs.readFileSync('android-assets/tv_banner.png.base64', 'utf8')
+          const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'))
           if (!env.includes('VITE_SUPABASE_URL=https://jubarndejgkwmwovqmzt.supabase.co')) throw new Error('Supabase URL missing from template')
           if (!env.includes('VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_ME')) throw new Error('Publishable-key placeholder missing')
           if (!ignore.includes('.env.*') || !ignore.includes('!.env.example')) throw new Error('Environment secrets are not ignored correctly')
@@ -85,6 +89,13 @@ jobs:
           if (!playbackMigration.includes('REVOKE ALL ON FUNCTION public.resolve_public_content_stream(uuid) FROM PUBLIC, anon, authenticated')) throw new Error('Playback resolver is not restricted from client roles')
           if (!app.includes("functions.invoke<PlaybackPayload>('public-playback'")) throw new Error('Catalog cards do not invoke playback resolution')
           if (!player.includes('Hls.isSupported()') || !player.includes('MediaPlayer().create()')) throw new Error('HLS and DASH playback engines are missing')
+          if (packageJson.dependencies['@capacitor/core'] !== '8.7.2' || packageJson.dependencies['@capacitor/android'] !== '8.7.2') throw new Error('Capacitor core and Android versions must remain pinned together')
+          if (packageJson.devDependencies['@capacitor/cli'] !== '8.7.2') throw new Error('Capacitor CLI version mismatch')
+          if (!capacitor.includes("appId: 'com.miltvplus.tv'") || !capacitor.includes("webDir: 'dist'")) throw new Error('Android package identity or web assets directory missing')
+          for (const marker of ['android.software.leanback', 'android.hardware.touchscreen', 'LEANBACK_LAUNCHER', 'screenOrientation', 'setMediaPlaybackRequiresUserGesture']) if (!androidPrep.includes(marker)) throw new Error('Android TV compatibility rule missing: ' + marker)
+          if (androidAssets.length < 1000) throw new Error('Android TV launcher banner is missing')
+          if (!app.includes("NativeApp.addListener('backButton'") || !app.includes('NativeApp.exitApp()')) throw new Error('Native Android back-button handling missing')
+          if (!packageJson.scripts['android:add'] || !packageJson.scripts['android:sync']) throw new Error('Android setup and sync scripts missing')
           console.log('Client, admin and playback safety checks passed')
           JS
 
@@ -109,3 +120,43 @@ jobs:
           node-version: '22.16.0'
       - run: npm install --no-audit --no-fund
       - run: npm run build
+
+  android-tv-debug:
+    name: 5 - Android TV debug APK (after the mandatory four)
+    needs:
+      - migration-order
+      - client-safety
+      - typecheck
+      - production-build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK 36
+        run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+      - name: Install JavaScript dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build web assets
+        run: npm run build
+      - name: Generate and configure Android TV project
+        run: npm run android:add
+      - name: Compile debug APK
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew --no-daemon --stacktrace assembleDebug
+      - name: Upload installable debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: miltvplus-android-tv-debug-${{ github.sha }}
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

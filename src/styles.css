@@ -57,3 +57,21 @@
 .player-footer{margin:4px 0 0;text-align:center;color:#696d79;font-size:9px;letter-spacing:1.8px}
 @media(max-width:700px){.player-header{align-items:flex-start;flex-direction:column}.player-heading{text-align:left}.player-video{max-height:58vh}.player-audio-panel{padding:22px 16px}}
 @media(prefers-reduced-motion:reduce){.player-overlay *{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Large-screen Android TV focus states for directional remotes. */
+@media (min-width: 1200px) and (min-height: 650px) {
+  .home-shell { padding-left: clamp(54px, 7vw, 120px); padding-right: clamp(54px, 7vw, 120px); }
+  .modules { gap: clamp(20px, 2vw, 34px); }
+  .module-card { min-height: 270px; padding: 34px; }
+  .module-card:focus-visible {
+    transform: translateY(-4px) scale(1.025);
+    border-color: #f0d59a;
+    box-shadow: 0 0 0 3px #f0d59a55, 0 26px 65px #0009;
+  }
+  .catalog-card { min-height: 210px; }
+  .catalog-play-button:focus-visible {
+    outline: 4px solid #f0d59a;
+    outline-offset: -4px;
+    box-shadow: 0 0 0 5px #f0d59a33;
+  }
+}

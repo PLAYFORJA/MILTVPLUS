@@ -60,3 +60,49 @@ Las diez migraciones figuran en el historial remoto de Supabase. `admin-content`
 
 **Todavía no existe un APK nativo de Android TV ni hay contenido activo para probar señales reales.** La siguiente fase debe empaquetar y probar la aplicación en dispositivos Android TV/TV Box y habilitar el proxy para fuentes que necesiten credenciales.
 
+
+
+## Aplicación nativa para Android TV y TV Box
+
+MILTVPLUS usa Capacitor 8.7.2 como contenedor nativo Android. Se eligió esta línea porque mantiene compatibilidad desde Android 7 (API 24); Capacitor 9 requiere Android 8 (API 26) y Node 24. El proyecto utiliza SDK de compilación y destino 36.
+
+### Requisitos de desarrollo
+
+- Node.js 22 o superior.
+- Android Studio 2025.2.1 o superior.
+- Android SDK Platform 36 y Build Tools 36.0.0.
+- JDK 21.
+
+### Crear y abrir el proyecto Android
+
+1. Configurar \`.env.local\` con la URL y la publishable key real de Supabase.
+2. Ejecutar \`npm install\`.
+3. Ejecutar \`npm run android:add\` una sola vez para generar el proyecto Android.
+4. Ejecutar \`npm run android:open\` para abrirlo en Android Studio.
+5. Para sincronizar cambios posteriores: \`npm run android:sync\`.
+
+El generador \`scripts/prepare-android-tv.mjs\` configura el launcher Leanback, el banner de 320×180, pantalla horizontal, pantalla completa, navegación por control remoto y reproducción multimedia. La pantalla táctil y la característica Leanback no son obligatorias para admitir TV Box Android que no declaran esa característica.
+
+### Compilar un APK de prueba
+
+\`\`\`bash
+npm run android:sync
+cd android
+./gradlew assembleDebug
+\`\`\`
+
+El APK de depuración queda en \`android/app/build/outputs/apk/debug/app-debug.apk\`. No está firmado como lanzamiento de Play Store; antes de distribuir una versión pública se debe configurar una clave de firma propia y probarla en los modelos reales de TV y TV Box.
+
+### Validación automática
+
+Las cuatro ejecuciones obligatorias siguen primero: (1) historial de migraciones, (2) seguridad de cliente y backend, (3) TypeScript y (4) compilación web. Solo cuando las cuatro terminan correctamente se habilita el quinto trabajo, que genera y compila el APK Android TV y lo publica como artefacto de GitHub Actions durante 14 días.
+
+El APK generado por CI no incluye una clave de firma de producción. Además, el runtime requiere la publishable key activa del proyecto; nunca se incorpora una clave \`service_role\` o \`sb_secret\` al dispositivo.
+
+## Configuración web
+
+1. Copiar \`.env.example\` como \`.env.local\`.
+2. Reemplazar \`sb_publishable_REPLACE_ME\` por la publishable key activa de Supabase.
+3. Ejecutar \`npm install\` y luego \`npm run dev\`.
+
+No usar \`service_role\` ni una secret key en el navegador o en variables \`VITE_*\`.

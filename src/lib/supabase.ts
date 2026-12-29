@@ -5,7 +5,11 @@ const url = import.meta.env.VITE_SUPABASE_URL?.trim()
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
 
 const validProjectUrl = Boolean(url && /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url))
-const validPublishableKey = Boolean(publishableKey?.startsWith('sb_publishable_'))
+const validPublishableKey = Boolean(
+  publishableKey?.startsWith('sb_publishable_') &&
+  publishableKey.length > 30 &&
+  publishableKey !== 'sb_publishable_REPLACE_ME',
+)
 
 export const isSupabaseConfigured = validProjectUrl && validPublishableKey
 

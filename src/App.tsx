@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { Capacitor } from '@capacitor/core'
+import { App as NativeApp } from '@capacitor/app'
 import {
   Activity, AlertCircle, ArrowLeft, AudioLines, CheckCircle2,
   LoaderCircle, Play, RadioTower, RefreshCw, Tv2,
@@ -84,6 +86,33 @@ export default function App() {
   useEffect(() => {
     void start()
   }, [])
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return
+
+    let active = true
+    let removeListener: (() => void) | undefined
+
+    void NativeApp.addListener('backButton', () => {
+      if (playback) {
+        setPlayback(null)
+        return
+      }
+      if (screen !== 'home' && screen !== 'startup') {
+        setScreen('home')
+        return
+      }
+      void NativeApp.exitApp()
+    }).then(handle => {
+      removeListener = () => { void handle.remove() }
+      if (!active) removeListener()
+    })
+
+    return () => {
+      active = false
+      removeListener?.()
+    }
+  }, [screen, playback])
 
   async function load(section: Section) {
     const requestId = ++requestSequence.current
