@@ -50,4 +50,6 @@ El arranque secuencial de la app ejecuta comprobaciones reales de entorno, almac
 
 ## Estado de entrega
 
+Backend administrativo: la Edge Function `admin-content` está desplegada en Supabase, versión 3, con JWT obligatorio. Incluye verificación expresa de proveedores, alta de contenido como borrador y acciones de publicación y retirada.
+
 La infraestructura y el backend administrativo están desplegados; todavía no existe un APK de Android TV ni un reproductor de streams en producción. La siguiente fase debe implementar y probar la reproducción real en Smart TV Android y TV Box con fuentes autorizadas.
