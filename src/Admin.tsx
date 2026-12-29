@@ -81,9 +81,10 @@ export default function Admin() {
   }
 
   useEffect(() => {
-    if (!supabase) return
+    const client = supabase
+    if (!client) return
     let active = true
-    void supabase.auth.getSession().then(async ({ data, error }) => {
+    void client.auth.getSession().then(async ({ data, error }) => {
       if (!active) return
       if (error) {
         setMessage(error.message)
@@ -102,7 +103,7 @@ export default function Admin() {
           if (active) {
             setSession(null)
             setAuthorized(false)
-            await supabase.auth.signOut()
+            await client.auth.signOut()
             setMessage(await responseError(cause))
             setMessageKind('error')
           }
@@ -113,7 +114,7 @@ export default function Admin() {
         setSession(null)
       }
     })
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: authListener } = client.auth.onAuthStateChange((_event, nextSession) => {
       if (!active) return
       setSession(nextSession)
       if (!nextSession) {
