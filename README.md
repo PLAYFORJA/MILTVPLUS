@@ -106,3 +106,6 @@ El APK generado por CI no incluye una clave de firma de producción. Además, el
 3. Ejecutar \`npm install\` y luego \`npm run dev\`.
 
 No usar \`service_role\` ni una secret key en el navegador o en variables \`VITE_*\`.
+
+
+La CI inyecta la URL del proyecto y su publishable API key activa tanto en la compilación web como en el APK Android. La publishable key es pública por diseño y se protege mediante RLS y permisos mínimos; las claves secretas y `service_role` nunca entran al paquete.
