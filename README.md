@@ -36,7 +36,7 @@ Todavía no hay usuarios Auth registrados. Para habilitar el acceso administrati
 
 Las claves secretas se leen exclusivamente desde variables de entorno reservadas de Edge Functions. No se incluyen en el repositorio ni en variables VITE_*. 
 
-## Configuración local
+## Panel administrativo\n\nEl panel privado de proveedores está disponible en la ruta `/admin` de la aplicación. No dispone de registro público: exige una cuenta Supabase Auth con `app_metadata.role = admin`, y la función del backend vuelve a verificar ese rol en cada petición. La cuenta inicial debe ser creada y autorizada desde los controles administrativos de Supabase.\n\n## Configuración local
 
 1. Copiar .env.example como .env.local.
 2. Reemplazar sb_publishable_REPLACE_ME por la publishable key activa del proyecto Supabase.
