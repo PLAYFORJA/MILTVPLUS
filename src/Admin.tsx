@@ -56,6 +56,7 @@ async function responseError(error: unknown): Promise<string> {
 
 export default function Admin() {
   const [session, setSession] = useState<Session | null>(null)
+  const [authorized, setAuthorized] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [providerName, setProviderName] = useState('')
@@ -89,25 +90,36 @@ export default function Admin() {
         setMessageKind('error')
         return
       }
-      setSession(data.session)
       if (data.session) {
         try {
           setBusy(true)
           await loadProviders()
+          if (active) {
+            setSession(data.session)
+            setAuthorized(true)
+          }
         } catch (cause) {
           if (active) {
+            setSession(null)
+            setAuthorized(false)
+            await supabase.auth.signOut()
             setMessage(await responseError(cause))
             setMessageKind('error')
           }
         } finally {
           if (active) setBusy(false)
         }
+      } else {
+        setSession(null)
       }
     })
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (!active) return
       setSession(nextSession)
-      if (!nextSession) setProviders([])
+      if (!nextSession) {
+        setProviders([])
+        setAuthorized(false)
+      }
     })
     return () => {
       active = false
@@ -126,13 +138,15 @@ export default function Admin() {
         password,
       })
       if (error) throw error
-      setSession(data.session)
       await loadProviders()
+      setSession(data.session)
+      setAuthorized(true)
       setMessage('Acceso administrativo verificado.')
       setMessageKind('success')
       setPassword('')
     } catch (cause) {
       setSession(null)
+      setAuthorized(false)
       await supabase.auth.signOut()
       setMessage(await responseError(cause))
       setMessageKind('error')
@@ -190,6 +204,7 @@ export default function Admin() {
     setBusy(true)
     const { error } = await supabase.auth.signOut()
     setSession(null)
+    setAuthorized(false)
     setProviders([])
     setBusy(false)
     setMessage(error ? error.message : 'Sesión cerrada.')
@@ -209,7 +224,7 @@ export default function Admin() {
 
         {!supabase ? (
           <div className="admin-alert error"><CircleAlert size={18} /> Configurá la conexión de Supabase para acceder al panel.</div>
-        ) : !session ? (
+        ) : !session || !authorized ? (
           <form className="admin-card login-card" onSubmit={signIn}>
             <div className="admin-card-heading"><ShieldCheck size={20} /><div><h2>Acceso autorizado</h2><p>Ingresá con una cuenta que tenga el rol administrativo asignado desde el servidor.</p></div></div>
             <label htmlFor="admin-email">Correo electrónico</label>
