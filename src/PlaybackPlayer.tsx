@@ -36,7 +36,7 @@ export default function PlaybackPlayer({ playback, onClose }: Props) {
     if (!media) return
 
     let disposed = false
-    let destroyEngine = () => undefined
+    let destroyEngine: () => void = () => {}
 
     const showAutoplayHint = () => {
       void media.play()
@@ -69,7 +69,7 @@ export default function PlaybackPlayer({ playback, onClose }: Props) {
         })
         hls.loadSource(playback.streamUrl)
         hls.attachMedia(media)
-        destroyEngine = () => hls.destroy()
+        destroyEngine = () => { hls.destroy() }
       } else {
         const nativeHls = media.canPlayType('application/vnd.apple.mpegurl') ||
           media.canPlayType('application/x-mpegURL')
@@ -90,7 +90,7 @@ export default function PlaybackPlayer({ playback, onClose }: Props) {
           if (!disposed) setError('La señal DASH no pudo iniciarse. Revisá el manifiesto y los segmentos del proveedor.')
         })
         dash.initialize(video, playback.streamUrl, true)
-        destroyEngine = () => dash.reset()
+        destroyEngine = () => { dash.reset() }
       }
     } else {
       media.src = playback.streamUrl
