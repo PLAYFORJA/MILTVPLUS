@@ -34,28 +34,36 @@ jobs:
           PY
 
   client-safety:
-    name: 2 - Client configuration safety
+    name: 2 - Client configuration and admin safety
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
-      - name: Check public environment template and ignore rules
+      - name: Check client secrets, admin authorization and migration grants
         run: |
           node --input-type=module <<'JS'
           import fs from 'node:fs'
           const env = fs.readFileSync('.env.example', 'utf8')
           const ignore = fs.readFileSync('.gitignore', 'utf8')
+          const edge = fs.readFileSync('supabase/functions/admin-content/index.ts', 'utf8')
+          const migration = fs.readFileSync('supabase/migrations/20261229140944_miltvplus_admin_source_onboarding.sql', 'utf8')
           if (!env.includes('VITE_SUPABASE_URL=https://jubarndejgkwmwovqmzt.supabase.co')) throw new Error('Supabase URL missing from template')
           if (!env.includes('VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_ME')) throw new Error('Publishable-key placeholder missing')
           if (!ignore.includes('.env.*') || !ignore.includes('!.env.example')) throw new Error('Environment secrets are not ignored correctly')
-          for (const path of ['.env.local', '.env']) if (fs.existsSync(path)) throw new Error(`${path} must never be committed`)
-          console.log('Client configuration safety checks passed')
+          for (const path of ['.env.local', '.env', 'supabase/functions/.env']) {
+            if (fs.existsSync(path)) throw new Error(path + ' must never be committed')
+          }
+          if (!edge.includes("user.app_metadata?.role === 'admin'")) throw new Error('Server-managed administrator claim check missing')
+          if (edge.includes('user_metadata')) throw new Error('User-editable metadata must never authorize admins')
+          if (!edge.includes("readDefaultKey('SUPABASE_SECRET_KEYS')")) throw new Error('Server-side secret key access missing')
+          if (!migration.includes('REVOKE ALL ON FUNCTION public.admin_register_content_source(text, text, text, uuid) FROM PUBLIC, anon, authenticated')) throw new Error('Admin RPC is not restricted from client roles')
+          console.log('Client and admin security checks passed')
           JS
 
   typecheck:
-    name: 3 - TypeScript typecheck
+    name: 3 - TypeScript typecheck (app + Edge Function)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
