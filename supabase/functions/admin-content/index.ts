@@ -274,6 +274,7 @@ Deno.serve(async (request: Request) => {
         return respond(200, { published: !(data === true) })
       }
     }
+    return respond(400, { error: 'unsupported_action' })
   } catch {
     return respond(500, { error: 'admin_backend_unexpected_error' })
   }
