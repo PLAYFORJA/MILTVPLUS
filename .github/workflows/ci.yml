@@ -68,6 +68,15 @@ jobs:
           const androidPrep = fs.readFileSync('scripts/prepare-android-tv.mjs', 'utf8')
           const androidAssets = fs.readFileSync('android-assets/tv_banner.png.base64', 'utf8')
           const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'))
+          const packageLock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'))
+          if (packageLock.lockfileVersion !== 3) throw new Error('package-lock.json must use lockfile version 3')
+          const lockRoot = packageLock.packages?.['']
+          if (!lockRoot || lockRoot.name !== packageJson.name || lockRoot.version !== packageJson.version) throw new Error('package-lock root package does not match package.json')
+          for (const group of ['dependencies', 'devDependencies']) {
+            for (const [name, version] of Object.entries(packageJson[group] ?? {})) {
+              if (lockRoot[group]?.[name] !== version) throw new Error('package-lock mismatch: ' + group + '.' + name)
+            }
+          }
           if (!env.includes('VITE_SUPABASE_URL=https://jubarndejgkwmwovqmzt.supabase.co')) throw new Error('Supabase URL missing from template')
           if (!env.includes('VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_ME')) throw new Error('Publishable-key placeholder missing')
           if (!ignore.includes('.env.*') || !ignore.includes('!.env.example')) throw new Error('Environment secrets are not ignored correctly')
@@ -109,7 +118,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
 
   production-build:
@@ -123,7 +132,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - name: Build production web assets
         env:
           VITE_SUPABASE_URL: https://jubarndejgkwmwovqmzt.supabase.co
@@ -165,7 +174,7 @@ jobs:
       - name: Install Android SDK 36
         run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
       - name: Install JavaScript dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Build web assets
         env:
           VITE_SUPABASE_URL: https://jubarndejgkwmwovqmzt.supabase.co

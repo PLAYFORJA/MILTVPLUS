@@ -45,7 +45,7 @@ Las tablas públicas tienen RLS y el esquema \`private\` no está expuesto al Da
 1. Instalar Node.js 22 o superior.
 2. Copiar \`.env.example\` como \`.env.local\`.
 3. Completar \`VITE_SUPABASE_URL\` y \`VITE_SUPABASE_PUBLISHABLE_KEY\` con los valores públicos del proyecto Supabase.
-4. Ejecutar \`npm install\`.
+4. Ejecutar \`npm ci\`.
 5. Ejecutar \`npm run dev\`.
 
 No introducir \`service_role\`, \`sb_secret_*\` ni ninguna otra clave privilegiada en variables \`VITE_*\`, el frontend, el APK o el repositorio. La publishable key es pública por diseño y los permisos se limitan con grants y RLS.
@@ -55,7 +55,7 @@ No introducir \`service_role\`, \`sb_secret_*\` ni ninguna otra clave privilegia
 Requisitos de compilación: Node.js 22+, JDK 21 y Android SDK Platform 36 con Build Tools 36.0.0.
 
 \`\`\`bash
-npm install
+npm ci
 npm run android:add
 npm run android:open
 \`\`\`
