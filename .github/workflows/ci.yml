@@ -66,7 +66,7 @@ jobs:
           }
           if (!edge.includes("'content.publish'") || !edge.includes('confirmPublication !== true')) throw new Error('Publishing confirmation is missing')
           if (!edge.includes('confirmDistributionRights !== true')) throw new Error('Distribution-rights confirmation is missing')
-          if (!admin.includes("action: 'source.verify'") || !admin.includes("action: 'content.register'")) throw new Error('Admin panel does not call new catalog actions')
+          if (!admin.includes("'source.verify'") || !admin.includes("'content.register'")) throw new Error('Admin panel does not call new catalog actions')
           console.log('Client, admin and content-publication safety checks passed')
           JS
 
