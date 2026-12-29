@@ -1,89 +1,66 @@
 # MILTVPLUS
 
-Aplicación de entretenimiento para **Smart TV con Android y TV Box**. El alcance se mantiene limitado a **TV en vivo, Radios y Música**.
+Aplicación de entretenimiento para **Smart TV con Android y Android TV Box**. La navegación principal tiene únicamente tres módulos: **TV en vivo**, **Radios** y **Música**. No incluye películas ni series.
 
-## Arquitectura de datos
+## Estado real del proyecto
 
-Supabase (Postgres 17) es el backend. Las diez migraciones de `supabase/migrations/` están alineadas con el ledger remoto del proyecto `jubarndejgkwmwovqmzt`.
+- Backend Supabase operativo y con las diez migraciones de este repositorio aplicadas.
+- Las tres categorías (\`live_tv\`, \`radio\`, \`music\`) están creadas y habilitadas.
+- Las tablas del catálogo siguen vacías: todavía no hay canales, emisoras, música, EPG ni proveedores autorizados cargados.
+- El panel administrativo y las Edge Functions están desplegados.
+- La aplicación web compila correctamente.
+- La compilación de prueba Android TV genera un APK de depuración; falta probarlo en modelos físicos de Smart TV y TV Box.
+- El APK de depuración no es una versión de producción ni está firmado para Play Store.
 
-| Área | Tablas | Uso |
-|---|---|---|
-| Catálogo | `content_categories`, `content_items` | Los tres módulos y sus elementos |
-| Clasificación | `content_genres`, `content_item_genres` | Géneros |
-| TV | `epg_programs` | Guía electrónica de programación |
-| Cuenta | `user_profiles`, `user_preferences` | Perfil y preferencias |
-| Actividad | `user_favorites`, `playback_history`, `device_sessions` | Favoritos, reanudación y dispositivos |
-| Proveedores | `private.content_sources`, `private.content_streams` | Fuentes y rutas de señal privadas |
-| Auditoría | `private.admin_audit_log` | Altas, verificaciones y publicaciones |
+## Arquitectura
 
-Las tablas expuestas en `public` tienen RLS. El esquema `private` no está expuesto a los clientes. El resolver SQL de reproducción es `SECURITY INVOKER` y solo puede ejecutarlo `service_role`.
+**Frontend:** React 19, TypeScript y Vite.
 
-**El catálogo sigue vacío:** no hay canales, emisoras, canciones, programas EPG ni proveedores cargados. No se importan listas o enlaces de terceros sin autorización para distribuir ese contenido.
+**Android TV / TV Box:** Capacitor 8.7.2. El paquete Android usa el identificador \`com.miltvplus.tv\`, orientación horizontal, launcher Leanback, modo inmersivo y soporte inicial para navegación por control remoto. El proyecto \`android/\` se genera con Capacitor y no se versiona; el script \`scripts/prepare-android-tv.mjs\` aplica la configuración de televisión después de generarlo.
 
-## Panel administrativo
+**Backend:** Supabase sobre PostgreSQL 17.12.
 
-El panel está disponible en `/admin`. No hay registro público: se necesita una cuenta Supabase Auth a la que un operador autorizado haya asignado `app_metadata.role = "admin"`. El backend valida el JWT y el rol en cada operación; no utiliza `user_metadata`.
+| Área | Tablas |
+|---|---|
+| Catálogo | \`content_categories\`, \`content_items\` |
+| Clasificación | \`content_genres\`, \`content_item_genres\` |
+| Guía de TV | \`epg_programs\` |
+| Cuenta | \`user_profiles\`, \`user_preferences\` |
+| Actividad | \`user_favorites\`, \`playback_history\`, \`device_sessions\` |
+| Fuentes privadas | \`private.content_sources\`, \`private.content_streams\` |
+| Auditoría | \`private.admin_audit_log\` |
 
-Permite registrar proveedores, confirmar expresamente derechos de distribución, crear borradores, publicar o retirar contenido y revisar el catálogo. Un proveedor nuevo queda deshabilitado hasta su verificación. Un elemento nuevo queda como borrador con el stream deshabilitado.
+Las tablas públicas tienen RLS y el esquema \`private\` no está expuesto al Data API. El catálogo público no contiene URLs ni credenciales de reproducción. Las diez migraciones remotas están registradas en \`supabase/MIGRATIONS.md\`; no se deben volver a aplicar ni modificar. Los cambios nuevos requieren una migración adicional y versionada.
 
-La verificación de derechos es una declaración expresa del operador y queda auditada; no sustituye una revisión contractual independiente.
+## Funciones de backend
 
-## Reproducción
-
-Al seleccionar un canal o contenido publicado, el frontend llama a la Edge Function `public-playback`. Esta función está configurada con `verify_jwt = false` porque sirve señales públicas ya publicadas; aun así, exige el encabezado `apikey` con la publishable key del proyecto. Esa clave identifica el proyecto, no es una credencial secreta.
-
-El backend utiliza `service_role` únicamente dentro de la Edge Function para llamar a `resolve_public_content_stream`. El resolver solo devuelve elementos activos, con stream habilitado y fuente con derechos verificados. El navegador recibe la URL final de señal solo cuando la fuente usa `auth_method = none`. Las fuentes protegidas con Vault devuelven un error controlado hasta que exista un proxy de reproducción del lado servidor; no se exponen credenciales.
-
-El reproductor integrado utiliza HLS.js para HLS, dash.js para MPEG-DASH y el reproductor multimedia HTML5 para audio y señales directas. En dispositivos Android TV/TV Box se utilizan los controles multimedia del navegador y navegación con mando. Las señales HLS/DASH y sus segmentos deben permitir CORS desde el origen donde se publique MILTVPLUS.
+- \`admin-content\`: exige una sesión Supabase Auth válida y \`app_metadata.role = "admin"\`. No utiliza \`user_metadata\` para autorizar. Permite registrar proveedores, verificar derechos, crear borradores y publicar o retirar contenido.
+- \`public-playback\`: resuelve únicamente contenido publicado mediante un RPC de base de datos que solo ejecuta el backend. La función valida la publishable API key del proyecto.
+- Los proveedores nuevos comienzan deshabilitados. La confirmación de derechos es una declaración del operador y queda auditada; no sustituye una revisión contractual.
+- En este momento se admiten rutas de reproducción sin autenticación (\`auth_method = none\`). Las fuentes que requieren credenciales Vault necesitan todavía un proxy de reproducción del lado servidor. Sus credenciales no se envían al cliente.
+- El servidor de señal debe permitir CORS desde el origen de MILTVPLUS para que HLS/DASH y sus segmentos puedan reproducirse.
 
 ## Configuración local
 
-1. Copiar `.env.example` como `.env.local`.
-2. Reemplazar `sb_publishable_REPLACE_ME` por la publishable key activa de Supabase.
-3. Ejecutar `npm install`.
-4. Ejecutar `npm run dev`.
+1. Instalar Node.js 22 o superior.
+2. Copiar \`.env.example\` como \`.env.local\`.
+3. Completar \`VITE_SUPABASE_URL\` y \`VITE_SUPABASE_PUBLISHABLE_KEY\` con los valores públicos del proyecto Supabase.
+4. Ejecutar \`npm install\`.
+5. Ejecutar \`npm run dev\`.
 
-No usar `service_role` ni una secret key en el navegador, variables `VITE_*` o GitHub.
+No introducir \`service_role\`, \`sb_secret_*\` ni ninguna otra clave privilegiada en variables \`VITE_*\`, el frontend, el APK o el repositorio. La publishable key es pública por diseño y los permisos se limitan con grants y RLS.
 
-## Comprobaciones y ejecuciones
+## Generar la aplicación Android
 
-- `npm run typecheck`: comprueba TypeScript de la aplicación y las dos Edge Functions.
-- `npm run build`: compila la aplicación de producción.
-- GitHub Actions mantiene cuatro ejecuciones obligatorias: (1) historial de migraciones, (2) seguridad de cliente y autorización, (3) TypeScript de frontend/backend y (4) compilación de producción.
-- El workflow corre al publicar en `main`, al abrir o actualizar un pull request, manualmente y cuatro veces por día (cada seis horas, UTC).
+Requisitos de compilación: Node.js 22+, JDK 21 y Android SDK Platform 36 con Build Tools 36.0.0.
 
-El arranque secuencial de la aplicación realiza comprobaciones de entorno, almacenamiento, configuración, módulos, catálogo/EPG y registro del diagnóstico. El porcentaje aumenta solo después de completar cada comprobación.
+\`\`\`bash
+npm install
+npm run android:add
+npm run android:open
+\`\`\`
 
-## Estado de entrega
-
-Las diez migraciones figuran en el historial remoto de Supabase. `admin-content` y `public-playback` están desplegadas. La reproducción ya está conectada a la selección de contenido publicada en la aplicación web.
-
-**Todavía no existe un APK nativo de Android TV ni hay contenido activo para probar señales reales.** La siguiente fase debe empaquetar y probar la aplicación en dispositivos Android TV/TV Box y habilitar el proxy para fuentes que necesiten credenciales.
-
-
-
-## Aplicación nativa para Android TV y TV Box
-
-MILTVPLUS usa Capacitor 8.7.2 como contenedor nativo Android. Se eligió esta línea porque mantiene compatibilidad desde Android 7 (API 24); Capacitor 9 requiere Android 8 (API 26) y Node 24. El proyecto utiliza SDK de compilación y destino 36.
-
-### Requisitos de desarrollo
-
-- Node.js 22 o superior.
-- Android Studio 2025.2.1 o superior.
-- Android SDK Platform 36 y Build Tools 36.0.0.
-- JDK 21.
-
-### Crear y abrir el proyecto Android
-
-1. Configurar \`.env.local\` con la URL y la publishable key real de Supabase.
-2. Ejecutar \`npm install\`.
-3. Ejecutar \`npm run android:add\` una sola vez para generar el proyecto Android.
-4. Ejecutar \`npm run android:open\` para abrirlo en Android Studio.
-5. Para sincronizar cambios posteriores: \`npm run android:sync\`.
-
-El generador \`scripts/prepare-android-tv.mjs\` configura el launcher Leanback, el banner de 320×180, pantalla horizontal, pantalla completa, navegación por control remoto y reproducción multimedia. La pantalla táctil y la característica Leanback no son obligatorias para admitir TV Box Android que no declaran esa característica.
-
-### Compilar un APK de prueba
+Para sincronizar cambios de la app y compilar localmente:
 
 \`\`\`bash
 npm run android:sync
@@ -91,21 +68,28 @@ cd android
 ./gradlew assembleDebug
 \`\`\`
 
-El APK de depuración queda en \`android/app/build/outputs/apk/debug/app-debug.apk\`. No está firmado como lanzamiento de Play Store; antes de distribuir una versión pública se debe configurar una clave de firma propia y probarla en los modelos reales de TV y TV Box.
+El APK queda en \`android/app/build/outputs/apk/debug/app-debug.apk\`. También se genera automáticamente como artefacto de GitHub Actions, con retención temporal. Es un APK de depuración: antes de distribuir una versión pública hay que configurar firma de lanzamiento y probarla en dispositivos reales.
 
-### Validación automática
+## Las cuatro ejecuciones obligatorias
 
-Las cuatro ejecuciones obligatorias siguen primero: (1) historial de migraciones, (2) seguridad de cliente y backend, (3) TypeScript y (4) compilación web. Solo cuando las cuatro terminan correctamente se habilita el quinto trabajo, que genera y compila el APK Android TV y lo publica como artefacto de GitHub Actions durante 14 días.
+El workflow de GitHub Actions ejecuta **en este orden y de forma secuencial**:
 
-El APK generado por CI no incluye una clave de firma de producción. Además, el runtime requiere la publishable key activa del proyecto; nunca se incorpora una clave \`service_role\` o \`sb_secret\` al dispositivo.
+1. Historial y nombres de migraciones.
+2. Seguridad de cliente, autorización administrativa y reproducción.
+3. TypeScript de frontend y Edge Functions.
+4. Compilación web de producción.
 
-## Configuración web
+Solo cuando las cuatro terminan correctamente se habilita la quinta tarea, que genera y compila el APK Android TV. El workflow también se ejecuta al hacer push a \`main\`, al abrir o actualizar pull requests, manualmente y cuatro veces por día (cada seis horas UTC).
 
-1. Copiar \`.env.example\` como \`.env.local\`.
-2. Reemplazar \`sb_publishable_REPLACE_ME\` por la publishable key activa de Supabase.
-3. Ejecutar \`npm install\` y luego \`npm run dev\`.
+## Comprobación de la aplicación en TV
 
-No usar \`service_role\` ni una secret key en el navegador o en variables \`VITE_*\`.
+Antes de considerar el APK listo para producción, probar en varios modelos reales:
 
+- Navegación completa con flechas, OK y Atrás del control remoto.
+- Foco visible en todas las tarjetas, controles y formularios.
+- Inicio en horizontal, pantalla completa y retorno correcto entre catálogo y reproductor.
+- Reproducción HLS, DASH, audio y URLs directas en redes/dispositivos compatibles.
+- Recuperación ante pérdida de red, streams no disponibles y catálogo vacío.
+- Reinicio, suspensión y reanudación del dispositivo.
 
-La CI inyecta la URL del proyecto y su publishable API key activa tanto en la compilación web como en el APK Android. La publishable key es pública por diseño y se protege mediante RLS y permisos mínimos; las claves secretas y `service_role` nunca entran al paquete.
+Ver el estado y los artefactos disponibles en [GitHub Actions](https://github.com/PLAYFORJA/MILTVPLUS/actions).
