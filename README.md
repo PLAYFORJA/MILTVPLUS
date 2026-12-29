@@ -4,7 +4,7 @@ Base inicial de la plataforma de entretenimiento para Android, Android TV, TV Bo
 
 ## Arquitectura de datos
 
-Supabase (Postgres 17) es el backend. Las migraciones de `supabase/migrations/` están alineadas con las seis versiones que figuran en el historial remoto del proyecto `jubarndejgkwmwovqmzt`.
+Supabase (Postgres 17) es el backend. Las migraciones de `supabase/migrations/` están alineadas con las siete versiones que figuran en el historial remoto del proyecto `jubarndejgkwmwovqmzt`.
 
 | Área | Tablas | Uso |
 |---|---|---|
@@ -15,7 +15,7 @@ Supabase (Postgres 17) es el backend. Las migraciones de `supabase/migrations/` 
 | Actividad | `user_favorites`, `playback_history`, `device_sessions` | Favoritos, reanudación y dispositivos |
 | Proveedores | `private.content_sources`, `private.content_streams` | Proveedores y rutas internas de streams; no expuestos al cliente |
 
-Las tablas del esquema `public` tienen RLS activado. Las tablas de usuario se filtran por `auth.uid()`. Los clientes públicos solo leen las columnas de catálogo autorizadas. Las rutas de streams y la configuración de proveedores se mantienen en el esquema privado; el permiso de acceso se concede exclusivamente al rol de backend `service_role`.
+Las tablas del esquema `public` tienen RLS activado. Las tablas de usuario se filtran por `auth.uid()`. Los clientes públicos solo leen las columnas de catálogo autorizadas. Las dos tablas del esquema `private` también tienen RLS activado, no poseen políticas para roles cliente y conceden permisos explícitos exclusivamente a `service_role`, que opera como backend confiable con BYPASSRLS.
 
 **No hay canales, emisoras, canciones, EPG ni proveedores cargados todavía.** No se importan listas de terceros o credenciales sin confirmar que existe autorización para distribuir ese contenido. Las credenciales de proveedores deben guardarse como secretos en Supabase Vault y nunca en el frontend.
 
@@ -39,4 +39,4 @@ El arranque secuencial ejecuta comprobaciones reales de entorno, almacenamiento,
 
 ## Estado de validación
 
-Las seis migraciones fueron aplicadas y consultadas directamente en Supabase. En esta sesión no se pudo instalar `node_modules` porque npm agotó el tiempo de conexión al registro; por lo tanto, el build y el typecheck local quedan pendientes y no se declaran como aprobados.
+Las siete migraciones fueron aplicadas y consultadas directamente en Supabase. La ejecución de GitHub Actions `#8` aprobó los cuatro trabajos: historial de migraciones, seguridad de configuración cliente, TypeScript y compilación de producción.
