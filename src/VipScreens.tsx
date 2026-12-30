@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, AudioLines, Bell, ChevronRight, Folder, Home, Info, MonitorPlay, Play, RadioTower, Search, Settings, SlidersHorizontal, Sparkles, Star, Tv2, Volume2, X, Check } from 'lucide-react'
+import { ArrowLeft, AudioLines, Bell, ChevronRight, Folder, Home, Info, MonitorPlay, Play, RadioTower, Search, Settings, SlidersHorizontal, Sparkles, Star, Tv2, Volume2, X, Check, CircleHelp } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { LocalPlaylist } from './lib/playlistStore'
 import type { PlaybackPayload } from './PlaybackPlayer'
@@ -12,6 +12,40 @@ export type VipCatalogItem = {
   category: 'live_tv' | 'radio' | 'music'
 }
 type IconType = LucideIcon
+export type VipMetalIconName = 'tv' | 'radio' | 'star' | 'folder'
+
+export function VipMetalIcon({name,size=46}:{name:VipMetalIconName;size?:number}) {
+  return <svg width={size} height={size} viewBox="0 0 80 80" className="vip-metal-icon" aria-hidden="true">
+    <defs>
+      <linearGradient id="metalFace" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff"/><stop offset=".38" stopColor="#c9c0d5"/><stop offset=".7" stopColor="#f4eaff"/><stop offset="1" stopColor="#8862a9"/></linearGradient>
+      <linearGradient id="metalPurple" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#efcaff"/><stop offset=".5" stopColor="#a747fa"/><stop offset="1" stopColor="#4a0d95"/></linearGradient>
+    </defs>
+    {name==='tv'&&<g stroke="url(#metalFace)" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M30 18 19 8M50 18 62 8" fill="none"/>
+      <rect x="9" y="20" width="62" height="48" rx="9" fill="#160b22"/>
+      <rect x="14" y="25" width="52" height="38" rx="5" fill="url(#metalPurple)" stroke="#dcb7ff" strokeWidth="1.6"/>
+      <path d="m34 33 19 11-19 11z" fill="#fff" stroke="#e4caff" strokeWidth="1.4"/>
+      <path d="M27 73h26" fill="none"/>
+    </g>}
+    {name==='radio'&&<g stroke="url(#metalFace)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="9" y="19" width="62" height="49" rx="8" fill="#160b22"/>
+      <path d="m21 19 24-11" fill="none"/>
+      <rect x="16" y="26" width="35" height="10" rx="3" fill="url(#metalPurple)" stroke="#d5adff" strokeWidth="1.2"/>
+      <path d="M17 45h30M17 54h30" fill="none"/>
+      <circle cx="59" cy="34" r="6" fill="url(#metalPurple)"/>
+      <circle cx="59" cy="54" r="4" fill="url(#metalPurple)"/>
+    </g>}
+    {name==='star'&&<g stroke="url(#metalFace)" strokeWidth="2.8" strokeLinejoin="round">
+      <path d="m40 6 10 22 24 2-18 16 5 25-21-13-21 13 5-25L6 30l24-2z" fill="url(#metalPurple)"/>
+      <path d="m40 18 6 15 16 2-12 10 3 16-13-8-13 8 3-16-12-10 16-2z" fill="none" stroke="#f4e7ff" strokeWidth="1.3"/>
+    </g>}
+    {name==='folder'&&<g stroke="url(#metalFace)" strokeWidth="2.8" strokeLinejoin="round">
+      <path d="M7 24q0-7 7-7h21l9 9h22q7 0 7 7v31q0 7-7 7H14q-7 0-7-7z" fill="#37145a"/>
+      <path d="M7 35q0-7 8-7h50q8 0 8 7v27q0 8-8 8H15q-8 0-8-8z" fill="url(#metalPurple)"/>
+      <path d="m33 39 19 11-19 11z" fill="#12071d" stroke="#ead5ff" strokeWidth="1.5"/>
+    </g>}
+  </svg>
+}
 
 export function VipBrand({compact=false}:{compact?:boolean}) {
   return <div className={compact ? 'vip-brand compact':'vip-brand'} aria-label="MILTVPLUS">
@@ -42,22 +76,22 @@ export function VipPageHeader({title,subtitle,icon:Icon,onBack}:{title:string;su
 }
 
 export function VipHome({onNavigate}:{onNavigate:(route:VipRoute)=>void}) {
-  const cards:[VipRoute,string,string,IconType,string][]=[
-    ['live_tv','TV EN VIVO','Canales en directo',Tv2,'television'],
-    ['radio','RADIOS','Música y más',RadioTower,'radio'],
-    ['favorites','FAVORITOS','Tus favoritos aquí',Star,'favorites'],
-    ['lists','MI LISTAS','Tus listas personalizadas',Folder,'lists']
+  const cards:[VipRoute,string,string,VipMetalIconName,string][]=[
+    ['live_tv','TV EN VIVO','Canales en directo','tv','television'],
+    ['radio','RADIOS','Música y más','radio','radio'],
+    ['favorites','FAVORITOS','Tus favoritos aquí','star','favorites'],
+    ['lists','MI LISTAS','Tus listas personalizadas','folder','lists']
   ]
   return <main className="vip-home vip-texture">
     <header className="vip-home-header"><VipBrand/><div className="vip-header-shortcuts">
       <button type="button" aria-label="Buscar" onClick={()=>onNavigate('search')}><Search/></button>
       <button type="button" aria-label="Ajustes" onClick={()=>onNavigate('settings')}><Settings/></button>
-      <span className="vip-status-mark" title="Estado de la aplicación"><span/></span>
+      <span className="vip-status-mark" aria-hidden="true"><span/></span>
     </div></header>
     <section className="vip-welcome"><span className="vip-kicker">TU ENTRETENIMIENTO · UNA EXPERIENCIA</span><h1>Bienvenido</h1><p>Disfrutá de tu contenido favorito</p></section>
-    <section className="vip-main-cards" aria-label="Secciones principales">{cards.map(([route,title,caption,Icon,theme])=>
+    <section className="vip-main-cards" aria-label="Secciones principales">{cards.map(([route,title,caption,iconName,theme])=>
       <button type="button" key={route} className={'vip-main-card '+theme} onClick={()=>onNavigate(route)}>
-        <span className="vip-card-emblem"><Icon size={43} strokeWidth={1.8}/></span><strong>{title}</strong><span>{caption}</span><ChevronRight className="vip-card-chevron" size={18}/>
+        <span className="vip-card-emblem"><VipMetalIcon name={iconName} size={47}/></span><strong>{title}</strong><span>{caption}</span><ChevronRight className="vip-card-chevron" size={18}/>
       </button>)}</section>
     <div className="vip-home-footer"><span>MILTVPLUS</span><span>TV · RADIO · FAVORITOS · MI LISTAS</span></div>
     <VipBottomNav active="home" onNavigate={onNavigate}/>
@@ -68,7 +102,7 @@ const categoryLabels={live_tv:'TV EN VIVO',radio:'RADIO',music:'MÚSICA'}
 export function VipFavorites({items,onBack,onPlay,onToggle,onClear}:{items:VipCatalogItem[];onBack:()=>void;onPlay:(item:VipCatalogItem)=>void;onToggle:(item:VipCatalogItem)=>void;onClear:()=>void}) {
   const [confirm,setConfirm]=useState(false)
   return <main className="vip-page vip-texture"><VipPageHeader title="FAVORITOS" subtitle="Tus canales y radios preferidos" icon={Star} onBack={onBack}/>
-    <section className="vip-favorites-hero"><span className="vip-favorites-star"><Star size={64} fill="currentColor"/></span><h2>FAVORITOS</h2><p>Tu selección personal, siempre a mano</p></section>
+    <section className="vip-favorites-hero"><span className="vip-favorites-star"><VipMetalIcon name="star" size={76}/></span><h2>FAVORITOS</h2><p>Tu selección personal, siempre a mano</p></section>
     {items.length===0?<section className="vip-empty-state"><Star size={36}/><h2>Todavía no guardaste favoritos</h2><p>Marcá la estrella en un canal o emisora de tus listas M3U para verlo en esta sección.</p></section>:
     <section className="vip-rows" aria-label="Elementos favoritos">{items.map(item=>{
       const Icon=item.category==='live_tv'?Tv2:item.category==='radio'?RadioTower:AudioLines
@@ -88,7 +122,7 @@ export function VipLists({playlists,onBack,onOpenSection,onManage}:{playlists:Lo
     ['music','Mi Música','Fuentes musicales compatibles',AudioLines]
   ]
   return <main className="vip-page vip-texture"><VipPageHeader title="MI LISTAS" subtitle="Tus listas personalizadas" icon={Folder} onBack={onBack}/>
-    <section className="vip-lists-hero"><span><Folder size={72}/><Play size={23} fill="currentColor"/></span><h2>MI LISTAS</h2><p>Organizá tus fuentes de TV, radio y música</p></section>
+    <section className="vip-lists-hero"><span className="vip-lists-emblem"><VipMetalIcon name="folder" size={88}/></span><h2>MI LISTAS</h2><p>Organizá tus fuentes de TV, radio y música</p></section>
     <section className="vip-rows vip-list-groups">{groups.map(([section,title,detail,Icon])=>{
       const count=playlists.reduce((total,list)=>total+list.channels.filter(channel=>channel.section===section).length,0)
       return <button type="button" className="vip-list-group" key={section} onClick={()=>onOpenSection(section)}><span className="vip-list-group-icon"><Icon size={25}/></span>
@@ -115,7 +149,7 @@ export function VipSearch({playlists,onBack,onPlay}:{playlists:LocalPlaylist[];o
   </main>
 }
 
-type SettingsPage='overview'|'general'|'playback'|'notifications'|'about'
+type SettingsPage='overview'|'general'|'playback'|'notifications'|'about'|'support'
 export function VipSettings({onBack,onPresentation,autoPlay,setAutoPlay}:{onBack:()=>void;onPresentation:()=>void;autoPlay:boolean;setAutoPlay:(value:boolean)=>void}) {
   const [page,setPage]=useState<SettingsPage>('overview')
   const [reduceMotion,setReduceMotion]=useState(()=>{try{return localStorage.getItem('miltvplus-reduce-motion')==='true'}catch{return false}})
@@ -124,7 +158,8 @@ export function VipSettings({onBack,onPresentation,autoPlay,setAutoPlay}:{onBack
     ['general','General','Apariencia y comportamiento',SlidersHorizontal],
     ['playback','Reproducción','Inicio automático del contenido',MonitorPlay],
     ['notifications','Notificaciones','Avisos dentro de la aplicación',Bell],
-    ['about','Acerca de MILTVPLUS','Información y soporte',Info]
+    ['about','Acerca de MILTVPLUS','Identidad y versión de la aplicación',Info],
+    ['support','Soporte','Ayuda y canales de contacto',CircleHelp]
   ]
   const title=page==='overview'?'AJUSTES':rows.find(row=>row[0]===page)?.[1]??'AJUSTES'
   return <main className="vip-page vip-texture"><VipPageHeader title={title} subtitle={page==='overview'?'Configuración de MILTVPLUS':undefined} icon={Settings} onBack={page==='overview'?onBack:()=>setPage('overview')}/>
@@ -133,6 +168,7 @@ export function VipSettings({onBack,onPresentation,autoPlay,setAutoPlay}:{onBack
     page==='general'?<section className="vip-settings-detail"><h2>General</h2><label className="vip-toggle-row"><span><strong>Reducir animaciones</strong><small>Desactiva movimientos decorativos en equipos de menor rendimiento.</small></span><input type="checkbox" checked={reduceMotion} onChange={event=>setReduceMotion(event.target.checked)}/></label><div className="vip-setting-note"><Sparkles size={18}/> Idioma de interfaz: Español (Argentina).</div></section>:
     page==='playback'?<section className="vip-settings-detail"><h2>Reproducción</h2><label className="vip-toggle-row"><span><strong>Reproducción automática</strong><small>Intenta iniciar el contenido al preparar el reproductor.</small></span><input type="checkbox" checked={autoPlay} onChange={event=>setAutoPlay(event.target.checked)}/></label><div className="vip-setting-note"><Volume2 size={18}/> La calidad y el formato dependen de la señal de origen.</div></section>:
     page==='notifications'?<section className="vip-settings-detail"><h2>Notificaciones</h2><div className="vip-setting-note"><Bell size={20}/> Los avisos de importación, actualización y errores se muestran dentro de MILTVPLUS. Las notificaciones del sistema todavía no están conectadas.</div></section>:
+    page==='support'?<section className="vip-settings-detail"><h2>Soporte</h2><div className="vip-setting-note"><CircleHelp size={20}/> El canal de soporte directo todavía no está conectado en esta versión. No hay un correo ni formulario configurado para mostrar como si estuviera activo.</div></section>:
     <section className="vip-settings-detail vip-about"><VipBrand/><h2>MILTVPLUS</h2><p>TV en vivo, radios y música, en una experiencia unificada.</p><p className="vip-version">Versión web · Android TV / TV Box</p><button type="button" className="vip-action-secondary" onClick={onPresentation}><Info size={17}/> Presentación de marca</button><p className="vip-setting-note">Para soporte, utilizá el canal de contacto oficial del proyecto.</p></section>}
   </main>
 }

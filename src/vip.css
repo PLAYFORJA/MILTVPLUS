@@ -200,3 +200,9 @@ button{color:inherit}
 .vip-no-results{margin-top:8px}
 .catalog-state.error-state,.error-state,.playback-error{color:#d6b2f4!important;border-color:#9650c9!important;background:rgba(47,17,68,.45)!important}
 .playlist-message.success,.playlist-message.error,.admin-alert.success,.admin-alert.error{color:#cfb2ed!important;border-color:#9454c2!important;background:rgba(95,34,137,.18)!important}
+
+.vip-metal-icon{display:block;filter:drop-shadow(0 0 7px rgba(178,101,255,.54))}
+.vip-lists-hero>span.vip-lists-emblem{width:112px;height:100px;display:grid;place-items:center}
+.vip-lists-hero>span.vip-lists-emblem svg{position:static;color:inherit;filter:drop-shadow(0 0 12px rgba(160,69,255,.62))}
+.vip-favorites-star .vip-metal-icon{filter:drop-shadow(0 0 10px #a44cff)}
+.vip-status-mark[title]{cursor:default}
