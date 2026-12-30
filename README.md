@@ -112,3 +112,8 @@ Antes de considerar el APK listo para producción, probar en varios modelos real
 - Reinicio, suspensión y reanudación del dispositivo.
 
 Ver el estado y los artefactos disponibles en [GitHub Actions](https://github.com/PLAYFORJA/MILTVPLUS/actions).
+
+
+## Interfaz Android TV y catálogos
+
+La pantalla principal utiliza navegación lateral y accesos directos a TV en vivo, Radios y Música. Las listas M3U se presentan en catálogos independientes según el atributo `group-title` (con `General` como grupo de respaldo), con filtros por categoría y recuentos de señales. La interfaz conserva navegación por flechas y foco para mandos de Android TV.
