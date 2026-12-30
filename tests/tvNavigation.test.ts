@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { findDirectionalFocusTarget } from '../src/lib/tvNavigation.ts'
+import { findDirectionalFocusTarget, shouldPreserveNativeInputArrowKey } from '../src/lib/tvNavigation.ts'
 
 function rect(left: number, top: number, width = 100, height = 50) {
   return { left, top, width, height }
@@ -51,4 +51,17 @@ test('zero-sized candidates are ignored', () => {
     ),
     null,
   )
+})
+
+test('search fields keep horizontal cursor movement but allow vertical remote navigation', () => {
+  assert.equal(shouldPreserveNativeInputArrowKey('search', 'left'), true)
+  assert.equal(shouldPreserveNativeInputArrowKey('search', 'right'), true)
+  assert.equal(shouldPreserveNativeInputArrowKey('search', 'up'), false)
+  assert.equal(shouldPreserveNativeInputArrowKey('search', 'down'), false)
+})
+
+test('range controls keep arrow keys for native value changes', () => {
+  for (const direction of ['left', 'right', 'up', 'down'] as const) {
+    assert.equal(shouldPreserveNativeInputArrowKey('range', direction), true)
+  }
 })
