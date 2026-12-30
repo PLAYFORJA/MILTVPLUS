@@ -51,14 +51,14 @@ export function VipBrand({compact=false}:{compact?:boolean}) {
   return <div className={compact ? 'vip-brand compact':'vip-brand'} aria-label="MILTVPLUS">
     <span className="vip-brand-emblem" aria-hidden="true"><svg viewBox="0 0 72 62">
       <defs>
-        <linearGradient id="vipChrome" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff"/><stop offset=".5" stopColor="#c5bfd3"/><stop offset="1" stopColor="#8a4bd1"/></linearGradient>
-        <linearGradient id="vipPurple" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f4d9ff"/><stop offset=".5" stopColor="#a84cff"/><stop offset="1" stopColor="#5010b5"/></linearGradient>
+        <linearGradient id="vipChrome" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff"/><stop offset=".38" stopColor="#beb7ca"/><stop offset=".72" stopColor="#f5efff"/><stop offset="1" stopColor="#8862a9"/></linearGradient>
+        <linearGradient id="vipPurple" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f4dcff"/><stop offset=".5" stopColor="#a84cff"/><stop offset="1" stopColor="#5010b5"/></linearGradient>
       </defs>
-      <path d="M9 20 19 8l9 9 8-7 8 7 9-9 10 12-9 6H18z" fill="url(#vipPurple)" stroke="url(#vipChrome)" strokeWidth="2"/>
-      <path d="M12 25h49l-7 10H19z" fill="url(#vipChrome)" stroke="#d5a5ff" strokeWidth="1.5"/>
-      <path d="M21 35h32l-5 8H26z" fill="url(#vipPurple)" stroke="url(#vipChrome)" strokeWidth="1.5"/>
-      <path d="M36 22 27 32l9 8 9-8z" fill="#13051f" stroke="#d9a5ff"/><path d="m33 27 9 5-9 5z" fill="#fff"/>
-      <path d="M23 45h26l-5 8H28z" fill="url(#vipChrome)" stroke="#a76af0"/>
+      <path d="M23 16 15 6M49 16 58 6" fill="none" stroke="url(#vipChrome)" strokeWidth="3" strokeLinecap="round"/>
+      <path d="M9 20Q9 14 16 14H56Q63 14 63 21V39Q63 46 56 46H43L49 56H23L29 46H16Q9 46 9 39Z" fill="url(#vipPurple)" stroke="url(#vipChrome)" strokeWidth="2.2" strokeLinejoin="round"/>
+      <path d="M16 21Q16 19 19 19H53Q56 19 56 22V37Q56 40 53 40H19Q16 40 16 37Z" fill="#100719" stroke="#d2a6ff" strokeWidth="1.2"/>
+      <path d="m29 23 17 7.5L29 38z" fill="url(#vipChrome)" stroke="#fff" strokeWidth=".8" strokeLinejoin="round"/>
+      <path d="M25 49H47L44 54H28z" fill="url(#vipChrome)" stroke="#9f61d8" strokeWidth="1"/>
     </svg></span><span className="vip-brand-word">MILTV<span>PLUS</span></span>
   </div>
 }
@@ -154,6 +154,16 @@ export function VipSettings({onBack,onPresentation,autoPlay,setAutoPlay}:{onBack
   const [page,setPage]=useState<SettingsPage>('overview')
   const [reduceMotion,setReduceMotion]=useState(()=>{try{return localStorage.getItem('miltvplus-reduce-motion')==='true'}catch{return false}})
   useEffect(()=>{try{localStorage.setItem('miltvplus-reduce-motion',String(reduceMotion))}catch{/* disabled */}document.documentElement.classList.toggle('vip-reduced-motion',reduceMotion)},[reduceMotion])
+  useEffect(() => {
+    const handleRemoteBack = (event: KeyboardEvent) => {
+      if (page === 'overview' || !['Escape','Backspace','BrowserBack','GoBack'].includes(event.key)) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      setPage('overview')
+    }
+    window.addEventListener('keydown', handleRemoteBack, true)
+    return () => window.removeEventListener('keydown', handleRemoteBack, true)
+  }, [page])
   const rows:[SettingsPage,string,string,IconType][]=[
     ['general','General','Apariencia y comportamiento',SlidersHorizontal],
     ['playback','Reproducción','Inicio automático del contenido',MonitorPlay],

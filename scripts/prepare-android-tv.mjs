@@ -118,9 +118,12 @@ await writeFile(join(drawablePath, 'ic_launcher_foreground.xml'), [
   '<vector xmlns:android="http://schemas.android.com/apk/res/android"',
   '    android:width="108dp" android:height="108dp"',
   '    android:viewportWidth="108" android:viewportHeight="108">',
-  '    <path android:fillColor="#E7D7F7"',
-  '        android:pathData="M12,35L22,24L34,30L43,18L54,30L68,23L94,39L84,49L74,44L65,57L54,63L43,57L32,63L21,52L12,35z" />',
-  '    <path android:fillColor="#4B1478" android:pathData="M43,35L67,48L43,61z" />',
+  '    <path android:fillColor="#E7D7F7" android:strokeColor="#A84CFF" android:strokeWidth="2"',
+  '        android:pathData="M32,18L20,7 M76,18L89,7" />',
+  '    <path android:fillColor="#8A35C8" android:strokeColor="#E7D7F7" android:strokeWidth="2"',
+  '        android:pathData="M14,27Q14,21 21,21H87Q94,21 94,29V65Q94,73 86,73H64L72,89H36L44,73H22Q14,73 14,65Z" />',
+  '    <path android:fillColor="#251033" android:pathData="M23,31H85V62H23Z" />',
+  '    <path android:fillColor="#E7D7F7" android:pathData="M44,36L67,47L44,58Z" />',
   '</vector>',
   ''
 ].join('\n'))
