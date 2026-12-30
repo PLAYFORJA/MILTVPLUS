@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core'
 import { App as NativeApp } from '@capacitor/app'
 import {
   Activity, AlertCircle, ArrowLeft, AudioLines, CalendarClock, CheckCircle2, Search,
-  LoaderCircle, Play, Plus, RadioTower, RefreshCw, Star, Tv2, X,
+  LoaderCircle, Plus, RadioTower, RefreshCw, Tv2, X,
 } from 'lucide-react'
 import { runStartup, type StartupUpdate } from './startup/runStartup'
 import { supabase } from './lib/supabase'
@@ -14,7 +14,7 @@ import { getLocalEpgProgramsForPlaylist, getLocalPlaylists, setLocalChannelFavor
 import EPGGuide, { type EPGGuideChannel } from './EPGGuide'
 import {
   VipAppBar, VipBrand, VipBottomNav, VipHome, VipProfile, VipFavorites, VipLists, VipSearch, VipSettings, VipPresentation,
-  VipPageHeader, type VipCatalogItem, type VipRoute,
+  VipEmpty, VipRow, VipPageHeader, type VipCatalogItem, type VipRoute,
 } from './VipScreens'
 
 type Section = 'live_tv' | 'radio' | 'music'
