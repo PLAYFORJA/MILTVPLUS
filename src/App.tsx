@@ -77,6 +77,7 @@ export default function App() {
   const [playlistManagerOpen, setPlaylistManagerOpen] = useState(false)
   const [selectedPlaylistId, setSelectedPlaylistId] = useState('all')
   const [favoritesOnly, setFavoritesOnly] = useState(false)
+  const [selectedGroup, setSelectedGroup] = useState('all')
   const [playlistStorageError, setPlaylistStorageError] = useState<string | null>(null)
   const [epgGuideOpen, setEpgGuideOpen] = useState(false)
   const [epgGuideChannels, setEpgGuideChannels] = useState<EPGGuideChannel[]>([])
@@ -356,33 +357,38 @@ export default function App() {
 
   if (screen === 'home') {
     return (
-      <main className="home-shell">
-        <header className="topbar">
-          <div className="brand"><span className="brand-mark">M</span><span>MILTV<span className="gold">PLUS</span></span></div>
-          <span className="live-pill"><i /> SISTEMA EN LÍNEA</span>
-        </header>
-        <section className="hero">
-          <div className="eyebrow">TU ENTRETENIMIENTO · UNA EXPERIENCIA</div>
-          <h1>Todo lo que te gusta.<br /><em>En un solo lugar.</em></h1>
-          <p>Una experiencia premium para televisión, radio y música.</p>
+      <main className="xuper-home">
+        <aside className="xuper-rail" aria-label="Navegación principal">
+          <div className="xuper-brand"><span className="xuper-brand-mark">M</span><span>MILTV<span>PLUS</span></span></div>
+          <div className="xuper-rail-label">MENÚ PRINCIPAL</div>
+          <button className="xuper-nav active" onClick={() => setScreen('home')}><Tv2 size={19} /> Inicio</button>
+          <button className="xuper-nav" onClick={() => setScreen('live_tv')}><Tv2 size={19} /> TV en vivo</button>
+          <button className="xuper-nav" onClick={() => setScreen('radio')}><RadioTower size={19} /> Radios</button>
+          <button className="xuper-nav" onClick={() => setScreen('music')}><AudioLines size={19} /> Música</button>
+          <div className="xuper-rail-foot"><span className="xuper-online-dot" /> SERVICIO DISPONIBLE</div>
+        </aside>
+        <section className="xuper-main">
+          <header className="xuper-topline">
+            <div><span className="xuper-overline">TU CENTRO DE ENTRETENIMIENTO</span><h1>Descubrí qué ver hoy.</h1></div>
+            <div className="xuper-status"><span className="xuper-online-dot" /> MILTVPLUS ONLINE</div>
+          </header>
+          <button className="xuper-feature" onClick={() => setScreen('live_tv')}>
+            <div className="xuper-feature-art"><div className="xuper-feature-orbit" /><div className="xuper-feature-symbol"><Tv2 size={76} strokeWidth={1.15} /></div></div>
+            <div className="xuper-feature-copy">
+              <span className="xuper-feature-tag"><i /> TELEVISIÓN EN DIRECTO</span>
+              <h2>TV en vivo</h2>
+              <p>Entrá a tus canales y recorré los catálogos organizados por país, género y proveedor.</p>
+              <span className="xuper-feature-cta">EXPLORAR CANALES <ChevronRight size={17} /></span>
+            </div>
+            <span className="xuper-feature-index">01 / 03</span>
+          </button>
+          <div className="xuper-section-title"><div><span className="xuper-overline">MÁS FORMAS DE DISFRUTAR</span><h2>Tus espacios</h2></div><span className="xuper-section-note">SELECCIONÁ UNA SECCIÓN</span></div>
+          <div className="xuper-tiles">
+            <button className="xuper-tile xuper-radio" onClick={() => setScreen('radio')}><span className="xuper-tile-icon"><RadioTower size={27} /></span><span className="xuper-tile-meta">02 · AUDIO EN DIRECTO</span><strong>Radios</strong><span className="xuper-tile-bottom">Emisoras y programas <ChevronRight size={16} /></span></button>
+            <button className="xuper-tile xuper-music" onClick={() => setScreen('music')}><span className="xuper-tile-icon"><AudioLines size={27} /></span><span className="xuper-tile-meta">03 · MÚSICA</span><strong>Música</strong><span className="xuper-tile-bottom">Tu banda sonora <ChevronRight size={16} /></span></button>
+          </div>
+          <footer className="xuper-footer"><span>MILTVPLUS</span><span>TV · RADIO · MÚSICA</span><span>EXPERIENCIA PARA ANDROID TV</span></footer>
         </section>
-        <section className="modules" aria-label="Secciones principales">
-          {modules.map(({ id, title, eyebrow, description, icon: Icon, theme }) => (
-            <button key={id} className={'module-card ' + theme} onClick={() => setScreen(id)}>
-              <span className="module-icon"><Icon /></span>
-              <span className="module-card-copy">
-                <span className="card-kicker">{eyebrow}</span>
-                <span className="module-title">{title}</span>
-                <span className="module-description">{description}</span>
-              </span>
-              <span className="arrow">↗</span>
-            </button>
-          ))}
-        </section>
-        <footer className="footer">
-          <span>MILTVPLUS</span>
-          <span>Experiencia premium de entretenimiento</span>
-        </footer>
       </main>
     )
   }
@@ -443,6 +449,9 @@ export default function App() {
       </main>
     )
   }
+
+  const groupNames = Array.from(new Set(items.map(item => item.description?.trim() || 'General'))).sort((a, b) => a.localeCompare(b, 'es'))
+  const visibleGroups = selectedGroup === 'all' ? groupNames : groupNames.filter(group => group === selectedGroup)
 
   const module = modules.find(entry => entry.id === screen)!
   const Icon = module.icon
@@ -517,37 +526,36 @@ export default function App() {
           </button>
         </div>
       ) : (
-        <section className="catalog-grid">
-          {items.map(item => (
-            <article className="catalog-card" key={item.id}>
-              <button
-                type="button"
-                className="catalog-play-button"
-                onClick={() => void playItem(item)}
-                disabled={playbackBusyItemId !== null}
-                aria-label={'Reproducir ' + item.title}
-              >
-                {item.artwork_url
-                  ? <img src={item.artwork_url} alt="" loading="lazy" />
-                  : <div className="catalog-art"><Icon size={30} /></div>}
-                <div className="catalog-card-copy">
-                  <h2>{item.display_number ? String(item.display_number) + '. ' : ''}{item.title}</h2>
-                  {item.description && <p>{item.description}</p>}
-                  <span className="catalog-play-cta">
-                    {playbackBusyItemId === item.id
-                      ? <><LoaderCircle className="spin" size={15} /> Conectando…</>
-                      : <><Play size={15} fill="currentColor" /> Reproducir</>}
-                  </span>
-                </div>
-              </button>
-              {item.sourceType === 'playlist' && (
-                <button type="button" className={item.favorite ? 'catalog-favorite-button active' : 'catalog-favorite-button'} onClick={() => void toggleFavorite(item)} aria-label={item.favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'} title={item.favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'}>
-                  <Star size={18} fill={item.favorite ? 'currentColor' : 'none'} />
-                </button>
-              )}
-            </article>
+        <nav className="catalog-category-nav" aria-label="Catálogos por categoría">
+          <button type="button" className={selectedGroup === 'all' ? 'catalog-category-chip active' : 'catalog-category-chip'} onClick={() => setSelectedGroup('all')}>Todos <span>{items.length}</span></button>
+          {groupNames.map(group => (
+            <button type="button" key={group} className={selectedGroup === group ? 'catalog-category-chip active' : 'catalog-category-chip'} onClick={() => setSelectedGroup(group)}>
+              {group} <span>{items.filter(item => (item.description?.trim() || 'General') === group).length}</span>
+            </button>
           ))}
-        </section>
+        </nav>
+        <div className="catalog-groups">
+          {visibleGroups.map(group => (
+            <section className="catalog-group" key={group}>
+              <header className="catalog-group-heading"><div><span className="eyebrow">CATÁLOGO MILTVPLUS</span><h2>{group}</h2></div><span>{items.filter(item => (item.description?.trim() || 'General') === group).length} señales</span></header>
+              <section className="catalog-grid">
+                {items.filter(item => (item.description?.trim() || 'General') === group).map(item => (
+                  <article className="catalog-card" key={item.id}>
+                    <button type="button" className="catalog-play-button" onClick={() => void playItem(item)} disabled={playbackBusyItemId !== null} aria-label={'Reproducir ' + item.title}>
+                      {item.artwork_url ? <img src={item.artwork_url} alt="" loading="lazy" /> : <div className="catalog-art"><Icon size={30} /></div>}
+                      <div className="catalog-card-copy">
+                        <h2>{item.display_number ? String(item.display_number) + '. ' : ''}{item.title}</h2>
+                        <p>{item.sourceType === 'playlist' ? 'Señal de lista importada' : 'Señal del catálogo oficial'}</p>
+                        <span className="catalog-play-cta">{playbackBusyItemId === item.id ? <><LoaderCircle className="spin" size={15} /> Conectando…</> : <><Play size={15} fill="currentColor" /> Reproducir</>}</span>
+                      </div>
+                    </button>
+                    {item.sourceType === 'playlist' && <button type="button" className={item.favorite ? 'catalog-favorite-button active' : 'catalog-favorite-button'} onClick={() => void toggleFavorite(item)} aria-label={item.favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'} title={item.favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'}><Star size={18} fill={item.favorite ? 'currentColor' : 'none'} /></button>}
+                  </article>
+                ))}
+              </section>
+            </section>
+          ))}
+        </div>
       )}
 
       {playback && (
