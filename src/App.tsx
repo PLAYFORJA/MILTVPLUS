@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { App as NativeApp } from '@capacitor/app'
 import {
-  Activity, AlertCircle, ArrowLeft, AudioLines, CalendarClock, CheckCircle2,
+  Activity, AlertCircle, ArrowLeft, AudioLines, CalendarClock, CheckCircle2, ChevronRight,
   LoaderCircle, Play, Plus, RadioTower, RefreshCw, Star, Tv2, X,
 } from 'lucide-react'
 import { runStartup, type StartupUpdate } from './startup/runStartup'
