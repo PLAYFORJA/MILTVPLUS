@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, AudioLines, Bell, ChevronRight, Folder, Home, Info, MonitorPlay, Play, RadioTower, Search, Settings, SlidersHorizontal, Sparkles, Star, Tv2, Volume2, X, Check, CircleHelp } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { LocalPlaylist } from './lib/playlistStore'
@@ -70,12 +70,16 @@ export function VipBottomNav({active,onNavigate}:{active:VipRoute;onNavigate:(ro
 }
 
 export function VipPageHeader({title,subtitle,icon:Icon,onBack}:{title:string;subtitle?:string;icon?:IconType;onBack:()=>void}) {
-  return <header className="vip-page-header"><button type="button" className="vip-back" onClick={onBack} aria-label="Volver"><ArrowLeft size={22}/></button>
+  const backRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => { backRef.current?.focus() }, [title])
+  return <header className="vip-page-header"><button ref={backRef} type="button" className="vip-back" onClick={onBack} aria-label="Volver"><ArrowLeft size={22}/></button>
     <div className="vip-page-heading"><h1>{title}</h1>{subtitle&&<p>{subtitle}</p>}</div>
     {Icon?<span className="vip-page-heading-icon"><Icon size={24}/></span>:<span className="vip-page-heading-spacer"/>}</header>
 }
 
 export function VipHome({onNavigate}:{onNavigate:(route:VipRoute)=>void}) {
+  const featuredActionRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => { featuredActionRef.current?.focus() }, [])
   const cards:[VipRoute,string,string,VipMetalIconName,string][]=[
     ['live_tv','TV EN VIVO','Canales en directo','tv','television'],
     ['radio','RADIOS','Música y más','radio','radio'],
@@ -93,7 +97,7 @@ export function VipHome({onNavigate}:{onNavigate:(route:VipRoute)=>void}) {
         <span className="vip-kicker">MILTVPLUS · EXPERIENCIA EN VIVO</span>
         <h1>Todo lo que querés ver,<br/><em>en un solo lugar.</em></h1>
         <p>Accedé a televisión en directo, emisoras y tus listas personales.</p>
-        <button type="button" className="vip-featured-action" onClick={()=>onNavigate('live_tv')}><Play size={17} fill="currentColor"/> Abrir TV en vivo</button>
+        <button ref={featuredActionRef} type="button" className="vip-featured-action" onClick={()=>onNavigate('live_tv')}><Play size={17} fill="currentColor"/> Abrir TV en vivo</button>
       </div>
       <div className="vip-featured-screen" aria-hidden="true"><div className="vip-featured-screen-glow"/><Tv2 size={76}/><span>EN VIVO</span></div>
     </section>
@@ -161,8 +165,16 @@ export function VipSearch({playlists,onBack,onPlay}:{playlists:LocalPlaylist[];o
 }
 
 type SettingsPage='overview'|'general'|'playback'|'notifications'|'about'|'support'
-export function VipSettings({onBack,onPresentation,autoPlay,setAutoPlay}:{onBack:()=>void;onPresentation:()=>void;autoPlay:boolean;setAutoPlay:(value:boolean)=>void}) {
+export function VipSettings({onBack,onPresentation,autoPlay,setAutoPlay,registerBackHandler}:{onBack,onPresentation,autoPlay,setAutoPlay,registerBackHandler}:{onBack:()=>void;onPresentation:()=>void;autoPlay:boolean;setAutoPlay:(value:boolean)=>void;registerBackHandler:(handler:(()=>boolean)|null)=>void}) {
   const [page,setPage]=useState<SettingsPage>('overview')
+  useEffect(() => {
+    registerBackHandler(() => {
+      if (page === 'overview') return false
+      setPage('overview')
+      return true
+    })
+    return () => registerBackHandler(null)
+  }, [page, registerBackHandler])
   const [reduceMotion,setReduceMotion]=useState(()=>{try{return localStorage.getItem('miltvplus-reduce-motion')==='true'}catch{return false}})
   useEffect(()=>{try{localStorage.setItem('miltvplus-reduce-motion',String(reduceMotion))}catch{/* disabled */}document.documentElement.classList.toggle('vip-reduced-motion',reduceMotion)},[reduceMotion])
   useEffect(() => {
