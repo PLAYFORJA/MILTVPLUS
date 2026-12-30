@@ -285,3 +285,17 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .vip-splash-light{height:70px}
 }
 @media(prefers-reduced-motion:reduce){.vip-splash-light span{animation:none}}
+
+
+/* Default open catalog: source actions stay inside the TV interface. */
+.xuper-channel-art{position:relative}
+.xuper-channel-art>svg{position:relative;z-index:0}
+.xuper-channel-art>img{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:contain;background:#fff}
+.xuper-home-feature-art{position:relative}
+.xuper-home-feature-art>svg{position:relative;z-index:0}
+.xuper-home-feature-art>img{position:absolute;inset:20px;width:calc(100% - 40px);height:calc(100% - 40px);object-fit:contain;z-index:1}
+.xuper-playlist-section-actions{display:flex;flex-wrap:wrap;gap:7px;grid-column:1/-1;margin-top:7px}
+.xuper-playlist-section-actions button{min-height:34px;padding:6px 10px;border:1px solid #46536b;border-radius:6px;background:#202b40;color:#dce8ff;font-size:10px;font-weight:750;cursor:pointer}
+.xuper-playlist-section-actions button:focus-visible,.xuper-playlist-section-actions button:hover{outline:none;border-color:#75a0ff;background:#2c4268}
+.xuper-playlist-row{flex-wrap:wrap}
+@media(max-width:760px){.xuper-playlist-section-actions{width:100%}.xuper-playlist-section-actions button{flex:1 1 28%}}

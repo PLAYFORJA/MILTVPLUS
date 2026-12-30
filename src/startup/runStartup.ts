@@ -1,10 +1,12 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
-import { getLocalEpgProgramsForPlaylist, getLocalPlaylists } from '../lib/playlistStore'
+import { getLocalEpgProgramsForPlaylist, getLocalPlaylists, type LocalPlaylist } from '../lib/playlistStore'
+import { ensureDefaultPublicPlaylist } from '../lib/defaultPublicPlaylist'
 
 export type StartupStep = {
   id: string
   label: string
   weight: number
+  required?: boolean
   run: () => Promise<void>
 }
 
@@ -13,18 +15,36 @@ export type StartupUpdate = {
   current: string
   completed: string[]
   error?: string
+  notices?: string[]
+}
+
+export type StartupResult = {
+  mode: 'online' | 'local'
+  notices: string[]
+  playlistCount: number
+  channelCount: number
+  epgProgramCount: number
 }
 
 const requiredModules = ['live_tv', 'radio', 'music'] as const
 
-export async function runStartup(onUpdate: (state: StartupUpdate) => void) {
+export async function runStartup(onUpdate: (state: StartupUpdate) => void): Promise<StartupResult> {
   const completed: string[] = []
-  let localPlaylists: Awaited<ReturnType<typeof getLocalPlaylists>> = []
+  const notices: string[] = []
+  let localPlaylists: LocalPlaylist[] = []
+  let epgProgramCount = 0
+  let backendReady = Boolean(isSupabaseConfigured && supabase)
+
+  const addNotice = (message: string) => {
+    if (!notices.includes(message)) notices.push(message)
+  }
+
   const steps: StartupStep[] = [
     {
       id: 'runtime',
       label: 'Inicializando aplicación y comprobando compatibilidad',
-      weight: 8,
+      weight: 10,
+      required: true,
       run: async () => {
         if (typeof window === 'undefined' || typeof document === 'undefined') {
           throw new Error('MILTVPLUS necesita un entorno de navegador compatible.')
@@ -36,36 +56,42 @@ export async function runStartup(onUpdate: (state: StartupUpdate) => void) {
     },
     {
       id: 'configuration',
-      label: 'Cargando y validando configuración',
-      weight: 8,
+      label: 'Comprobando servicios remotos opcionales',
+      weight: 7,
       run: async () => {
-        if (!isSupabaseConfigured || !supabase) {
-          throw new Error('Configurá VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY en .env.local.')
+        if (!backendReady) {
+          addNotice('Modo local activo: el catálogo integrado y las listas del dispositivo siguen disponibles sin configurar Supabase.')
         }
       },
     },
     {
       id: 'backend',
-      label: 'Conectando con el servidor',
-      weight: 14,
+      label: 'Verificando conexión con el catálogo remoto',
+      weight: 10,
       run: async () => {
-        if (!supabase) throw new Error('El cliente Supabase no está disponible.')
-        const { data, error } = await supabase
-          .from('content_categories')
-          .select('slug,title,sort_order')
-          .eq('is_enabled', true)
-          .order('sort_order', { ascending: true })
+        if (!backendReady || !supabase) return
+        try {
+          const { data, error } = await supabase
+            .from('content_categories')
+            .select('slug,title,sort_order')
+            .eq('is_enabled', true)
+            .order('sort_order', { ascending: true })
 
-        if (error) throw new Error(`No se pudo consultar Supabase: ${error.message}`)
-        const actual = new Set((data ?? []).map((item) => item.slug))
-        const missing = requiredModules.filter((slug) => !actual.has(slug))
-        const unexpected = [...actual].filter((slug) => !requiredModules.includes(slug as typeof requiredModules[number]))
-        if (missing.length || unexpected.length) {
-          const details = [
-            missing.length ? `faltan ${missing.join(', ')}` : '',
-            unexpected.length ? `hay módulos no permitidos: ${unexpected.join(', ')}` : '',
-          ].filter(Boolean).join('; ')
-          throw new Error(`El catálogo de módulos no coincide con MILTVPLUS (${details}).`)
+          if (error) throw error
+          const actual = new Set((data ?? []).map(item => item.slug))
+          const missing = requiredModules.filter(slug => !actual.has(slug))
+          const unexpected = [...actual].filter(slug => !requiredModules.includes(slug as typeof requiredModules[number]))
+          if (missing.length || unexpected.length) {
+            const details = [
+              missing.length ? `faltan ${missing.join(', ')}` : '',
+              unexpected.length ? `hay módulos no permitidos: ${unexpected.join(', ')}` : '',
+            ].filter(Boolean).join('; ')
+            throw new Error(`El catálogo remoto no coincide con los módulos permitidos (${details}).`)
+          }
+        } catch (cause) {
+          backendReady = false
+          const message = cause instanceof Error ? cause.message : 'No se pudo validar Supabase.'
+          addNotice(`Catálogo remoto no disponible: ${message} Se continúa con la biblioteca local.`)
         }
       },
     },
@@ -74,25 +100,38 @@ export async function runStartup(onUpdate: (state: StartupUpdate) => void) {
       label: 'Preparando almacenamiento local',
       weight: 12,
       run: async () => {
-        const key = '__miltvplus_storage_probe__'
         try {
+          const key = '__miltvplus_storage_probe__'
           window.localStorage.setItem(key, 'ok')
           if (window.localStorage.getItem(key) !== 'ok') {
             throw new Error('La lectura del almacenamiento local no devolvió el valor esperado.')
           }
-        } finally {
           window.localStorage.removeItem(key)
+        } catch (cause) {
+          const message = cause instanceof Error ? cause.message : 'El almacenamiento web no está disponible.'
+          addNotice(`Almacenamiento del navegador limitado: ${message}`)
         }
-        // Opening the IndexedDB store here confirms the real M3U/EPG library is accessible.
-        await getLocalPlaylists()
+        try {
+          await getLocalPlaylists()
+        } catch (cause) {
+          const message = cause instanceof Error ? cause.message : 'No se pudo abrir IndexedDB.'
+          addNotice(`La biblioteca local no está disponible: ${message}`)
+        }
       },
     },
     {
       id: 'playlists',
-      label: 'Cargando listas guardadas en el dispositivo',
+      label: 'Cargando catálogo público y listas del dispositivo',
       weight: 12,
       run: async () => {
-        localPlaylists = await getLocalPlaylists()
+        try {
+          await ensureDefaultPublicPlaylist()
+          localPlaylists = await getLocalPlaylists()
+        } catch (cause) {
+          const message = cause instanceof Error ? cause.message : 'No se pudieron leer las listas.'
+          addNotice(`No se pudo cargar la biblioteca local: ${message}`)
+          localPlaylists = []
+        }
       },
     },
     {
@@ -101,59 +140,66 @@ export async function runStartup(onUpdate: (state: StartupUpdate) => void) {
       weight: 10,
       run: async () => {
         const allowed = new Set(['live_tv', 'radio', 'music'])
-        const channels = localPlaylists.flatMap(playlist => playlist.channels)
-        const unsupported = channels.filter(channel => !allowed.has(channel.section))
+        const unsupported = localPlaylists.flatMap(playlist => playlist.channels).filter(channel => !allowed.has(channel.section))
         if (unsupported.length) {
-          throw new Error('La biblioteca contiene elementos fuera de los módulos permitidos de MILTVPLUS.')
+          addNotice('Se detectaron elementos incompatibles en una lista antigua; se mostrarán únicamente TV en vivo, Radios y Música.')
         }
-        window.sessionStorage.setItem('miltvplus_startup_channel_count', String(channels.length))
       },
     },
     {
       id: 'epg',
-      label: 'Cargando información de programación EPG',
-      weight: 10,
+      label: 'Consultando programación EPG local',
+      weight: 9,
       run: async () => {
-        const programs = await Promise.all(localPlaylists.map(playlist => getLocalEpgProgramsForPlaylist(playlist.id)))
-        const total = programs.reduce((count, entries) => count + entries.length, 0)
-        window.sessionStorage.setItem('miltvplus_startup_epg_count', String(total))
+        try {
+          const programs = await Promise.all(localPlaylists.map(playlist => getLocalEpgProgramsForPlaylist(playlist.id)))
+          epgProgramCount = programs.reduce((count, entries) => count + entries.length, 0)
+          try { window.sessionStorage.setItem('miltvplus_startup_epg_count', String(epgProgramCount)) } catch { /* optional diagnostic */ }
+        } catch (cause) {
+          const message = cause instanceof Error ? cause.message : 'No se pudo consultar la guía EPG.'
+          addNotice(`La guía EPG local no se pudo consultar: ${message}`)
+        }
       },
     },
     {
       id: 'player',
       label: 'Preparando compatibilidad del reproductor',
-      weight: 8,
+      weight: 9,
       run: async () => {
         const audio = document.createElement('audio')
         const video = document.createElement('video')
         if (typeof audio.canPlayType !== 'function' || typeof video.canPlayType !== 'function') {
-          throw new Error('Este dispositivo no ofrece las API multimedia necesarias para reproducir audio y vídeo.')
+          addNotice('El navegador ofrece compatibilidad multimedia limitada; algunas señales pueden no reproducirse.')
         }
       },
     },
     {
       id: 'catalog',
-      label: 'Comprobando catálogo y contenido disponible',
+      label: 'Comprobando contenido remoto (opcional)',
       weight: 10,
       run: async () => {
-        if (!supabase) throw new Error('El cliente Supabase no está disponible.')
+        if (!backendReady || !supabase) return
         const [items, genres, guide] = await Promise.all([
           supabase.from('content_items').select('id,title,category_id,is_active').limit(1),
           supabase.from('content_genres').select('id,slug').eq('is_enabled', true).limit(1),
           supabase.from('epg_programs').select('id,content_item_id,starts_at,ends_at').limit(1),
         ])
         const failure = items.error ?? genres.error ?? guide.error
-        if (failure) throw new Error(`No se pudo comprobar el catálogo: ${failure.message}`)
+        if (failure) {
+          backendReady = false
+          addNotice(`El catálogo remoto no respondió: ${failure.message}. La reproducción local permanece disponible.`)
+        }
       },
     },
     {
       id: 'ready',
-      label: 'Carga completada · Guardando diagnóstico',
-      weight: 8,
+      label: 'Finalizando el arranque y guardando diagnóstico',
+      weight: 11,
       run: async () => {
-        window.sessionStorage.setItem('miltvplus_last_successful_startup', new Date().toISOString())
-        if (!window.sessionStorage.getItem('miltvplus_last_successful_startup')) {
-          throw new Error('No se pudo registrar la finalización del arranque.')
+        try {
+          window.sessionStorage.setItem('miltvplus_last_successful_startup', new Date().toISOString())
+        } catch {
+          addNotice('El diagnóstico temporal del inicio no pudo guardarse; esto no afecta la reproducción.')
         }
       },
     },
@@ -161,21 +207,49 @@ export async function runStartup(onUpdate: (state: StartupUpdate) => void) {
 
   const totalWeight = steps.reduce((total, step) => total + step.weight, 0)
   let completedWeight = 0
-  onUpdate({ percent: 0, current: 'Iniciando diagnóstico…', completed: [] })
+  onUpdate({ percent: 0, current: 'Iniciando diagnóstico…', completed: [], notices: [] })
 
   for (const step of steps) {
-    onUpdate({ percent: Math.floor((completedWeight / totalWeight) * 100), current: step.label, completed: [...completed] })
+    onUpdate({
+      percent: Math.floor((completedWeight / totalWeight) * 100),
+      current: step.label,
+      completed: [...completed],
+      notices: [...notices],
+    })
     try {
       await step.run()
       completedWeight += step.weight
       completed.push(step.id)
-      onUpdate({ percent: Math.floor((completedWeight / totalWeight) * 100), current: step.label, completed: [...completed] })
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Error desconocido durante el arranque.'
-      onUpdate({ percent: Math.floor((completedWeight / totalWeight) * 100), current: step.label, completed: [...completed], error: message })
-      throw new Error(message, { cause })
+      if (step.required) {
+        onUpdate({
+          percent: Math.floor((completedWeight / totalWeight) * 100),
+          current: step.label,
+          completed: [...completed],
+          error: message,
+          notices: [...notices],
+        })
+        throw new Error(message, { cause })
+      }
+      addNotice(`${step.label}: ${message}`)
+      completedWeight += step.weight
+      completed.push(step.id)
     }
+    onUpdate({
+      percent: Math.floor((completedWeight / totalWeight) * 100),
+      current: step.label,
+      completed: [...completed],
+      notices: [...notices],
+    })
   }
 
-  onUpdate({ percent: 100, current: 'MILTVPLUS está listo', completed: [...completed] })
+  onUpdate({ percent: 100, current: 'MILTVPLUS está listo', completed: [...completed], notices: [...notices] })
+  return {
+    mode: backendReady ? 'online' : 'local',
+    notices,
+    playlistCount: localPlaylists.length,
+    channelCount: localPlaylists.reduce((count, playlist) => count + playlist.channels.length, 0),
+    epgProgramCount,
+  }
 }

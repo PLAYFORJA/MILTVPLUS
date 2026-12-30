@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { App as NativeApp } from '@capacitor/app'
 import {
-  Activity, AlertCircle, AudioLines, CalendarClock, CheckCircle2, Search,
+  Activity, AlertCircle, AudioLines, CalendarClock, CheckCircle2, Info, Search,
   LoaderCircle, Plus, RadioTower, RefreshCw, Tv2, X,
 } from 'lucide-react'
 import { runStartup, type StartupUpdate } from './startup/runStartup'
@@ -34,7 +34,7 @@ type CatalogItem = {
   category: Section
 }
 
-const initial: StartupUpdate = { percent: 0, current: 'Preparando el sistema…', completed: [] }
+const initial: StartupUpdate = { percent: 0, current: 'Preparando el sistema…', completed: [], notices: [] }
 const modules = [
   { id: 'live_tv' as const, title: 'TV en vivo', eyebrow: 'EN DIRECTO', description: 'Canales y programación en tiempo real.', icon: Tv2, theme: 'tv' },
   { id: 'radio' as const, title: 'Radios', eyebrow: 'SONIDO EN TODAS PARTES', description: 'Emisoras para acompañar cada momento.', icon: RadioTower, theme: 'radio' },
@@ -89,6 +89,7 @@ export default function App() {
   const [selectedCountry, setSelectedCountry] = useState('all')
   const [epgNow, setEpgNow] = useState(() => Date.now())
   const [playlistStorageError, setPlaylistStorageError] = useState<string | null>(null)
+  const [serviceNotice, setServiceNotice] = useState<string | null>(null)
   const [epgGuideOpen, setEpgGuideOpen] = useState(false)
   const [epgGuideChannels, setEpgGuideChannels] = useState<EPGGuideChannel[]>([])
   const [autoPlay, setAutoPlay] = useState(() => {
@@ -106,10 +107,18 @@ export default function App() {
     setStartup(initial)
     setScreen('startup')
     try {
-      await runStartup(setStartup)
+      const result = await runStartup(setStartup)
+      setServiceNotice(result.notices.length ? result.notices.join(' ') : null)
+      try {
+        const localPlaylists = await getLocalPlaylists()
+        setPlaylists(localPlaylists)
+        setPlaylistStorageError(null)
+      } catch (cause) {
+        setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudo abrir la biblioteca local.')
+      }
       setScreen('home')
     } catch {
-      // The startup runner reports the exact error in its visible state.
+      // Only a required runtime failure keeps the user on the diagnostic screen.
     } finally {
       setBusy(false)
     }
@@ -187,41 +196,28 @@ export default function App() {
     setPlaybackError(null)
     setItems([])
     setError(null)
-    if (!supabase) {
-      setError('Falta configurar la conexión con Supabase.')
-      return
-    }
-
     setLoading(true)
+
     try {
-      const category = await supabase
-        .from('content_categories')
-        .select('id')
-        .eq('slug', section)
-        .eq('is_enabled', true)
-        .maybeSingle()
-
-      if (category.error) throw category.error
-      if (!category.data) throw new Error('Esta sección no está habilitada en el catálogo.')
-
-      const result = await supabase
-        .from('content_items')
-        .select('id,title,description,artwork_url,display_number')
-        .eq('category_id', category.data.id)
-        .eq('is_active', true)
-        .order('sort_order')
-
-      if (result.error) throw result.error
       let localPlaylists: LocalPlaylist[] = []
       try {
         localPlaylists = await getLocalPlaylists()
+        if (requestId !== requestSequence.current) return
         setPlaylists(localPlaylists)
-        if (selectedPlaylistId !== 'all' && !localPlaylists.some(playlist => playlist.id === selectedPlaylistId)) setSelectedPlaylistId('all')
         setPlaylistStorageError(null)
+        if (selectedPlaylistId !== 'all' && !localPlaylists.some(playlist => playlist.id === selectedPlaylistId)) {
+          setSelectedPlaylistId('all')
+        }
       } catch (cause) {
-        setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudo abrir la biblioteca local de listas.')
+        if (requestId === requestSequence.current) {
+          setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudo abrir la biblioteca local.')
+        }
       }
-      const selectedLocalPlaylists = localPlaylists.filter(playlist => selectedPlaylistId === 'all' || playlist.id === selectedPlaylistId)
+
+      const selectedLocalPlaylists = localPlaylists.filter(
+        playlist => selectedPlaylistId === 'all' || playlist.id === selectedPlaylistId,
+      )
+
       if (section === 'live_tv') {
         try {
           const epgByPlaylist = await Promise.all(selectedLocalPlaylists.map(async playlist => ({
@@ -239,25 +235,62 @@ export default function App() {
             })))
           if (requestId === requestSequence.current) setEpgGuideChannels(guideChannels)
         } catch (cause) {
-          if (requestId === requestSequence.current) setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudo consultar la guía EPG local.')
+          if (requestId === requestSequence.current) {
+            setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudo consultar la guía EPG local.')
+          }
         }
       } else if (requestId === requestSequence.current) {
         setEpgGuideChannels([])
         setEpgGuideOpen(false)
       }
 
-      const localItems: CatalogItem[] = selectedLocalPlaylists
-        .filter(playlist => selectedPlaylistId === 'all' || playlist.id === selectedPlaylistId)
-        .flatMap(playlist => playlist.channels
-          .filter(channel => channel.section === section)
-          .map(channel => ({
-            id: channel.id, title: channel.title, description: channel.groupTitle,
-            artwork_url: channel.logoUrl, display_number: null,
-            sourceType: 'playlist' as const, playlistId: playlist.id,
-            streamUrl: channel.streamUrl, streamType: channel.streamType, favorite: channel.favorite,
-            country: channel.country, category: channel.section,
-          })))
-      const catalogItems: CatalogItem[] = (result.data ?? []).map(item => ({ ...item, sourceType: 'catalog' as const, category: section }))
+      const localItems: CatalogItem[] = selectedLocalPlaylists.flatMap(playlist => playlist.channels
+        .filter(channel => channel.section === section)
+        .map(channel => ({
+          id: channel.id,
+          title: channel.title,
+          description: channel.groupTitle,
+          artwork_url: channel.logoUrl,
+          display_number: null,
+          sourceType: 'playlist' as const,
+          playlistId: playlist.id,
+          streamUrl: channel.streamUrl,
+          streamType: channel.streamType,
+          favorite: channel.favorite,
+          country: channel.country,
+          category: channel.section,
+        })))
+
+      let catalogItems: CatalogItem[] = []
+      if (supabase) {
+        try {
+          const category = await supabase
+            .from('content_categories')
+            .select('id')
+            .eq('slug', section)
+            .eq('is_enabled', true)
+            .maybeSingle()
+
+          if (category.error) throw category.error
+          if (!category.data) throw new Error('La sección no está habilitada en el catálogo remoto.')
+
+          const result = await supabase
+            .from('content_items')
+            .select('id,title,description,artwork_url,display_number')
+            .eq('category_id', category.data.id)
+            .eq('is_active', true)
+            .order('sort_order')
+
+          if (result.error) throw result.error
+          catalogItems = (result.data ?? []).map(item => ({ ...item, sourceType: 'catalog' as const, category: section }))
+        } catch (cause) {
+          if (requestId === requestSequence.current) {
+            const reason = cause instanceof Error ? cause.message : 'No se pudo consultar el catálogo remoto.'
+            setServiceNotice(`Catálogo remoto no disponible: ${reason} Se mantienen las listas locales.`)
+          }
+        }
+      }
+
       if (requestId === requestSequence.current) {
         const loadedItems = [...localItems, ...catalogItems]
         setItems(loadedItems)
@@ -272,15 +305,10 @@ export default function App() {
           setChannelTab('channel')
         }
       }
-    } catch (cause) {
-      if (requestId === requestSequence.current) {
-        setError(cause instanceof Error ? cause.message : 'No se pudo consultar el catálogo.')
-      }
     } finally {
       if (requestId === requestSequence.current) setLoading(false)
     }
   }
-
   async function playItem(item: CatalogItem) {
     if (playbackBusyItemId) return
     setPlaybackError(null)
@@ -292,7 +320,10 @@ export default function App() {
       })
       return
     }
-    if (!supabase) return
+    if (!supabase) {
+      setPlaybackError('Este contenido del catálogo remoto necesita una conexión de servicio. Las señales importadas se reproducen directamente desde la biblioteca local.')
+      return
+    }
     setPlaybackBusyItemId(item.id)
     try {
       const { data, error } = await supabase.functions.invoke<PlaybackPayload>('public-playback', {
@@ -474,7 +505,7 @@ export default function App() {
   }, [screen, playback, playlistManagerOpen, epgGuideOpen])
 
   if (screen === 'home') {
-    return <VipHome playlists={playlists} onNavigate={route => setScreen(route)} />
+    return <VipHome playlists={playlists} notice={serviceNotice} onNavigate={route => setScreen(route)} />
   }
 
   if (screen === 'startup') {
@@ -582,7 +613,10 @@ export default function App() {
         playlists={playlists}
         onBack={() => setScreen('profile')}
         onNavigate={route => setScreen(route)}
-        onOpenSection={section => setScreen(section)}
+        onOpenSection={(section, playlistId) => {
+          setSelectedPlaylistId(playlistId ?? 'all')
+          setScreen(section)
+        }}
         onManage={() => setPlaylistManagerOpen(true)}
       />
     )
@@ -604,7 +638,7 @@ export default function App() {
   if (screen === 'search') {
     return (
       <>
-        <VipSearch playlists={playlists} onBack={() => setScreen('home')} onNavigate={route => setScreen(route)} onPlay={item => void playItem(item)} />
+        <VipSearch playlists={playlists} onBack={() => setScreen('profile')} onNavigate={route => setScreen(route)} onPlay={item => void playItem(item)} />
         {playback && <PlaybackPlayer playback={playback} autoPlay={autoPlay} onClose={() => setPlayback(null)} />}
       </>
     )
@@ -631,6 +665,7 @@ export default function App() {
     <main className="xuper-screen xuper-live-screen">
       <VipAppBar caption={labels[screen].toLocaleUpperCase('es-AR')} onSearch={() => setScreen('search')} onProfile={() => setScreen('profile')}/>
       <div className="xuper-page-scroll">
+        {serviceNotice && <div className="xuper-feedback" role="status"><Info size={18}/><p>{serviceNotice}</p></div>}
         <section className="xuper-player-stage" aria-label="Reproductor de contenido">
           {playback ? <PlaybackPlayer inline playback={playback} autoPlay={autoPlay} onClose={() => setPlayback(null)}/> :
             <div className="xuper-player-empty"><span><CurrentIcon size={44}/></span><strong>{isLiveTv?'Elegí un canal para comenzar':screen==='radio'?'Elegí una emisora para escuchar':'Elegí una fuente musical'}</strong><small>La reproducción aparecerá aquí, sin salir de la lista.</small></div>}
@@ -683,7 +718,7 @@ export default function App() {
            })}
          </section>}
       </div>
-      <VipBottomNav active="live_tv" onNavigate={route=>setScreen(route)}/>
+      <VipBottomNav active={screen === 'live_tv' ? 'live_tv' : 'home'} onNavigate={route=>setScreen(route)}/>
     </main>
   )
 }

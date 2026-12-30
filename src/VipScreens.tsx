@@ -60,14 +60,14 @@ export function VipRow({item,onPlay,onToggleFavorite,number,detail}:{item:VipCat
   const Icon=item.category==='live_tv'?Tv2:item.category==='radio'?RadioTower:AudioLines
   return <article className="xuper-channel-row">
     {number!==undefined&&<span className="xuper-channel-number">{String(number).padStart(3,'0')}</span>}
-    <span className="xuper-channel-art">{item.artwork_url?<img src={item.artwork_url} alt="" loading="lazy"/>:<Icon size={24}/>}</span>
+    <span className="xuper-channel-art"><Icon size={24}/>{item.artwork_url&&<img src={item.artwork_url} alt="" loading="lazy" onError={event=>{event.currentTarget.style.display='none'}}/>}</span>
     <button type="button" className="xuper-channel-main" onClick={()=>onPlay(item)} aria-label={'Reproducir '+item.title}><strong>{item.title}</strong><small>{detail||item.description||(item.category==='live_tv'?'TV en vivo':item.category==='radio'?'Emisora':'Música')}</small></button>
     {onToggleFavorite&&<button type="button" className={item.favorite?'xuper-favorite-button active':'xuper-favorite-button'} onClick={()=>onToggleFavorite(item)} aria-label={item.favorite?'Quitar de favoritos':'Agregar a favoritos'}><Star size={19} fill={item.favorite?'currentColor':'none'}/></button>}
     <button type="button" className="xuper-row-play" onClick={()=>onPlay(item)} aria-label={'Abrir '+item.title}><ChevronRight size={22}/></button>
   </article>
 }
 
-export function VipHome({onNavigate,playlists}:{onNavigate:(route:VipRoute)=>void;playlists:LocalPlaylist[]}) {
+export function VipHome({onNavigate,playlists,notice}:{onNavigate:(route:VipRoute)=>void;playlists:LocalPlaylist[];notice?:string|null}) {
   const all=playlists.flatMap(list=>list.channels)
   const live=all.filter(channel=>channel.section==='live_tv')
   const radio=all.filter(channel=>channel.section==='radio')
@@ -77,6 +77,7 @@ export function VipHome({onNavigate,playlists}:{onNavigate:(route:VipRoute)=>voi
     <VipAppBar onSearch={()=>onNavigate('search')} onProfile={()=>onNavigate('profile')}/>
     <div className="xuper-page-scroll">
       <nav className="xuper-home-tabs" aria-label="Secciones"><button className="active" onClick={()=>onNavigate('home')}>Destacados</button><button onClick={()=>onNavigate('live_tv')}>TV en vivo</button><button onClick={()=>onNavigate('radio')}>Radios</button><button onClick={()=>onNavigate('music')}>Música</button></nav>
+      {notice && <div className="xuper-feedback" role="status"><Info size={18}/><p>{notice}</p></div>}
       <section className="xuper-home-feature">
         <div className="xuper-home-feature-copy"><span className="xuper-kicker">MILTVPLUS · TELEVISIÓN EN VIVO</span><h1>Todo empieza<br/>con tu señal.</h1><p>Canales, emisoras y música desde tus propias listas.</p><button type="button" className="xuper-primary-button" onClick={()=>onNavigate('live_tv')}><Play size={18} fill="currentColor"/> Abrir TV en vivo</button></div>
         <div className="xuper-home-feature-art">{featured?.logoUrl?<img src={featured.logoUrl} alt=""/>:<Tv2 size={72}/>}<span className="xuper-live-badge"><i/> EN DIRECTO</span></div>
@@ -126,7 +127,7 @@ export function VipFavorites({items,onBack,onPlay,onToggle,onClear,onNavigate}:{
   </div><VipBottomNav active="profile" onNavigate={onNavigate}/></main>
 }
 
-export function VipLists({playlists,onBack,onOpenSection,onManage,onNavigate}:{playlists:LocalPlaylist[];onBack:()=>void;onOpenSection:(section:'live_tv'|'radio'|'music')=>void;onManage:()=>void;onNavigate:(route:VipRoute)=>void}) {
+export function VipLists({playlists,onBack,onOpenSection,onManage,onNavigate}:{playlists:LocalPlaylist[];onBack:()=>void;onOpenSection:(section:'live_tv'|'radio'|'music',playlistId?:string)=>void;onManage:()=>void;onNavigate:(route:VipRoute)=>void}) {
   const groups:[ 'live_tv'|'radio'|'music',string,string,IconType][]=[['live_tv','TV en vivo','Canales disponibles',Tv2],['radio','Radios','Emisoras importadas',RadioTower],['music','Música','Fuentes musicales',AudioLines]]
   return <main className="xuper-screen"><VipAppBar caption="PERFIL · MI LISTAS"/><div className="xuper-page-scroll">
     <VipPageHeader title="Mi listas" subtitle="Tus fuentes de contenido" icon={Folder} onBack={onBack}/>
@@ -136,7 +137,16 @@ export function VipLists({playlists,onBack,onOpenSection,onManage,onNavigate}:{p
     })}</div>
     <section className="xuper-playlist-library"><div className="xuper-section-title"><h2>Fuentes importadas</h2><span>{playlists.length.toLocaleString('es-AR')}</span></div>
       {playlists.length===0?<VipEmpty icon={ListVideo} title="Sin listas guardadas" description="Importá una lista M3U para empezar a construir tu biblioteca."/>:
-      playlists.map(list=><article className="xuper-playlist-row" key={list.id}><span><ListVideo size={22}/></span><div><strong>{list.name}</strong><small>{list.channels.length.toLocaleString('es-AR')} elementos · {list.sourceUrl?'URL':'Importación local'}</small></div></article>)}
+      playlists.map(list=><article className="xuper-playlist-row" key={list.id}>
+        <span><ListVideo size={22}/></span>
+        <div><strong>{list.name}</strong><small>{list.channels.length.toLocaleString('es-AR')} señales · {list.catalogType==='public'?'Catálogo abierto integrado':list.sourceUrl?'Fuente M3U':'Importación local'}</small></div>
+        <div className="xuper-playlist-section-actions">
+          {groups.map(([section,label])=>{
+            const count=list.channels.filter(channel=>channel.section===section).length
+            return count>0?<button type="button" key={section} onClick={()=>onOpenSection(section,list.id)}>{label} · {count.toLocaleString('es-AR')}</button>:null
+          })}
+        </div>
+      </article>)}
     </section>
     <div className="xuper-page-actions"><button className="xuper-primary-button" onClick={onManage}><Folder size={18}/> Administrar listas</button></div>
   </div><VipBottomNav active="profile" onNavigate={onNavigate}/></main>

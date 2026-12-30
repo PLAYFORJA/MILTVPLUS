@@ -37,7 +37,10 @@ export default function PlaybackPlayer({ playback, onClose, autoPlay = true, inl
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [volume, setVolume] = useState(0.82)
-  const isAudio = playback.category !== 'live_tv'
+  // HLS/DASH may carry video even when tagged as Music or Radio.
+  // Use the audio element only for explicitly audio-coded streams.
+  const isAudio = playback.streamType === 'mp3' || playback.streamType === 'aac' ||
+    (playback.category !== 'live_tv' && playback.streamType === 'direct')
 
   useEffect(() => {
     closeRef.current?.focus()

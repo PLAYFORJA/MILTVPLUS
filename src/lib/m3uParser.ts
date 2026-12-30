@@ -53,10 +53,21 @@ function normalizeCountry(value?: string): string | null {
   return COUNTRY_ALIASES[key] ?? trimmed
 }
 
-function inferCountry(groupTitle: string, declaredCountry?: string): string | null {
+function inferCountry(groupTitle: string, declaredCountry?: string, tvgId?: string): string | null {
   const declared = normalizeCountry(declaredCountry)
   if (declared) return declared
+
+  const countryCode = tvgId?.match(/\.([a-z]{2,3})(?:@|$)/i)?.[1]
+  if (countryCode) {
+    const mapped = normalizeCountry(countryCode)
+    if (mapped && mapped !== countryCode) return mapped
+  }
+
   const tokens = groupTitle.toLocaleLowerCase().replace(/[^a-záéíóúüñ]+/gi, ' ').split(/\s+/).filter(Boolean)
+  for (const token of tokens) {
+    const mapped = normalizeCountry(token)
+    if (mapped && mapped !== token) return mapped
+  }
   return COUNTRY_NAMES.find(name => tokens.includes(name.toLocaleLowerCase())) ?? null
 }
 
@@ -111,17 +122,17 @@ function classifySection(
   ) return null
 
   if (
-    declaredType === 'music' ||
-    /\b(music|musica|música)\b/i.test(group)
-  ) return 'music'
-
-  if (
-    declaredType === 'audio' ||
     declaredType === 'radio' ||
+    declaredType === 'audio' ||
     radioFlag === 'true' ||
     /\bradios?\b/i.test(group) ||
     AUDIO_EXTENSIONS.test(streamUrl)
   ) return 'radio'
+
+  if (
+    declaredType === 'music' ||
+    /\b(music|musica|música)\b/i.test(group)
+  ) return 'music'
 
   return 'live_tv'
 }
@@ -243,7 +254,7 @@ export function parseM3U(source: string, baseUrl?: string): M3UParseResult {
       tvgName: pending.attributes['tvg-name'] || null,
       logoUrl: pending.attributes['tvg-logo'] ? normalizeStreamUrl(pending.attributes['tvg-logo'], baseUrl) : null,
       groupTitle: groupTitle || null,
-      country: inferCountry(groupTitle, pending.attributes['tvg-country']),
+      country: inferCountry(groupTitle, pending.attributes['tvg-country'], tvgId ?? undefined),
       language: pending.attributes['tvg-language'] || null,
       favorite: false,
     })
