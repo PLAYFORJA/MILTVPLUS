@@ -165,7 +165,7 @@ export function VipSearch({playlists,onBack,onPlay}:{playlists:LocalPlaylist[];o
 }
 
 type SettingsPage='overview'|'general'|'playback'|'notifications'|'about'|'support'
-export function VipSettings({onBack,onPresentation,autoPlay,setAutoPlay,registerBackHandler}:{onBack,onPresentation,autoPlay,setAutoPlay,registerBackHandler}:{onBack:()=>void;onPresentation:()=>void;autoPlay:boolean;setAutoPlay:(value:boolean)=>void;registerBackHandler:(handler:(()=>boolean)|null)=>void}) {
+export function VipSettings({onBack,onPresentation,autoPlay,setAutoPlay,registerBackHandler}:{onBack:()=>void;onPresentation:()=>void;autoPlay:boolean;setAutoPlay:(value:boolean)=>void;registerBackHandler:(handler:(()=>boolean)|null)=>void}) {
   const [page,setPage]=useState<SettingsPage>('overview')
   useEffect(() => {
     registerBackHandler(() => {
