@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { App as NativeApp } from '@capacitor/app'
 import {
@@ -8,6 +8,7 @@ import {
 import { runStartup, type StartupUpdate } from './startup/runStartup'
 import { supabase } from './lib/supabase'
 import PlaybackPlayer, { type PlaybackPayload } from './PlaybackPlayer'
+import { findDirectionalFocusTarget, type TvDirection } from './lib/tvNavigation'
 import PlaylistManager from './PlaylistManager'
 import { getLocalEpgProgramsForPlaylist, getLocalPlaylists, setLocalChannelFavorite, type LocalPlaylist } from './lib/playlistStore'
 import EPGGuide, { type EPGGuideChannel } from './EPGGuide'
@@ -92,6 +93,10 @@ export default function App() {
   })
   const requestSequence = useRef(0)
   const backButtonRef = useRef<HTMLButtonElement | null>(null)
+  const settingsBackHandler = useRef<(() => boolean) | null>(null)
+  const registerSettingsBackHandler = useCallback((handler: (() => boolean) | null) => {
+    settingsBackHandler.current = handler
+  }, [])
 
   async function start() {
     if (busy) return
@@ -141,6 +146,7 @@ export default function App() {
         setEpgGuideOpen(false)
         return
       }
+      if (screen === 'settings' && settingsBackHandler.current?.()) return
       if (playlistManagerOpen) {
         setPlaylistManagerOpen(false)
         return
@@ -346,53 +352,77 @@ export default function App() {
         return
       }
 
-      if (playback && (event.target instanceof HTMLMediaElement)) return
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return
+      // Let native media and form controls consume their own arrow keys.
+      if (event.target instanceof HTMLMediaElement) return
+      if (event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return
+      if (event.target instanceof HTMLInputElement &&
+        !['checkbox', 'radio', 'button', 'submit', 'reset', 'color'].includes(event.target.type)) return
+      if ((event.target as HTMLElement | null)?.isContentEditable) return
 
-      const directions = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft']
-      if (!directions.includes(event.key)) return
+      const directions: Record<string, TvDirection> = {
+        ArrowLeft: 'left',
+        ArrowRight: 'right',
+        ArrowUp: 'up',
+        ArrowDown: 'down',
+      }
+      const direction = directions[event.key]
+      if (!direction) return
 
-      const selector = playback
-        ? '.player-overlay button:not(:disabled)'
-        : 'button:not(:disabled)'
-      const buttons = Array.from(document.querySelectorAll<HTMLElement>(selector))
-        .filter(element => element.offsetParent !== null)
-      if (!buttons.length) return
+      // Full-screen playback is a modal focus region. Inline live TV keeps
+      // the channel list navigable below the player, like a TV guide layout.
+      const modalPlayer = Boolean(playback && screen !== 'live_tv')
+      const playerRoot = modalPlayer
+        ? document.querySelector<HTMLElement>('.player-overlay:not(.vip-inline-player)')
+        : null
+      const scope: ParentNode = playerRoot ?? document
+      const selector = [
+        'button:not(:disabled)',
+        'a[href]',
+        'input:not([type="hidden"]):not(:disabled)',
+        'select:not(:disabled)',
+        'textarea:not(:disabled)',
+        '[role="button"]:not([aria-disabled="true"])',
+        '[tabindex]:not([tabindex="-1"])',
+      ].join(',')
+      const focusable = Array.from(scope.querySelectorAll<HTMLElement>(selector)).filter(element => {
+        if (element.getAttribute('aria-disabled') === 'true' ||
+          element.closest('[hidden], [aria-hidden="true"], [inert]')) return false
+        const style = window.getComputedStyle(element)
+        const rect = element.getBoundingClientRect()
+        // Do not use offsetParent here: Android WebView reports null for
+        // fixed-position player controls even when they are visible.
+        return style.display !== 'none' && style.visibility !== 'hidden' &&
+          rect.width > 0 && rect.height > 0 && element.getClientRects().length > 0
+      })
+      if (!focusable.length) return
 
       const active = document.activeElement as HTMLElement | null
-      const currentIndex = active ? buttons.indexOf(active) : -1
+      const currentIndex = active
+        ? focusable.findIndex(element => element === active || element.contains(active))
+        : -1
       if (currentIndex < 0) {
         const first = ['ArrowDown', 'ArrowRight'].includes(event.key)
-          ? buttons[0]
-          : buttons[buttons.length - 1]
+          ? focusable[0]
+          : focusable[focusable.length - 1]
         first?.focus()
+        first?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
         event.preventDefault()
         return
       }
 
-      const currentRect = buttons[currentIndex].getBoundingClientRect()
-      const currentX = currentRect.left + currentRect.width / 2
-      const currentY = currentRect.top + currentRect.height / 2
-      const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
-      const sign = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1
-      const scored = buttons
-        .filter((_, index) => index !== currentIndex)
-        .map(element => {
-          const rect = element.getBoundingClientRect()
-          const x = rect.left + rect.width / 2
-          const y = rect.top + rect.height / 2
-          const primary = horizontal ? (x - currentX) * sign : (y - currentY) * sign
-          const cross = horizontal ? Math.abs(y - currentY) : Math.abs(x - currentX)
-          return { element, primary, cross }
-        })
-
-      const forward = scored.filter(item => item.primary > 1)
-      const pool = forward.length ? forward : scored
-      pool.sort((a, b) => {
-        if (!forward.length && Math.abs(a.primary - b.primary) > 1) return a.primary - b.primary
-        return (a.primary + a.cross * 1.8) - (b.primary + b.cross * 1.8)
-      })
-      pool[0]?.element.focus()
+      const current = focusable[currentIndex]
+      const next = findDirectionalFocusTarget(
+        current.getBoundingClientRect(),
+        focusable
+          .filter((_, index) => index !== currentIndex)
+          .map(element => ({ value: element, rect: element.getBoundingClientRect() })),
+        direction,
+      )
+      if (next) {
+        next.focus()
+        next.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      }
+      // Prevent arrow-key page scrolling at the edge of a navigation region.
       event.preventDefault()
     }
 
@@ -521,6 +551,7 @@ export default function App() {
     return (
       <VipSettings
         onBack={() => setScreen('home')}
+        registerBackHandler={registerSettingsBackHandler}
         onPresentation={() => setScreen('presentation')}
         autoPlay={autoPlay}
         setAutoPlay={setAutoPlay}
