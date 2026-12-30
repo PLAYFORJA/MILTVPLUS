@@ -83,6 +83,7 @@ export default function App() {
   const [selectedPlaylistId, setSelectedPlaylistId] = useState('all')
   const [sectionSearch, setSectionSearch] = useState('')
   const [selectedGroup, setSelectedGroup] = useState('all')
+  const [epgNow, setEpgNow] = useState(() => Date.now())
   const [playlistStorageError, setPlaylistStorageError] = useState<string | null>(null)
   const [epgGuideOpen, setEpgGuideOpen] = useState(false)
   const [epgGuideChannels, setEpgGuideChannels] = useState<EPGGuideChannel[]>([])
@@ -308,6 +309,12 @@ export default function App() {
   }
 
   useEffect(() => {
+    if (screen !== 'live_tv') return
+    const timer = window.setInterval(() => setEpgNow(Date.now()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [screen])
+
+  useEffect(() => {
     if (screen === 'live_tv' || screen === 'radio' || screen === 'music') {
       setSectionSearch('')
       setSelectedGroup('all')
@@ -410,7 +417,8 @@ export default function App() {
         <div className="ambient ambient-two" />
         <section className="startup-panel">
           <VipBrand />
-          <div className="loader-orbit"><div className="orbit-ring" /><div className="orbit-core"><AudioLines size={34} /></div></div>
+          <div className="vip-splash-light" aria-hidden="true"><span /></div>
+          <div className="vip-splash-caption">MILTVPLUS · SMART TV EXPERIENCE</div>
           <div className="eyebrow">SISTEMA DE INICIO INTELIGENTE</div>
           <h1>{startup.error ? 'No pudimos completar el inicio' : 'Una experiencia extraordinaria'}</h1>
           <p className="startup-copy">
@@ -556,14 +564,17 @@ export default function App() {
         </div>
       </section>
 
+      {playback && screen === 'live_tv' && (
+        <PlaybackPlayer inline playback={playback} autoPlay={autoPlay} onClose={() => setPlayback(null)} />
+      )}
+
       <section className="playlist-toolbar" aria-label="Filtros de listas">
-        <label className="playlist-filter">
-          <span>Fuente de canales</span>
-          <select value={selectedPlaylistId} onChange={event => setSelectedPlaylistId(event.target.value)}>
-            <option value="all">Todas las listas</option>
-            {playlists.map(playlist => <option value={playlist.id} key={playlist.id}>{playlist.name}</option>)}
-          </select>
-        </label>
+        <div className="vip-playlist-tabs" role="group" aria-label="Filtrar por lista">
+          <button type="button" className={selectedPlaylistId === 'all' ? 'active' : ''} onClick={() => setSelectedPlaylistId('all')}>Todas las listas</button>
+          {playlists.map(playlist => (
+            <button type="button" key={playlist.id} className={selectedPlaylistId === playlist.id ? 'active' : ''} onClick={() => setSelectedPlaylistId(playlist.id)}>{playlist.name}</button>
+          ))}
+        </div>
         {screen === 'live_tv' && (
           <button type="button" className={epgGuideOpen ? 'playlist-filter-action active' : 'playlist-filter-action'} onClick={() => setEpgGuideOpen(value => { if (!value) setPlaylistManagerOpen(false); return !value })}>
             <CalendarClock size={16} /> {epgGuideOpen ? 'Cerrar guía' : 'Guía EPG'}
@@ -625,7 +636,14 @@ export default function App() {
         </div>
       ) : (
         <section className="vip-catalog-list">
-          {filteredItems.map(item => (
+          {filteredItems.map((item, index) => {
+            const guideChannel = epgGuideChannels.find(channel => channel.id === item.id)
+            const currentProgram = guideChannel?.programs.find(program =>
+              new Date(program.startsAt).getTime() <= epgNow &&
+              new Date(program.endsAt).getTime() > epgNow,
+            )
+            const channelNumber = item.display_number ?? index + 1
+            return (
             <article className="vip-catalog-row" key={item.id}>
               <button
                 type="button"
@@ -634,12 +652,13 @@ export default function App() {
                 disabled={playbackBusyItemId !== null}
                 aria-label={'Reproducir ' + item.title}
               >
+                <span className="vip-channel-number">{String(channelNumber).padStart(3, '0')}</span>
                 <span className="vip-catalog-art">
                   {item.artwork_url ? <img src={item.artwork_url} alt="" loading="lazy" /> : <Icon size={27} />}
                 </span>
                 <span className="vip-catalog-row-copy">
-                  <strong>{item.display_number ? String(item.display_number) + '. ' : ''}{item.title}</strong>
-                  <small>{item.description ?? labels[item.category]}</small>
+                  <strong>{item.title}</strong>
+                  <small>{currentProgram ? 'AHORA · ' + currentProgram.title : item.description ?? labels[item.category]}</small>
                   <span className="catalog-play-cta">
                     {playbackBusyItemId === item.id
                       ? <><LoaderCircle className="spin" size={15} /> Conectando…</>
@@ -653,10 +672,11 @@ export default function App() {
                 </button>
               )}
             </article>
-          ))}
+            )
+          })}
         </section>
       )}
-      {playback && (
+      {playback && screen !== 'live_tv' && (
         <PlaybackPlayer playback={playback} autoPlay={autoPlay} onClose={() => setPlayback(null)} />
       )}
     </main>

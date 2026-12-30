@@ -17,32 +17,32 @@ export type VipMetalIconName = 'tv' | 'radio' | 'star' | 'folder'
 export function VipMetalIcon({name,size=46}:{name:VipMetalIconName;size?:number}) {
   return <svg width={size} height={size} viewBox="0 0 80 80" className="vip-metal-icon" aria-hidden="true">
     <defs>
-      <linearGradient id={'metalFace-'+name} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff"/><stop offset=".38" stopColor="#c9c0d5"/><stop offset=".7" stopColor="#f4eaff"/><stop offset="1" stopColor="#8862a9"/></linearGradient>
-      <linearGradient id={'metalPurple-'+name} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#efcaff"/><stop offset=".5" stopColor="#a747fa"/><stop offset="1" stopColor="#4a0d95"/></linearGradient>
+      <linearGradient id={'metalFace-'+name} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff"/><stop offset=".38" stopColor="#b6c9e6"/><stop offset=".7" stopColor="#f2f7ff"/><stop offset="1" stopColor="#438ce8"/></linearGradient>
+      <linearGradient id={'metalPurple-'+name} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#b9dcff"/><stop offset=".5" stopColor="#2f8cff"/><stop offset="1" stopColor="#123b9b"/></linearGradient>
     </defs>
-    {name==='tv'&&<g stroke="{'url(#metalFace-'+name+')'}" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+    {name==='tv'&&<g stroke={'url(#metalFace-'+name+')'} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M30 18 19 8M50 18 62 8" fill="none"/>
-      <rect x="9" y="20" width="62" height="48" rx="9" fill="#160b22"/>
-      <rect x="14" y="25" width="52" height="38" rx="5" fill="{'url(#metalPurple-'+name+')'}" stroke="#dcb7ff" strokeWidth="1.6"/>
-      <path d="m34 33 19 11-19 11z" fill="#fff" stroke="#e4caff" strokeWidth="1.4"/>
+      <rect x="9" y="20" width="62" height="48" rx="9" fill="#09162f"/>
+      <rect x="14" y="25" width="52" height="38" rx="5" fill={'url(#metalPurple-'+name+')'} stroke="#80baff" strokeWidth="1.6"/>
+      <path d="m34 33 19 11-19 11z" fill="#fff" stroke="#b3d7ff" strokeWidth="1.4"/>
       <path d="M27 73h26" fill="none"/>
     </g>}
-    {name==='radio'&&<g stroke="{'url(#metalFace-'+name+')'}" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="9" y="19" width="62" height="49" rx="8" fill="#160b22"/>
+    {name==='radio'&&<g stroke={'url(#metalFace-'+name+')'} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="9" y="19" width="62" height="49" rx="8" fill="#09162f"/>
       <path d="m21 19 24-11" fill="none"/>
-      <rect x="16" y="26" width="35" height="10" rx="3" fill="{'url(#metalPurple-'+name+')'}" stroke="#d5adff" strokeWidth="1.2"/>
+      <rect x="16" y="26" width="35" height="10" rx="3" fill={'url(#metalPurple-'+name+')'} stroke="#75b4ff" strokeWidth="1.2"/>
       <path d="M17 45h30M17 54h30" fill="none"/>
-      <circle cx="59" cy="34" r="6" fill="{'url(#metalPurple-'+name+')'}"/>
-      <circle cx="59" cy="54" r="4" fill="{'url(#metalPurple-'+name+')'}"/>
+      <circle cx="59" cy="34" r="6" fill={'url(#metalPurple-'+name+')'}/>
+      <circle cx="59" cy="54" r="4" fill={'url(#metalPurple-'+name+')'}/>
     </g>}
-    {name==='star'&&<g stroke="{'url(#metalFace-'+name+')'}" strokeWidth="2.8" strokeLinejoin="round">
-      <path d="m40 6 10 22 24 2-18 16 5 25-21-13-21 13 5-25L6 30l24-2z" fill="{'url(#metalPurple-'+name+')'}"/>
-      <path d="m40 18 6 15 16 2-12 10 3 16-13-8-13 8 3-16-12-10 16-2z" fill="none" stroke="#f4e7ff" strokeWidth="1.3"/>
+    {name==='star'&&<g stroke={'url(#metalFace-'+name+')'} strokeWidth="2.8" strokeLinejoin="round">
+      <path d="m40 6 10 22 24 2-18 16 5 25-21-13-21 13 5-25L6 30l24-2z" fill={'url(#metalPurple-'+name+')'}/>
+      <path d="m40 18 6 15 16 2-12 10 3 16-13-8-13 8 3-16-12-10 16-2z" fill="none" stroke="#edf5ff" strokeWidth="1.3"/>
     </g>}
-    {name==='folder'&&<g stroke="{'url(#metalFace-'+name+')'}" strokeWidth="2.8" strokeLinejoin="round">
-      <path d="M7 24q0-7 7-7h21l9 9h22q7 0 7 7v31q0 7-7 7H14q-7 0-7-7z" fill="#37145a"/>
-      <path d="M7 35q0-7 8-7h50q8 0 8 7v27q0 8-8 8H15q-8 0-8-8z" fill="{'url(#metalPurple-'+name+')'}"/>
-      <path d="m33 39 19 11-19 11z" fill="#12071d" stroke="#ead5ff" strokeWidth="1.5"/>
+    {name==='folder'&&<g stroke={'url(#metalFace-'+name+')'} strokeWidth="2.8" strokeLinejoin="round">
+      <path d="M7 24q0-7 7-7h21l9 9h22q7 0 7 7v31q0 7-7 7H14q-7 0-7-7z" fill="#102e65"/>
+      <path d="M7 35q0-7 8-7h50q8 0 8 7v27q0 8-8 8H15q-8 0-8-8z" fill={'url(#metalPurple-'+name+')'}/>
+      <path d="m33 39 19 11-19 11z" fill="#08172e" stroke="#c5e1ff" strokeWidth="1.5"/>
     </g>}
   </svg>
 }
@@ -51,14 +51,14 @@ export function VipBrand({compact=false}:{compact?:boolean}) {
   return <div className={compact ? 'vip-brand compact':'vip-brand'} aria-label="MILTVPLUS">
     <span className="vip-brand-emblem" aria-hidden="true"><svg viewBox="0 0 72 62">
       <defs>
-        <linearGradient id="vipChrome" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff"/><stop offset=".38" stopColor="#beb7ca"/><stop offset=".72" stopColor="#f5efff"/><stop offset="1" stopColor="#8862a9"/></linearGradient>
-        <linearGradient id="vipPurple" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f4dcff"/><stop offset=".5" stopColor="#a84cff"/><stop offset="1" stopColor="#5010b5"/></linearGradient>
+        <linearGradient id="vipChrome" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff"/><stop offset=".38" stopColor="#c6d5ec"/><stop offset=".72" stopColor="#f5f9ff"/><stop offset="1" stopColor="#397ccf"/></linearGradient>
+        <linearGradient id="vipBlue" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#e8f4ff"/><stop offset=".5" stopColor="#3e92ff"/><stop offset="1" stopColor="#12429a"/></linearGradient>
       </defs>
       <path d="M23 16 15 6M49 16 58 6" fill="none" stroke="url(#vipChrome)" strokeWidth="3" strokeLinecap="round"/>
-      <path d="M9 20Q9 14 16 14H56Q63 14 63 21V39Q63 46 56 46H43L49 56H23L29 46H16Q9 46 9 39Z" fill="url(#vipPurple)" stroke="url(#vipChrome)" strokeWidth="2.2" strokeLinejoin="round"/>
-      <path d="M16 21Q16 19 19 19H53Q56 19 56 22V37Q56 40 53 40H19Q16 40 16 37Z" fill="#100719" stroke="#d2a6ff" strokeWidth="1.2"/>
+      <path d="M9 20Q9 14 16 14H56Q63 14 63 21V39Q63 46 56 46H43L49 56H23L29 46H16Q9 46 9 39Z" fill="url(#vipBlue)" stroke="url(#vipChrome)" strokeWidth="2.2" strokeLinejoin="round"/>
+      <path d="M16 21Q16 19 19 19H53Q56 19 56 22V37Q56 40 53 40H19Q16 40 16 37Z" fill="#07142b" stroke="#87bdff" strokeWidth="1.2"/>
       <path d="m29 23 17 7.5L29 38z" fill="url(#vipChrome)" stroke="#fff" strokeWidth=".8" strokeLinejoin="round"/>
-      <path d="M25 49H47L44 54H28z" fill="url(#vipChrome)" stroke="#9f61d8" strokeWidth="1"/>
+      <path d="M25 49H47L44 54H28z" fill="url(#vipChrome)" stroke="#438ce8" strokeWidth="1"/>
     </svg></span><span className="vip-brand-word">MILTV<span>PLUS</span></span>
   </div>
 }
@@ -88,11 +88,22 @@ export function VipHome({onNavigate}:{onNavigate:(route:VipRoute)=>void}) {
       <button type="button" aria-label="Ajustes" onClick={()=>onNavigate('settings')}><Settings/></button>
       <span className="vip-status-mark" aria-hidden="true"><span/></span>
     </div></header>
-    <section className="vip-welcome"><span className="vip-kicker">TU ENTRETENIMIENTO · UNA EXPERIENCIA</span><h1>Bienvenido</h1><p>Disfrutá de tu contenido favorito</p></section>
-    <section className="vip-main-cards" aria-label="Secciones principales">{cards.map(([route,title,caption,iconName,theme])=>
+    <section className="vip-featured-hero">
+      <div className="vip-featured-copy">
+        <span className="vip-kicker">MILTVPLUS · EXPERIENCIA EN VIVO</span>
+        <h1>Todo lo que querés ver,<br/><em>en un solo lugar.</em></h1>
+        <p>Accedé a televisión en directo, emisoras y tus listas personales.</p>
+        <button type="button" className="vip-featured-action" onClick={()=>onNavigate('live_tv')}><Play size={17} fill="currentColor"/> Abrir TV en vivo</button>
+      </div>
+      <div className="vip-featured-screen" aria-hidden="true"><div className="vip-featured-screen-glow"/><Tv2 size={76}/><span>EN VIVO</span></div>
+    </section>
+    <section className="vip-main-section">
+      <div className="vip-main-section-heading"><h2>Explorar MILTVPLUS</h2><span>4 módulos</span></div>
+      <section className="vip-main-cards" aria-label="Secciones principales">{cards.map(([route,title,caption,iconName,theme])=>
       <button type="button" key={route} className={'vip-main-card '+theme} onClick={()=>onNavigate(route)}>
         <span className="vip-card-emblem"><VipMetalIcon name={iconName} size={47}/></span><strong>{title}</strong><span>{caption}</span><ChevronRight className="vip-card-chevron" size={18}/>
       </button>)}</section>
+    </section>
     <div className="vip-home-footer"><span>MILTVPLUS</span><span>TV · RADIO · FAVORITOS · MI LISTAS</span></div>
     <VipBottomNav active="home" onNavigate={onNavigate}/>
   </main>

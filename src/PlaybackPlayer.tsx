@@ -17,6 +17,7 @@ type Props = {
   playback: PlaybackPayload
   onClose: () => void
   autoPlay?: boolean
+  inline?: boolean
 }
 
 function formatPlaybackTime(value: number): string {
@@ -25,7 +26,7 @@ function formatPlaybackTime(value: number): string {
   return Math.floor(seconds / 60).toString().padStart(2, '0') + ':' + (seconds % 60).toString().padStart(2, '0')
 }
 
-export default function PlaybackPlayer({ playback, onClose, autoPlay = true }: Props) {
+export default function PlaybackPlayer({ playback, onClose, autoPlay = true, inline = false }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const audioRef = useRef<HTMLAudioElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -166,7 +167,7 @@ export default function PlaybackPlayer({ playback, onClose, autoPlay = true }: P
   const canSeekAudio = isAudio && Number.isFinite(duration) && duration > 0
 
   return (
-    <section className="player-overlay" role="dialog" aria-modal="true" aria-label={'Reproductor: ' + playback.title}>
+    <section className={inline ? 'player-overlay vip-inline-player' : 'player-overlay'} role="dialog" aria-modal={inline ? undefined : true} aria-label={'Reproductor: ' + playback.title}>
       <div className="player-shell">
         <header className="player-header">
           <button ref={closeRef} type="button" className="player-back" onClick={onClose}>
