@@ -95,7 +95,7 @@ await writeFile(join(valuesPath, 'colors.xml'), [
   '<resources>',
   '    <color name="colorPrimary">#090B12</color>',
   '    <color name="colorPrimaryDark">#06070B</color>',
-  '    <color name="colorAccent">#D2B579</color>',
+  '    <color name="colorAccent">#A84CFF</color>',
   '</resources>',
   ''
 ].join('\n'))
@@ -108,7 +108,7 @@ await writeFile(join(drawablePath, 'ic_launcher_background.xml'), [
   '    android:width="108dp" android:height="108dp"',
   '    android:viewportWidth="108" android:viewportHeight="108">',
   '    <path android:fillColor="#090B12" android:pathData="M0,0h108v108h-108z" />',
-  '    <path android:fillColor="#00000000" android:strokeColor="#C6A66B"',
+  '    <path android:fillColor="#00000000" android:strokeColor="#A84CFF"',
   '        android:strokeWidth="1.2" android:pathData="M8,8h92v92h-92z" />',
   '</vector>',
   ''
@@ -118,8 +118,9 @@ await writeFile(join(drawablePath, 'ic_launcher_foreground.xml'), [
   '<vector xmlns:android="http://schemas.android.com/apk/res/android"',
   '    android:width="108dp" android:height="108dp"',
   '    android:viewportWidth="108" android:viewportHeight="108">',
-  '    <path android:fillColor="#E4C98F"',
-  '        android:pathData="M23,78V31c0,-7 8,-10 13,-4l18,23 18,-23c5,-6 13,-3 13,4v47H72V49L59,65c-3,4 -8,4 -11,0L35,49v29z" />',
+  '    <path android:fillColor="#E7D7F7"',
+  '        android:pathData="M12,35L22,24L34,30L43,18L54,30L68,23L94,39L84,49L74,44L65,57L54,63L43,57L32,63L21,52L12,35z" />',
+  '    <path android:fillColor="#4B1478" android:pathData="M43,35L67,48L43,61z" />',
   '</vector>',
   ''
 ].join('\n'))

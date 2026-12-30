@@ -16,9 +16,10 @@ export type PlaybackPayload = {
 type Props = {
   playback: PlaybackPayload
   onClose: () => void
+  autoPlay?: boolean
 }
 
-export default function PlaybackPlayer({ playback, onClose }: Props) {
+export default function PlaybackPlayer({ playback, onClose, autoPlay = true }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const audioRef = useRef<HTMLAudioElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -39,6 +40,10 @@ export default function PlaybackPlayer({ playback, onClose }: Props) {
     let destroyEngine: () => void = () => {}
 
     const showAutoplayHint = () => {
+      if (!autoPlay) {
+        if (!disposed) setHint('Señal preparada. Presioná Reproducir para comenzar.')
+        return
+      }
       void media.play()
         .then(() => {
           if (!disposed) setHint('Reproduciendo')
@@ -106,7 +111,7 @@ export default function PlaybackPlayer({ playback, onClose }: Props) {
       media.removeAttribute('src')
       media.load()
     }
-  }, [playback.streamUrl, playback.streamType, playback.category, isAudio])
+  }, [playback.streamUrl, playback.streamType, playback.category, isAudio, autoPlay])
 
   return (
     <section className="player-overlay" role="dialog" aria-modal="true" aria-label={'Reproductor: ' + playback.title}>
@@ -131,11 +136,11 @@ export default function PlaybackPlayer({ playback, onClose }: Props) {
               <h3>{playback.title}</h3>
               {playback.description && <p>{playback.description}</p>}
             </div>
-            <audio ref={audioRef} className="player-audio" controls autoPlay preload="metadata" />
+            <audio ref={audioRef} className="player-audio" controls autoPlay={autoPlay} preload="metadata" />
           </div>
         ) : (
           <div className="player-video-panel">
-            <video ref={videoRef} className="player-video" controls autoPlay playsInline preload="metadata" />
+            <video ref={videoRef} className="player-video" controls autoPlay={autoPlay} playsInline preload="metadata" />
             {playback.description && <p className="player-description">{playback.description}</p>}
           </div>
         )}

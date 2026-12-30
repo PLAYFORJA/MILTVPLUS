@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { App as NativeApp } from '@capacitor/app'
 import {
-  Activity, AlertCircle, ArrowLeft, AudioLines, CalendarClock, CheckCircle2,
+  Activity, AlertCircle, ArrowLeft, AudioLines, CalendarClock, CheckCircle2, Search,
   LoaderCircle, Play, Plus, RadioTower, RefreshCw, Star, Tv2, X,
 } from 'lucide-react'
 import { runStartup, type StartupUpdate } from './startup/runStartup'
@@ -11,20 +11,25 @@ import PlaybackPlayer, { type PlaybackPayload } from './PlaybackPlayer'
 import PlaylistManager from './PlaylistManager'
 import { getLocalEpgProgramsForPlaylist, getLocalPlaylists, setLocalChannelFavorite, type LocalPlaylist } from './lib/playlistStore'
 import EPGGuide, { type EPGGuideChannel } from './EPGGuide'
+import {
+  VipBrand, VipHome, VipFavorites, VipLists, VipSearch, VipSettings, VipPresentation,
+  VipPageHeader, type VipCatalogItem, type VipRoute,
+} from './VipScreens'
 
 type Section = 'live_tv' | 'radio' | 'music'
-type Screen = 'startup' | 'home' | Section
+type Screen = 'startup' | VipRoute | Section
 type CatalogItem = {
   id: string
   title: string
   description: string | null
   artwork_url: string | null
   display_number: number | null
-  sourceType?: 'catalog' | 'playlist'
+  sourceType: 'catalog' | 'playlist'
   playlistId?: string
   streamUrl?: string
   streamType?: PlaybackPayload['streamType']
   favorite?: boolean
+  category: Section
 }
 
 const initial: StartupUpdate = { percent: 0, current: 'Preparando el sistema…', completed: [] }
@@ -77,9 +82,14 @@ export default function App() {
   const [playlistManagerOpen, setPlaylistManagerOpen] = useState(false)
   const [selectedPlaylistId, setSelectedPlaylistId] = useState('all')
   const [favoritesOnly, setFavoritesOnly] = useState(false)
+  const [sectionSearch, setSectionSearch] = useState('')
+  const [selectedGroup, setSelectedGroup] = useState('all')
   const [playlistStorageError, setPlaylistStorageError] = useState<string | null>(null)
   const [epgGuideOpen, setEpgGuideOpen] = useState(false)
   const [epgGuideChannels, setEpgGuideChannels] = useState<EPGGuideChannel[]>([])
+  const [autoPlay, setAutoPlay] = useState(() => {
+    try { return window.localStorage.getItem('miltvplus-autoplay') !== 'false' } catch { return true }
+  })
   const requestSequence = useRef(0)
   const backButtonRef = useRef<HTMLButtonElement | null>(null)
 
@@ -101,6 +111,24 @@ export default function App() {
   useEffect(() => {
     void start()
   }, [])
+
+  useEffect(() => {
+    try { window.localStorage.setItem('miltvplus-autoplay', String(autoPlay)) } catch { /* storage can be disabled */ }
+  }, [autoPlay])
+
+  useEffect(() => {
+    if (screen !== 'favorites' && screen !== 'lists' && screen !== 'search') return
+    let active = true
+    void getLocalPlaylists().then(value => {
+      if (active) {
+        setPlaylists(value)
+        setPlaylistStorageError(null)
+      }
+    }).catch(cause => {
+      if (active) setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudo leer la biblioteca local.')
+    })
+    return () => { active = false }
+  }, [screen])
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
@@ -213,8 +241,9 @@ export default function App() {
             artwork_url: channel.logoUrl, display_number: null,
             sourceType: 'playlist' as const, playlistId: playlist.id,
             streamUrl: channel.streamUrl, streamType: channel.streamType, favorite: channel.favorite,
+            category: channel.section,
           })))
-      const catalogItems: CatalogItem[] = favoritesOnly ? [] : (result.data ?? []).map(item => ({ ...item, sourceType: 'catalog' as const }))
+      const catalogItems: CatalogItem[] = favoritesOnly ? [] : (result.data ?? []).map(item => ({ ...item, sourceType: 'catalog' as const, category: section }))
       if (requestId === requestSequence.current) setItems([...localItems, ...catalogItems])
     } catch (cause) {
       if (requestId === requestSequence.current) {
@@ -230,7 +259,7 @@ export default function App() {
     setPlaybackError(null)
     if (item.sourceType === 'playlist' && item.streamUrl) {
       setPlayback({
-        itemId: item.id, title: item.title, category: screen as Section,
+        itemId: item.id, title: item.title, category: item.category,
         description: item.description, artworkUrl: item.artwork_url,
         streamType: item.streamType ?? 'direct', streamUrl: item.streamUrl,
       })
@@ -254,18 +283,37 @@ export default function App() {
     }
   }
 
-  async function toggleFavorite(item: CatalogItem) {
+  async function toggleFavorite(item: CatalogItem | VipCatalogItem) {
     if (!item.playlistId) return
     try {
       await setLocalChannelFavorite(item.playlistId, item.id, !item.favorite)
-      await load(screen as Section)
+      const updated = await getLocalPlaylists()
+      setPlaylists(updated)
+      if (screen === item.category) await load(item.category)
     } catch (cause) {
       setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudo guardar el favorito.')
     }
   }
 
+  async function clearLocalFavorites() {
+    try {
+      const favoriteChannels = playlists.flatMap(playlist =>
+        playlist.channels.filter(channel => channel.favorite).map(channel => ({ playlistId: playlist.id, id: channel.id })),
+      )
+      for (const item of favoriteChannels) {
+        await setLocalChannelFavorite(item.playlistId, item.id, false)
+      }
+      setPlaylists(await getLocalPlaylists())
+      if (screen === 'live_tv' || screen === 'radio' || screen === 'music') await load(screen)
+    } catch (cause) {
+      setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudieron limpiar los favoritos.')
+    }
+  }
+
   useEffect(() => {
     if (screen === 'live_tv' || screen === 'radio' || screen === 'music') {
+      setSectionSearch('')
+      setSelectedGroup('all')
       void load(screen)
     }
   }, [screen, selectedPlaylistId, favoritesOnly])
@@ -355,36 +403,7 @@ export default function App() {
   }, [screen, playback])
 
   if (screen === 'home') {
-    return (
-      <main className="home-shell">
-        <header className="topbar">
-          <div className="brand"><span className="brand-mark">M</span><span>MILTV<span className="gold">PLUS</span></span></div>
-          <span className="live-pill"><i /> SISTEMA EN LÍNEA</span>
-        </header>
-        <section className="hero">
-          <div className="eyebrow">TU ENTRETENIMIENTO · UNA EXPERIENCIA</div>
-          <h1>Todo lo que te gusta.<br /><em>En un solo lugar.</em></h1>
-          <p>Una experiencia premium para televisión, radio y música.</p>
-        </section>
-        <section className="modules" aria-label="Secciones principales">
-          {modules.map(({ id, title, eyebrow, description, icon: Icon, theme }) => (
-            <button key={id} className={'module-card ' + theme} onClick={() => setScreen(id)}>
-              <span className="module-icon"><Icon /></span>
-              <span className="module-card-copy">
-                <span className="card-kicker">{eyebrow}</span>
-                <span className="module-title">{title}</span>
-                <span className="module-description">{description}</span>
-              </span>
-              <span className="arrow">↗</span>
-            </button>
-          ))}
-        </section>
-        <footer className="footer">
-          <span>MILTVPLUS</span>
-          <span>Experiencia premium de entretenimiento</span>
-        </footer>
-      </main>
-    )
+    return <VipHome onNavigate={route => setScreen(route)} />
   }
 
   if (screen === 'startup') {
@@ -393,7 +412,7 @@ export default function App() {
         <div className="ambient ambient-one" />
         <div className="ambient ambient-two" />
         <section className="startup-panel">
-          <div className="brand startup-brand"><span className="brand-mark">M</span><span>MILTV<span className="gold">PLUS</span></span></div>
+          <VipBrand />
           <div className="loader-orbit"><div className="orbit-ring" /><div className="orbit-core"><AudioLines size={34} /></div></div>
           <div className="eyebrow">SISTEMA DE INICIO INTELIGENTE</div>
           <h1>{startup.error ? 'No pudimos completar el inicio' : 'Una experiencia extraordinaria'}</h1>
@@ -444,8 +463,80 @@ export default function App() {
     )
   }
 
+  if (screen === 'favorites') {
+    const favoriteItems: CatalogItem[] = playlists.flatMap(playlist => playlist.channels
+      .filter(channel => channel.favorite)
+      .map(channel => ({
+        id: channel.id, title: channel.title, description: channel.groupTitle,
+        artwork_url: channel.logoUrl, display_number: null,
+        sourceType: 'playlist' as const, playlistId: playlist.id,
+        streamUrl: channel.streamUrl, streamType: channel.streamType,
+        favorite: true, category: channel.section,
+      })))
+    return (
+      <>
+        <VipFavorites
+          items={favoriteItems}
+          onBack={() => setScreen('home')}
+          onPlay={item => void playItem(item)}
+          onToggle={item => void toggleFavorite(item)}
+          onClear={() => void clearLocalFavorites()}
+        />
+        {playback && <PlaybackPlayer playback={playback} autoPlay={autoPlay} onClose={() => setPlayback(null)} />}
+      </>
+    )
+  }
+
+  if (screen === 'lists') {
+    if (playlistManagerOpen) {
+      return (
+        <main className="vip-page vip-texture">
+          <VipPageHeader title="ADMINISTRAR LISTAS" subtitle="Importar, actualizar y configurar fuentes" onBack={() => setPlaylistManagerOpen(false)} />
+          <PlaylistManager onClose={() => setPlaylistManagerOpen(false)} onUpdated={() => {
+            void getLocalPlaylists().then(setPlaylists)
+          }} />
+        </main>
+      )
+    }
+    return (
+      <VipLists
+        playlists={playlists}
+        onBack={() => setScreen('home')}
+        onOpenSection={section => setScreen(section)}
+        onManage={() => setPlaylistManagerOpen(true)}
+      />
+    )
+  }
+
+  if (screen === 'settings') {
+    return (
+      <VipSettings
+        onBack={() => setScreen('home')}
+        onPresentation={() => setScreen('presentation')}
+        autoPlay={autoPlay}
+        setAutoPlay={setAutoPlay}
+      />
+    )
+  }
+
+  if (screen === 'search') {
+    return (
+      <>
+        <VipSearch playlists={playlists} onBack={() => setScreen('home')} onPlay={item => void playItem(item)} />
+        {playback && <PlaybackPlayer playback={playback} autoPlay={autoPlay} onClose={() => setPlayback(null)} />}
+      </>
+    )
+  }
+
+  if (screen === 'presentation') return <VipPresentation onBack={() => setScreen('home')} />
+
   const module = modules.find(entry => entry.id === screen)!
   const Icon = module.icon
+  const groups = [...new Set(items.map(item => item.description).filter((value): value is string => Boolean(value)))]
+  const filteredItems = items.filter(item =>
+    (selectedGroup === 'all' || item.description === selectedGroup) &&
+    (!sectionSearch.trim() || item.title.toLocaleLowerCase().includes(sectionSearch.trim().toLocaleLowerCase())),
+  )
 
   return (
     <main className="section-shell">
@@ -453,7 +544,7 @@ export default function App() {
         <button ref={backButtonRef} className="back-button" onClick={() => setScreen('home')}>
           <ArrowLeft size={19} /> Inicio
         </button>
-        <div className="brand"><span className="brand-mark">M</span><span>MILTV<span className="gold">PLUS</span></span></div>
+        <VipBrand />
       </header>
 
       <section className="section-heading">
@@ -486,6 +577,17 @@ export default function App() {
         </button>
       </section>
 
+      <section className="vip-list-tools" aria-label="Buscar y filtrar contenido">
+        <label className="vip-search-field">
+          <Search size={19} />
+          <input value={sectionSearch} onChange={event => setSectionSearch(event.target.value)} placeholder={screen === 'live_tv' ? 'Buscar canales…' : 'Buscar emisoras…'} />
+        </label>
+        <div className="vip-category-chips">
+          <button type="button" className={selectedGroup === 'all' ? 'active' : ''} onClick={() => setSelectedGroup('all')}>Todos</button>
+          {groups.map(group => <button type="button" key={group} className={selectedGroup === group ? 'active' : ''} onClick={() => setSelectedGroup(group)}>{group}</button>)}
+        </div>
+      </section>
+
       {playlistStorageError && <div className="catalog-state error-state playlist-storage-warning" role="alert"><AlertCircle size={18} /><p>{playlistStorageError}</p></div>}
       {playlistManagerOpen && <PlaylistManager onClose={() => setPlaylistManagerOpen(false)} onUpdated={() => void load(screen as Section)} />}
       {epgGuideOpen && screen === 'live_tv' && <EPGGuide channels={epgGuideChannels} onClose={() => setEpgGuideOpen(false)} />}
@@ -516,29 +618,36 @@ export default function App() {
             {playlistManagerOpen ? <RefreshCw size={16} /> : <Plus size={16} />} {playlistManagerOpen ? 'Actualizar catálogo' : 'Agregar una lista M3U'}
           </button>
         </div>
+      ) : filteredItems.length === 0 ? (
+        <div className="catalog-empty vip-no-results">
+          <Search size={28} />
+          <h2>Sin coincidencias</h2>
+          <p>No encontramos contenido que coincida con la búsqueda o categoría seleccionada.</p>
+          <button className="retry" onClick={() => { setSectionSearch(''); setSelectedGroup('all') }}>Limpiar filtros</button>
+        </div>
       ) : (
-        <section className="catalog-grid">
-          {items.map(item => (
-            <article className="catalog-card" key={item.id}>
+        <section className="vip-catalog-list">
+          {filteredItems.map(item => (
+            <article className="vip-catalog-row" key={item.id}>
               <button
                 type="button"
-                className="catalog-play-button"
+                className="catalog-play-button vip-catalog-play-button"
                 onClick={() => void playItem(item)}
                 disabled={playbackBusyItemId !== null}
                 aria-label={'Reproducir ' + item.title}
               >
-                {item.artwork_url
-                  ? <img src={item.artwork_url} alt="" loading="lazy" />
-                  : <div className="catalog-art"><Icon size={30} /></div>}
-                <div className="catalog-card-copy">
-                  <h2>{item.display_number ? String(item.display_number) + '. ' : ''}{item.title}</h2>
-                  {item.description && <p>{item.description}</p>}
+                <span className="vip-catalog-art">
+                  {item.artwork_url ? <img src={item.artwork_url} alt="" loading="lazy" /> : <Icon size={27} />}
+                </span>
+                <span className="vip-catalog-row-copy">
+                  <strong>{item.display_number ? String(item.display_number) + '. ' : ''}{item.title}</strong>
+                  <small>{item.description ?? labels[item.category]}</small>
                   <span className="catalog-play-cta">
                     {playbackBusyItemId === item.id
                       ? <><LoaderCircle className="spin" size={15} /> Conectando…</>
                       : <><Play size={15} fill="currentColor" /> Reproducir</>}
                   </span>
-                </div>
+                </span>
               </button>
               {item.sourceType === 'playlist' && (
                 <button type="button" className={item.favorite ? 'catalog-favorite-button active' : 'catalog-favorite-button'} onClick={() => void toggleFavorite(item)} aria-label={item.favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'} title={item.favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'}>
@@ -549,9 +658,8 @@ export default function App() {
           ))}
         </section>
       )}
-
       {playback && (
-        <PlaybackPlayer playback={playback} onClose={() => setPlayback(null)} />
+        <PlaybackPlayer playback={playback} autoPlay={autoPlay} onClose={() => setPlayback(null)} />
       )}
     </main>
   )

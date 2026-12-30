@@ -1,4 +1,5 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { getLocalPlaylists } from '../lib/playlistStore'
 
 export type StartupStep = {
   id: string
@@ -46,6 +47,7 @@ export async function runStartup(onUpdate: (state: StartupUpdate) => void) {
         } finally {
           window.localStorage.removeItem(key)
         }
+        await getLocalPlaylists()
       },
     },
     {
