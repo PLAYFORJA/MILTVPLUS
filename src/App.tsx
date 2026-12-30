@@ -8,7 +8,7 @@ import {
 import { runStartup, type StartupUpdate } from './startup/runStartup'
 import { supabase } from './lib/supabase'
 import PlaybackPlayer, { type PlaybackPayload } from './PlaybackPlayer'
-import { findDirectionalFocusTarget, type TvDirection } from './lib/tvNavigation'
+import { findDirectionalFocusTarget, shouldPreserveNativeInputArrowKey, type TvDirection } from './lib/tvNavigation'
 import PlaylistManager from './PlaylistManager'
 import { getLocalEpgProgramsForPlaylist, getLocalPlaylists, setLocalChannelFavorite, type LocalPlaylist } from './lib/playlistStore'
 import EPGGuide, { type EPGGuideChannel } from './EPGGuide'
@@ -355,8 +355,17 @@ export default function App() {
       // Let native media and form controls consume their own arrow keys.
       if (event.target instanceof HTMLMediaElement) return
       if (event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return
-      if (event.target instanceof HTMLInputElement &&
-        !['checkbox', 'radio', 'button', 'submit', 'reset', 'color'].includes(event.target.type)) return
+      if (event.target instanceof HTMLInputElement) {
+        const inputType = event.target.type
+        const inputDirections: Record<string, TvDirection> = {
+          ArrowLeft: 'left',
+          ArrowRight: 'right',
+          ArrowUp: 'up',
+          ArrowDown: 'down',
+        }
+        const inputDirection = inputDirections[event.key]
+        if (inputDirection && shouldPreserveNativeInputArrowKey(inputType, inputDirection)) return
+      }
       if ((event.target as HTMLElement | null)?.isContentEditable) return
 
       const directions: Record<string, TvDirection> = {
