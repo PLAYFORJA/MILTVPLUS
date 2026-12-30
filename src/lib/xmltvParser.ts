@@ -157,7 +157,8 @@ export function parseXMLTV(
   if (/<!DOCTYPE|<!ENTITY/i.test(source)) {
     throw new Error('La guía contiene una declaración DTD/ENTITY no permitida.')
   }
-  if (!/<tv\b/i.test(source) || !/<\/tv\s*>/i.test(source)) {
+  const xmlSource = source.replace(/<!--[\s\S]*?-->/g, '')
+  if (!/<tv\b/i.test(xmlSource) || !/<\/tv\s*>/i.test(xmlSource)) {
     throw new Error('El archivo no parece ser una guía XMLTV válida.')
   }
 
