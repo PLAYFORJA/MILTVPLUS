@@ -63,3 +63,15 @@ export function findDirectionalFocusTarget<T>(
   )
   return scored[0]?.value ?? null
 }
+
+/**
+ * Text fields keep horizontal arrows for cursor editing, while vertical arrows
+ * remain available to move focus through the TV interface.
+ */
+export function shouldPreserveNativeInputArrowKey(inputType: string, direction: TvDirection): boolean {
+  if (['range', 'number', 'color'].includes(inputType)) return true
+  if (['text', 'search', 'url', 'email', 'tel', 'password'].includes(inputType)) {
+    return direction === 'left' || direction === 'right'
+  }
+  return false
+}
