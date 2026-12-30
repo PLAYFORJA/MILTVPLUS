@@ -50,6 +50,15 @@ Las tablas públicas tienen RLS y el esquema \`private\` no está expuesto al Da
 - La descarga remota requiere que el proveedor permita CORS desde la aplicación. Si no lo permite, se puede pegar el contenido M3U. Las URL importadas pueden contener credenciales; permanecen en el dispositivo y no se sincronizan.
 - La importación M3U no incluye todavía Xtream Codes nativo, EPG/XMLTV ni sincronización QR; esas etapas vienen después del motor base.
 
+## Guía EPG/XMLTV (segunda etapa)
+
+- Cada lista M3U de TV en vivo puede tener una URL XMLTV propia o recibir contenido XML pegado.
+- La programación se asocia primero por `tvg-id`; cuando no existe, se intenta por `tvg-name` o título del canal.
+- Se muestran los programas actuales y el siguiente programa, con progreso calculado usando la hora local del dispositivo.
+- La guía se guarda en IndexedDB del dispositivo junto a la lista; no se envía a Supabase ni se sincroniza todavía.
+- Límites iniciales: 25 MB y 50.000 programas. Se rechazan DTD/ENTITY; se admiten entidades XML predefinidas y numéricas.
+- La descarga remota requiere CORS. Las guías `.gz` comprimidas no se admiten todavía; pegá XMLTV sin comprimir.
+
 ## Configuración local
 
 1. Instalar Node.js 22 o superior.

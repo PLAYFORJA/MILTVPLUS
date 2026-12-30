@@ -71,6 +71,9 @@ jobs:
           const m3uStore = fs.readFileSync('src/lib/playlistStore.ts', 'utf8')
           const m3uImporter = fs.readFileSync('src/lib/m3uImport.ts', 'utf8')
           const playlistManager = fs.readFileSync('src/PlaylistManager.tsx', 'utf8')
+          const xmltvParser = fs.readFileSync('src/lib/xmltvParser.ts', 'utf8')
+          const xmltvImporter = fs.readFileSync('src/lib/xmltvImport.ts', 'utf8')
+          const epgGuide = fs.readFileSync('src/EPGGuide.tsx', 'utf8')
           const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'))
           const packageLock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'))
           if (packageLock.lockfileVersion !== 3) throw new Error('package-lock.json must use lockfile version 3')
@@ -115,11 +118,17 @@ jobs:
           if (!m3uImporter.includes("credentials: 'omit'") || !m3uImporter.includes('MAX_PLAYLIST_BYTES')) throw new Error('M3U importer must limit downloads and omit ambient credentials')
           if (!playlistManager.includes('importM3UPlaylist') || !playlistManager.includes('refreshM3UPlaylist')) throw new Error('Playlist manager import/refresh actions are missing')
           if (!app.includes('setLocalChannelFavorite') || !app.includes('playlistManagerOpen')) throw new Error('Playlist favorites or management UI are not connected')
+          if (!xmltvParser.includes('export function parseXMLTV') || !xmltvParser.includes('MAX_XMLTV_PROGRAMS') || !xmltvParser.includes('DOCTYPE')) throw new Error('XMLTV parser or safety limits are missing')
+          if (!xmltvImporter.includes("credentials: 'omit'") || !xmltvImporter.includes('MAX_XMLTV_BYTES')) throw new Error('XMLTV importer must limit downloads and omit ambient credentials')
+          if (!epgGuide.includes('Guía de programación') || !epgGuide.includes('A CONTINUACIÓN')) throw new Error('Now/next XMLTV guide is missing')
+          if (!app.includes('getLocalEpgProgramsForPlaylist') || !app.includes('EPGGuide')) throw new Error('Local EPG programs are not connected to TV en vivo')
           if (!packageJson.scripts['android:add'] || !packageJson.scripts['android:sync']) throw new Error('Android setup and sync scripts missing')
           console.log('Client, admin and playback safety checks passed')
           JS
       - name: Run M3U parser regression tests
         run: npm run test:m3u
+      - name: Run XMLTV parser regression tests
+        run: npm run test:epg
 
   typecheck:
     needs: client-safety

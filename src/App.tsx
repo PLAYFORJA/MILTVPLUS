@@ -2,14 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { App as NativeApp } from '@capacitor/app'
 import {
-  Activity, AlertCircle, ArrowLeft, AudioLines, CheckCircle2,
+  Activity, AlertCircle, ArrowLeft, AudioLines, CalendarClock, CheckCircle2,
   LoaderCircle, Play, Plus, RadioTower, RefreshCw, Star, Tv2, X,
 } from 'lucide-react'
 import { runStartup, type StartupUpdate } from './startup/runStartup'
 import { supabase } from './lib/supabase'
 import PlaybackPlayer, { type PlaybackPayload } from './PlaybackPlayer'
 import PlaylistManager from './PlaylistManager'
-import { getLocalPlaylists, setLocalChannelFavorite, type LocalPlaylist } from './lib/playlistStore'
+import { getLocalEpgProgramsForPlaylist, getLocalPlaylists, setLocalChannelFavorite, type LocalPlaylist } from './lib/playlistStore'
+import EPGGuide, { type EPGGuideChannel } from './EPGGuide'
 
 type Section = 'live_tv' | 'radio' | 'music'
 type Screen = 'startup' | 'home' | Section
@@ -77,6 +78,8 @@ export default function App() {
   const [selectedPlaylistId, setSelectedPlaylistId] = useState('all')
   const [favoritesOnly, setFavoritesOnly] = useState(false)
   const [playlistStorageError, setPlaylistStorageError] = useState<string | null>(null)
+  const [epgGuideOpen, setEpgGuideOpen] = useState(false)
+  const [epgGuideChannels, setEpgGuideChannels] = useState<EPGGuideChannel[]>([])
   const requestSequence = useRef(0)
   const backButtonRef = useRef<HTMLButtonElement | null>(null)
 
@@ -106,6 +109,10 @@ export default function App() {
     let removeListener: (() => void) | undefined
 
     void NativeApp.addListener('backButton', () => {
+      if (epgGuideOpen) {
+        setEpgGuideOpen(false)
+        return
+      }
       if (playlistManagerOpen) {
         setPlaylistManagerOpen(false)
         return
@@ -128,7 +135,7 @@ export default function App() {
       active = false
       removeListener?.()
     }
-  }, [screen, playback, playlistManagerOpen])
+  }, [screen, playback, playlistManagerOpen, epgGuideOpen])
 
   async function load(section: Section) {
     const requestId = ++requestSequence.current
@@ -170,7 +177,33 @@ export default function App() {
       } catch (cause) {
         setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudo abrir la biblioteca local de listas.')
       }
-      const localItems: CatalogItem[] = localPlaylists
+      const selectedLocalPlaylists = localPlaylists.filter(playlist => selectedPlaylistId === 'all' || playlist.id === selectedPlaylistId)
+      if (section === 'live_tv') {
+        try {
+          const epgByPlaylist = await Promise.all(selectedLocalPlaylists.map(async playlist => ({
+            playlistId: playlist.id,
+            programs: await getLocalEpgProgramsForPlaylist(playlist.id),
+          })))
+          const programsByPlaylist = new Map(epgByPlaylist.map(entry => [entry.playlistId, entry.programs]))
+          const guideChannels: EPGGuideChannel[] = selectedLocalPlaylists.flatMap(playlist => playlist.channels
+            .filter(channel => channel.section === 'live_tv')
+            .filter(channel => !favoritesOnly || channel.favorite)
+            .map(channel => ({
+              id: channel.id,
+              title: channel.title,
+              logoUrl: channel.logoUrl,
+              programs: programsByPlaylist.get(playlist.id)?.filter(program => program.channelId === channel.id) ?? [],
+            })))
+          if (requestId === requestSequence.current) setEpgGuideChannels(guideChannels)
+        } catch (cause) {
+          if (requestId === requestSequence.current) setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudo consultar la guía EPG local.')
+        }
+      } else if (requestId === requestSequence.current) {
+        setEpgGuideChannels([])
+        setEpgGuideOpen(false)
+      }
+
+      const localItems: CatalogItem[] = selectedLocalPlaylists
         .filter(playlist => selectedPlaylistId === 'all' || playlist.id === selectedPlaylistId)
         .flatMap(playlist => playlist.channels
           .filter(channel => channel.section === section)
@@ -245,6 +278,11 @@ export default function App() {
         setPlayback(null)
         return
       }
+      if (backKeys.includes(event.key) && epgGuideOpen) {
+        event.preventDefault()
+        setEpgGuideOpen(false)
+        return
+      }
       if (backKeys.includes(event.key) && playlistManagerOpen) {
         event.preventDefault()
         setPlaylistManagerOpen(false)
@@ -308,7 +346,7 @@ export default function App() {
 
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [screen, playback, playlistManagerOpen])
+  }, [screen, playback, playlistManagerOpen, epgGuideOpen])
 
   useEffect(() => {
     if (!playback && screen !== 'home' && screen !== 'startup') {
@@ -437,7 +475,12 @@ export default function App() {
         <button type="button" className={favoritesOnly ? 'playlist-filter-action active' : 'playlist-filter-action'} onClick={() => setFavoritesOnly(value => !value)}>
           <Star size={16} fill={favoritesOnly ? 'currentColor' : 'none'} /> Favoritos
         </button>
-        <button type="button" className="playlist-manage-action" onClick={() => setPlaylistManagerOpen(value => !value)}>
+        {screen === 'live_tv' && (
+          <button type="button" className={epgGuideOpen ? 'playlist-filter-action active' : 'playlist-filter-action'} onClick={() => setEpgGuideOpen(value => { if (!value) setPlaylistManagerOpen(false); return !value })}>
+            <CalendarClock size={16} /> {epgGuideOpen ? 'Cerrar guía' : 'Guía EPG'}
+          </button>
+        )}
+        <button type="button" className="playlist-manage-action" onClick={() => setPlaylistManagerOpen(value => { if (!value) setEpgGuideOpen(false); return !value })}>
           {playlistManagerOpen ? <X size={16} /> : <Plus size={16} />}
           {playlistManagerOpen ? 'Cerrar listas' : 'Administrar listas'}
         </button>
@@ -445,6 +488,7 @@ export default function App() {
 
       {playlistStorageError && <div className="catalog-state error-state playlist-storage-warning" role="alert"><AlertCircle size={18} /><p>{playlistStorageError}</p></div>}
       {playlistManagerOpen && <PlaylistManager onClose={() => setPlaylistManagerOpen(false)} onUpdated={() => void load(screen as Section)} />}
+      {epgGuideOpen && screen === 'live_tv' && <EPGGuide channels={epgGuideChannels} onClose={() => setEpgGuideOpen(false)} />}
 
       {playbackError && (
         <div className="catalog-state error-state playback-error" role="alert">

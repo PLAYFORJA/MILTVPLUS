@@ -1,4 +1,5 @@
 import type { M3UChannel } from './m3uParser'
+import type { XMLTVProgram } from './xmltvParser'
 
 export type LocalPlaylist = {
   id: string
@@ -7,11 +8,15 @@ export type LocalPlaylist = {
   importedAt: string
   refreshedAt: string
   channels: M3UChannel[]
+  epgSourceUrl?: string | null
+  epgImportedAt?: string | null
+  epgProgramCount?: number
 }
 
 const DATABASE_NAME = 'miltvplus-local-playlists'
-const DATABASE_VERSION = 1
+const DATABASE_VERSION = 2
 const STORE_NAME = 'playlists'
+const EPG_STORE_NAME = 'epg_programs'
 let databasePromise: Promise<IDBDatabase> | null = null
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -26,6 +31,11 @@ function openDatabase(): Promise<IDBDatabase> {
       const database = request.result
       if (!database.objectStoreNames.contains(STORE_NAME)) {
         database.createObjectStore(STORE_NAME, { keyPath: 'id' })
+      }
+      if (!database.objectStoreNames.contains(EPG_STORE_NAME)) {
+        const programs = database.createObjectStore(EPG_STORE_NAME, { keyPath: 'id' })
+        programs.createIndex('playlistId', 'playlistId', { unique: false })
+        programs.createIndex('channelId', 'channelId', { unique: false })
       }
     }
     request.onsuccess = () => resolve(request.result)
@@ -80,9 +90,55 @@ export async function saveLocalPlaylist(playlist: LocalPlaylist): Promise<void> 
   await transactionFinished(transaction)
 }
 
+export async function getLocalEpgProgramsForPlaylist(playlistId: string): Promise<XMLTVProgram[]> {
+  const database = await openDatabase()
+  const transaction = database.transaction(EPG_STORE_NAME, 'readonly')
+  const request = transaction.objectStore(EPG_STORE_NAME).index('playlistId').getAll(playlistId)
+  const result = await new Promise<XMLTVProgram[]>((resolve, reject) => {
+    request.onsuccess = () => resolve((request.result as XMLTVProgram[]).sort((a, b) => a.startsAt.localeCompare(b.startsAt)))
+    request.onerror = () => reject(request.error ?? new Error('No se pudo leer la guía de programación.'))
+  })
+  await transactionFinished(transaction)
+  return result
+}
+
+export async function saveLocalEpgPrograms(
+  playlistId: string,
+  programs: XMLTVProgram[],
+  sourceUrl: string | null,
+): Promise<void> {
+  const database = await openDatabase()
+  const transaction = database.transaction([STORE_NAME, EPG_STORE_NAME], 'readwrite')
+  const playlistStore = transaction.objectStore(STORE_NAME)
+  const epgStore = transaction.objectStore(EPG_STORE_NAME)
+  const keysRequest = epgStore.index('playlistId').getAllKeys(playlistId)
+  keysRequest.onsuccess = () => {
+    for (const key of keysRequest.result) epgStore.delete(key)
+    for (const program of programs) epgStore.put(program)
+  }
+  const playlistRequest = playlistStore.get(playlistId)
+  playlistRequest.onsuccess = () => {
+    const playlist = playlistRequest.result as LocalPlaylist | undefined
+    if (!playlist) {
+      transaction.abort()
+      return
+    }
+    playlist.epgSourceUrl = sourceUrl
+    playlist.epgImportedAt = new Date().toISOString()
+    playlist.epgProgramCount = programs.length
+    playlistStore.put(playlist)
+  }
+  await transactionFinished(transaction)
+}
+
 export async function deleteLocalPlaylist(id: string): Promise<void> {
   const database = await openDatabase()
-  const transaction = database.transaction(STORE_NAME, 'readwrite')
+  const transaction = database.transaction([STORE_NAME, EPG_STORE_NAME], 'readwrite')
+  const epgStore = transaction.objectStore(EPG_STORE_NAME)
+  const keysRequest = epgStore.index('playlistId').getAllKeys(id)
+  keysRequest.onsuccess = () => {
+    for (const key of keysRequest.result) epgStore.delete(key)
+  }
   transaction.objectStore(STORE_NAME).delete(id)
   await transactionFinished(transaction)
 }
