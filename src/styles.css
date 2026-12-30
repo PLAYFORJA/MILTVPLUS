@@ -133,3 +133,67 @@
 @media(min-width:1200px) and (min-height:650px){.playlist-manager{padding:30px}.playlist-row{padding:17px}.playlist-import-form input,.playlist-import-form textarea{min-height:48px;font-size:14px}.playlist-submit,.playlist-filter-action,.playlist-manage-action{min-height:48px;font-size:13px}}
 
 .playlist-row{flex-wrap:wrap}
+
+
+/* MILTVPLUS TV interface refresh — navigation inspired by premium IPTV layouts. */
+.xuper-home{min-height:100vh;display:grid;grid-template-columns:238px minmax(0,1fr);background:#080b12;color:#f4f5f8}
+.xuper-rail{position:sticky;top:0;height:100vh;padding:34px 20px 24px;background:linear-gradient(180deg,#111725,#0b101a);border-right:1px solid #ffffff12;display:flex;flex-direction:column;gap:9px}
+.xuper-brand{display:flex;align-items:center;gap:11px;margin:0 0 58px 8px;font:800 18px Manrope,sans-serif;letter-spacing:1.8px}
+.xuper-brand>span:last-child>span{color:#62c6c2}
+.xuper-brand-mark{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:linear-gradient(145deg,#3ed0c6,#167f91);color:#07151b;font:900 21px Manrope;box-shadow:0 8px 24px #24b8b044}
+.xuper-rail-label,.xuper-overline{font-size:9px;letter-spacing:2px;font-weight:800;color:#78899f}
+.xuper-rail-label{padding:0 12px 12px}
+.xuper-nav{width:100%;display:flex;align-items:center;gap:13px;padding:14px 13px;border:1px solid transparent;border-radius:12px;background:transparent;color:#aeb9c8;text-align:left;font-size:13px;font-weight:700;cursor:pointer;transition:.18s}
+.xuper-nav.active,.xuper-nav:hover{color:#eaffff;background:linear-gradient(90deg,#1d777b55,#1c3444);border-color:#42c4c055}
+.xuper-nav:focus-visible,.xuper-tile:focus-visible,.xuper-feature:focus-visible{outline:3px solid #65e3dc;outline-offset:4px}
+.xuper-rail-foot{margin-top:auto;padding:14px 8px 0;border-top:1px solid #ffffff12;color:#8493a5;font-size:8px;letter-spacing:1.2px}
+.xuper-online-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#55d6a3;box-shadow:0 0 12px #55d6a388;margin-right:8px}
+.xuper-main{min-width:0;padding:0 clamp(25px,4vw,68px);background:radial-gradient(ellipse at 83% 14%,#165c6755,transparent 34%),radial-gradient(ellipse at 42% 70%,#172b4255,transparent 38%),#080b12}
+.xuper-topline{min-height:116px;display:flex;align-items:center;justify-content:space-between;gap:20px;border-bottom:1px solid #ffffff10}
+.xuper-topline h1{margin:7px 0 0;font:800 clamp(24px,3vw,34px) Manrope;letter-spacing:-1px}
+.xuper-status{padding:10px 13px;border:1px solid #ffffff18;border-radius:30px;color:#aab7c5;font-size:9px;letter-spacing:1px}
+.xuper-feature{position:relative;width:100%;min-height:320px;margin:34px 0 40px;padding:32px 5%;display:grid;grid-template-columns:minmax(220px,.9fr) 1.1fr;align-items:center;gap:35px;overflow:hidden;text-align:left;border:1px solid #55d4d044;border-radius:22px;background:linear-gradient(105deg,#102b39 0%,#123b4b 48%,#182d43 100%);color:#f3ffff;box-shadow:0 25px 75px #0007}
+.xuper-feature:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,#5bd6d51a 60%,transparent);pointer-events:none}
+.xuper-feature-art{position:relative;min-height:230px;display:grid;place-items:center}
+.xuper-feature-orbit{position:absolute;width:230px;height:230px;border-radius:50%;border:1px solid #7ae5dc44;box-shadow:0 0 0 28px #7ae5dc0a,0 0 0 58px #7ae5dc08,0 0 75px #38c8cb22}
+.xuper-feature-symbol{position:relative;width:150px;height:150px;display:grid;place-items:center;border:1px solid #8af0e477;border-radius:38px;background:linear-gradient(145deg,#4acac1,#155b6c);color:#eaffff;box-shadow:0 24px 55px #001a2788, inset 0 1px #ffffff66;transform:perspective(700px) rotateY(-12deg) rotateX(5deg)}
+.xuper-feature-copy{position:relative;max-width:560px}
+.xuper-feature-tag{display:inline-flex;align-items:center;padding:8px 12px;border:1px solid #6be5dc55;border-radius:20px;color:#8ff1e9;font-size:9px;font-weight:800;letter-spacing:1.5px}
+.xuper-feature-tag i{width:6px;height:6px;border-radius:50%;background:#65e3a7;margin-right:8px;box-shadow:0 0 10px #65e3a7}
+.xuper-feature-copy h2{margin:18px 0 9px;font:800 clamp(35px,5vw,54px) Manrope;letter-spacing:-2px}
+.xuper-feature-copy p{max-width:440px;color:#b7cbd1;font-size:13px;line-height:1.7}
+.xuper-feature-cta{display:inline-flex;align-items:center;gap:8px;margin-top:17px;padding:12px 16px;border-radius:9px;background:#75e0d7;color:#062127;font-size:10px;font-weight:900;letter-spacing:1px}
+.xuper-feature-index{position:absolute;right:24px;top:22px;color:#91b8bd;font-size:9px;letter-spacing:2px}
+.xuper-section-title{display:flex;align-items:end;justify-content:space-between;margin-bottom:17px}
+.xuper-section-title h2{margin:6px 0 0;font:700 23px Manrope}
+.xuper-section-note{color:#718399;font-size:8px;letter-spacing:1.4px}
+.xuper-tiles{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.xuper-tile{position:relative;min-height:185px;padding:22px;display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:1px solid #ffffff16;border-radius:17px;background:linear-gradient(140deg,#1b2939,#111a29);color:#f5fbff;cursor:pointer;overflow:hidden;transition:.2s}
+.xuper-tile:after{content:'';position:absolute;width:160px;height:160px;right:-65px;bottom:-90px;border-radius:50%;background:#40b8c255;filter:blur(2px)}
+.xuper-music:after{background:#a18ae455}
+.xuper-tile:hover{transform:translateY(-3px);border-color:#68d9d288}
+.xuper-tile-icon{display:grid;place-items:center;width:46px;height:46px;border-radius:13px;background:#ffffff12;color:#80e5df}
+.xuper-tile-meta{margin-top:15px;color:#84a4b3;font-size:8px;font-weight:800;letter-spacing:1.5px}
+.xuper-tile strong{margin-top:4px;font:700 25px Manrope}
+.xuper-tile-bottom{display:flex;align-items:center;gap:8px;margin-top:10px;color:#9bafc1;font-size:10px}
+.xuper-footer{display:flex;justify-content:space-between;gap:12px;margin-top:42px;padding:18px 0 22px;border-top:1px solid #ffffff10;color:#637487;font-size:8px;letter-spacing:1.3px}
+.xuper-footer span:first-child{color:#6cd6d0;font-weight:900}
+.catalog-category-nav{display:flex;gap:9px;overflow-x:auto;padding:2px 2px 17px;margin:0 0 22px;scrollbar-width:thin}
+.catalog-category-chip{flex:0 0 auto;display:inline-flex;align-items:center;gap:9px;padding:10px 14px;border:1px solid #ffffff18;border-radius:22px;background:#ffffff08;color:#aebdcb;font-size:11px;font-weight:700;cursor:pointer}
+.catalog-category-chip span{padding:2px 6px;border-radius:10px;background:#ffffff12;color:#8296a9;font-size:9px}
+.catalog-category-chip.active{border-color:#4ccbc288;background:#1b747544;color:#e8ffff}
+.catalog-category-chip.active span{background:#50cfc733;color:#a6fff6}
+.catalog-groups{display:flex;flex-direction:column;gap:28px}
+.catalog-group-heading{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #ffffff13}
+.catalog-group-heading h2{margin:5px 0 0;color:#eef7fa;font:700 21px Manrope}
+.catalog-group-heading>span{color:#8ca0b1;font-size:10px}
+.catalog-group .catalog-grid{padding-bottom:0}
+.section-shell{background:radial-gradient(ellipse at 80% 12%,#124b5355,transparent 35%),#080b12}
+.section-topbar{border-bottom-color:#ffffff15}
+.section-heading h1{font-size:clamp(34px,5vw,52px)}
+.catalog-card{background:linear-gradient(145deg,#172432,#101823);border-color:#ffffff16;transition:transform .18s,border-color .18s,box-shadow .18s}
+.catalog-card:hover{transform:translateY(-3px);border-color:#4acdc477;box-shadow:0 16px 38px #0006}
+.catalog-play-button:focus-visible{outline:3px solid #65e3dc;outline-offset:3px}
+@media(max-width:850px){.xuper-home{grid-template-columns:1fr}.xuper-rail{position:relative;height:auto;padding:16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;border-right:0;border-bottom:1px solid #ffffff12}.xuper-brand{grid-column:1/-1;margin:0 0 8px}.xuper-rail-label,.xuper-rail-foot{display:none}.xuper-nav{justify-content:center;flex-direction:column;gap:5px;padding:10px 4px;font-size:10px}.xuper-main{padding:0 20px}.xuper-feature{grid-template-columns:1fr;gap:8px;padding:22px}.xuper-feature-art{min-height:150px}.xuper-feature-orbit{width:135px;height:135px}.xuper-feature-symbol{width:100px;height:100px;border-radius:25px}.xuper-feature-symbol svg{width:52px}.xuper-footer{flex-wrap:wrap}.xuper-topline{min-height:95px}}
+@media(max-width:520px){.xuper-status{display:none}.xuper-tiles{grid-template-columns:1fr}.xuper-tile{min-height:155px}.xuper-feature{margin:22px 0 30px}.xuper-section-note{display:none}}
+@media(min-width:1200px) and (min-height:650px){.xuper-home{grid-template-columns:260px minmax(0,1fr)}.xuper-main{padding-left:clamp(55px,5vw,90px);padding-right:clamp(55px,5vw,90px)}.xuper-feature{min-height:360px}.xuper-nav{min-height:52px}.xuper-tile{min-height:205px}}
