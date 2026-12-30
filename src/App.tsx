@@ -429,16 +429,20 @@ export default function App() {
             {busy
               ? <LoaderCircle className="spin" size={16} />
               : startup.error ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}
-            <span>{startup.error ?? startup.current}</span>
+            <span>{startup.error ? 'ERROR · ' + startup.error : startup.current}</span>
           </div>
           <div className="steps">
             {[
-              ['runtime', 'Entorno y compatibilidad'],
-              ['storage', 'Almacenamiento local'],
-              ['configuration', 'Configuración de servicios'],
-              ['backend', 'Conexión segura al backend'],
-              ['catalog', 'Módulos y catálogo'],
-              ['ready', 'Preparación final'],
+              ['runtime', 'Inicializando aplicación'],
+              ['configuration', 'Cargando configuración'],
+              ['backend', 'Conectando con el servidor'],
+              ['storage', 'Preparando almacenamiento'],
+              ['playlists', 'Cargando listas guardadas'],
+              ['channels', 'Procesando canales'],
+              ['epg', 'Cargando programación EPG'],
+              ['player', 'Preparando reproductor'],
+              ['catalog', 'Comprobando contenido disponible'],
+              ['ready', 'Carga completada'],
             ].map(([id, label]) => (
               <div className={'step ' + (startup.completed.includes(id) ? 'done' : '')} key={id}>
                 <span className="step-dot">{startup.completed.includes(id) ? '✓' : '·'}</span>
