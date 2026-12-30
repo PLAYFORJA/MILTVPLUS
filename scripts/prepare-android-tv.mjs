@@ -93,7 +93,7 @@ await mkdir(valuesPath, { recursive: true })
 await writeFile(join(valuesPath, 'colors.xml'), [
   '<?xml version="1.0" encoding="utf-8"?>',
   '<resources>',
-  '    <color name="colorPrimary">#090B12</color>',
+  '    <color name="colorPrimary">#05030A</color>',
   '    <color name="colorPrimaryDark">#06070B</color>',
   '    <color name="colorAccent">#A84CFF</color>',
   '</resources>',
@@ -107,7 +107,7 @@ await writeFile(join(drawablePath, 'ic_launcher_background.xml'), [
   '<vector xmlns:android="http://schemas.android.com/apk/res/android"',
   '    android:width="108dp" android:height="108dp"',
   '    android:viewportWidth="108" android:viewportHeight="108">',
-  '    <path android:fillColor="#090B12" android:pathData="M0,0h108v108h-108z" />',
+  '    <path android:fillColor="#05030A" android:pathData="M0,0h108v108h-108z" />',
   '    <path android:fillColor="#00000000" android:strokeColor="#A84CFF"',
   '        android:strokeWidth="1.2" android:pathData="M8,8h92v92h-92z" />',
   '</vector>',

@@ -17,31 +17,31 @@ export type VipMetalIconName = 'tv' | 'radio' | 'star' | 'folder'
 export function VipMetalIcon({name,size=46}:{name:VipMetalIconName;size?:number}) {
   return <svg width={size} height={size} viewBox="0 0 80 80" className="vip-metal-icon" aria-hidden="true">
     <defs>
-      <linearGradient id="metalFace" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff"/><stop offset=".38" stopColor="#c9c0d5"/><stop offset=".7" stopColor="#f4eaff"/><stop offset="1" stopColor="#8862a9"/></linearGradient>
-      <linearGradient id="metalPurple" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#efcaff"/><stop offset=".5" stopColor="#a747fa"/><stop offset="1" stopColor="#4a0d95"/></linearGradient>
+      <linearGradient id={'metalFace-'+name} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff"/><stop offset=".38" stopColor="#c9c0d5"/><stop offset=".7" stopColor="#f4eaff"/><stop offset="1" stopColor="#8862a9"/></linearGradient>
+      <linearGradient id={'metalPurple-'+name} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#efcaff"/><stop offset=".5" stopColor="#a747fa"/><stop offset="1" stopColor="#4a0d95"/></linearGradient>
     </defs>
-    {name==='tv'&&<g stroke="url(#metalFace)" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+    {name==='tv'&&<g stroke="{'url(#metalFace-'+name+')'}" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M30 18 19 8M50 18 62 8" fill="none"/>
       <rect x="9" y="20" width="62" height="48" rx="9" fill="#160b22"/>
-      <rect x="14" y="25" width="52" height="38" rx="5" fill="url(#metalPurple)" stroke="#dcb7ff" strokeWidth="1.6"/>
+      <rect x="14" y="25" width="52" height="38" rx="5" fill="{'url(#metalPurple-'+name+')'}" stroke="#dcb7ff" strokeWidth="1.6"/>
       <path d="m34 33 19 11-19 11z" fill="#fff" stroke="#e4caff" strokeWidth="1.4"/>
       <path d="M27 73h26" fill="none"/>
     </g>}
-    {name==='radio'&&<g stroke="url(#metalFace)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+    {name==='radio'&&<g stroke="{'url(#metalFace-'+name+')'}" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
       <rect x="9" y="19" width="62" height="49" rx="8" fill="#160b22"/>
       <path d="m21 19 24-11" fill="none"/>
-      <rect x="16" y="26" width="35" height="10" rx="3" fill="url(#metalPurple)" stroke="#d5adff" strokeWidth="1.2"/>
+      <rect x="16" y="26" width="35" height="10" rx="3" fill="{'url(#metalPurple-'+name+')'}" stroke="#d5adff" strokeWidth="1.2"/>
       <path d="M17 45h30M17 54h30" fill="none"/>
-      <circle cx="59" cy="34" r="6" fill="url(#metalPurple)"/>
-      <circle cx="59" cy="54" r="4" fill="url(#metalPurple)"/>
+      <circle cx="59" cy="34" r="6" fill="{'url(#metalPurple-'+name+')'}"/>
+      <circle cx="59" cy="54" r="4" fill="{'url(#metalPurple-'+name+')'}"/>
     </g>}
-    {name==='star'&&<g stroke="url(#metalFace)" strokeWidth="2.8" strokeLinejoin="round">
-      <path d="m40 6 10 22 24 2-18 16 5 25-21-13-21 13 5-25L6 30l24-2z" fill="url(#metalPurple)"/>
+    {name==='star'&&<g stroke="{'url(#metalFace-'+name+')'}" strokeWidth="2.8" strokeLinejoin="round">
+      <path d="m40 6 10 22 24 2-18 16 5 25-21-13-21 13 5-25L6 30l24-2z" fill="{'url(#metalPurple-'+name+')'}"/>
       <path d="m40 18 6 15 16 2-12 10 3 16-13-8-13 8 3-16-12-10 16-2z" fill="none" stroke="#f4e7ff" strokeWidth="1.3"/>
     </g>}
-    {name==='folder'&&<g stroke="url(#metalFace)" strokeWidth="2.8" strokeLinejoin="round">
+    {name==='folder'&&<g stroke="{'url(#metalFace-'+name+')'}" strokeWidth="2.8" strokeLinejoin="round">
       <path d="M7 24q0-7 7-7h21l9 9h22q7 0 7 7v31q0 7-7 7H14q-7 0-7-7z" fill="#37145a"/>
-      <path d="M7 35q0-7 8-7h50q8 0 8 7v27q0 8-8 8H15q-8 0-8-8z" fill="url(#metalPurple)"/>
+      <path d="M7 35q0-7 8-7h50q8 0 8 7v27q0 8-8 8H15q-8 0-8-8z" fill="{'url(#metalPurple-'+name+')'}"/>
       <path d="m33 39 19 11-19 11z" fill="#12071d" stroke="#ead5ff" strokeWidth="1.5"/>
     </g>}
   </svg>

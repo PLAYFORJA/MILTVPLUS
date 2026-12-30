@@ -206,3 +206,25 @@ button{color:inherit}
 .vip-lists-hero>span.vip-lists-emblem svg{position:static;color:inherit;filter:drop-shadow(0 0 12px rgba(160,69,255,.62))}
 .vip-favorites-star .vip-metal-icon{filter:drop-shadow(0 0 10px #a44cff)}
 .vip-status-mark[title]{cursor:default}
+
+/* Shared VIP finish for the secure administration area */
+.admin-shell{background-color:#05030a!important;background-image:radial-gradient(ellipse at 82% 12%,rgba(130,42,220,.22),transparent 36%),repeating-linear-gradient(135deg,rgba(255,255,255,.032) 0 1px,transparent 1px 4px),linear-gradient(145deg,#0b0712,#030207 76%)!important;color:#f0e8f7!important}
+.admin-topbar{border-bottom-color:rgba(177,101,235,.28)!important}
+.admin-back,.admin-kicker,.admin-card-heading,.admin-form h3,.admin-session>div{color:#c99bfa!important}
+.admin-intro,.admin-lock,.admin-footnote,.admin-hint,.admin-security-note{color:#a696b3!important}
+.admin-card{border-color:rgba(170,89,237,.55)!important;border-radius:16px!important;background:linear-gradient(145deg,#21102f,#09060e)!important;box-shadow:inset 0 1px #fff2,0 18px 44px #000b,0 0 20px rgba(147,53,221,.14)!important}
+.admin-card-heading>svg,.catalog-admin-icon,.admin-empty svg{color:#cf9eff!important}
+.admin-card input:not([type="checkbox"]),.admin-card textarea,.admin-card select{border-color:rgba(161,94,212,.55)!important;background:#08050e!important;color:#f2eaf9!important}
+.admin-card input:focus,.admin-card textarea:focus,.admin-card select:focus{border-color:#bb7afa!important;box-shadow:0 0 0 3px rgba(171,85,245,.2)!important}
+.admin-primary{border-color:#bd82f1!important;background:linear-gradient(135deg,#943bda,#4b176f)!important;color:#fff!important}
+.admin-secondary{border-color:#a15bd3!important;background:#7c2cb022!important;color:#e0c4fb!important}
+.admin-primary:focus-visible,.admin-secondary:focus-visible,.admin-back:focus-visible,.admin-session button:focus-visible{outline:3px solid #c17bff!important}
+.admin-session{border-color:rgba(170,89,237,.35)!important;background:rgba(255,255,255,.035)!important}
+.admin-status-dot{background:#bd79fa!important;box-shadow:0 0 12px #a64af0!important}
+.admin-session button{border-color:rgba(168,98,219,.55)!important;background:#32174a!important;color:#e8d4fa!important}
+.provider-row,.catalog-admin-row{border-color:rgba(170,89,237,.38)!important;background:rgba(12,7,18,.75)!important}
+.provider-state.pending,.provider-state.active{background:rgba(136,54,197,.2)!important;color:#d5b1f3!important}
+.admin-checkbox input{accent-color:#a64aff!important}
+.catalog-admin-icon{background:#7728ad24!important}
+.admin-empty strong{color:#f0e8f7!important}
+.admin-alert.success,.admin-alert.error,.admin-alert.info{border-color:rgba(172,95,234,.55)!important;background:rgba(112,46,159,.14)!important;color:#d6b8f0!important}
