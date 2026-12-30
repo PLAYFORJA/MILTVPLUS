@@ -116,4 +116,4 @@ Ver el estado y los artefactos disponibles en [GitHub Actions](https://github.co
 
 ## Interfaz Android TV y catálogos
 
-La pantalla principal utiliza navegación lateral y accesos directos a TV en vivo, Radios y Música. Las listas M3U se presentan en catálogos independientes según el atributo `group-title` (con `General` como grupo de respaldo), con filtros por categoría y recuentos de señales. La interfaz conserva navegación por flechas y foco para mandos de Android TV.
+La pantalla principal utiliza navegación lateral y accesos directos a TV en vivo, Radios y Música. Las listas M3U se presentan en catálogos independientes según el atributo `group-title` (con `General` como grupo de respaldo), con filtros por categoría y recuentos de señales. La interfaz conserva navegación por flechas y foco para mandos de Android TV. La compilación y las pruebas obligatorias se ejecutan en GitHub Actions antes de habilitar la etapa Android.
