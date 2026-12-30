@@ -125,14 +125,15 @@ function classifySection(
     declaredType === 'radio' ||
     declaredType === 'audio' ||
     radioFlag === 'true' ||
-    /\bradios?\b/i.test(group) ||
-    AUDIO_EXTENSIONS.test(streamUrl)
+    /\bradios?\b/i.test(group)
   ) return 'radio'
 
   if (
     declaredType === 'music' ||
     /\b(music|musica|música)\b/i.test(group)
   ) return 'music'
+
+  if (AUDIO_EXTENSIONS.test(streamUrl)) return 'radio'
 
   return 'live_tv'
 }
