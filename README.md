@@ -40,6 +40,16 @@ Las tablas públicas tienen RLS y el esquema \`private\` no está expuesto al Da
 - En este momento se admiten rutas de reproducción sin autenticación (\`auth_method = none\`). Las fuentes que requieren credenciales Vault necesitan todavía un proxy de reproducción del lado servidor. Sus credenciales no se envían al cliente.
 - El servidor de señal debe permitir CORS desde el origen de MILTVPLUS para que HLS/DASH y sus segmentos puedan reproducirse.
 
+## Motor de listas M3U (primera etapa)
+
+- La app permite importar varias listas M3U por URL o pegando su contenido.
+- Las listas, URLs de origen y canales se guardan en IndexedDB del dispositivo; no se envían a Supabase ni se sincronizan con otros dispositivos.
+- Cada actualización reemplaza los canales de esa lista y conserva los favoritos que siguen existiendo.
+- Se admiten únicamente las secciones TV en vivo, Radios y Música; las entradas identificadas como películas, series o VOD se excluyen.
+- Límites iniciales: 10 MB por lista, 10.000 canales y 25 segundos para descargar una URL.
+- La descarga remota requiere que el proveedor permita CORS desde la aplicación. Si no lo permite, se puede pegar el contenido M3U. Las URL importadas pueden contener credenciales; permanecen en el dispositivo y no se sincronizan.
+- La importación M3U no incluye todavía Xtream Codes nativo, EPG/XMLTV ni sincronización QR; esas etapas vienen después del motor base.
+
 ## Configuración local
 
 1. Instalar Node.js 22 o superior.

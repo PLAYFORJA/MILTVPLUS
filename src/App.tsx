@@ -3,11 +3,13 @@ import { Capacitor } from '@capacitor/core'
 import { App as NativeApp } from '@capacitor/app'
 import {
   Activity, AlertCircle, ArrowLeft, AudioLines, CheckCircle2,
-  LoaderCircle, Play, RadioTower, RefreshCw, Tv2,
+  LoaderCircle, Play, Plus, RadioTower, RefreshCw, Star, Tv2, X,
 } from 'lucide-react'
 import { runStartup, type StartupUpdate } from './startup/runStartup'
 import { supabase } from './lib/supabase'
 import PlaybackPlayer, { type PlaybackPayload } from './PlaybackPlayer'
+import PlaylistManager from './PlaylistManager'
+import { getLocalPlaylists, setLocalChannelFavorite, type LocalPlaylist } from './lib/playlistStore'
 
 type Section = 'live_tv' | 'radio' | 'music'
 type Screen = 'startup' | 'home' | Section
@@ -17,6 +19,11 @@ type CatalogItem = {
   description: string | null
   artwork_url: string | null
   display_number: number | null
+  sourceType?: 'catalog' | 'playlist'
+  playlistId?: string
+  streamUrl?: string
+  streamType?: PlaybackPayload['streamType']
+  favorite?: boolean
 }
 
 const initial: StartupUpdate = { percent: 0, current: 'Preparando el sistema…', completed: [] }
@@ -65,6 +72,11 @@ export default function App() {
   const [playback, setPlayback] = useState<PlaybackPayload | null>(null)
   const [playbackBusyItemId, setPlaybackBusyItemId] = useState<string | null>(null)
   const [playbackError, setPlaybackError] = useState<string | null>(null)
+  const [playlists, setPlaylists] = useState<LocalPlaylist[]>([])
+  const [playlistManagerOpen, setPlaylistManagerOpen] = useState(false)
+  const [selectedPlaylistId, setSelectedPlaylistId] = useState('all')
+  const [favoritesOnly, setFavoritesOnly] = useState(false)
+  const [playlistStorageError, setPlaylistStorageError] = useState<string | null>(null)
   const requestSequence = useRef(0)
   const backButtonRef = useRef<HTMLButtonElement | null>(null)
 
@@ -94,6 +106,10 @@ export default function App() {
     let removeListener: (() => void) | undefined
 
     void NativeApp.addListener('backButton', () => {
+      if (playlistManagerOpen) {
+        setPlaylistManagerOpen(false)
+        return
+      }
       if (playback) {
         setPlayback(null)
         return
@@ -112,7 +128,7 @@ export default function App() {
       active = false
       removeListener?.()
     }
-  }, [screen, playback])
+  }, [screen, playback, playlistManagerOpen])
 
   async function load(section: Section) {
     const requestId = ++requestSequence.current
@@ -145,7 +161,28 @@ export default function App() {
         .order('sort_order')
 
       if (result.error) throw result.error
-      if (requestId === requestSequence.current) setItems(result.data ?? [])
+      let localPlaylists: LocalPlaylist[] = []
+      try {
+        localPlaylists = await getLocalPlaylists()
+        setPlaylists(localPlaylists)
+        if (selectedPlaylistId !== 'all' && !localPlaylists.some(playlist => playlist.id === selectedPlaylistId)) setSelectedPlaylistId('all')
+        setPlaylistStorageError(null)
+      } catch (cause) {
+        setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudo abrir la biblioteca local de listas.')
+      }
+      const localItems: CatalogItem[] = localPlaylists
+        .filter(playlist => selectedPlaylistId === 'all' || playlist.id === selectedPlaylistId)
+        .flatMap(playlist => playlist.channels
+          .filter(channel => channel.section === section)
+          .filter(channel => !favoritesOnly || channel.favorite)
+          .map(channel => ({
+            id: channel.id, title: channel.title, description: channel.groupTitle,
+            artwork_url: channel.logoUrl, display_number: null,
+            sourceType: 'playlist' as const, playlistId: playlist.id,
+            streamUrl: channel.streamUrl, streamType: channel.streamType, favorite: channel.favorite,
+          })))
+      const catalogItems: CatalogItem[] = favoritesOnly ? [] : (result.data ?? []).map(item => ({ ...item, sourceType: 'catalog' as const }))
+      if (requestId === requestSequence.current) setItems([...localItems, ...catalogItems])
     } catch (cause) {
       if (requestId === requestSequence.current) {
         setError(cause instanceof Error ? cause.message : 'No se pudo consultar el catálogo.')
@@ -156,8 +193,17 @@ export default function App() {
   }
 
   async function playItem(item: CatalogItem) {
-    if (!supabase || playbackBusyItemId) return
+    if (playbackBusyItemId) return
     setPlaybackError(null)
+    if (item.sourceType === 'playlist' && item.streamUrl) {
+      setPlayback({
+        itemId: item.id, title: item.title, category: screen as Section,
+        description: item.description, artworkUrl: item.artwork_url,
+        streamType: item.streamType ?? 'direct', streamUrl: item.streamUrl,
+      })
+      return
+    }
+    if (!supabase) return
     setPlaybackBusyItemId(item.id)
     try {
       const { data, error } = await supabase.functions.invoke<PlaybackPayload>('public-playback', {
@@ -175,11 +221,21 @@ export default function App() {
     }
   }
 
+  async function toggleFavorite(item: CatalogItem) {
+    if (!item.playlistId) return
+    try {
+      await setLocalChannelFavorite(item.playlistId, item.id, !item.favorite)
+      await load(screen as Section)
+    } catch (cause) {
+      setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudo guardar el favorito.')
+    }
+  }
+
   useEffect(() => {
     if (screen === 'live_tv' || screen === 'radio' || screen === 'music') {
       void load(screen)
     }
-  }, [screen])
+  }, [screen, selectedPlaylistId, favoritesOnly])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -189,6 +245,11 @@ export default function App() {
         setPlayback(null)
         return
       }
+      if (backKeys.includes(event.key) && playlistManagerOpen) {
+        event.preventDefault()
+        setPlaylistManagerOpen(false)
+        return
+      }
       if (backKeys.includes(event.key) && screen !== 'home' && screen !== 'startup') {
         event.preventDefault()
         setScreen('home')
@@ -196,6 +257,7 @@ export default function App() {
       }
 
       if (playback && (event.target instanceof HTMLMediaElement)) return
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return
 
       const directions = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft']
       if (!directions.includes(event.key)) return
@@ -246,7 +308,7 @@ export default function App() {
 
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [screen, playback])
+  }, [screen, playback, playlistManagerOpen])
 
   useEffect(() => {
     if (!playback && screen !== 'home' && screen !== 'startup') {
@@ -364,6 +426,26 @@ export default function App() {
         </div>
       </section>
 
+      <section className="playlist-toolbar" aria-label="Filtros de listas">
+        <label className="playlist-filter">
+          <span>Fuente de canales</span>
+          <select value={selectedPlaylistId} onChange={event => setSelectedPlaylistId(event.target.value)}>
+            <option value="all">Todas las listas</option>
+            {playlists.map(playlist => <option value={playlist.id} key={playlist.id}>{playlist.name}</option>)}
+          </select>
+        </label>
+        <button type="button" className={favoritesOnly ? 'playlist-filter-action active' : 'playlist-filter-action'} onClick={() => setFavoritesOnly(value => !value)}>
+          <Star size={16} fill={favoritesOnly ? 'currentColor' : 'none'} /> Favoritos
+        </button>
+        <button type="button" className="playlist-manage-action" onClick={() => setPlaylistManagerOpen(value => !value)}>
+          {playlistManagerOpen ? <X size={16} /> : <Plus size={16} />}
+          {playlistManagerOpen ? 'Cerrar listas' : 'Administrar listas'}
+        </button>
+      </section>
+
+      {playlistStorageError && <div className="catalog-state error-state playlist-storage-warning" role="alert"><AlertCircle size={18} /><p>{playlistStorageError}</p></div>}
+      {playlistManagerOpen && <PlaylistManager onClose={() => setPlaylistManagerOpen(false)} onUpdated={() => void load(screen as Section)} />}
+
       {playbackError && (
         <div className="catalog-state error-state playback-error" role="alert">
           <AlertCircle size={24} />
@@ -384,10 +466,10 @@ export default function App() {
       ) : items.length === 0 ? (
         <div className="catalog-empty">
           <div className="empty-orbit"><Icon size={34} /></div>
-          <h2>Estamos preparando esta sección</h2>
-          <p>El catálogo de {labels[screen]} todavía no tiene contenido publicado.</p>
-          <button className="retry" onClick={() => void load(screen)}>
-            <RefreshCw size={16} /> Actualizar catálogo
+          <h2>{favoritesOnly ? 'Todavía no hay favoritos' : 'Estamos preparando esta sección'}</h2>
+          <p>{favoritesOnly ? 'Marcá canales con la estrella para reunirlos en esta sección.' : 'Todavía no hay canales importados ni contenido publicado en ' + labels[screen] + '.'}</p>
+          <button className="retry" onClick={() => playlistManagerOpen ? void load(screen) : setPlaylistManagerOpen(true)}>
+            {playlistManagerOpen ? <RefreshCw size={16} /> : <Plus size={16} />} {playlistManagerOpen ? 'Actualizar catálogo' : 'Agregar una lista M3U'}
           </button>
         </div>
       ) : (
@@ -414,6 +496,11 @@ export default function App() {
                   </span>
                 </div>
               </button>
+              {item.sourceType === 'playlist' && (
+                <button type="button" className={item.favorite ? 'catalog-favorite-button active' : 'catalog-favorite-button'} onClick={() => void toggleFavorite(item)} aria-label={item.favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'} title={item.favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'}>
+                  <Star size={18} fill={item.favorite ? 'currentColor' : 'none'} />
+                </button>
+              )}
             </article>
           ))}
         </section>

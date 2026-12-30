@@ -14,7 +14,8 @@
     "android:configure": "node scripts/prepare-android-tv.mjs",
     "android:sync": "npm run build && cap sync android && npm run android:configure",
     "android:open": "cap open android",
-    "android:debug": "npm run android:sync && cd android && ./gradlew --no-daemon assembleDebug"
+    "android:debug": "npm run android:sync && cd android && ./gradlew --no-daemon assembleDebug",
+    "test:m3u": "node --experimental-strip-types --test tests/m3uParser.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.90.1",

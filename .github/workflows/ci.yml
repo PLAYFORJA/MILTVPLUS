@@ -67,6 +67,10 @@ jobs:
           const capacitor = fs.readFileSync('capacitor.config.ts', 'utf8')
           const androidPrep = fs.readFileSync('scripts/prepare-android-tv.mjs', 'utf8')
           const androidAssets = fs.readFileSync('android-assets/tv_banner.png.base64', 'utf8')
+          const m3uParser = fs.readFileSync('src/lib/m3uParser.ts', 'utf8')
+          const m3uStore = fs.readFileSync('src/lib/playlistStore.ts', 'utf8')
+          const m3uImporter = fs.readFileSync('src/lib/m3uImport.ts', 'utf8')
+          const playlistManager = fs.readFileSync('src/PlaylistManager.tsx', 'utf8')
           const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'))
           const packageLock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'))
           if (packageLock.lockfileVersion !== 3) throw new Error('package-lock.json must use lockfile version 3')
@@ -105,9 +109,17 @@ jobs:
           for (const marker of ['android.software.leanback', 'android.hardware.touchscreen', 'LEANBACK_LAUNCHER', 'screenOrientation', 'setMediaPlaybackRequiresUserGesture']) if (!androidPrep.includes(marker)) throw new Error('Android TV compatibility rule missing: ' + marker)
           if (androidAssets.length < 1000) throw new Error('Android TV launcher banner is missing')
           if (!app.includes("NativeApp.addListener('backButton'") || !app.includes('NativeApp.exitApp()')) throw new Error('Native Android back-button handling missing')
+          if (!m3uParser.includes('export function parseM3U') || !m3uParser.includes('MAX_CHANNELS')) throw new Error('M3U parser or playlist-size limits missing')
+          if (!m3uParser.includes('live_tv') || !m3uParser.includes('radio') || !m3uParser.includes('music') || !m3uParser.includes('skippedVideoOnDemand')) throw new Error('M3U parser must support only live TV, radio and music')
+          if (!m3uStore.includes('indexedDB.open') || !m3uStore.includes('deleteLocalPlaylist')) throw new Error('Local playlist persistence and deletion are missing')
+          if (!m3uImporter.includes("credentials: 'omit'") || !m3uImporter.includes('MAX_PLAYLIST_BYTES')) throw new Error('M3U importer must limit downloads and omit ambient credentials')
+          if (!playlistManager.includes('importM3UPlaylist') || !playlistManager.includes('refreshM3UPlaylist')) throw new Error('Playlist manager import/refresh actions are missing')
+          if (!app.includes('setLocalChannelFavorite') || !app.includes('playlistManagerOpen')) throw new Error('Playlist favorites or management UI are not connected')
           if (!packageJson.scripts['android:add'] || !packageJson.scripts['android:sync']) throw new Error('Android setup and sync scripts missing')
           console.log('Client, admin and playback safety checks passed')
           JS
+      - name: Run M3U parser regression tests
+        run: npm run test:m3u
 
   typecheck:
     needs: client-safety
