@@ -75,3 +75,16 @@ test('supports CRLF and quoted commas in group metadata', () => {
   assert.equal(result.channels[0].groupTitle, 'Noticias, Internacional')
   assert.equal(result.channels[0].title, 'Canal uno')
 })
+
+test('infers Argentina from explicit country metadata and country-labelled groups', () => {
+  const input = [
+    '#EXTM3U',
+    '#EXTINF:-1 tvg-country="AR" group-title="Noticias",Canal con país',
+    'https://ar.example/live.m3u8',
+    '#EXTINF:-1 group-title="Argentina | Deportes",Canal por grupo',
+    'https://sports.example/live.m3u8',
+  ].join('\\n')
+  const result = parseM3U(input)
+  assert.deepEqual(result.channels.map(channel => channel.country), ['Argentina', 'Argentina'])
+  assert.equal(result.channels[1].groupTitle, 'Argentina | Deportes')
+})

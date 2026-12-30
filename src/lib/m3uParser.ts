@@ -30,6 +30,36 @@ const VOD_GROUPS = /\b(vod|movies?|films?|peliculas|películas|series|tv shows|o
 const AUDIO_EXTENSIONS = /\.(mp3|aac|m4a|ogg|opus|flac|wav)(?:$|[?#])/i
 const VIDEO_EXTENSIONS = /\.(mp4|mkv|avi|mov|m4v|wmv|webm)(?:$|[?#])/i
 
+const COUNTRY_ALIASES: Record<string, string> = {
+  AR: 'Argentina', ARG: 'Argentina', ARGENTINA: 'Argentina',
+  UY: 'Uruguay', URY: 'Uruguay', URUGUAY: 'Uruguay',
+  CL: 'Chile', CHL: 'Chile', CHILE: 'Chile',
+  PY: 'Paraguay', PRY: 'Paraguay', PARAGUAY: 'Paraguay',
+  BO: 'Bolivia', BOL: 'Bolivia', BOLIVIA: 'Bolivia',
+  BR: 'Brasil', BRA: 'Brasil', BRASIL: 'Brasil', BRAZIL: 'Brasil',
+  PE: 'Perú', PER: 'Perú', PERU: 'Perú', 'PERÚ': 'Perú',
+  CO: 'Colombia', COL: 'Colombia', COLOMBIA: 'Colombia',
+  VE: 'Venezuela', VEN: 'Venezuela', VENEZUELA: 'Venezuela',
+  EC: 'Ecuador', ECU: 'Ecuador', ECUADOR: 'Ecuador',
+  MX: 'México', MEX: 'México', MEXICO: 'México', 'MÉXICO': 'México',
+}
+
+const COUNTRY_NAMES = [...new Set(Object.values(COUNTRY_ALIASES))]
+
+function normalizeCountry(value?: string): string | null {
+  const trimmed = value?.trim()
+  if (!trimmed) return null
+  const key = trimmed.normalize('NFC').toLocaleUpperCase()
+  return COUNTRY_ALIASES[key] ?? trimmed
+}
+
+function inferCountry(groupTitle: string, declaredCountry?: string): string | null {
+  const declared = normalizeCountry(declaredCountry)
+  if (declared) return declared
+  const tokens = groupTitle.toLocaleLowerCase().replace(/[^a-záéíóúüñ]+/gi, ' ').split(/\s+/).filter(Boolean)
+  return COUNTRY_NAMES.find(name => tokens.includes(name.toLocaleLowerCase())) ?? null
+}
+
 function findUnquotedComma(value: string): number {
   let quote = ''
   for (let index = 0; index < value.length; index += 1) {
@@ -213,7 +243,7 @@ export function parseM3U(source: string, baseUrl?: string): M3UParseResult {
       tvgName: pending.attributes['tvg-name'] || null,
       logoUrl: pending.attributes['tvg-logo'] ? normalizeStreamUrl(pending.attributes['tvg-logo'], baseUrl) : null,
       groupTitle: groupTitle || null,
-      country: pending.attributes['tvg-country'] || null,
+      country: inferCountry(groupTitle, pending.attributes['tvg-country']),
       language: pending.attributes['tvg-language'] || null,
       favorite: false,
     })

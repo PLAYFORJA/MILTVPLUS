@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, AudioLines, CircleAlert, Pause, Play, Volume2, VolumeX } from 'lucide-react'
+import { ArrowLeft, AudioLines, CircleAlert, Maximize2, Pause, Play, Volume2, VolumeX, X } from 'lucide-react'
 import Hls from 'hls.js'
 import { MediaPlayer } from 'dashjs'
 
@@ -30,6 +30,7 @@ export default function PlaybackPlayer({ playback, onClose, autoPlay = true, inl
   const videoRef = useRef<HTMLVideoElement>(null)
   const audioRef = useRef<HTMLAudioElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
+  const mediaPanelRef = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
   const [hint, setHint] = useState('Conectando con la señal…')
   const [isPlaying, setIsPlaying] = useState(false)
@@ -166,18 +167,42 @@ export default function PlaybackPlayer({ playback, onClose, autoPlay = true, inl
 
   const canSeekAudio = isAudio && Number.isFinite(duration) && duration > 0
 
+  async function enterFullscreen() {
+    const target = mediaPanelRef.current
+    if (!target) return
+    try {
+      if (target.requestFullscreen) await target.requestFullscreen()
+      else {
+        const video = videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null
+        video?.webkitEnterFullscreen?.()
+      }
+    } catch {
+      setHint('El dispositivo no permitió activar la pantalla completa.')
+    }
+  }
+
   return (
-    <section className={inline ? 'player-overlay vip-inline-player' : 'player-overlay'} role="dialog" aria-modal={inline ? undefined : true} aria-label={'Reproductor: ' + playback.title}>
+    <section className={inline ? 'player-overlay vip-inline-player' : 'player-overlay'} role={inline ? 'region' : 'dialog'} aria-modal={inline ? undefined : true} aria-label={'Reproductor: ' + playback.title}>
       <div className="player-shell">
-        <header className="player-header">
-          <button ref={closeRef} type="button" className="player-back" onClick={onClose}>
-            <ArrowLeft size={20} /> Volver al catálogo
-          </button>
-          <div className="player-heading">
-            <span className="player-kicker">{playback.category === 'live_tv' ? 'TV EN VIVO' : playback.category === 'radio' ? 'RADIO EN VIVO' : 'MÚSICA'}</span>
-            <h2>{playback.title}</h2>
-          </div>
-        </header>
+        {inline ? (
+          <header className="player-header xuper-inline-player-header">
+            <div className="xuper-inline-player-title"><i/>{playback.category === 'live_tv' ? 'EN DIRECTO' : playback.category === 'radio' ? 'RADIO' : 'MÚSICA'} · {playback.title}</div>
+            <div className="xuper-inline-player-actions">
+              {!isAudio&&<button type="button" onClick={()=>void enterFullscreen()} aria-label="Pantalla completa"><Maximize2 size={18}/></button>}
+              <button ref={closeRef} type="button" onClick={onClose} aria-label="Detener reproducción"><X size={18}/></button>
+            </div>
+          </header>
+        ) : (
+          <header className="player-header">
+            <button ref={closeRef} type="button" className="player-back" onClick={onClose}>
+              <ArrowLeft size={20} /> Volver al catálogo
+            </button>
+            <div className="player-heading">
+              <span className="player-kicker">{playback.category === 'live_tv' ? 'TV EN VIVO' : playback.category === 'radio' ? 'RADIO EN VIVO' : 'MÚSICA'}</span>
+              <h2>{playback.title}</h2>
+            </div>
+          </header>
+        )}
 
         {isAudio ? (
           <div className="player-audio-panel">
@@ -236,7 +261,7 @@ export default function PlaybackPlayer({ playback, onClose, autoPlay = true, inl
             </div>
           </div>
         ) : (
-          <div className="player-video-panel">
+          <div ref={mediaPanelRef} className="player-video-panel">
             <video ref={videoRef} className="player-video" controls autoPlay={autoPlay} playsInline preload="metadata" />
             {playback.description && <p className="player-description">{playback.description}</p>}
           </div>
