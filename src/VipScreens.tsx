@@ -52,11 +52,11 @@ export function VipPageHeader({title,subtitle,icon:Icon,onBack}:{title:string;su
   </header>
 }
 
-function VipEmpty({icon:Icon,title,description,action}:{icon:IconType;title:string;description:string;action?:ReactNode}) {
+export function VipEmpty({icon:Icon,title,description,action}:{icon:IconType;title:string;description:string;action?:ReactNode}) {
   return <section className="xuper-empty-state"><span className="xuper-empty-icon"><Icon size={32}/></span><strong>{title}</strong><p>{description}</p>{action}</section>
 }
 
-function VipRow({item,onPlay,onToggleFavorite,number,detail}:{item:VipCatalogItem;onPlay:(item:VipCatalogItem)=>void;onToggleFavorite?:(item:VipCatalogItem)=>void;number?:number;detail?:string}) {
+export function VipRow({item,onPlay,onToggleFavorite,number,detail}:{item:VipCatalogItem;onPlay:(item:VipCatalogItem)=>void;onToggleFavorite?:(item:VipCatalogItem)=>void;number?:number;detail?:string}) {
   const Icon=item.category==='live_tv'?Tv2:item.category==='radio'?RadioTower:AudioLines
   return <article className="xuper-channel-row">
     {number!==undefined&&<span className="xuper-channel-number">{String(number).padStart(3,'0')}</span>}
