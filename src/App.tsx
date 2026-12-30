@@ -184,7 +184,7 @@ export default function App() {
             playlistId: playlist.id,
             programs: await getLocalEpgProgramsForPlaylist(playlist.id),
           })))
-          const programsByPlaylist = new Map(epgByPlaylist.map(entry => [entry.playlistId, entry.programs]))
+          const programsByPlaylist = new Map(epgByPlaylist.map(entry => [entry.playlistId, entry.programs] as const))
           const guideChannels: EPGGuideChannel[] = selectedLocalPlaylists.flatMap(playlist => playlist.channels
             .filter(channel => channel.section === 'live_tv')
             .filter(channel => !favoritesOnly || channel.favorite)
