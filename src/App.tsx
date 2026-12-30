@@ -1,33 +1,40 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { App as NativeApp } from '@capacitor/app'
 import {
-  Activity, AlertCircle, ArrowLeft, AudioLines, CalendarClock, CheckCircle2,
-  LoaderCircle, Play, Plus, RadioTower, RefreshCw, Star, Tv2, X,
+  Activity, AlertCircle, AudioLines, CalendarClock, CheckCircle2, Info, Search,
+  LoaderCircle, Plus, RadioTower, RefreshCw, Tv2, X,
 } from 'lucide-react'
 import { runStartup, type StartupUpdate } from './startup/runStartup'
 import { supabase } from './lib/supabase'
 import PlaybackPlayer, { type PlaybackPayload } from './PlaybackPlayer'
+import { findDirectionalFocusTarget, shouldPreserveNativeInputArrowKey, type TvDirection } from './lib/tvNavigation'
 import PlaylistManager from './PlaylistManager'
 import { getLocalEpgProgramsForPlaylist, getLocalPlaylists, setLocalChannelFavorite, type LocalPlaylist } from './lib/playlistStore'
 import EPGGuide, { type EPGGuideChannel } from './EPGGuide'
+import {
+  VipAppBar, VipBrand, VipBottomNav, VipHome, VipProfile, VipFavorites, VipLists, VipSearch, VipSettings, VipPresentation,
+  VipEmpty, VipRow, VipPageHeader, type VipCatalogItem, type VipRoute,
+} from './VipScreens'
 
 type Section = 'live_tv' | 'radio' | 'music'
-type Screen = 'startup' | 'home' | Section
+type Screen = 'startup' | VipRoute | Section
 type CatalogItem = {
   id: string
   title: string
   description: string | null
   artwork_url: string | null
   display_number: number | null
-  sourceType?: 'catalog' | 'playlist'
+  sourceType: 'catalog' | 'playlist'
   playlistId?: string
   streamUrl?: string
   streamType?: PlaybackPayload['streamType']
   favorite?: boolean
+  country?: string | null
+  category: Section
 }
 
-const initial: StartupUpdate = { percent: 0, current: 'Preparando el sistema…', completed: [] }
+const initial: StartupUpdate = { percent: 0, current: 'Preparando el sistema…', completed: [], notices: [] }
 const modules = [
   { id: 'live_tv' as const, title: 'TV en vivo', eyebrow: 'EN DIRECTO', description: 'Canales y programación en tiempo real.', icon: Tv2, theme: 'tv' },
   { id: 'radio' as const, title: 'Radios', eyebrow: 'SONIDO EN TODAS PARTES', description: 'Emisoras para acompañar cada momento.', icon: RadioTower, theme: 'radio' },
@@ -76,12 +83,23 @@ export default function App() {
   const [playlists, setPlaylists] = useState<LocalPlaylist[]>([])
   const [playlistManagerOpen, setPlaylistManagerOpen] = useState(false)
   const [selectedPlaylistId, setSelectedPlaylistId] = useState('all')
-  const [favoritesOnly, setFavoritesOnly] = useState(false)
+  const [sectionSearch, setSectionSearch] = useState('')
+  const [selectedGroup, setSelectedGroup] = useState('all')
+  const [channelTab, setChannelTab] = useState<'channel' | 'favorite'>('channel')
+  const [selectedCountry, setSelectedCountry] = useState('all')
+  const [epgNow, setEpgNow] = useState(() => Date.now())
   const [playlistStorageError, setPlaylistStorageError] = useState<string | null>(null)
+  const [serviceNotice, setServiceNotice] = useState<string | null>(null)
   const [epgGuideOpen, setEpgGuideOpen] = useState(false)
   const [epgGuideChannels, setEpgGuideChannels] = useState<EPGGuideChannel[]>([])
+  const [autoPlay, setAutoPlay] = useState(() => {
+    try { return window.localStorage.getItem('miltvplus-autoplay') !== 'false' } catch { return true }
+  })
   const requestSequence = useRef(0)
-  const backButtonRef = useRef<HTMLButtonElement | null>(null)
+  const settingsBackHandler = useRef<(() => boolean) | null>(null)
+  const registerSettingsBackHandler = useCallback((handler: (() => boolean) | null) => {
+    settingsBackHandler.current = handler
+  }, [])
 
   async function start() {
     if (busy) return
@@ -89,10 +107,18 @@ export default function App() {
     setStartup(initial)
     setScreen('startup')
     try {
-      await runStartup(setStartup)
+      const result = await runStartup(setStartup)
+      setServiceNotice(result.notices.length ? result.notices.join(' ') : null)
+      try {
+        const localPlaylists = await getLocalPlaylists()
+        setPlaylists(localPlaylists)
+        setPlaylistStorageError(null)
+      } catch (cause) {
+        setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudo abrir la biblioteca local.')
+      }
       setScreen('home')
     } catch {
-      // The startup runner reports the exact error in its visible state.
+      // Only a required runtime failure keeps the user on the diagnostic screen.
     } finally {
       setBusy(false)
     }
@@ -101,6 +127,24 @@ export default function App() {
   useEffect(() => {
     void start()
   }, [])
+
+  useEffect(() => {
+    try { window.localStorage.setItem('miltvplus-autoplay', String(autoPlay)) } catch { /* storage can be disabled */ }
+  }, [autoPlay])
+
+  useEffect(() => {
+    if (screen !== 'profile' && screen !== 'favorites' && screen !== 'lists' && screen !== 'search') return
+    let active = true
+    void getLocalPlaylists().then(value => {
+      if (active) {
+        setPlaylists(value)
+        setPlaylistStorageError(null)
+      }
+    }).catch(cause => {
+      if (active) setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudo leer la biblioteca local.')
+    })
+    return () => { active = false }
+  }, [screen])
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
@@ -113,12 +157,21 @@ export default function App() {
         setEpgGuideOpen(false)
         return
       }
+      if (screen === 'settings' && settingsBackHandler.current?.()) return
       if (playlistManagerOpen) {
         setPlaylistManagerOpen(false)
         return
       }
       if (playback) {
         setPlayback(null)
+        return
+      }
+      if (screen === 'favorites' || screen === 'lists' || screen === 'settings' || screen === 'search') {
+        setScreen('profile')
+        return
+      }
+      if (screen === 'profile' || screen === 'presentation') {
+        setScreen('home')
         return
       }
       if (screen !== 'home' && screen !== 'startup') {
@@ -143,41 +196,28 @@ export default function App() {
     setPlaybackError(null)
     setItems([])
     setError(null)
-    if (!supabase) {
-      setError('Falta configurar la conexión con Supabase.')
-      return
-    }
-
     setLoading(true)
+
     try {
-      const category = await supabase
-        .from('content_categories')
-        .select('id')
-        .eq('slug', section)
-        .eq('is_enabled', true)
-        .maybeSingle()
-
-      if (category.error) throw category.error
-      if (!category.data) throw new Error('Esta sección no está habilitada en el catálogo.')
-
-      const result = await supabase
-        .from('content_items')
-        .select('id,title,description,artwork_url,display_number')
-        .eq('category_id', category.data.id)
-        .eq('is_active', true)
-        .order('sort_order')
-
-      if (result.error) throw result.error
       let localPlaylists: LocalPlaylist[] = []
       try {
         localPlaylists = await getLocalPlaylists()
+        if (requestId !== requestSequence.current) return
         setPlaylists(localPlaylists)
-        if (selectedPlaylistId !== 'all' && !localPlaylists.some(playlist => playlist.id === selectedPlaylistId)) setSelectedPlaylistId('all')
         setPlaylistStorageError(null)
+        if (selectedPlaylistId !== 'all' && !localPlaylists.some(playlist => playlist.id === selectedPlaylistId)) {
+          setSelectedPlaylistId('all')
+        }
       } catch (cause) {
-        setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudo abrir la biblioteca local de listas.')
+        if (requestId === requestSequence.current) {
+          setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudo abrir la biblioteca local.')
+        }
       }
-      const selectedLocalPlaylists = localPlaylists.filter(playlist => selectedPlaylistId === 'all' || playlist.id === selectedPlaylistId)
+
+      const selectedLocalPlaylists = localPlaylists.filter(
+        playlist => selectedPlaylistId === 'all' || playlist.id === selectedPlaylistId,
+      )
+
       if (section === 'live_tv') {
         try {
           const epgByPlaylist = await Promise.all(selectedLocalPlaylists.map(async playlist => ({
@@ -187,7 +227,6 @@ export default function App() {
           const programsByPlaylist = new Map(epgByPlaylist.map(entry => [entry.playlistId, entry.programs] as const))
           const guideChannels: EPGGuideChannel[] = selectedLocalPlaylists.flatMap(playlist => playlist.channels
             .filter(channel => channel.section === 'live_tv')
-            .filter(channel => !favoritesOnly || channel.favorite)
             .map(channel => ({
               id: channel.id,
               title: channel.title,
@@ -196,47 +235,95 @@ export default function App() {
             })))
           if (requestId === requestSequence.current) setEpgGuideChannels(guideChannels)
         } catch (cause) {
-          if (requestId === requestSequence.current) setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudo consultar la guía EPG local.')
+          if (requestId === requestSequence.current) {
+            setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudo consultar la guía EPG local.')
+          }
         }
       } else if (requestId === requestSequence.current) {
         setEpgGuideChannels([])
         setEpgGuideOpen(false)
       }
 
-      const localItems: CatalogItem[] = selectedLocalPlaylists
-        .filter(playlist => selectedPlaylistId === 'all' || playlist.id === selectedPlaylistId)
-        .flatMap(playlist => playlist.channels
-          .filter(channel => channel.section === section)
-          .filter(channel => !favoritesOnly || channel.favorite)
-          .map(channel => ({
-            id: channel.id, title: channel.title, description: channel.groupTitle,
-            artwork_url: channel.logoUrl, display_number: null,
-            sourceType: 'playlist' as const, playlistId: playlist.id,
-            streamUrl: channel.streamUrl, streamType: channel.streamType, favorite: channel.favorite,
-          })))
-      const catalogItems: CatalogItem[] = favoritesOnly ? [] : (result.data ?? []).map(item => ({ ...item, sourceType: 'catalog' as const }))
-      if (requestId === requestSequence.current) setItems([...localItems, ...catalogItems])
-    } catch (cause) {
+      const localItems: CatalogItem[] = selectedLocalPlaylists.flatMap(playlist => playlist.channels
+        .filter(channel => channel.section === section)
+        .map(channel => ({
+          id: channel.id,
+          title: channel.title,
+          description: channel.groupTitle,
+          artwork_url: channel.logoUrl,
+          display_number: null,
+          sourceType: 'playlist' as const,
+          playlistId: playlist.id,
+          streamUrl: channel.streamUrl,
+          streamType: channel.streamType,
+          favorite: channel.favorite,
+          country: channel.country,
+          category: channel.section,
+        })))
+
+      let catalogItems: CatalogItem[] = []
+      if (supabase) {
+        try {
+          const category = await supabase
+            .from('content_categories')
+            .select('id')
+            .eq('slug', section)
+            .eq('is_enabled', true)
+            .maybeSingle()
+
+          if (category.error) throw category.error
+          if (!category.data) throw new Error('La sección no está habilitada en el catálogo remoto.')
+
+          const result = await supabase
+            .from('content_items')
+            .select('id,title,description,artwork_url,display_number')
+            .eq('category_id', category.data.id)
+            .eq('is_active', true)
+            .order('sort_order')
+
+          if (result.error) throw result.error
+          catalogItems = (result.data ?? []).map(item => ({ ...item, sourceType: 'catalog' as const, category: section }))
+        } catch (cause) {
+          if (requestId === requestSequence.current) {
+            const reason = cause instanceof Error ? cause.message : 'No se pudo consultar el catálogo remoto.'
+            setServiceNotice(`Catálogo remoto no disponible: ${reason} Se mantienen las listas locales.`)
+          }
+        }
+      }
+
       if (requestId === requestSequence.current) {
-        setError(cause instanceof Error ? cause.message : 'No se pudo consultar el catálogo.')
+        const loadedItems = [...localItems, ...catalogItems]
+        setItems(loadedItems)
+        if (section === 'live_tv') {
+          const availableCountries = [...new Set(loadedItems.map(item => item.country?.trim()).filter((value): value is string => Boolean(value)))]
+          setSelectedCountry(current => current !== 'all' && availableCountries.includes(current)
+            ? current
+            : availableCountries.includes('Argentina') ? 'Argentina' : 'all')
+          setChannelTab('channel')
+        } else {
+          setSelectedCountry('all')
+          setChannelTab('channel')
+        }
       }
     } finally {
       if (requestId === requestSequence.current) setLoading(false)
     }
   }
-
   async function playItem(item: CatalogItem) {
     if (playbackBusyItemId) return
     setPlaybackError(null)
     if (item.sourceType === 'playlist' && item.streamUrl) {
       setPlayback({
-        itemId: item.id, title: item.title, category: screen as Section,
+        itemId: item.id, title: item.title, category: item.category,
         description: item.description, artworkUrl: item.artwork_url,
         streamType: item.streamType ?? 'direct', streamUrl: item.streamUrl,
       })
       return
     }
-    if (!supabase) return
+    if (!supabase) {
+      setPlaybackError('Este contenido del catálogo remoto necesita una conexión de servicio. Las señales importadas se reproducen directamente desde la biblioteca local.')
+      return
+    }
     setPlaybackBusyItemId(item.id)
     try {
       const { data, error } = await supabase.functions.invoke<PlaybackPayload>('public-playback', {
@@ -254,21 +341,47 @@ export default function App() {
     }
   }
 
-  async function toggleFavorite(item: CatalogItem) {
+  async function toggleFavorite(item: CatalogItem | VipCatalogItem) {
     if (!item.playlistId) return
     try {
       await setLocalChannelFavorite(item.playlistId, item.id, !item.favorite)
-      await load(screen as Section)
+      const updated = await getLocalPlaylists()
+      setPlaylists(updated)
+      if (screen === item.category) await load(item.category)
     } catch (cause) {
       setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudo guardar el favorito.')
     }
   }
 
+  async function clearLocalFavorites() {
+    try {
+      const favoriteChannels = playlists.flatMap(playlist =>
+        playlist.channels.filter(channel => channel.favorite).map(channel => ({ playlistId: playlist.id, id: channel.id })),
+      )
+      for (const item of favoriteChannels) {
+        await setLocalChannelFavorite(item.playlistId, item.id, false)
+      }
+      setPlaylists(await getLocalPlaylists())
+      if (screen === 'live_tv' || screen === 'radio' || screen === 'music') await load(screen)
+    } catch (cause) {
+      setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudieron limpiar los favoritos.')
+    }
+  }
+
+  useEffect(() => {
+    if (screen !== 'live_tv') return
+    const timer = window.setInterval(() => setEpgNow(Date.now()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [screen])
+
   useEffect(() => {
     if (screen === 'live_tv' || screen === 'radio' || screen === 'music') {
+      setSectionSearch('')
+      setSelectedGroup('all')
+      setChannelTab('channel')
       void load(screen)
     }
-  }, [screen, selectedPlaylistId, favoritesOnly])
+  }, [screen, selectedPlaylistId])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -288,59 +401,102 @@ export default function App() {
         setPlaylistManagerOpen(false)
         return
       }
+      if (backKeys.includes(event.key) && (screen === 'favorites' || screen === 'lists' || screen === 'settings' || screen === 'search')) {
+        event.preventDefault()
+        setScreen('profile')
+        return
+      }
+      if (backKeys.includes(event.key) && (screen === 'profile' || screen === 'presentation')) {
+        event.preventDefault()
+        setScreen('home')
+        return
+      }
       if (backKeys.includes(event.key) && screen !== 'home' && screen !== 'startup') {
         event.preventDefault()
         setScreen('home')
         return
       }
 
-      if (playback && (event.target instanceof HTMLMediaElement)) return
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return
+      // Let native media and form controls consume their own arrow keys.
+      if (event.target instanceof HTMLMediaElement) return
+      if (event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return
+      if (event.target instanceof HTMLInputElement) {
+        const inputType = event.target.type
+        const inputDirections: Record<string, TvDirection> = {
+          ArrowLeft: 'left',
+          ArrowRight: 'right',
+          ArrowUp: 'up',
+          ArrowDown: 'down',
+        }
+        const inputDirection = inputDirections[event.key]
+        if (inputDirection && shouldPreserveNativeInputArrowKey(inputType, inputDirection)) return
+      }
+      if ((event.target as HTMLElement | null)?.isContentEditable) return
 
-      const directions = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft']
-      if (!directions.includes(event.key)) return
+      const directions: Record<string, TvDirection> = {
+        ArrowLeft: 'left',
+        ArrowRight: 'right',
+        ArrowUp: 'up',
+        ArrowDown: 'down',
+      }
+      const direction = directions[event.key]
+      if (!direction) return
 
-      const selector = playback
-        ? '.player-overlay button:not(:disabled)'
-        : 'button:not(:disabled)'
-      const buttons = Array.from(document.querySelectorAll<HTMLElement>(selector))
-        .filter(element => element.offsetParent !== null)
-      if (!buttons.length) return
+      // Full-screen playback is a modal focus region. Inline live TV keeps
+      // the channel list navigable below the player, like a TV guide layout.
+      const modalPlayer = Boolean(playback && screen !== 'live_tv' && screen !== 'radio' && screen !== 'music')
+      const playerRoot = modalPlayer
+        ? document.querySelector<HTMLElement>('.player-overlay:not(.vip-inline-player)')
+        : null
+      const scope: ParentNode = playerRoot ?? document
+      const selector = [
+        'button:not(:disabled)',
+        'a[href]',
+        'input:not([type="hidden"]):not(:disabled)',
+        'select:not(:disabled)',
+        'textarea:not(:disabled)',
+        '[role="button"]:not([aria-disabled="true"])',
+        '[tabindex]:not([tabindex="-1"])',
+      ].join(',')
+      const focusable = Array.from(scope.querySelectorAll<HTMLElement>(selector)).filter(element => {
+        if (element.getAttribute('aria-disabled') === 'true' ||
+          element.closest('[hidden], [aria-hidden="true"], [inert]')) return false
+        const style = window.getComputedStyle(element)
+        const rect = element.getBoundingClientRect()
+        // Do not use offsetParent here: Android WebView reports null for
+        // fixed-position player controls even when they are visible.
+        return style.display !== 'none' && style.visibility !== 'hidden' &&
+          rect.width > 0 && rect.height > 0 && element.getClientRects().length > 0
+      })
+      if (!focusable.length) return
 
       const active = document.activeElement as HTMLElement | null
-      const currentIndex = active ? buttons.indexOf(active) : -1
+      const currentIndex = active
+        ? focusable.findIndex(element => element === active || element.contains(active))
+        : -1
       if (currentIndex < 0) {
         const first = ['ArrowDown', 'ArrowRight'].includes(event.key)
-          ? buttons[0]
-          : buttons[buttons.length - 1]
+          ? focusable[0]
+          : focusable[focusable.length - 1]
         first?.focus()
+        first?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
         event.preventDefault()
         return
       }
 
-      const currentRect = buttons[currentIndex].getBoundingClientRect()
-      const currentX = currentRect.left + currentRect.width / 2
-      const currentY = currentRect.top + currentRect.height / 2
-      const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
-      const sign = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1
-      const scored = buttons
-        .filter((_, index) => index !== currentIndex)
-        .map(element => {
-          const rect = element.getBoundingClientRect()
-          const x = rect.left + rect.width / 2
-          const y = rect.top + rect.height / 2
-          const primary = horizontal ? (x - currentX) * sign : (y - currentY) * sign
-          const cross = horizontal ? Math.abs(y - currentY) : Math.abs(x - currentX)
-          return { element, primary, cross }
-        })
-
-      const forward = scored.filter(item => item.primary > 1)
-      const pool = forward.length ? forward : scored
-      pool.sort((a, b) => {
-        if (!forward.length && Math.abs(a.primary - b.primary) > 1) return a.primary - b.primary
-        return (a.primary + a.cross * 1.8) - (b.primary + b.cross * 1.8)
-      })
-      pool[0]?.element.focus()
+      const current = focusable[currentIndex]
+      const next = findDirectionalFocusTarget(
+        current.getBoundingClientRect(),
+        focusable
+          .filter((_, index) => index !== currentIndex)
+          .map(element => ({ value: element, rect: element.getBoundingClientRect() })),
+        direction,
+      )
+      if (next) {
+        next.focus()
+        next.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      }
+      // Prevent arrow-key page scrolling at the edge of a navigation region.
       event.preventDefault()
     }
 
@@ -348,43 +504,8 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [screen, playback, playlistManagerOpen, epgGuideOpen])
 
-  useEffect(() => {
-    if (!playback && screen !== 'home' && screen !== 'startup') {
-      backButtonRef.current?.focus()
-    }
-  }, [screen, playback])
-
   if (screen === 'home') {
-    return (
-      <main className="home-shell">
-        <header className="topbar">
-          <div className="brand"><span className="brand-mark">M</span><span>MILTV<span className="gold">PLUS</span></span></div>
-          <span className="live-pill"><i /> SISTEMA EN LÍNEA</span>
-        </header>
-        <section className="hero">
-          <div className="eyebrow">TU ENTRETENIMIENTO · UNA EXPERIENCIA</div>
-          <h1>Todo lo que te gusta.<br /><em>En un solo lugar.</em></h1>
-          <p>Una experiencia premium para televisión, radio y música.</p>
-        </section>
-        <section className="modules" aria-label="Secciones principales">
-          {modules.map(({ id, title, eyebrow, description, icon: Icon, theme }) => (
-            <button key={id} className={'module-card ' + theme} onClick={() => setScreen(id)}>
-              <span className="module-icon"><Icon /></span>
-              <span className="module-card-copy">
-                <span className="card-kicker">{eyebrow}</span>
-                <span className="module-title">{title}</span>
-                <span className="module-description">{description}</span>
-              </span>
-              <span className="arrow">↗</span>
-            </button>
-          ))}
-        </section>
-        <footer className="footer">
-          <span>MILTVPLUS</span>
-          <span>Experiencia premium de entretenimiento</span>
-        </footer>
-      </main>
-    )
+    return <VipHome playlists={playlists} notice={serviceNotice} onNavigate={route => setScreen(route)} />
   }
 
   if (screen === 'startup') {
@@ -393,8 +514,9 @@ export default function App() {
         <div className="ambient ambient-one" />
         <div className="ambient ambient-two" />
         <section className="startup-panel">
-          <div className="brand startup-brand"><span className="brand-mark">M</span><span>MILTV<span className="gold">PLUS</span></span></div>
-          <div className="loader-orbit"><div className="orbit-ring" /><div className="orbit-core"><AudioLines size={34} /></div></div>
+          <VipBrand />
+          <div className="vip-splash-light" aria-hidden="true"><span /></div>
+          <div className="vip-splash-caption">MILTVPLUS · SMART TV EXPERIENCE</div>
           <div className="eyebrow">SISTEMA DE INICIO INTELIGENTE</div>
           <h1>{startup.error ? 'No pudimos completar el inicio' : 'Una experiencia extraordinaria'}</h1>
           <p className="startup-copy">
@@ -413,16 +535,20 @@ export default function App() {
             {busy
               ? <LoaderCircle className="spin" size={16} />
               : startup.error ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}
-            <span>{startup.error ?? startup.current}</span>
+            <span>{startup.error ? 'ERROR · ' + startup.error : startup.current}</span>
           </div>
           <div className="steps">
             {[
-              ['runtime', 'Entorno y compatibilidad'],
-              ['storage', 'Almacenamiento local'],
-              ['configuration', 'Configuración de servicios'],
-              ['backend', 'Conexión segura al backend'],
-              ['catalog', 'Módulos y catálogo'],
-              ['ready', 'Preparación final'],
+              ['runtime', 'Inicializando aplicación'],
+              ['configuration', 'Cargando configuración'],
+              ['backend', 'Conectando con el servidor'],
+              ['storage', 'Preparando almacenamiento'],
+              ['playlists', 'Cargando listas guardadas'],
+              ['channels', 'Procesando canales'],
+              ['epg', 'Cargando programación EPG'],
+              ['player', 'Preparando reproductor'],
+              ['catalog', 'Comprobando contenido disponible'],
+              ['ready', 'Carga completada'],
             ].map(([id, label]) => (
               <div className={'step ' + (startup.completed.includes(id) ? 'done' : '')} key={id}>
                 <span className="step-dot">{startup.completed.includes(id) ? '✓' : '·'}</span>
@@ -444,115 +570,155 @@ export default function App() {
     )
   }
 
+  if (screen === 'profile') return <VipProfile playlists={playlists} onNavigate={route => setScreen(route)} />
+
+  if (screen === 'favorites') {
+    const favoriteItems: CatalogItem[] = playlists.flatMap(playlist => playlist.channels
+      .filter(channel => channel.favorite)
+      .map(channel => ({
+        id: channel.id, title: channel.title, description: channel.groupTitle,
+        artwork_url: channel.logoUrl, display_number: null,
+        sourceType: 'playlist' as const, playlistId: playlist.id,
+        streamUrl: channel.streamUrl, streamType: channel.streamType,
+        favorite: true, category: channel.section,
+      })))
+    return (
+      <>
+        <VipFavorites
+          items={favoriteItems}
+          onBack={() => setScreen('profile')}
+          onNavigate={route => setScreen(route)}
+          onPlay={item => void playItem(item)}
+          onToggle={item => void toggleFavorite(item)}
+          onClear={() => void clearLocalFavorites()}
+        />
+        {playback && <PlaybackPlayer playback={playback} autoPlay={autoPlay} onClose={() => setPlayback(null)} />}
+      </>
+    )
+  }
+
+  if (screen === 'lists') {
+    if (playlistManagerOpen) {
+      return (
+        <main className="vip-page vip-texture">
+          <VipPageHeader title="ADMINISTRAR LISTAS" subtitle="Importar, actualizar y configurar fuentes" onBack={() => setPlaylistManagerOpen(false)} />
+          <PlaylistManager onClose={() => setPlaylistManagerOpen(false)} onUpdated={() => {
+            void getLocalPlaylists().then(setPlaylists)
+          }} />
+        </main>
+      )
+    }
+    return (
+      <VipLists
+        playlists={playlists}
+        onBack={() => setScreen('profile')}
+        onNavigate={route => setScreen(route)}
+        onOpenSection={(section, playlistId) => {
+          setSelectedPlaylistId(playlistId ?? 'all')
+          setScreen(section)
+        }}
+        onManage={() => setPlaylistManagerOpen(true)}
+      />
+    )
+  }
+
+  if (screen === 'settings') {
+    return (
+      <VipSettings
+        onBack={() => setScreen('profile')}
+        onNavigate={route => setScreen(route)}
+        registerBackHandler={registerSettingsBackHandler}
+        onPresentation={() => setScreen('presentation')}
+        autoPlay={autoPlay}
+        setAutoPlay={setAutoPlay}
+      />
+    )
+  }
+
+  if (screen === 'search') {
+    return (
+      <>
+        <VipSearch playlists={playlists} onBack={() => setScreen('profile')} onNavigate={route => setScreen(route)} onPlay={item => void playItem(item)} />
+        {playback && <PlaybackPlayer playback={playback} autoPlay={autoPlay} onClose={() => setPlayback(null)} />}
+      </>
+    )
+  }
+
+  if (screen === 'presentation') return <VipPresentation onBack={() => setScreen('home')} onNavigate={route => setScreen(route)} />
+
   const module = modules.find(entry => entry.id === screen)!
-  const Icon = module.icon
+  const groups = [...new Set(items.map(item => item.description).filter((value): value is string => Boolean(value)))]
+  const countries = [...new Set(items.map(item => item.country?.trim()).filter((value): value is string => Boolean(value)))]
+  const visibleGroups = groups.filter(group => !countries.some(country => country.toLocaleLowerCase() === group.toLocaleLowerCase()))
+  const filteredItems = items.filter(item =>
+    (channelTab !== 'favorite' || item.favorite === true) &&
+    (screen !== 'live_tv' || selectedCountry === 'all' || item.country?.trim() === selectedCountry) &&
+    (selectedGroup === 'all' || item.description === selectedGroup) &&
+    (!sectionSearch.trim() || item.title.toLocaleLowerCase().includes(sectionSearch.trim().toLocaleLowerCase())),
+  )
+  const isLiveTv = screen === 'live_tv'
+  const primaryTabLabel = isLiveTv ? 'Channel' : screen === 'radio' ? 'Emisoras' : 'Música'
+  const favoriteTabLabel = isLiveTv ? 'Favorite' : 'Favoritas'
+  const CurrentIcon = module.icon
 
   return (
-    <main className="section-shell">
-      <header className="section-topbar">
-        <button ref={backButtonRef} className="back-button" onClick={() => setScreen('home')}>
-          <ArrowLeft size={19} /> Inicio
-        </button>
-        <div className="brand"><span className="brand-mark">M</span><span>MILTV<span className="gold">PLUS</span></span></div>
-      </header>
-
-      <section className="section-heading">
-        <span className="module-icon large"><Icon /></span>
-        <div>
-          <div className="eyebrow">MILTVPLUS · CATÁLOGO</div>
-          <h1>{labels[screen]}</h1>
-        </div>
-      </section>
-
-      <section className="playlist-toolbar" aria-label="Filtros de listas">
-        <label className="playlist-filter">
-          <span>Fuente de canales</span>
-          <select value={selectedPlaylistId} onChange={event => setSelectedPlaylistId(event.target.value)}>
-            <option value="all">Todas las listas</option>
-            {playlists.map(playlist => <option value={playlist.id} key={playlist.id}>{playlist.name}</option>)}
-          </select>
-        </label>
-        <button type="button" className={favoritesOnly ? 'playlist-filter-action active' : 'playlist-filter-action'} onClick={() => setFavoritesOnly(value => !value)}>
-          <Star size={16} fill={favoritesOnly ? 'currentColor' : 'none'} /> Favoritos
-        </button>
-        {screen === 'live_tv' && (
-          <button type="button" className={epgGuideOpen ? 'playlist-filter-action active' : 'playlist-filter-action'} onClick={() => setEpgGuideOpen(value => { if (!value) setPlaylistManagerOpen(false); return !value })}>
-            <CalendarClock size={16} /> {epgGuideOpen ? 'Cerrar guía' : 'Guía EPG'}
-          </button>
-        )}
-        <button type="button" className="playlist-manage-action" onClick={() => setPlaylistManagerOpen(value => { if (!value) setEpgGuideOpen(false); return !value })}>
-          {playlistManagerOpen ? <X size={16} /> : <Plus size={16} />}
-          {playlistManagerOpen ? 'Cerrar listas' : 'Administrar listas'}
-        </button>
-      </section>
-
-      {playlistStorageError && <div className="catalog-state error-state playlist-storage-warning" role="alert"><AlertCircle size={18} /><p>{playlistStorageError}</p></div>}
-      {playlistManagerOpen && <PlaylistManager onClose={() => setPlaylistManagerOpen(false)} onUpdated={() => void load(screen as Section)} />}
-      {epgGuideOpen && screen === 'live_tv' && <EPGGuide channels={epgGuideChannels} onClose={() => setEpgGuideOpen(false)} />}
-
-      {playbackError && (
-        <div className="catalog-state error-state playback-error" role="alert">
-          <AlertCircle size={24} />
-          <p>{playbackError}</p>
-        </div>
-      )}
-
-      {loading ? (
-        <div className="catalog-state"><LoaderCircle className="spin" size={28} /><p>Consultando el catálogo…</p></div>
-      ) : error ? (
-        <div className="catalog-state error-state">
-          <AlertCircle size={28} />
-          <p>{error}</p>
-          <button className="retry" onClick={() => void load(screen)}>
-            <RefreshCw size={16} /> Reintentar
-          </button>
-        </div>
-      ) : items.length === 0 ? (
-        <div className="catalog-empty">
-          <div className="empty-orbit"><Icon size={34} /></div>
-          <h2>{favoritesOnly ? 'Todavía no hay favoritos' : 'Estamos preparando esta sección'}</h2>
-          <p>{favoritesOnly ? 'Marcá canales con la estrella para reunirlos en esta sección.' : 'Todavía no hay canales importados ni contenido publicado en ' + labels[screen] + '.'}</p>
-          <button className="retry" onClick={() => playlistManagerOpen ? void load(screen) : setPlaylistManagerOpen(true)}>
-            {playlistManagerOpen ? <RefreshCw size={16} /> : <Plus size={16} />} {playlistManagerOpen ? 'Actualizar catálogo' : 'Agregar una lista M3U'}
-          </button>
-        </div>
-      ) : (
-        <section className="catalog-grid">
-          {items.map(item => (
-            <article className="catalog-card" key={item.id}>
-              <button
-                type="button"
-                className="catalog-play-button"
-                onClick={() => void playItem(item)}
-                disabled={playbackBusyItemId !== null}
-                aria-label={'Reproducir ' + item.title}
-              >
-                {item.artwork_url
-                  ? <img src={item.artwork_url} alt="" loading="lazy" />
-                  : <div className="catalog-art"><Icon size={30} /></div>}
-                <div className="catalog-card-copy">
-                  <h2>{item.display_number ? String(item.display_number) + '. ' : ''}{item.title}</h2>
-                  {item.description && <p>{item.description}</p>}
-                  <span className="catalog-play-cta">
-                    {playbackBusyItemId === item.id
-                      ? <><LoaderCircle className="spin" size={15} /> Conectando…</>
-                      : <><Play size={15} fill="currentColor" /> Reproducir</>}
-                  </span>
-                </div>
-              </button>
-              {item.sourceType === 'playlist' && (
-                <button type="button" className={item.favorite ? 'catalog-favorite-button active' : 'catalog-favorite-button'} onClick={() => void toggleFavorite(item)} aria-label={item.favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'} title={item.favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'}>
-                  <Star size={18} fill={item.favorite ? 'currentColor' : 'none'} />
-                </button>
-              )}
-            </article>
-          ))}
+    <main className="xuper-screen xuper-live-screen">
+      <VipAppBar caption={labels[screen].toLocaleUpperCase('es-AR')} onSearch={() => setScreen('search')} onProfile={() => setScreen('profile')}/>
+      <div className="xuper-page-scroll">
+        {serviceNotice && <div className="xuper-feedback" role="status"><Info size={18}/><p>{serviceNotice}</p></div>}
+        <section className="xuper-player-stage" aria-label="Reproductor de contenido">
+          {playback ? <PlaybackPlayer inline playback={playback} autoPlay={autoPlay} onClose={() => setPlayback(null)}/> :
+            <div className="xuper-player-empty"><span><CurrentIcon size={44}/></span><strong>{isLiveTv?'Elegí un canal para comenzar':screen==='radio'?'Elegí una emisora para escuchar':'Elegí una fuente musical'}</strong><small>La reproducción aparecerá aquí, sin salir de la lista.</small></div>}
         </section>
-      )}
-
-      {playback && (
-        <PlaybackPlayer playback={playback} onClose={() => setPlayback(null)} />
-      )}
+        <section className="xuper-live-controls">
+          <div className="xuper-live-tabs" role="tablist" aria-label="Canales y favoritos">
+            <button type="button" role="tab" aria-selected={channelTab==='channel'} className={channelTab==='channel'?'active':''} onClick={()=>setChannelTab('channel')}>{primaryTabLabel}</button>
+            <button type="button" role="tab" aria-selected={channelTab==='favorite'} className={channelTab==='favorite'?'active':''} onClick={()=>setChannelTab('favorite')}>{favoriteTabLabel}</button>
+            <span className="xuper-live-tab-spacer"/>
+            {isLiveTv&&<button type="button" className={epgGuideOpen?'xuper-tool-button active':'xuper-tool-button'} onClick={()=>setEpgGuideOpen(value=>!value)}><CalendarClock size={17}/> Guía</button>}
+            <button type="button" className="xuper-tool-button" onClick={()=>setPlaylistManagerOpen(value=>!value)}>{playlistManagerOpen?<X size={17}/>:<Plus size={17}/>} Listas</button>
+          </div>
+          {isLiveTv&&<div className="xuper-filter-block">
+            <div className="xuper-filter-heading"><strong>País</strong><span>{countries.length?'Elegí una región':'País no indicado por la lista'}</span></div>
+            <div className="xuper-filter-strip" role="group" aria-label="Filtrar por país">
+              <button type="button" className={selectedCountry==='all'?'active':''} onClick={()=>setSelectedCountry('all')}>Todos</button>
+              {countries.map(country=><button key={country} type="button" className={selectedCountry===country?'active':''} onClick={()=>setSelectedCountry(country)}>{country}</button>)}
+            </div>
+          </div>}
+          {visibleGroups.length>0&&<div className="xuper-filter-block">
+            <div className="xuper-filter-heading"><strong>Categorías</strong><span>Según tu lista M3U</span></div>
+            <div className="xuper-filter-strip" role="group" aria-label="Filtrar por categoría">
+              <button type="button" className={selectedGroup==='all'?'active':''} onClick={()=>setSelectedGroup('all')}>Todas</button>
+              {visibleGroups.map(group=><button key={group} type="button" className={selectedGroup===group?'active':''} onClick={()=>setSelectedGroup(group)}>{group}</button>)}
+            </div>
+          </div>}
+          {playlists.length>1&&<div className="xuper-filter-block">
+            <div className="xuper-filter-heading"><strong>Fuentes</strong><span>Listas importadas</span></div>
+            <div className="xuper-filter-strip" role="group" aria-label="Filtrar por lista">
+              <button type="button" className={selectedPlaylistId==='all'?'active':''} onClick={()=>setSelectedPlaylistId('all')}>Todas</button>
+              {playlists.map(playlist=><button key={playlist.id} type="button" className={selectedPlaylistId===playlist.id?'active':''} onClick={()=>setSelectedPlaylistId(playlist.id)}>{playlist.name}</button>)}
+            </div>
+          </div>}
+          <label className="xuper-search-field xuper-catalog-search"><Search size={19}/><input value={sectionSearch} onChange={event=>setSectionSearch(event.target.value)} placeholder={isLiveTv?'Buscar canales…':screen==='radio'?'Buscar emisoras…':'Buscar música…'}/>{sectionSearch&&<button type="button" onClick={()=>setSectionSearch('')} aria-label="Limpiar búsqueda"><X size={18}/></button>}</label>
+        </section>
+        {playlistStorageError&&<div className="xuper-feedback error" role="alert"><AlertCircle size={18}/><p>{playlistStorageError}</p></div>}
+        {playlistManagerOpen&&<PlaylistManager onClose={()=>setPlaylistManagerOpen(false)} onUpdated={()=>void load(screen)}/>}
+        {epgGuideOpen&&isLiveTv&&<EPGGuide channels={epgGuideChannels} onClose={()=>setEpgGuideOpen(false)}/>}
+        {playbackError&&<div className="xuper-feedback error" role="alert"><AlertCircle size={20}/><p>{playbackError}</p></div>}
+        {loading?<div className="xuper-feedback"><LoaderCircle className="spin" size={26}/><span>Actualizando canales…</span></div>:
+         error?<div className="xuper-feedback error" role="alert"><AlertCircle size={25}/><p>{error}</p><button className="xuper-secondary-button" onClick={()=>void load(screen)}>Reintentar</button></div>:
+         items.length===0?<VipEmpty icon={CurrentIcon} title={isLiveTv?'Todavía no hay canales':'Todavía no hay contenido'} description="Importá una lista M3U desde Perfil → Mi listas. MILTVPLUS no muestra señales de demostración ni canales inventados." action={<button className="xuper-primary-button" onClick={()=>setPlaylistManagerOpen(true)}><Plus size={17}/> Agregar lista M3U</button>}/>:
+         filteredItems.length===0?<VipEmpty icon={Search} title={channelTab==='favorite'?'Todavía no hay favoritos':'No hay coincidencias'} description={channelTab==='favorite'?'Marcá la estrella de una señal para verla en Favorite.':'Probá otra región, categoría o texto de búsqueda.'} action={<button className="xuper-secondary-button" onClick={()=>{setChannelTab('channel');setSelectedCountry('all');setSelectedGroup('all');setSectionSearch('')}}>Restablecer filtros</button>}/>:
+         <section className="xuper-channel-list" aria-label={isLiveTv?'Lista de canales':'Lista de contenido'}>
+           {filteredItems.map((item,index)=>{
+             const guideChannel=epgGuideChannels.find(channel=>channel.id===item.id)
+             const currentProgram=guideChannel?.programs.find(program=>new Date(program.startsAt).getTime()<=epgNow&&new Date(program.endsAt).getTime()>epgNow)
+             const detail=currentProgram?'AHORA · '+currentProgram.title:item.description??(item.country||labels[item.category])
+             return <VipRow key={item.id} item={item} number={item.display_number??index+1} onPlay={playItem} onToggleFavorite={item.sourceType==='playlist'?toggleFavorite:undefined} detail={detail}/>
+           })}
+         </section>}
+      </div>
+      <VipBottomNav active={screen === 'live_tv' ? 'live_tv' : 'home'} onNavigate={route=>setScreen(route)}/>
     </main>
   )
 }

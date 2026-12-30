@@ -93,9 +93,9 @@ await mkdir(valuesPath, { recursive: true })
 await writeFile(join(valuesPath, 'colors.xml'), [
   '<?xml version="1.0" encoding="utf-8"?>',
   '<resources>',
-  '    <color name="colorPrimary">#090B12</color>',
-  '    <color name="colorPrimaryDark">#06070B</color>',
-  '    <color name="colorAccent">#D2B579</color>',
+  '    <color name="colorPrimary">#030817</color>',
+  '    <color name="colorPrimaryDark">#06132b</color>',
+  '    <color name="colorAccent">#2F8CFF</color>',
   '</resources>',
   ''
 ].join('\n'))
@@ -107,8 +107,8 @@ await writeFile(join(drawablePath, 'ic_launcher_background.xml'), [
   '<vector xmlns:android="http://schemas.android.com/apk/res/android"',
   '    android:width="108dp" android:height="108dp"',
   '    android:viewportWidth="108" android:viewportHeight="108">',
-  '    <path android:fillColor="#090B12" android:pathData="M0,0h108v108h-108z" />',
-  '    <path android:fillColor="#00000000" android:strokeColor="#C6A66B"',
+  '    <path android:fillColor="#030817" android:pathData="M0,0h108v108h-108z" />',
+  '    <path android:fillColor="#00000000" android:strokeColor="#2F8CFF"',
   '        android:strokeWidth="1.2" android:pathData="M8,8h92v92h-92z" />',
   '</vector>',
   ''
@@ -118,8 +118,12 @@ await writeFile(join(drawablePath, 'ic_launcher_foreground.xml'), [
   '<vector xmlns:android="http://schemas.android.com/apk/res/android"',
   '    android:width="108dp" android:height="108dp"',
   '    android:viewportWidth="108" android:viewportHeight="108">',
-  '    <path android:fillColor="#E4C98F"',
-  '        android:pathData="M23,78V31c0,-7 8,-10 13,-4l18,23 18,-23c5,-6 13,-3 13,4v47H72V49L59,65c-3,4 -8,4 -11,0L35,49v29z" />',
+  '    <path android:fillColor="#eff6ff" android:strokeColor="#2F8CFF" android:strokeWidth="2"',
+  '        android:pathData="M32,18L20,7 M76,18L89,7" />',
+  '    <path android:fillColor="#246cc7" android:strokeColor="#eff6ff" android:strokeWidth="2"',
+  '        android:pathData="M14,27Q14,21 21,21H87Q94,21 94,29V65Q94,73 86,73H64L72,89H36L44,73H22Q14,73 14,65Z" />',
+  '    <path android:fillColor="#251033" android:pathData="M23,31H85V62H23Z" />',
+  '    <path android:fillColor="#eff6ff" android:pathData="M44,36L67,47L44,58Z" />',
   '</vector>',
   ''
 ].join('\n'))

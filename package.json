@@ -16,7 +16,8 @@
     "android:open": "cap open android",
     "android:debug": "npm run android:sync && cd android && ./gradlew --no-daemon assembleDebug",
     "test:m3u": "node --experimental-strip-types --test tests/m3uParser.test.ts",
-    "test:epg": "node --experimental-strip-types --test tests/xmltvParser.test.ts"
+    "test:epg": "node --experimental-strip-types --test tests/xmltvParser.test.ts",
+    "test:tv-nav": "node --experimental-strip-types --test tests/tvNavigation.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.90.1",

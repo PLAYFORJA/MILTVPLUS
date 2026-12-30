@@ -8,6 +8,7 @@ export type LocalPlaylist = {
   importedAt: string
   refreshedAt: string
   channels: M3UChannel[]
+  catalogType?: 'public' | 'personal'
   epgSourceUrl?: string | null
   epgImportedAt?: string | null
   epgProgramCount?: number

@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { AlertCircle, CalendarClock, CheckCircle2, Link2, LoaderCircle, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import { deleteLocalPlaylist, getLocalPlaylists, type LocalPlaylist } from './lib/playlistStore'
 import { importM3UPlaylist, refreshM3UPlaylist } from './lib/m3uImport'
+import { refreshDefaultPublicPlaylist } from './lib/defaultPublicPlaylist'
 import { importXMLTVForPlaylist, refreshXMLTVForPlaylist } from './lib/xmltvImport'
 
 type Props = {
@@ -10,7 +11,8 @@ type Props = {
   onUpdated: () => void
 }
 
-function sourceLabel(sourceUrl: string | null): string {
+function sourceLabel(sourceUrl: string | null, catalogType?: 'public' | 'personal'): string {
+  if (catalogType === 'public') return 'Catálogo abierto integrado · Argentina'
   if (!sourceUrl) return 'Contenido importado manualmente'
   try { return new URL(sourceUrl).host } catch { return 'URL guardada en este dispositivo' }
 }
@@ -74,10 +76,13 @@ export default function PlaylistManager({ onClose, onUpdated }: Props) {
     setBusyId(id)
     setMessage('')
     try {
-      const playlist = await refreshM3UPlaylist(id)
+      const current = playlists.find(item => item.id === id)
+      const playlist = current?.catalogType === 'public'
+        ? await refreshDefaultPublicPlaylist()
+        : await refreshM3UPlaylist(id)
       await reload()
       onUpdated()
-      setMessage(`“${playlist.name}” actualizada: ${playlist.channels.length} canales.`)
+      setMessage(`“${playlist.name}” actualizada: ${playlist.channels.length} señales.`)
       setMessageKind('success')
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : 'No se pudo actualizar la lista.')
@@ -198,12 +203,12 @@ export default function PlaylistManager({ onClose, onUpdated }: Props) {
             <article className="playlist-row" key={playlist.id}>
               <div className="playlist-row-main">
                 <strong>{playlist.name}</strong>
-                <span><Link2 size={13} /> {sourceLabel(playlist.sourceUrl)}</span>
-                <small>{playlist.channels.length} canales · Actualizada {dateLabel(playlist.refreshedAt)}</small>
+                <span><Link2 size={13} /> {sourceLabel(playlist.sourceUrl, playlist.catalogType)}</span>
+                <small>{playlist.channels.length.toLocaleString('es-AR')} señales · Actualizada {dateLabel(playlist.refreshedAt)}</small>
                 {playlist.epgImportedAt && <small className="playlist-epg-status">EPG: {playlist.epgProgramCount ?? 0} programas · {dateLabel(playlist.epgImportedAt)}</small>}
               </div>
               <div className="playlist-row-actions">
-                {playlist.sourceUrl && (
+                {(playlist.sourceUrl || playlist.catalogType === 'public') && (
                   <button type="button" onClick={() => void updatePlaylist(playlist.id)} disabled={busyId !== null || epgBusyId !== null} aria-label={'Actualizar ' + playlist.name}>
                     {busyId === playlist.id ? <LoaderCircle className="spin" size={16} /> : <RefreshCw size={16} />} Actualizar
                   </button>
@@ -258,7 +263,7 @@ export default function PlaylistManager({ onClose, onUpdated }: Props) {
           <span>{message}</span>
         </div>
       )}
-      <p className="playlist-privacy-note">Privacidad: las URLs, credenciales y canales importados se guardan localmente en este dispositivo. No se envían a Supabase ni se sincronizan todavía. Algunos proveedores bloquean la descarga desde la app (CORS); en ese caso, pegá el contenido M3U.</p>
+      <p className="playlist-privacy-note">Privacidad: las fuentes personales y sus credenciales se guardan localmente en este dispositivo. El catálogo abierto integrado no requiere usuario ni contraseña. La reproducción ocurre dentro de MILTVPLUS; no se abren páginas externas. Si un proveedor bloquea la descarga de una lista personal (CORS), pegá su contenido M3U.</p>
     </section>
   )
 }
