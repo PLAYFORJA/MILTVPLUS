@@ -83,7 +83,7 @@ test('infers Argentina from explicit country metadata and country-labelled group
     'https://ar.example/live.m3u8',
     '#EXTINF:-1 group-title="Argentina | Deportes",Canal por grupo',
     'https://sports.example/live.m3u8',
-  ].join('\\n')
+  ].join('\n')
   const result = parseM3U(input)
   assert.deepEqual(result.channels.map(channel => channel.country), ['Argentina', 'Argentina'])
   assert.equal(result.channels[1].groupTitle, 'Argentina | Deportes')
