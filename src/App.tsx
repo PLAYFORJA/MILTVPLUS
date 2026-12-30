@@ -157,6 +157,14 @@ export default function App() {
         setPlayback(null)
         return
       }
+      if (screen === 'favorites' || screen === 'lists' || screen === 'settings' || screen === 'search') {
+        setScreen('profile')
+        return
+      }
+      if (screen === 'profile' || screen === 'presentation') {
+        setScreen('home')
+        return
+      }
       if (screen !== 'home' && screen !== 'startup') {
         setScreen('home')
         return
@@ -362,6 +370,16 @@ export default function App() {
         setPlaylistManagerOpen(false)
         return
       }
+      if (backKeys.includes(event.key) && (screen === 'favorites' || screen === 'lists' || screen === 'settings' || screen === 'search')) {
+        event.preventDefault()
+        setScreen('profile')
+        return
+      }
+      if (backKeys.includes(event.key) && (screen === 'profile' || screen === 'presentation')) {
+        event.preventDefault()
+        setScreen('home')
+        return
+      }
       if (backKeys.includes(event.key) && screen !== 'home' && screen !== 'startup') {
         event.preventDefault()
         setScreen('home')
@@ -395,7 +413,7 @@ export default function App() {
 
       // Full-screen playback is a modal focus region. Inline live TV keeps
       // the channel list navigable below the player, like a TV guide layout.
-      const modalPlayer = Boolean(playback && screen !== 'live_tv')
+      const modalPlayer = Boolean(playback && screen !== 'live_tv' && screen !== 'radio' && screen !== 'music')
       const playerRoot = modalPlayer
         ? document.querySelector<HTMLElement>('.player-overlay:not(.vip-inline-player)')
         : null
@@ -668,5 +686,4 @@ export default function App() {
       <VipBottomNav active="live_tv" onNavigate={route=>setScreen(route)}/>
     </main>
   )
-}
 }
