@@ -48,7 +48,7 @@ function decodeXmlEntities(value: string): string {
 function readAttributes(source: string): Record<string, string> {
   const attributes: Record<string, string> = {}
   const expression = /([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g
-  for (const match of xmlSource.matchAll(expression)) {
+  for (const match of source.matchAll(expression)) {
     attributes[match[1].toLowerCase()] = decodeXmlEntities(match[2] ?? match[3] ?? '').trim()
   }
   return attributes
@@ -206,7 +206,7 @@ export function parseXMLTV(
   let invalidPrograms = 0
   let processedPrograms = 0
   const expression = /<programme\b([^>]*)>([\s\S]*?)<\/programme\s*>/gi
-  for (const match of source.matchAll(expression)) {
+  for (const match of xmlSource.matchAll(expression)) {
     processedPrograms += 1
     if (processedPrograms > MAX_XMLTV_PROGRAMS) {
       throw new Error('La guía supera el límite de 50.000 programas.')
