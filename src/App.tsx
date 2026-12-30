@@ -526,6 +526,7 @@ export default function App() {
           </button>
         </div>
       ) : (
+        <>
         <nav className="catalog-category-nav" aria-label="Catálogos por categoría">
           <button type="button" className={selectedGroup === 'all' ? 'catalog-category-chip active' : 'catalog-category-chip'} onClick={() => setSelectedGroup('all')}>Todos <span>{items.length}</span></button>
           {groupNames.map(group => (
@@ -556,6 +557,7 @@ export default function App() {
             </section>
           ))}
         </div>
+        </>
       )}
 
       {playback && (
