@@ -81,7 +81,6 @@ export default function App() {
   const [playlists, setPlaylists] = useState<LocalPlaylist[]>([])
   const [playlistManagerOpen, setPlaylistManagerOpen] = useState(false)
   const [selectedPlaylistId, setSelectedPlaylistId] = useState('all')
-  const [favoritesOnly, setFavoritesOnly] = useState(false)
   const [sectionSearch, setSectionSearch] = useState('')
   const [selectedGroup, setSelectedGroup] = useState('all')
   const [playlistStorageError, setPlaylistStorageError] = useState<string | null>(null)
@@ -215,7 +214,6 @@ export default function App() {
           const programsByPlaylist = new Map(epgByPlaylist.map(entry => [entry.playlistId, entry.programs] as const))
           const guideChannels: EPGGuideChannel[] = selectedLocalPlaylists.flatMap(playlist => playlist.channels
             .filter(channel => channel.section === 'live_tv')
-            .filter(channel => !favoritesOnly || channel.favorite)
             .map(channel => ({
               id: channel.id,
               title: channel.title,
@@ -235,7 +233,6 @@ export default function App() {
         .filter(playlist => selectedPlaylistId === 'all' || playlist.id === selectedPlaylistId)
         .flatMap(playlist => playlist.channels
           .filter(channel => channel.section === section)
-          .filter(channel => !favoritesOnly || channel.favorite)
           .map(channel => ({
             id: channel.id, title: channel.title, description: channel.groupTitle,
             artwork_url: channel.logoUrl, display_number: null,
@@ -243,7 +240,7 @@ export default function App() {
             streamUrl: channel.streamUrl, streamType: channel.streamType, favorite: channel.favorite,
             category: channel.section,
           })))
-      const catalogItems: CatalogItem[] = favoritesOnly ? [] : (result.data ?? []).map(item => ({ ...item, sourceType: 'catalog' as const, category: section }))
+      const catalogItems: CatalogItem[] = (result.data ?? []).map(item => ({ ...item, sourceType: 'catalog' as const, category: section }))
       if (requestId === requestSequence.current) setItems([...localItems, ...catalogItems])
     } catch (cause) {
       if (requestId === requestSequence.current) {
@@ -316,7 +313,7 @@ export default function App() {
       setSelectedGroup('all')
       void load(screen)
     }
-  }, [screen, selectedPlaylistId, favoritesOnly])
+  }, [screen, selectedPlaylistId])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -563,9 +560,6 @@ export default function App() {
             {playlists.map(playlist => <option value={playlist.id} key={playlist.id}>{playlist.name}</option>)}
           </select>
         </label>
-        <button type="button" className={favoritesOnly ? 'playlist-filter-action active' : 'playlist-filter-action'} onClick={() => setFavoritesOnly(value => !value)}>
-          <Star size={16} fill={favoritesOnly ? 'currentColor' : 'none'} /> Favoritos
-        </button>
         {screen === 'live_tv' && (
           <button type="button" className={epgGuideOpen ? 'playlist-filter-action active' : 'playlist-filter-action'} onClick={() => setEpgGuideOpen(value => { if (!value) setPlaylistManagerOpen(false); return !value })}>
             <CalendarClock size={16} /> {epgGuideOpen ? 'Cerrar guía' : 'Guía EPG'}
@@ -612,8 +606,8 @@ export default function App() {
       ) : items.length === 0 ? (
         <div className="catalog-empty">
           <div className="empty-orbit"><Icon size={34} /></div>
-          <h2>{favoritesOnly ? 'Todavía no hay favoritos' : 'Estamos preparando esta sección'}</h2>
-          <p>{favoritesOnly ? 'Marcá canales con la estrella para reunirlos en esta sección.' : 'Todavía no hay canales importados ni contenido publicado en ' + labels[screen] + '.'}</p>
+          <h2>Estamos preparando esta sección</h2>
+          <p>Todavía no hay canales importados ni contenido publicado en {labels[screen]}. Agregá una lista compatible desde Mi Listas.</p>
           <button className="retry" onClick={() => playlistManagerOpen ? void load(screen) : setPlaylistManagerOpen(true)}>
             {playlistManagerOpen ? <RefreshCw size={16} /> : <Plus size={16} />} {playlistManagerOpen ? 'Actualizar catálogo' : 'Agregar una lista M3U'}
           </button>
