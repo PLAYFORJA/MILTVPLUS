@@ -51,6 +51,18 @@ test('ignores duplicate stream URLs and reports invalid entries', () => {
   assert.equal(result.skippedInvalid, 1)
 })
 
+test('keeps explicit music groups in Música even when the stream is MP3', () => {
+  const input = [
+    '#EXTM3U',
+    '#EXTINF:-1 group-title="Música",Música ambiental',
+    'https://music.example/live.mp3',
+    '#EXTINF:-1 group-title="Radios",Radio local',
+    'https://radio.example/live.mp3',
+  ].join('\n')
+  const result = parseM3U(input)
+  assert.deepEqual(result.channels.map(channel => channel.section), ['music', 'radio'])
+})
+
 test('rejects empty, non-M3U and over-sized input', () => {
   assert.throws(() => parseM3U(''), /vacío/i)
   assert.throws(() => parseM3U('Canal 1'), /#EXTM3U/i)

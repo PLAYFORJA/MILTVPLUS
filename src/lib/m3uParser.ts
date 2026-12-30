@@ -28,7 +28,7 @@ const MAX_CHANNELS = 10_000
 const MAX_LINE_LENGTH = 8_192
 const VOD_GROUPS = /\b(vod|movies?|films?|peliculas|películas|series|tv shows|on demand|video on demand)\b/i
 const AUDIO_EXTENSIONS = /\.(mp3|aac|m4a|ogg|opus|flac|wav)(?:$|[?#])/i
-const VIDEO_EXTENSIONS = /\.(mkv|avi|mov|m4v|wmv|webm)(?:$|[?#])/i
+const VIDEO_EXTENSIONS = /\.(mp4|mkv|avi|mov|m4v|wmv|webm)(?:$|[?#])/i
 
 function findUnquotedComma(value: string): number {
   let quote = ''
@@ -81,17 +81,17 @@ function classifySection(
   ) return null
 
   if (
+    declaredType === 'music' ||
+    /\b(music|musica|música)\b/i.test(group)
+  ) return 'music'
+
+  if (
     declaredType === 'audio' ||
     declaredType === 'radio' ||
     radioFlag === 'true' ||
     /\bradios?\b/i.test(group) ||
     AUDIO_EXTENSIONS.test(streamUrl)
   ) return 'radio'
-
-  if (
-    declaredType === 'music' ||
-    /\b(music|musica|música)\b/i.test(group)
-  ) return 'music'
 
   return 'live_tv'
 }

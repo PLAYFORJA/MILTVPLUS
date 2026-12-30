@@ -165,6 +165,7 @@ export default function App() {
       try {
         localPlaylists = await getLocalPlaylists()
         setPlaylists(localPlaylists)
+        if (selectedPlaylistId !== 'all' && !localPlaylists.some(playlist => playlist.id === selectedPlaylistId)) setSelectedPlaylistId('all')
         setPlaylistStorageError(null)
       } catch (cause) {
         setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudo abrir la biblioteca local de listas.')
