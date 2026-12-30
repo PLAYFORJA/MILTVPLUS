@@ -129,6 +129,8 @@ jobs:
         run: npm run test:m3u
       - name: Run XMLTV parser regression tests
         run: npm run test:epg
+      - name: Run Android TV remote-navigation regression tests
+        run: npm run test:tv-nav
 
   typecheck:
     needs: client-safety
