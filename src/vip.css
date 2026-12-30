@@ -233,3 +233,55 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media(max-width:420px){.xuper-home-row{gap:9px;padding-left:5px;padding-right:5px}.xuper-home-row-icon{width:38px;height:38px;flex-basis:38px}.xuper-topbar-caption{font-size:9px}.xuper-inline-player-title{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}.spin{animation:none}}
 .vip-reduced-motion *, .vip-reduced-motion *:before, .vip-reduced-motion *:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+
+/* MILTVPLUS startup: the original ten-step diagnostics, restyled to the Xuper-like dark/blue loading treatment */
+.startup-screen{
+  min-height:100vh;display:grid;place-items:center;position:relative;overflow:hidden;
+  padding:42px 20px 70px;background:#151821;
+  background-image:radial-gradient(ellipse at 50% 40%,rgba(45,96,180,.30),transparent 55%),linear-gradient(180deg,#1a1d27 0%,#11141c 72%,#0c0f17 100%);
+}
+.startup-screen .ambient{position:absolute;width:420px;height:420px;border-radius:50%;filter:blur(110px);opacity:.22;pointer-events:none;background:#2866e8}
+.startup-screen .ambient-one{top:-230px;left:-100px}
+.startup-screen .ambient-two{bottom:-270px;right:-100px;background:#4c79c9}
+.startup-panel{
+  width:min(100%,760px);position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;
+  padding:24px clamp(18px,4vw,40px);border:0;border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none;text-align:center;
+}
+.startup-panel>.vip-brand{justify-content:center;margin:0 auto;transform:scale(1.16);transform-origin:center}
+.vip-splash-light{position:relative;width:min(560px,78vw);height:92px;margin:7px auto 0;overflow:hidden;display:grid;place-items:center}
+.vip-splash-light:before{
+  content:"";position:absolute;left:-16%;right:-16%;top:50%;height:2px;
+  background:linear-gradient(90deg,transparent,rgba(60,130,244,.12),#438aff,rgba(198,222,255,.92),#2866e8,rgba(65,127,229,.12),transparent);
+  box-shadow:0 0 15px #4288ff,0 0 40px rgba(39,103,217,.64);transform:rotate(-8deg)
+}
+.vip-splash-light:after{content:"";position:absolute;width:64%;height:100%;left:18%;top:0;background:radial-gradient(ellipse,rgba(47,112,226,.30),transparent 72%);filter:blur(14px)}
+.vip-splash-light span{position:relative;z-index:1;width:9px;height:9px;border-radius:50%;background:#f2f7ff;box-shadow:0 0 11px #fff,0 0 25px #4c95ff,0 0 52px #1d67d8;animation:xuperSplashPulse 1.8s ease-in-out infinite}
+@keyframes xuperSplashPulse{0%,100%{opacity:.65;transform:scale(.75)}50%{opacity:1;transform:scale(1.18)}}
+.vip-splash-caption{margin:-1px 0 30px;color:#89aee9;font-size:9px;letter-spacing:.24em;font-weight:850}
+.startup-panel>.eyebrow{color:#78a3ec;font-size:9px;letter-spacing:.22em}
+.startup-panel h1{margin:11px 0 7px;color:#f0f3fa;font-size:clamp(22px,4vw,31px);font-weight:800}
+.startup-copy{max-width:460px;margin:0 auto 22px;color:#a5acba;font-size:12px;line-height:1.65}
+.progress-meta{width:min(100%,540px);color:#a0a7b6;font-size:9px;letter-spacing:.16em}
+.progress-meta strong{color:#d7e4ff;font-size:19px}
+.progress-track{width:min(100%,540px);height:5px;margin:10px 0 12px;background:#ffffff14;border-radius:5px}
+.progress-fill{background:linear-gradient(90deg,#1c55bb,#4b8dff,#a9ccff);box-shadow:0 0 18px #347eff88}
+.current-step{color:#b9ceeF;font-size:11px}
+.startup-panel .steps{
+  width:min(100%,540px);display:grid;grid-template-columns:1fr 1fr;gap:9px 14px;
+  margin:18px 0 16px;padding:15px 17px;border:1px solid #394354;border-radius:8px;
+  background:#1d222d9c;text-align:left;
+}
+.startup-panel .step{display:flex;align-items:center;gap:8px;color:#747e90;font-size:10px}
+.startup-panel .step.done{color:#c3d6f6}
+.startup-panel .step-dot{width:17px;height:17px;display:grid;place-items:center;border-radius:50%;background:#ffffff10;color:#7d8ba3;font-size:11px}
+.startup-panel .step.done .step-dot{background:#2b68c744;color:#9dc1ff}
+.startup-panel .retry{margin:6px 0 14px;border:1px solid #477fd7;background:#285cb744;color:#d9e8ff;border-radius:6px}
+.startup-panel .secure-note{color:#78869b;font-size:9px}
+.startup-screen .bottom-note{color:#748097}
+.startup-screen .bottom-note span{color:#79a9ff}
+@media(max-width:560px){
+  .startup-panel{padding:16px 2px}
+  .startup-panel .steps{grid-template-columns:1fr;max-width:420px}
+  .vip-splash-light{height:70px}
+}
+@media(prefers-reduced-motion:reduce){.vip-splash-light span{animation:none}}
