@@ -75,3 +75,59 @@
     box-shadow: 0 0 0 5px #f0d59a33;
   }
 }
+
+
+/* Local M3U playlist library and Android TV-friendly controls. */
+.playlist-toolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:0 0 22px;padding:15px;border:1px solid #ffffff16;border-radius:16px;background:#ffffff06}
+.playlist-filter{display:flex;flex-direction:column;gap:6px;min-width:min(260px,100%);flex:1;color:#aeb0ba;font-size:10px;letter-spacing:1px;font-weight:700}
+.playlist-filter select{min-height:42px;padding:10px 12px;border:1px solid #ffffff20;border-radius:10px;background:#11141d;color:#f5f2eb;font:500 13px 'DM Sans',sans-serif}
+.playlist-filter-action,.playlist-manage-action{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:10px 14px;border:1px solid #ffffff22;border-radius:10px;background:#ffffff08;color:#e5d6b9;font-size:12px;font-weight:700;cursor:pointer}
+.playlist-filter-action.active{border-color:#d2b57988;background:#d2b57920;color:#f0d59a}
+.playlist-manage-action{border-color:#c5a66a66;background:#c5a66a18;color:#f0d59a}
+.playlist-toolbar button:focus-visible,.playlist-filter select:focus-visible,.playlist-manager button:focus-visible,.playlist-manager input:focus-visible,.playlist-manager textarea:focus-visible{outline:3px solid #f0d59a;outline-offset:3px}
+.playlist-manager{margin:0 0 25px;padding:clamp(18px,3vw,28px);border:1px solid #c5a66a45;border-radius:20px;background:linear-gradient(145deg,#1c202b,#10131c);box-shadow:0 22px 60px #0006}
+.playlist-manager-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:20px}
+.playlist-manager-heading h2{font:700 clamp(21px,3vw,27px) Manrope;margin:7px 0 5px;color:#f6f2e9}
+.playlist-manager-heading p{margin:0;color:#a6a8b2;font-size:12px;line-height:1.55}
+.playlist-close{display:grid;place-items:center;width:40px;height:40px;border:1px solid #ffffff20;border-radius:11px;background:#ffffff08;color:#e7d7b5;cursor:pointer}
+.playlist-import-form{display:grid;grid-template-columns:1fr 1fr;gap:13px;padding:18px;border:1px solid #ffffff14;border-radius:15px;background:#080a10aa}
+.playlist-form-title{grid-column:1/-1;display:flex;align-items:center;gap:8px;color:#e5c98e;font:700 14px Manrope}
+.playlist-import-form label{display:flex;flex-direction:column;gap:7px;color:#c9c9cf;font-size:11px;font-weight:600}
+.playlist-import-form input,.playlist-import-form textarea{width:100%;min-width:0;padding:12px;border:1px solid #ffffff20;border-radius:10px;background:#11141d;color:#f5f2eb;outline:none;font:13px 'DM Sans',sans-serif}
+.playlist-import-form textarea{grid-column:1/-1;resize:vertical;line-height:1.5}
+.playlist-import-form input:focus,.playlist-import-form textarea:focus{border-color:#d2b579;box-shadow:0 0 0 3px #d2b57920}
+.playlist-or{grid-column:1/-1;color:#8f929d;font-size:10px;letter-spacing:1.2px;text-transform:uppercase}
+.playlist-import-form label:has(textarea){grid-column:1/-1}
+.playlist-form-footer{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.playlist-form-footer p{max-width:560px;margin:0;color:#898d99;font-size:10px;line-height:1.5}
+.playlist-submit{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:10px 16px;border:1px solid #d2b57988;border-radius:11px;background:linear-gradient(135deg,#d2b579,#9e7b45);color:#17140f;font-size:12px;font-weight:800;cursor:pointer}
+.playlist-submit:disabled{opacity:.5;cursor:wait}
+.playlist-library-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 10px}
+.playlist-library-heading h3{margin:0;color:#f0e8d7;font:700 15px Manrope}
+.playlist-library-heading span{color:#9295a0;font-size:10px}
+.playlist-empty{padding:24px;text-align:center;border:1px dashed #ffffff22;border-radius:13px;color:#999ca7;font-size:12px}
+.playlist-list{display:flex;flex-direction:column;gap:9px}
+.playlist-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px;border:1px solid #ffffff13;border-radius:12px;background:#ffffff06}
+.playlist-row-main{display:flex;min-width:0;flex:1;flex-direction:column;gap:5px}
+.playlist-row-main strong{color:#f2ead8;font:700 13px Manrope;overflow-wrap:anywhere}
+.playlist-row-main>span{display:flex;align-items:center;gap:6px;color:#a3a6b1;font-size:10px;overflow-wrap:anywhere}
+.playlist-row-main small{color:#747987;font-size:9px}
+.playlist-row-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}
+.playlist-row-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:8px 10px;border:1px solid #ffffff20;border-radius:9px;background:#ffffff08;color:#d9c89f;font-size:10px;font-weight:700;cursor:pointer}
+.playlist-row-actions button.danger{color:#d8a99f;border-color:#d58c7d44}
+.playlist-row-actions button.danger.confirm{background:#d58c7d20;color:#ffd0c6}
+.playlist-row-actions button:disabled{opacity:.5;cursor:wait}
+.playlist-message{display:flex;align-items:flex-start;gap:9px;margin-top:15px;padding:12px 14px;border-radius:11px;font-size:11px;line-height:1.55}
+.playlist-message svg{flex:0 0 auto;margin-top:1px}
+.playlist-message.success{border:1px solid #70d6a044;background:#70d6a012;color:#a5e2b9}
+.playlist-message.error{border:1px solid #e59c8844;background:#e59c8810;color:#efb3a5}
+.playlist-privacy-note{margin:14px 0 0;color:#797d89;font-size:10px;line-height:1.6}
+.playlist-storage-warning{min-height:64px;flex-direction:row}
+.playlist-storage-warning p{margin:0}
+.catalog-card{position:relative}
+.catalog-favorite-button{position:absolute;top:10px;right:10px;z-index:2;display:grid;place-items:center;width:39px;height:39px;border:1px solid #ffffff30;border-radius:50%;background:#080a10cc;color:#e9d2a1;cursor:pointer;backdrop-filter:blur(8px)}
+.catalog-favorite-button.active{color:#f2ce7d;border-color:#f2ce7d88;background:#1b160dcf}
+.catalog-favorite-button:focus-visible{outline:3px solid #f0d59a;outline-offset:3px}
+.catalog-play-button img{display:block;width:100%;height:125px;object-fit:cover}
+@media(max-width:720px){.playlist-import-form{grid-template-columns:1fr}.playlist-import-form>label,.playlist-import-form label:has(textarea){grid-column:1/-1}.playlist-row{align-items:flex-start;flex-direction:column}.playlist-row-actions{justify-content:flex-start}.playlist-toolbar{align-items:stretch}.playlist-filter{flex-basis:100%}}
+@media(min-width:1200px) and (min-height:650px){.playlist-manager{padding:30px}.playlist-row{padding:17px}.playlist-import-form input,.playlist-import-form textarea{min-height:48px;font-size:14px}.playlist-submit,.playlist-filter-action,.playlist-manage-action{min-height:48px;font-size:13px}}
