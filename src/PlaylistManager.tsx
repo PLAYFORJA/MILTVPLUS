@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { AlertCircle, CheckCircle2, Link2, LoaderCircle, Plus, RefreshCw, Trash2, X } from 'lucide-react'
+import { AlertCircle, CalendarClock, CheckCircle2, Link2, LoaderCircle, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import { deleteLocalPlaylist, getLocalPlaylists, type LocalPlaylist } from './lib/playlistStore'
 import { importM3UPlaylist, refreshM3UPlaylist } from './lib/m3uImport'
+import { importXMLTVForPlaylist, refreshXMLTVForPlaylist } from './lib/xmltvImport'
 
 type Props = {
   onClose: () => void
@@ -30,6 +31,10 @@ export default function PlaylistManager({ onClose, onUpdated }: Props) {
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
   const [message, setMessage] = useState('')
   const [messageKind, setMessageKind] = useState<'success' | 'error'>('success')
+  const [epgOpenId, setEpgOpenId] = useState<string | null>(null)
+  const [epgUrl, setEpgUrl] = useState('')
+  const [epgContent, setEpgContent] = useState('')
+  const [epgBusyId, setEpgBusyId] = useState<string | null>(null)
 
   async function reload() {
     setPlaylists(await getLocalPlaylists())
@@ -79,6 +84,53 @@ export default function PlaylistManager({ onClose, onUpdated }: Props) {
       setMessageKind('error')
     } finally {
       setBusyId(null)
+    }
+  }
+
+  function toggleEpgEditor(playlist: LocalPlaylist) {
+    const opening = epgOpenId !== playlist.id
+    setEpgOpenId(opening ? playlist.id : null)
+    setEpgUrl(opening ? playlist.epgSourceUrl ?? '' : '')
+    setEpgContent('')
+    setMessage('')
+  }
+
+  async function saveEpg(event: FormEvent<HTMLFormElement>, playlistId: string) {
+    event.preventDefault()
+    if (epgBusyId) return
+    setEpgBusyId(playlistId)
+    setMessage('')
+    try {
+      const result = await importXMLTVForPlaylist({ playlistId, sourceUrl: epgUrl, pastedContent: epgContent })
+      await reload()
+      onUpdated()
+      setMessage('Guía importada: ' + result.programCount.toLocaleString('es-AR') + ' programas asociados a ' + result.matchedChannels + ' canales. Sin asociación: ' + result.unmatchedPrograms.toLocaleString('es-AR') + '; inválidos: ' + result.invalidPrograms.toLocaleString('es-AR') + '.')
+      setMessageKind('success')
+      setEpgOpenId(null)
+      setEpgContent('')
+    } catch (cause) {
+      setMessage(cause instanceof Error ? cause.message : 'No se pudo importar la guía XMLTV.')
+      setMessageKind('error')
+    } finally {
+      setEpgBusyId(null)
+    }
+  }
+
+  async function updateEpg(playlistId: string) {
+    if (epgBusyId) return
+    setEpgBusyId(playlistId)
+    setMessage('')
+    try {
+      const result = await refreshXMLTVForPlaylist(playlistId)
+      await reload()
+      onUpdated()
+      setMessage('Guía actualizada: ' + result.programCount.toLocaleString('es-AR') + ' programas asociados a ' + result.matchedChannels + ' canales.')
+      setMessageKind('success')
+    } catch (cause) {
+      setMessage(cause instanceof Error ? cause.message : 'No se pudo actualizar la guía XMLTV.')
+      setMessageKind('error')
+    } finally {
+      setEpgBusyId(null)
     }
   }
 
@@ -148,19 +200,53 @@ export default function PlaylistManager({ onClose, onUpdated }: Props) {
                 <strong>{playlist.name}</strong>
                 <span><Link2 size={13} /> {sourceLabel(playlist.sourceUrl)}</span>
                 <small>{playlist.channels.length} canales · Actualizada {dateLabel(playlist.refreshedAt)}</small>
+                {playlist.epgImportedAt && <small className="playlist-epg-status">EPG: {playlist.epgProgramCount ?? 0} programas · {dateLabel(playlist.epgImportedAt)}</small>}
               </div>
               <div className="playlist-row-actions">
                 {playlist.sourceUrl && (
-                  <button type="button" onClick={() => void updatePlaylist(playlist.id)} disabled={busyId !== null} aria-label={'Actualizar ' + playlist.name}>
+                  <button type="button" onClick={() => void updatePlaylist(playlist.id)} disabled={busyId !== null || epgBusyId !== null} aria-label={'Actualizar ' + playlist.name}>
                     {busyId === playlist.id ? <LoaderCircle className="spin" size={16} /> : <RefreshCw size={16} />} Actualizar
                   </button>
                 )}
-                <button type="button" className={pendingDeleteId === playlist.id ? 'danger confirm' : 'danger'} onClick={() => void removePlaylist(playlist.id)} disabled={busyId !== null}>
+                {playlist.channels.some(channel => channel.section === 'live_tv') && (
+                  <button type="button" className="epg-config-button" onClick={() => toggleEpgEditor(playlist)} disabled={epgBusyId !== null}>
+                    <CalendarClock size={15} /> {epgOpenId === playlist.id ? 'Cerrar EPG' : 'Configurar EPG'}
+                  </button>
+                )}
+                {playlist.epgSourceUrl && (
+                  <button type="button" onClick={() => void updateEpg(playlist.id)} disabled={epgBusyId !== null || busyId !== null}>
+                    {epgBusyId === playlist.id ? <LoaderCircle className="spin" size={16} /> : <RefreshCw size={15} />} Actualizar EPG
+                  </button>
+                )}
+                <button type="button" className={pendingDeleteId === playlist.id ? 'danger confirm' : 'danger'} onClick={() => void removePlaylist(playlist.id)} disabled={busyId !== null || epgBusyId !== null}>
                   {pendingDeleteId === playlist.id ? <CheckCircle2 size={16} /> : <Trash2 size={16} />}
                   {pendingDeleteId === playlist.id ? 'Confirmar' : 'Eliminar'}
                 </button>
                 {pendingDeleteId === playlist.id && <button type="button" onClick={() => setPendingDeleteId(null)} disabled={busyId !== null}>Cancelar</button>}
               </div>
+              {epgOpenId === playlist.id && (
+                <form className="epg-import-form" onSubmit={event => void saveEpg(event, playlist.id)}>
+                  <div className="epg-import-heading">
+                    <CalendarClock size={17} />
+                    <div><strong>Guía XMLTV de {playlist.name}</strong><small>Se vincula con tvg-id; si falta, intenta por nombre de canal.</small></div>
+                  </div>
+                  <label>
+                    URL de la guía (opcional)
+                    <input value={epgUrl} onChange={event => setEpgUrl(event.target.value)} inputMode="url" autoComplete="off" placeholder="https://proveedor.com/epg.xml" />
+                  </label>
+                  <div className="playlist-or">O pegá el contenido XMLTV</div>
+                  <label>
+                    Archivo XMLTV en texto
+                    <textarea value={epgContent} onChange={event => setEpgContent(event.target.value)} rows={4} placeholder={'<?xml version="1.0"?>\n<tv>…</tv>'} />
+                  </label>
+                  <div className="epg-import-footer">
+                    <span>Máximo 25 MB · se guardan hasta 50.000 programas en este dispositivo.</span>
+                    <button className="playlist-submit" type="submit" disabled={epgBusyId !== null || (!epgUrl.trim() && !epgContent.trim())}>
+                      {epgBusyId === playlist.id ? <><LoaderCircle className="spin" size={16} /> Importando guía…</> : <><CalendarClock size={16} /> Importar guía</>}
+                    </button>
+                  </div>
+                </form>
+              )}
             </article>
           ))}
         </div>

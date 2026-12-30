@@ -137,6 +137,9 @@ export async function importM3UPlaylist(input: {
     importedAt: previous?.importedAt ?? now,
     refreshedAt: now,
     channels: channelIds(id, parsed.channels, previous),
+    epgSourceUrl: previous?.epgSourceUrl ?? null,
+    epgImportedAt: previous?.epgImportedAt ?? null,
+    epgProgramCount: previous?.epgProgramCount ?? 0,
   }
   await saveLocalPlaylist(playlist)
   return playlist
