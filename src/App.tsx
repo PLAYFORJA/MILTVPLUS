@@ -27,7 +27,7 @@ function readFavorites(): string[] {
   } catch { return [] }
 }
 function AnvilMark({ large = false }: { large?: boolean }) {
-  return <span className={large ? 'anvil-mark anvil-mark-large' : 'anvil-mark'} aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><path d="M12 15h40l-5 10H34l-4 9h18l-8 11H14l5-11h7l4-9H13l-1-10Z"/><path d="m8 49 47 0-4 7H12l-4-7Z"/><path d="m24 12 3-5h13l3 5"/></svg></span>
+  return <span className={large ? 'anvil-mark anvil-mark-large' : 'anvil-mark'} aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12 32 20 43 12"/><rect x="8" y="21" width="48" height="31" rx="6"/><path d="m27 29 14 7-14 8V29Z" fill="currentColor" stroke="none"/><path d="M22 58h20"/></svg></span>
 }
 async function playbackErrorLabel(error: unknown): Promise<string> {
   const context = (error as { context?: unknown } | null)?.context
