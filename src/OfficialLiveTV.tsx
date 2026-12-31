@@ -138,6 +138,7 @@ export default function OfficialLiveTV() {
             key={selected.channelId}
             src={`https://www.youtube-nocookie.com/embed/live_stream?channel=${selected.channelId}&autoplay=1&mute=0&playsinline=1&rel=0`}
             title={selected.name + ' · señal oficial en vivo'}
+            tabIndex={0}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             allowFullScreen
             referrerPolicy="strict-origin-when-cross-origin"
