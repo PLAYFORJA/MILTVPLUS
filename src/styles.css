@@ -75,3 +75,30 @@
 @media(max-width:1050px){.live-tv-screen{grid-template-columns:1fr}.live-tv-library{padding-inline:18px}.live-tv-channel-main{grid-template-columns:38px 70px minmax(0,1fr) auto}.live-tv-player-stage{max-width:100%}}
 @media(max-width:620px){.live-tv-screen{padding-top:15px;gap:13px}.live-tv-now{padding:12px;gap:11px;flex-wrap:wrap}.live-tv-now-logo{width:60px;height:48px;flex-basis:60px}.live-tv-now-copy h1{font-size:21px}.live-tv-official-link{margin-left:auto;padding:8px;font-size:8px}.live-tv-library{padding:0 10px 11px}.live-tv-tabs button{height:47px}.live-tv-channel-main{grid-template-columns:29px 53px minmax(0,1fr);gap:7px;padding-left:4px}.live-tv-channel-logo{width:51px;height:39px}.live-tv-channel-status{display:none}.live-tv-channel-info strong{font-size:12px}.live-tv-channel-info small{font-size:7px}.live-tv-favorite{width:30px;height:30px;flex-basis:30px}.live-tv-source-note{font-size:7px}}
 @media(min-width:1200px) and (min-height:750px){.live-tv-screen{padding-top:30px;gap:24px}.live-tv-player-stage,.live-tv-library{border-radius:14px}.live-tv-channel{min-height:82px}.live-tv-channel-main{min-height:81px}.live-tv-channel-info strong{font-size:14px}.live-tv-channel-info small{font-size:9px}}
+
+/* Xuper-style live-TV visual language: graphite/navy surfaces and electric-blue active states. */
+.live-tv-screen{--cyan:#4c79ff;--tv-blue:#4c79ff;color:#f3f4fa}
+.live-tv-player-stage,.live-tv-library{border-color:#35384f;background:linear-gradient(155deg,#292b3d,#191b29 76%);box-shadow:0 22px 60px #0007}
+.live-tv-now{background:linear-gradient(90deg,#222538,#1c1e2c)}
+.live-tv-now-copy>span{color:#7ea1ff}
+.live-tv-official-link{border-color:#424b70;background:#20253a;color:#c5d2ff}
+.live-tv-official-link:hover{border-color:#6f91ff;color:#fff;background:#29375e}
+.live-tv-tabs{border-bottom-color:#3a3c50}
+.live-tv-tabs button.is-active{border-bottom-color:#4c79ff;color:#fff}
+.live-tv-tabs button.is-active svg{color:#80a1ff}
+.live-tv-tabs button span{background:#2c3454;color:#c6d5ff}
+.live-tv-filter-row{border-bottom-color:#35384c}
+.live-tv-country strong{color:#f0f2f8}
+.live-tv-filters button{border-color:#41445b;background:#202232;color:#a7adbf}
+.live-tv-filters button.selected{border-color:#4c79ff;background:#26365f;color:#e3eaff;box-shadow:inset 0 0 0 1px #6b8fff35}
+.live-tv-channel{border-bottom-color:#34364a}
+.live-tv-channel.selected{background:linear-gradient(90deg,#29375da8,#20263c66 80%,transparent);box-shadow:inset 3px 0 #4c79ff}
+.live-tv-channel-number{color:#aab1c6}
+.live-tv-channel-info strong{color:#f2f3f9}
+.live-tv-channel-info small{color:#a0a6b8}
+.live-tv-channel-status{color:#83d9b2}
+.live-tv-favorite{border-color:#454960;background:#202333;color:#aab1c5}
+.live-tv-favorite.active{border-color:#c49b58;background:#3c301e;color:#f0c77e}
+.live-tv-source-note{border-color:#3a3d52;background:#191c29;color:#a0a8bd}
+.live-tv-source-note svg{color:#88a5ff}
+.live-tv-channel-main:focus-visible,.live-tv-favorite:focus-visible,.live-tv-tabs button:focus-visible,.live-tv-filters button:focus-visible{outline-color:#80a1ff;box-shadow:0 0 0 6px #4c79ff25}
