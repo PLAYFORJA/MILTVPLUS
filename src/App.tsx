@@ -5,7 +5,6 @@ import { Activity, AlertCircle, ArrowLeft, AudioLines, Check, ChevronRight, Circ
 import { runStartup, type StartupUpdate } from './startup/runStartup'
 import { supabase } from './lib/supabase'
 import PlaybackPlayer, { type PlaybackPayload } from './PlaybackPlayer'
-import type { EPGGuideChannel, EPGProgram } from './EPGGuide'
 import OfficialLiveTV from './OfficialLiveTV'
 
 type Section = 'live_tv' | 'radio' | 'music'
@@ -60,8 +59,6 @@ export default function App() {
   const [favorites, setFavorites] = useState<string[]>(readFavorites)
   const [favoritesOnly, setFavoritesOnly] = useState(false)
   const [search, setSearch] = useState('')
-  const [guideOpen, setGuideOpen] = useState(false)
-  const [guideChannels, setGuideChannels] = useState<EPGGuideChannel[]>([])
   const requestSequence = useRef(0)
 
   async function start() {
@@ -76,7 +73,7 @@ export default function App() {
 
   async function load(section: Section) {
     const requestId = ++requestSequence.current
-    setLoading(true); setError(null); setItems([]); setGuideChannels([]); setPlayback(null); setPlaybackError(null); setGuideOpen(false)
+    setLoading(true); setError(null); setItems([]); setPlayback(null); setPlaybackError(null)
     if (!supabase) { setError('La conexión con el catálogo no está configurada.'); setLoading(false); return }
     try {
       const category = await supabase.from('content_categories').select('id').eq('slug', section).eq('is_enabled', true).maybeSingle()
@@ -90,23 +87,7 @@ export default function App() {
       const nextItems = (result.data ?? []) as CatalogItem[]
       if (requestId !== requestSequence.current) return
       setItems(nextItems)
-      if (section === 'live_tv' && nextItems.length) {
-        const guide = await supabase.from('epg_programs')
-          .select('id,content_item_id,title,description,starts_at,ends_at')
-          .in('content_item_id', nextItems.map(item => item.id))
-          .gte('ends_at', new Date(Date.now() - 30 * 60_000).toISOString())
-          .order('starts_at', { ascending: true }).limit(8000)
-        if (guide.error) throw guide.error
-        const byItem = new Map<string, EPGProgram[]>()
-        for (const row of guide.data ?? []) {
-          const programs = byItem.get(row.content_item_id) ?? []
-          programs.push({ id: row.id, title: row.title, description: row.description, startsAt: row.starts_at, endsAt: row.ends_at })
-          byItem.set(row.content_item_id, programs)
-        }
-        if (requestId === requestSequence.current) setGuideChannels(nextItems.map(item => ({
-          id: item.id, title: item.title, logoUrl: item.artwork_url, programs: byItem.get(item.id) ?? [],
-        })))
-      }
+
     } catch (cause) {
       if (requestId === requestSequence.current) setError(cause instanceof Error ? cause.message : 'No se pudo consultar el catálogo central.')
     } finally { if (requestId === requestSequence.current) setLoading(false) }
@@ -118,19 +99,16 @@ export default function App() {
     let active = true
     let removeListener: (() => void) | undefined
     void NativeApp.addListener('backButton', () => {
-      if (guideOpen) { setGuideOpen(false); return }
       if (playback) { setPlayback(null); return }
       if (screen !== 'home' && screen !== 'startup') { setScreen('home'); return }
       void NativeApp.exitApp()
     }).then(handle => { removeListener = () => { void handle.remove() }; if (!active) removeListener() })
     return () => { active = false; removeListener?.() }
-  }, [screen, playback, guideOpen])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const backKeys = ['Escape', 'Backspace', 'BrowserBack', 'GoBack']
       if (backKeys.includes(event.key) && playback) { event.preventDefault(); setPlayback(null); return }
-      if (backKeys.includes(event.key) && guideOpen) { event.preventDefault(); setGuideOpen(false); return }
       if (backKeys.includes(event.key) && screen !== 'home' && screen !== 'startup') { event.preventDefault(); setScreen('home'); return }
       if (playback && event.target instanceof HTMLMediaElement) return
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return
@@ -155,7 +133,6 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [screen, playback, guideOpen])
 
   async function playItem(item: CatalogItem) {
     if (playbackBusyId || !supabase) return
