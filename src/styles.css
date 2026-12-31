@@ -124,3 +124,10 @@
 .home-featured-live i{width:5px;height:5px;border-radius:50%;background:#65dba0;box-shadow:0 0 8px #65dba0}
 @media(max-width:850px){.home-featured-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:460px){.home-featured-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-featured-channel{min-height:96px}}
+
+/* Neutral source indicators: availability is decided by each broadcaster, not assumed by the UI. */
+.live-tv-channel-status{color:#a7b9ee}
+.live-tv-channel-status i{background:#7897ff;box-shadow:0 0 8px #7897ff}
+.live-tv-player-brand .live-dot{background:#7897ff;box-shadow:0 0 9px #7897ff}
+.home-featured-live{color:#a7b9ee}
+.home-featured-live i{background:#7897ff;box-shadow:0 0 7px #7897ff}
