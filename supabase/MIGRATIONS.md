@@ -15,7 +15,7 @@ Las diez primeras versiones coinciden con el ledger remoto original. No renumera
 
 ## Migración adicional de sincronización central
 
-11. `20261231100000_miltvplus_automatic_catalog_sync.sql`
+11. `20261231133916_miltvplus_automatic_catalog_sync.sql`
 
 La undécima migración es aditiva. Añade rutas relativas de feed M3U/XMLTV y estado de sincronización a `private.content_sources`, historial privado de ejecuciones, índices de unicidad, RPCs exclusivos de `service_role`, secretos internos en Supabase Vault y un trabajo `pg_cron` que despierta la Edge Function `catalog-sync` cada 15 minutos. Cada fuente se agenda para volver a consultarse cada seis horas.
 

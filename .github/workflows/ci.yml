@@ -31,7 +31,7 @@ jobs:
               '20261229131503', '20261229132900', '20261229133018',
               '20261229133119', '20261229133209', '20261229135554',
               '20261229140258', '20261229140944', '20261229142631',
-              '20261229143757', '20261231100000',
+              '20261229143757', '20261231133916',
           }
           assert files, 'No SQL migrations found'
           assert all(v.isdigit() and len(v) == 14 for v in versions), versions
@@ -61,7 +61,7 @@ jobs:
           const sourceMigration = fs.readFileSync('supabase/migrations/20261229140944_miltvplus_admin_source_onboarding.sql', 'utf8')
           const catalogMigration = fs.readFileSync('supabase/migrations/20261229142631_miltvplus_catalog_management.sql', 'utf8')
           const playbackMigration = fs.readFileSync('supabase/migrations/20261229143757_miltvplus_public_playback_resolution.sql', 'utf8')
-          const syncMigration = fs.readFileSync('supabase/migrations/20261231100000_miltvplus_automatic_catalog_sync.sql', 'utf8')
+          const syncMigration = fs.readFileSync('supabase/migrations/20261231133916_miltvplus_automatic_catalog_sync.sql', 'utf8')
           const syncEdge = fs.readFileSync('supabase/functions/catalog-sync/index.ts', 'utf8')
           const admin = fs.readFileSync('src/Admin.tsx', 'utf8')
           const app = fs.readFileSync('src/App.tsx', 'utf8')
