@@ -29,7 +29,7 @@ const channels: Channel[] = [
     name: 'C5N',
     group: 'Noticias',
     channelId: 'UCFgk2Q2mVO1BklRQhSv6p0w',
-    logo: 'https://commons.wikimedia.org/wiki/Special:FilePath/C5N_logo.svg',
+    logo: 'https://commons.wikimedia.org/wiki/Special:FilePath/C5N.svg',
     officialUrl: 'https://www.youtube.com/channel/UCFgk2Q2mVO1BklRQhSv6p0w/live',
     tagline: 'Canal 5 Noticias · transmisión oficial',
   },
