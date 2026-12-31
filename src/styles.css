@@ -102,3 +102,9 @@
 .live-tv-source-note{border-color:#3a3d52;background:#191c29;color:#a0a8bd}
 .live-tv-source-note svg{color:#88a5ff}
 .live-tv-channel-main:focus-visible,.live-tv-favorite:focus-visible,.live-tv-tabs button:focus-visible,.live-tv-filters button:focus-visible{outline-color:#80a1ff;box-shadow:0 0 0 6px #4c79ff25}
+
+.live-tv-page-shell{width:min(100%,1500px);margin:0 auto}
+.live-tv-page-actions{display:flex;justify-content:flex-end;padding:16px 0 0}
+.live-tv-guide-toggle{min-height:36px;display:inline-flex;align-items:center;gap:8px;padding:0 13px;border:1px solid #414a6c;border-radius:6px;background:#20263a;color:#c0ccf2;font-size:9px;font-weight:700;cursor:pointer}
+.live-tv-guide-toggle:hover,.live-tv-guide-toggle.active{border-color:#6b8eff;background:#2a3760;color:#fff}
+.live-tv-page-shell>.live-tv-screen{padding-top:12px}
