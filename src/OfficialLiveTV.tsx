@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ExternalLink, Heart, Radio, Signal, Tv2, Volume2 } from 'lucide-react'
+import { ExternalLink, Heart, Signal, Tv2, Volume2 } from 'lucide-react'
 
 type Channel = {
   id: string
