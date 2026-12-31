@@ -5,7 +5,7 @@ import { Activity, AlertCircle, ArrowLeft, AudioLines, CalendarDays, Check, Chev
 import { runStartup, type StartupUpdate } from './startup/runStartup'
 import { supabase } from './lib/supabase'
 import PlaybackPlayer, { type PlaybackPayload } from './PlaybackPlayer'
-import OfficialLiveTV from './OfficialLiveTV'
+import OfficialLiveTV, { officialChannels } from './OfficialLiveTV'
 import EPGGuide, { type EPGGuideChannel, type EPGProgram } from './EPGGuide'
 
 type Section = 'live_tv' | 'radio' | 'music'
@@ -209,6 +209,10 @@ export default function App() {
       </section>
       <section className="module-section"><div className="section-title-row"><div><span className="section-overline">TUS ESPACIOS</span><h2>Elegí qué disfrutar.</h2></div><span className="section-side-note">UN SOLO CATÁLOGO · ACTUALIZACIÓN CENTRAL</span></div>
         <div className="module-deck">{modules.map((module,index)=>{const Icon=module.icon;return <button key={module.id} className={'module-tile module-'+module.id} onClick={()=>setScreen(module.id)}><div className="tile-topline"><span>0{index+1} / MODULE</span><Icon size={19}/></div><div className="tile-art"><div className="tile-art-lines"/><div className="tile-art-core"><Icon size={46} strokeWidth={1.15}/></div><span className="tile-art-index">M{index+1}</span></div><div className="tile-copy"><span>{module.subtitle}</span><strong>{module.title}</strong><small>{module.description}</small></div><div className="tile-bottom"><span>EXPLORAR SECCIÓN</span><ChevronRight size={17}/></div></button>})}</div>
+      </section>
+      <section className="home-featured-channels">
+        <div className="home-featured-heading"><div><span className="section-overline">SEÑALES ARGENTINAS</span><h2>Canales oficiales en vivo.</h2></div><button className="home-featured-all" onClick={()=>setScreen('live_tv')}>VER TODOS <ChevronRight size={15}/></button></div>
+        <div className="home-featured-grid">{officialChannels.map(channel=><button key={channel.id} className="home-featured-channel" onClick={()=>setScreen('live_tv')}><span className="home-featured-logo"><img src={channel.logo} alt="" onError={event=>{event.currentTarget.style.display='none'}}/><b>{channel.name}</b></span><span className="home-featured-name">{channel.name}</span><span className="home-featured-live"><i/> OFICIAL</span></button>)}</div>
       </section><footer className="workspace-footer"><span>MILTVPLUS © 2026</span><span>HECHO PARA DISFRUTAR EN PANTALLA GRANDE</span><span>WEB EXPERIENCE / 01</span></footer>
     </div> : screen === 'live_tv' ? <div className="live-tv-page-shell">
       <div className="live-tv-page-actions"><button className={guideOpen ? 'live-tv-guide-toggle active' : 'live-tv-guide-toggle'} onClick={() => setGuideOpen(value => !value)}><CalendarDays size={16}/> Guía de programación</button></div>
