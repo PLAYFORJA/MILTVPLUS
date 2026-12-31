@@ -31,14 +31,14 @@ jobs:
               '20261229131503', '20261229132900', '20261229133018',
               '20261229133119', '20261229133209', '20261229135554',
               '20261229140258', '20261229140944', '20261229142631',
-              '20261229143757',
+              '20261229143757', '20261231100000',
           }
           assert files, 'No SQL migrations found'
           assert all(v.isdigit() and len(v) == 14 for v in versions), versions
           assert len(versions) == len(set(versions)), 'Duplicate migration versions'
           missing = required.difference(versions)
           assert not missing, f'Missing baseline migrations: {sorted(missing)}'
-          print('Validated', len(files), 'migration files and all 10 baseline versions')
+          print('Validated', len(files), 'migration files, all baseline versions and central-sync migration')
           PY
 
   client-safety:
@@ -61,18 +61,16 @@ jobs:
           const sourceMigration = fs.readFileSync('supabase/migrations/20261229140944_miltvplus_admin_source_onboarding.sql', 'utf8')
           const catalogMigration = fs.readFileSync('supabase/migrations/20261229142631_miltvplus_catalog_management.sql', 'utf8')
           const playbackMigration = fs.readFileSync('supabase/migrations/20261229143757_miltvplus_public_playback_resolution.sql', 'utf8')
+          const syncMigration = fs.readFileSync('supabase/migrations/20261231100000_miltvplus_automatic_catalog_sync.sql', 'utf8')
+          const syncEdge = fs.readFileSync('supabase/functions/catalog-sync/index.ts', 'utf8')
           const admin = fs.readFileSync('src/Admin.tsx', 'utf8')
           const app = fs.readFileSync('src/App.tsx', 'utf8')
           const player = fs.readFileSync('src/PlaybackPlayer.tsx', 'utf8')
           const capacitor = fs.readFileSync('capacitor.config.ts', 'utf8')
           const androidPrep = fs.readFileSync('scripts/prepare-android-tv.mjs', 'utf8')
           const androidAssets = fs.readFileSync('android-assets/tv_banner.png.base64', 'utf8')
-          const m3uParser = fs.readFileSync('src/lib/m3uParser.ts', 'utf8')
-          const m3uStore = fs.readFileSync('src/lib/playlistStore.ts', 'utf8')
-          const m3uImporter = fs.readFileSync('src/lib/m3uImport.ts', 'utf8')
-          const playlistManager = fs.readFileSync('src/PlaylistManager.tsx', 'utf8')
-          const xmltvParser = fs.readFileSync('src/lib/xmltvParser.ts', 'utf8')
-          const xmltvImporter = fs.readFileSync('src/lib/xmltvImport.ts', 'utf8')
+          const m3uParser = fs.readFileSync('supabase/functions/catalog-sync/m3uParser.ts', 'utf8')
+          const xmltvParser = fs.readFileSync('supabase/functions/catalog-sync/xmltvParser.ts', 'utf8')
           const epgGuide = fs.readFileSync('src/EPGGuide.tsx', 'utf8')
           const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'))
           const packageLock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'))
@@ -99,7 +97,8 @@ jobs:
           }
           if (!adminEdge.includes("'content.publish'") || !adminEdge.includes('confirmPublication !== true')) throw new Error('Publishing confirmation is missing')
           if (!adminEdge.includes('confirmDistributionRights !== true')) throw new Error('Distribution-rights confirmation is missing')
-          if (!admin.includes("'source.verify'") || !admin.includes("'content.register'")) throw new Error('Admin panel does not call catalog actions')
+          if (!admin.includes('confirmDistributionRights: rightsConfirmed') || !admin.includes('playlistPath') || !admin.includes('epgPath')) throw new Error('Central source onboarding or rights confirmation is missing')
+          if (!adminEdge.includes("'source.register'") || !adminEdge.includes('admin_register_automated_source') || !adminEdge.includes('admin_list_catalog_sync_status')) throw new Error('Admin backend is not integrated with central source ingestion')
           if (!publicEdge.includes("request.headers.get('apikey') !== publishableKey")) throw new Error('Public playback endpoint must validate the project publishable API key')
           if (!publicEdge.includes("admin.rpc('resolve_public_content_stream'")) throw new Error('Public playback endpoint must use the server-only resolver')
           if (!publicEdge.includes("row.auth_method !== 'none'")) throw new Error('Vault-backed stream credentials must never be returned to clients')
@@ -112,16 +111,20 @@ jobs:
           for (const marker of ['android.software.leanback', 'android.hardware.touchscreen', 'LEANBACK_LAUNCHER', 'screenOrientation', 'setMediaPlaybackRequiresUserGesture']) if (!androidPrep.includes(marker)) throw new Error('Android TV compatibility rule missing: ' + marker)
           if (androidAssets.length < 1000) throw new Error('Android TV launcher banner is missing')
           if (!app.includes("NativeApp.addListener('backButton'") || !app.includes('NativeApp.exitApp()')) throw new Error('Native Android back-button handling missing')
-          if (!m3uParser.includes('export function parseM3U') || !m3uParser.includes('MAX_CHANNELS')) throw new Error('M3U parser or playlist-size limits missing')
+          if (!m3uParser.includes('export function parseM3U') || !m3uParser.includes('MAX_CHANNELS')) throw new Error('Shared M3U parser or playlist-size limits missing')
           if (!m3uParser.includes('live_tv') || !m3uParser.includes('radio') || !m3uParser.includes('music') || !m3uParser.includes('skippedVideoOnDemand')) throw new Error('M3U parser must support only live TV, radio and music')
-          if (!m3uStore.includes('indexedDB.open') || !m3uStore.includes('deleteLocalPlaylist')) throw new Error('Local playlist persistence and deletion are missing')
-          if (!m3uImporter.includes("credentials: 'omit'") || !m3uImporter.includes('MAX_PLAYLIST_BYTES')) throw new Error('M3U importer must limit downloads and omit ambient credentials')
-          if (!playlistManager.includes('importM3UPlaylist') || !playlistManager.includes('refreshM3UPlaylist')) throw new Error('Playlist manager import/refresh actions are missing')
-          if (!app.includes('setLocalChannelFavorite') || !app.includes('playlistManagerOpen')) throw new Error('Playlist favorites or management UI are not connected')
-          if (!xmltvParser.includes('export function parseXMLTV') || !xmltvParser.includes('MAX_XMLTV_PROGRAMS') || !xmltvParser.includes('DOCTYPE')) throw new Error('XMLTV parser or safety limits are missing')
-          if (!xmltvImporter.includes("credentials: 'omit'") || !xmltvImporter.includes('MAX_XMLTV_BYTES')) throw new Error('XMLTV importer must limit downloads and omit ambient credentials')
-          if (!epgGuide.includes('Guía de programación') || !epgGuide.includes('A CONTINUACIÓN')) throw new Error('Now/next XMLTV guide is missing')
-          if (!app.includes('getLocalEpgProgramsForPlaylist') || !app.includes('EPGGuide')) throw new Error('Local EPG programs are not connected to TV en vivo')
+          if (!xmltvParser.includes('export function parseXMLTV') || !xmltvParser.includes('MAX_XMLTV_PROGRAMS') || !xmltvParser.includes('DOCTYPE')) throw new Error('Shared XMLTV parser or safety limits are missing')
+          if (!syncEdge.includes("request.headers.get('x-miltvplus-sync-secret')") || !syncEdge.includes('catalog_sync_validate_secret')) throw new Error('Central sync must validate its Vault-backed internal token')
+          if (!syncEdge.includes("credentials: 'omit'") || !syncEdge.includes("redirect: 'follow'") || !syncEdge.includes('source_redirect_outside_authorized_domain')) throw new Error('Central sync feed downloads are not restricted to the authorized source')
+          if (!syncEdge.includes('parseM3U') || !syncEdge.includes('parseXMLTV') || !syncEdge.includes('catalog_sync_apply_source_result')) throw new Error('Central sync must parse feeds and persist to the database catalog')
+          if (!syncMigration.includes('cron.schedule') || !syncMigration.includes('miltvplus-catalog-refresh') || !syncMigration.includes("interval '6 hours'")) throw new Error('Scheduled central catalogue refresh is missing')
+          if (!syncMigration.includes('admin_register_automated_source') || !syncMigration.includes('catalog_sync_claim_due_sources') || !syncMigration.includes('catalog_sync_apply_source_result')) throw new Error('Central ingestion database RPCs are missing')
+          if (!syncMigration.includes('catalog_sync_runs') || !syncMigration.includes('vault.create_secret')) throw new Error('Private sync history or Vault token setup is missing')
+          if (app.includes('PlaylistManager') || app.includes('playlistStore') || app.includes('m3uImport') || app.includes('xmltvImport') || app.includes('playlistManagerOpen')) throw new Error('Manual per-device playlist loading must not return to the application')
+          for (const path of ['src/PlaylistManager.tsx','src/lib/playlistStore.ts','src/lib/m3uImport.ts','src/lib/xmltvImport.ts']) if (fs.existsSync(path)) throw new Error(path + ' is obsolete; central ingestion replaces it')
+          if (admin.includes('importM3UPlaylist') || admin.includes('content.register')) throw new Error('Admin must register a source once, not import or add channels manually')
+          if (!epgGuide.includes('Guía de programación') || !epgGuide.includes('A CONTINUACIÓN')) throw new Error('Central now/next EPG guide is missing')
+          if (!app.includes("from('epg_programs')") || !app.includes('EPGGuide')) throw new Error('TV guide must read the central EPG catalogue')
           if (!packageJson.scripts['android:add'] || !packageJson.scripts['android:sync']) throw new Error('Android setup and sync scripts missing')
           console.log('Client, admin and playback safety checks passed')
           JS

@@ -1,6 +1,6 @@
-# Historial sincronizado
+# Historial de migraciones
 
-Estas diez versiones coinciden con el ledger remoto de Supabase. No renumerar ni volver a aplicarlas sobre la base remota.
+Las diez primeras versiones coinciden con el ledger remoto original. No renumerar, editar ni volver a aplicar esas diez migraciones sobre la base remota.
 
 1. `20261229131503_mil_tvplus_core_schema.sql`
 2. `20261229132900_miltvplus_security_hardening.sql`
@@ -13,12 +13,16 @@ Estas diez versiones coinciden con el ledger remoto de Supabase. No renumerar ni
 9. `20261229142631_miltvplus_catalog_management.sql`
 10. `20261229143757_miltvplus_public_playback_resolution.sql`
 
-La octava migración crea auditoría privada y RPC de registro de proveedores. La novena agrega verificación expresa de derechos, alta de contenido como borrador, publicación y retirada, y consulta del catálogo administrativo.
+## Migración adicional de sincronización central
 
-La décima crea `public.resolve_public_content_stream`. La función es `SECURITY INVOKER`, fija `search_path` vacío y solo concede `EXECUTE` a `service_role`; `anon` y `authenticated` no pueden ejecutarla.
+11. `20261231100000_miltvplus_automatic_catalog_sync.sql`
 
-El resolver entrega la señal solo cuando el elemento está activo, el módulo está habilitado, el stream está habilitado y el proveedor tiene licencia verificada. La Edge Function `public-playback` usa ese RPC de forma privada y no devuelve secretos Vault al navegador.
+La undécima migración es aditiva. Añade rutas relativas de feed M3U/XMLTV y estado de sincronización a `private.content_sources`, historial privado de ejecuciones, índices de unicidad, RPCs exclusivos de `service_role`, secretos internos en Supabase Vault y un trabajo `pg_cron` que despierta la Edge Function `catalog-sync` cada 15 minutos. Cada fuente se agenda para volver a consultarse cada seis horas.
 
-El repositorio ahora debe conservar este archivo de migración y las fuentes de las dos Edge Functions. No volver a aplicar la migración décima: ya figura en la base remota.
+El RPC `admin_register_automated_source` utiliza las funciones preexistentes para registrar el proveedor, confirmar los derechos declarados y dejar la fuente habilitada en una única operación transaccional. La función de sincronización reclama fuentes vencidas con `FOR UPDATE SKIP LOCKED`, procesa M3U/XMLTV en el servidor y escribe en el catálogo central; nunca entrega URLs de streams al cliente público.
 
-Al desarrollar una nueva modificación, crear una migración nueva y versionada; no editar migraciones ya aplicadas en producción.
+La ingesta solo acepta HTTPS sin credenciales, feeds y streams de la misma base de origen, rutas relativas y categorías `live_tv`, `radio` y `music`. No se cargan películas, series ni VOD. Los errores quedan registrados y se reintentan con un intervalo de una hora.
+
+La Edge Function `catalog-sync` debe desplegarse junto con sus archivos compartidos de parser. La función `admin-content` también debe actualizarse para incluir el registro de fuente automatizada y el estado de sincronización. La función `public-playback` y su resolver no se sustituyen.
+
+No modificar las diez migraciones existentes ni borrar historial de migraciones. Los cambios futuros deben crear otra migración con timestamp único.

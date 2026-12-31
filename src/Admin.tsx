@@ -1,116 +1,63 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import {
-  ArrowLeft, AudioLines, CheckCircle2, CircleAlert, LogOut, Plus,
-  RadioTower, RefreshCw, ShieldCheck, ShieldX, Tv2,
-} from 'lucide-react'
+import { Activity, AlertCircle, ArrowLeft, CheckCircle2, Clock3, Database, LoaderCircle, LogOut, Plus, RefreshCw, ShieldCheck, ShieldX, Workflow } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 import './admin.css'
 
-type Provider = {
+type SyncStatus = 'pending' | 'running' | 'success' | 'error' | null
+type Source = {
   id: string
   provider_name: string
   base_url: string
-  auth_method: string
   license_reference: string | null
   license_verified_at: string | null
   is_enabled: boolean
   created_at: string
-  updated_at: string
+  playlist_path: string | null
+  epg_path: string | null
+  last_sync_status: SyncStatus
+  last_sync_at: string | null
+  next_sync_at: string | null
+  last_sync_error: string | null
+  last_sync_counts: { added?: number; updated?: number; removed?: number; programs?: number; channels?: number } | null
 }
-
-type CatalogItem = {
-  item_id: string
-  category_slug: 'live_tv' | 'radio' | 'music'
-  title: string
-  description: string | null
-  artwork_url: string | null
-  display_number: number | null
-  is_featured: boolean
-  is_active: boolean
-  source_id: string | null
-  source_name: string | null
-  stream_type: string | null
-  stream_enabled: boolean
-  created_at: string
-}
-
+type AdminMessage = { type: 'success' | 'error' | 'info'; text: string }
 type ApiError = Error & { context?: Response }
-type SourceListResponse = { sources: Provider[] }
-type ItemListResponse = { items: CatalogItem[] }
-type AdminAction =
-  | 'source.list'
-  | 'source.register'
-  | 'source.verify'
-  | 'content.list'
-  | 'content.register'
-  | 'content.publish'
-  | 'content.unpublish'
 
-const categoryLabels = {
-  live_tv: 'TV en vivo',
-  radio: 'Radios',
-  music: 'Música',
-} as const
-
-function errorLabel(error: unknown): string {
+function responseError(error: unknown): string {
   return error instanceof Error ? error.message : 'Ocurrió un error inesperado.'
 }
-
-async function responseError(error: unknown): Promise<string> {
+async function readResponseError(error: unknown): Promise<string> {
   const context = (error as ApiError | null)?.context
   if (context instanceof Response) {
     try {
-      const payload = await context.clone().json() as { error?: string }
-      switch (payload.error) {
-        case 'administrator_role_required':
-          return 'La cuenta todavía no tiene el rol administrativo autorizado.'
-        case 'invalid_or_expired_session':
-        case 'authentication_required':
-          return 'La sesión expiró. Volvé a iniciar sesión.'
-        case 'admin_backend_not_configured':
-          return 'El backend administrativo necesita configuración del servidor.'
-        case 'provider_already_registered':
-        case 'duplicate_record':
-          return 'Ese registro ya existe.'
-        case 'license_reference_required':
-          return 'Falta la referencia de los derechos de distribución.'
-        case 'provider_url_must_be_https_without_credentials_or_query':
-          return 'La dirección del proveedor debe ser HTTPS y no incluir credenciales ni parámetros.'
-        case 'distribution_rights_confirmation_required':
-          return 'Debés confirmar expresamente los derechos de distribución.'
-        case 'publication_confirmation_required':
-          return 'La publicación necesita confirmación.'
-        case 'unpublish_confirmation_required':
-          return 'La despublicación necesita confirmación.'
-        case 'record_not_found':
-          return 'El registro solicitado ya no existe.'
-        case 'invalid_content_category':
-          return 'El módulo seleccionado no está permitido.'
-        case 'relative_stream_path_required':
-          return 'Ingresá una ruta relativa del stream, no una URL completa.'
-        default:
-          return payload.error ?? errorLabel(error)
+      const body = await context.clone().json() as { error?: string }
+      const messages: Record<string, string> = {
+        administrator_role_required: 'La cuenta no tiene el rol administrativo autorizado.',
+        invalid_or_expired_session: 'La sesión expiró. Iniciá sesión nuevamente.',
+        authentication_required: 'Iniciá sesión para continuar.',
+        admin_backend_not_configured: 'El backend administrativo necesita configuración.',
+        provider_already_registered: 'Ese proveedor ya está registrado.',
+        provider_url_must_be_https_without_credentials_or_query: 'La dirección base debe ser HTTPS, sin credenciales ni parámetros.',
+        playlist_path_invalid: 'La ruta de la lista no es válida. Usá una URL HTTPS pública, sin usuario, contraseña ni parámetros.',
+        epg_path_invalid: 'La ruta XMLTV no es válida o no pertenece al mismo dominio.',
+        distribution_rights_confirmation_required: 'Debés confirmar que tenés derechos para distribuir esta señal.',
+        license_reference_required: 'Falta la referencia que acredita los derechos de distribución.',
       }
-    } catch {
-      return errorLabel(error)
-    }
+      return body.error ? messages[body.error] ?? body.error : responseError(error)
+    } catch { return responseError(error) }
   }
-  return errorLabel(error)
+  return responseError(error)
 }
-
-async function invokeAdmin<T>(
-  action: AdminAction,
-  payload: Record<string, unknown> = {},
-): Promise<T> {
-  if (!supabase) throw new Error('No está configurada la conexión con Supabase.')
-  const { data, error } = await supabase.functions.invoke<T>('admin-content', {
-    body: { action, ...payload },
-  })
-  if (error) throw new Error(await responseError(error))
-  if (data === null) throw new Error('El backend no devolvió una respuesta.')
-  return data
+function parsePublicFeed(value: string): { baseUrl: string; path: string; origin: string } {
+  const url = new URL(value.trim())
+  if (url.protocol !== 'https:' || !url.hostname || url.username || url.password || url.search || url.hash) {
+    throw new Error('La fuente debe ser HTTPS y no puede incluir usuario, contraseña, parámetros ni fragmentos.')
+  }
+  const path = url.pathname.replace(/^\/+/, '')
+  if (!path || path.split('/').some(part => part === '..' || part === '.')) throw new Error('La dirección no contiene una ruta de lista válida.')
+  return { baseUrl: url.origin + '/', path, origin: url.origin }
 }
 
 export default function Admin() {
@@ -119,469 +66,176 @@ export default function Admin() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [providerName, setProviderName] = useState('')
-  const [baseUrl, setBaseUrl] = useState('')
+  const [playlistUrl, setPlaylistUrl] = useState('')
+  const [epgUrl, setEpgUrl] = useState('')
   const [licenseReference, setLicenseReference] = useState('')
-  const [providers, setProviders] = useState<Provider[]>([])
-  const [items, setItems] = useState<CatalogItem[]>([])
-  const [categorySlug, setCategorySlug] = useState<'live_tv' | 'radio' | 'music'>('live_tv')
-  const [contentTitle, setContentTitle] = useState('')
-  const [contentDescription, setContentDescription] = useState('')
-  const [artworkUrl, setArtworkUrl] = useState('')
-  const [sourceId, setSourceId] = useState('')
-  const [relativePath, setRelativePath] = useState('')
-  const [streamType, setStreamType] = useState('hls')
-  const [displayNumber, setDisplayNumber] = useState('')
-  const [featured, setFeatured] = useState(false)
+  const [rightsConfirmed, setRightsConfirmed] = useState(false)
+  const [sources, setSources] = useState<Source[]>([])
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
-  const [messageKind, setMessageKind] = useState<'success' | 'error' | 'info'>('info')
+  const [message, setMessage] = useState<AdminMessage | null>(null)
 
-  const verifiedProviders = providers.filter(provider =>
-    provider.is_enabled && Boolean(provider.license_verified_at),
-  )
-
-  async function loadAdminData() {
-    const [sourceResult, itemResult] = await Promise.all([
-      invokeAdmin<SourceListResponse>('source.list'),
-      invokeAdmin<ItemListResponse>('content.list'),
-    ])
-    setProviders(sourceResult.sources ?? [])
-    setItems(itemResult.items ?? [])
-  }
+  const loadSources = useCallback(async () => {
+    if (!supabase) throw new Error('No está configurada la conexión con Supabase.')
+    const { data, error } = await supabase.functions.invoke<{ sources: Source[] }>('admin-content', { body: { action: 'source.list' } })
+    if (error) throw new Error(await readResponseError(error))
+    setSources(data?.sources ?? [])
+  }, [])
 
   useEffect(() => {
     const client = supabase
     if (!client) return
     let active = true
-
     void client.auth.getSession().then(async ({ data, error }) => {
       if (!active) return
-      if (error) {
-        setMessage(error.message)
-        setMessageKind('error')
-        return
-      }
-      if (!data.session) {
-        setSession(null)
-        return
-      }
+      if (error) { setMessage({ type: 'error', text: error.message }); return }
+      if (!data.session) return
       try {
-        setBusy(true)
-        await loadAdminData()
-        if (active) {
-          setSession(data.session)
-          setAuthorized(true)
-        }
+        const { data: response, error: accessError } = await client.functions.invoke<{ sources: Source[] }>('admin-content', { body: { action: 'source.list' } })
+        if (accessError) throw new Error(await readResponseError(accessError))
+        if (!active) return
+        setSources(response?.sources ?? [])
+        setSession(data.session)
+        setAuthorized(true)
       } catch (cause) {
-        if (active) {
-          setSession(null)
-          setAuthorized(false)
-          await client.auth.signOut()
-          setMessage(await responseError(cause))
-          setMessageKind('error')
-        }
-      } finally {
-        if (active) setBusy(false)
+        if (!active) return
+        await client.auth.signOut()
+        setMessage({ type: 'error', text: await readResponseError(cause) })
       }
     })
-
-    const { data: authListener } = client.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = client.auth.onAuthStateChange((_event, next) => {
       if (!active) return
-      setSession(nextSession)
-      if (!nextSession) {
-        setAuthorized(false)
-        setProviders([])
-        setItems([])
-      }
+      setSession(next)
+      if (!next) { setAuthorized(false); setSources([]) }
     })
-
-    return () => {
-      active = false
-      authListener.subscription.unsubscribe()
-    }
+    return () => { active = false; listener.subscription.unsubscribe() }
   }, [])
 
   useEffect(() => {
-    if (!sourceId && verifiedProviders.length > 0) {
-      setSourceId(verifiedProviders[0].id)
-    } else if (sourceId && !verifiedProviders.some(provider => provider.id === sourceId)) {
-      setSourceId(verifiedProviders[0]?.id ?? '')
-    }
-  }, [sourceId, providers])
+    if (!authorized) return
+    const timer = window.setInterval(() => { void loadSources().catch(() => undefined) }, 60_000)
+    return () => window.clearInterval(timer)
+  }, [authorized, loadSources])
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const client = supabase
-    if (!client || busy) return
-    setBusy(true)
-    setMessage('')
+    if (!supabase || busy) return
+    setBusy(true); setMessage(null)
     try {
-      const { data, error } = await client.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      })
+      const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
       if (error) throw error
-      await loadAdminData()
-      setSession(data.session)
-      setAuthorized(true)
-      setMessage('Acceso administrativo verificado por el backend.')
-      setMessageKind('success')
-      setPassword('')
+      await loadSources()
+      setSession(data.session); setAuthorized(true); setPassword('')
+      setMessage({ type: 'success', text: 'Acceso verificado por el servidor.' })
     } catch (cause) {
-      setSession(null)
-      setAuthorized(false)
-      await client.auth.signOut()
-      setMessage(await responseError(cause))
-      setMessageKind('error')
-    } finally {
-      setBusy(false)
-    }
+      await supabase.auth.signOut()
+      setSession(null); setAuthorized(false)
+      setMessage({ type: 'error', text: await readResponseError(cause) })
+    } finally { setBusy(false) }
   }
 
-  async function registerProvider(event: FormEvent<HTMLFormElement>) {
+  async function registerSource(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!supabase || busy) return
-    setBusy(true)
-    setMessage('')
+    setBusy(true); setMessage(null)
     try {
-      const result = await invokeAdmin<{ sourceId: string; message: string }>('source.register', {
-        providerName: providerName.trim(),
-        baseUrl: baseUrl.trim(),
-        licenseReference: licenseReference.trim(),
-      })
-      setProviderName('')
-      setBaseUrl('')
-      setLicenseReference('')
-      await loadAdminData()
-      setMessage(result.message)
-      setMessageKind('success')
-    } catch (cause) {
-      setMessage(await responseError(cause))
-      setMessageKind('error')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function verifyProvider(provider: Provider) {
-    if (busy) return
-    const reference = provider.license_reference?.trim() ?? ''
-    if (reference.length < 3) {
-      setMessage('El proveedor necesita una referencia de licencia o autorización.')
-      setMessageKind('error')
-      return
-    }
-    const confirmed = window.confirm(
-      'Confirmás que MILTVPLUS tiene derechos de distribución para "' +
-      provider.provider_name + '" y que la referencia "' + reference + '" es válida?',
-    )
-    if (!confirmed) return
-
-    setBusy(true)
-    setMessage('')
-    try {
-      const result = await invokeAdmin<{ verified: boolean }>('source.verify', {
-        sourceId: provider.id,
-        licenseReference: reference,
-        confirmDistributionRights: true,
-      })
-      if (!result.verified) throw new Error('La fuente no pudo quedar verificada.')
-      await loadAdminData()
-      setMessage('Proveedor verificado y habilitado. La confirmación quedó registrada.')
-      setMessageKind('success')
-    } catch (cause) {
-      setMessage(await responseError(cause))
-      setMessageKind('error')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function registerContent(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (busy) return
-    if (verifiedProviders.length === 0) {
-      setMessage('Primero registrá un proveedor y verificá sus derechos de distribución.')
-      setMessageKind('error')
-      return
-    }
-
-    const parsedDisplayNumber = displayNumber.trim() ? Number(displayNumber) : null
-    if (parsedDisplayNumber !== null && (!Number.isInteger(parsedDisplayNumber) || parsedDisplayNumber <= 0)) {
-      setMessage('El número de canal debe ser un entero positivo.')
-      setMessageKind('error')
-      return
-    }
-
-    setBusy(true)
-    setMessage('')
-    try {
-      const result = await invokeAdmin<{ contentItemId: string; message: string }>('content.register', {
-        categorySlug,
-        title: contentTitle.trim(),
-        description: contentDescription.trim() || null,
-        artworkUrl: artworkUrl.trim() || null,
-        sourceId,
-        relativePath: relativePath.trim(),
-        streamType,
-        displayNumber: parsedDisplayNumber,
-        isFeatured: featured,
-      })
-      setContentTitle('')
-      setContentDescription('')
-      setArtworkUrl('')
-      setRelativePath('')
-      setDisplayNumber('')
-      setFeatured(false)
-      await loadAdminData()
-      setMessage(result.message)
-      setMessageKind('success')
-    } catch (cause) {
-      setMessage(await responseError(cause))
-      setMessageKind('error')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function setPublished(item: CatalogItem, publish: boolean) {
-    if (busy) return
-    const action = publish ? 'publicar' : 'retirar del catálogo'
-    const confirmed = window.confirm(
-      'Confirmás ' + action + ' "' + item.title + '" en ' + categoryLabels[item.category_slug] + '?',
-    )
-    if (!confirmed) return
-
-    setBusy(true)
-    setMessage('')
-    try {
-      if (publish) {
-        await invokeAdmin('content.publish', {
-          contentItemId: item.item_id,
-          confirmPublication: true,
-        })
-      } else {
-        await invokeAdmin('content.unpublish', {
-          contentItemId: item.item_id,
-          confirmUnpublish: true,
-        })
+      const playlist = parsePublicFeed(playlistUrl)
+      let epgPath: string | null = null
+      if (epgUrl.trim()) {
+        const epg = parsePublicFeed(epgUrl)
+        if (epg.origin !== playlist.origin) throw new Error('La guía XMLTV debe estar en el mismo dominio HTTPS que la lista.')
+        epgPath = epg.path
       }
-      await loadAdminData()
-      setMessage(publish ? 'Contenido publicado.' : 'Contenido retirado del catálogo.')
-      setMessageKind('success')
-    } catch (cause) {
-      setMessage(await responseError(cause))
-      setMessageKind('error')
-    } finally {
-      setBusy(false)
-    }
+      const { data, error } = await supabase.functions.invoke<{ message?: string; sourceId: string }>('admin-content', {
+        body: {
+          action: 'source.register',
+          providerName: providerName.trim(),
+          baseUrl: playlist.baseUrl,
+          playlistPath: playlist.path,
+          epgPath,
+          licenseReference: licenseReference.trim(),
+          confirmDistributionRights: rightsConfirmed,
+        },
+      })
+      if (error) throw new Error(await readResponseError(error))
+      setProviderName(''); setPlaylistUrl(''); setEpgUrl(''); setLicenseReference(''); setRightsConfirmed(false)
+      await loadSources()
+      setMessage({ type: 'success', text: data?.message ?? 'Fuente registrada. La sincronización automática quedó programada.' })
+    } catch (cause) { setMessage({ type: 'error', text: await readResponseError(cause) }) }
+    finally { setBusy(false) }
   }
 
   async function refresh() {
     if (busy) return
-    setBusy(true)
-    try {
-      await loadAdminData()
-      setMessage('Datos administrativos actualizados.')
-      setMessageKind('success')
-    } catch (cause) {
-      setMessage(await responseError(cause))
-      setMessageKind('error')
-    } finally {
-      setBusy(false)
-    }
+    setBusy(true); setMessage(null)
+    try { await loadSources(); setMessage({ type: 'success', text: 'Estado de sincronización actualizado.' }) }
+    catch (cause) { setMessage({ type: 'error', text: await readResponseError(cause) }) }
+    finally { setBusy(false) }
   }
 
   async function signOut() {
-    const client = supabase
-    if (!client) return
+    if (!supabase) return
     setBusy(true)
-    const { error } = await client.auth.signOut()
-    setSession(null)
-    setAuthorized(false)
-    setProviders([])
-    setItems([])
-    setBusy(false)
-    setMessage(error ? error.message : 'Sesión cerrada.')
-    setMessageKind(error ? 'error' : 'info')
+    const { error } = await supabase.auth.signOut()
+    setSession(null); setAuthorized(false); setSources([]); setBusy(false)
+    setMessage({ type: error ? 'error' : 'info', text: error?.message ?? 'Sesión cerrada.' })
   }
 
-  function changeCategory(value: 'live_tv' | 'radio' | 'music') {
-    setCategorySlug(value)
-    setStreamType('hls')
-  }
+  const verified = sources.filter(source => source.is_enabled && source.license_verified_at)
+  const channelTotal = verified.reduce((sum, source) => sum + (source.last_sync_counts?.channels ?? 0), 0)
 
-  return (
-    <main className="admin-shell">
-      <header className="admin-topbar">
-        <a className="admin-back" href="/"><ArrowLeft size={17} /> MILTVPLUS</a>
-        <span className="admin-lock"><ShieldCheck size={15} /> PANEL PRIVADO</span>
-      </header>
+  return <main className="admin-shell">
+    <aside className="admin-rail">
+      <a href="/" className="admin-brand"><span className="admin-anvil">M</span><span>MILTV<em>PLUS</em></span></a>
+      <span className="admin-rail-caption">CENTRO DE CONTROL</span>
+      <div className="admin-rail-active"><Database size={17}/> Biblioteca central</div>
+      <div className="admin-rail-note"><span/> SISTEMA PRIVADO</div>
+      <a href="/" className="admin-rail-back"><ArrowLeft size={15}/> Volver a la aplicación</a>
+    </aside>
+    <section className="admin-main">
+      <header className="admin-topbar"><div><span className="admin-overline">MILTVPLUS / ADMINISTRACIÓN</span><h1>Centro de contenido</h1></div><div className="admin-top-actions"><span className="admin-private-tag"><ShieldCheck size={14}/> ENTORNO PROTEGIDO</span>{session&&<button className="admin-signout" onClick={()=>void signOut()} disabled={busy}><LogOut size={15}/> Salir</button>}</div></header>
+      {!supabase ? <div className="admin-alert error"><ShieldX size={18}/> La conexión con Supabase no está configurada.</div>
+      : !session || !authorized ? <form className="admin-login" onSubmit={signIn}>
+        <span className="admin-overline">AUTENTICACIÓN</span><ShieldCheck size={27}/><h2>Acceso de administrador</h2><p>Ingresá con una cuenta que tenga el rol administrativo asignado desde el servidor.</p>
+        <label htmlFor="admin-email">Correo electrónico</label><input id="admin-email" type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} required/>
+        <label htmlFor="admin-password">Contraseña</label><input id="admin-password" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/>
+        <button className="admin-primary" type="submit" disabled={busy}>{busy?<LoaderCircle className="spin" size={16}/>:<ShieldCheck size={16}/>} Ingresar</button>
+      </form> : <div className="admin-dashboard">
+        <section className="admin-intro-row"><div><h2>Una sola biblioteca. Sin listas duplicadas.</h2><p>Registrá cada fuente autorizada una sola vez. MILTVPLUS descarga, clasifica, deduplica y actualiza los canales, emisoras y programación en el catálogo central.</p></div><button className="admin-refresh" onClick={()=>void refresh()} disabled={busy}><RefreshCw className={busy?'spin':''} size={15}/> Actualizar estado</button></section>
+        <div className="admin-metrics">
+          <article><span>PROVEEDORES REGISTRADOS</span><strong>{sources.length.toString().padStart(2,'0')}</strong><small>Fuentes declaradas</small></article>
+          <article><span>FUENTES AUTORIZADAS</span><strong>{verified.length.toString().padStart(2,'0')}</strong><small>Derechos confirmados</small></article>
+          <article><span>SEÑALES DETECTADAS</span><strong>{channelTotal.toString().padStart(2,'0')}</strong><small>Último resultado sincronizado</small></article>
+          <article><span>ACTUALIZACIÓN</span><strong>06<span>H</span></strong><small>Frecuencia automática</small></article>
+        </div>
 
-      <section className="admin-content">
-        <div className="admin-kicker">MILTVPLUS · CONTROL CENTRAL</div>
-        <h1>Administración de contenido</h1>
-        <p className="admin-intro">
-          Gestión privada de proveedores, TV en vivo, Radios y Música. Las rutas de reproducción permanecen separadas del catálogo público.
-        </p>
-
-        {!supabase ? (
-          <div className="admin-alert error"><CircleAlert size={18} /> Configurá la conexión con Supabase para acceder al panel.</div>
-        ) : !session || !authorized ? (
-          <form className="admin-card login-card" onSubmit={signIn}>
-            <div className="admin-card-heading">
-              <ShieldCheck size={20} />
-              <div><h2>Acceso autorizado</h2><p>Ingresá con una cuenta a la que se le haya asignado el rol administrativo desde el servidor.</p></div>
+        <section className="admin-card">
+          <div className="admin-section-head"><div className="admin-section-icon"><Plus size={19}/></div><div><span className="admin-overline">CONFIGURACIÓN ÚNICA</span><h2>Registrar fuente autorizada</h2><p>Se configura una vez. No hay que volver a cargar listas cada vez que cambian.</p></div></div>
+          <form className="admin-source-form" onSubmit={registerSource}>
+            <div className="admin-form-grid">
+              <label>Nombre del proveedor<input value={providerName} onChange={e=>setProviderName(e.target.value)} placeholder="Nombre de la fuente" minLength={2} maxLength={120} required/></label>
+              <label>URL pública de lista M3U<input type="url" value={playlistUrl} onChange={e=>setPlaylistUrl(e.target.value)} placeholder="https://dominio-autorizado.com/playlist.m3u" required/></label>
+              <label>URL XMLTV / EPG <span>OPCIONAL</span><input type="url" value={epgUrl} onChange={e=>setEpgUrl(e.target.value)} placeholder="https://dominio-autorizado.com/guide.xml"/></label>
+              <label>Referencia contractual o autorización<input value={licenseReference} onChange={e=>setLicenseReference(e.target.value)} placeholder="Contrato, licencia o permiso" minLength={3} maxLength={300} required/></label>
             </div>
-            <label htmlFor="admin-email">Correo electrónico</label>
-            <input id="admin-email" type="email" autoComplete="username" value={email} onChange={event => setEmail(event.target.value)} required />
-            <label htmlFor="admin-password">Contraseña</label>
-            <input id="admin-password" type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required />
-            <button className="admin-primary" type="submit" disabled={busy}>{busy ? 'Verificando…' : 'Ingresar al panel'}</button>
-            <p className="admin-footnote"><ShieldX size={14} /> No hay registro público. El administrador debe ser autorizado previamente.</p>
+            <label className="admin-rights-check"><input type="checkbox" checked={rightsConfirmed} onChange={e=>setRightsConfirmed(e.target.checked)} required/><span>Confirmo que MILTVPLUS cuenta con autorización para distribuir el contenido de esta fuente y que la referencia indicada acredita esos derechos.</span></label>
+            <div className="admin-form-footer"><p><ShieldCheck size={15}/> Las listas y streams con credenciales embebidas o fuentes HTTP no seguras se rechazan. La sincronización solo opera sobre dominios HTTPS autorizados.</p><button className="admin-primary" type="submit" disabled={busy||!rightsConfirmed}>{busy?<LoaderCircle className="spin" size={16}/>:<Workflow size={16}/>} Registrar y activar sincronización</button></div>
           </form>
-        ) : (
-          <div className="admin-workspace">
-            <div className="admin-session">
-              <div><span className="admin-status-dot" /> SESIÓN ADMINISTRATIVA</div>
-              <span>{session.user.email}</span>
-              <button type="button" onClick={() => void refresh()} disabled={busy}><RefreshCw size={15} /> Actualizar</button>
-              <button type="button" onClick={() => void signOut()} disabled={busy}><LogOut size={15} /> Salir</button>
-            </div>
+        </section>
 
-            <section className="admin-card">
-              <div className="admin-card-heading">
-                <ShieldCheck size={20} />
-                <div>
-                  <h2>Proveedores y derechos</h2>
-                  <p>{providers.length} registrados · {verifiedProviders.length} verificados y habilitados.</p>
-                </div>
-              </div>
-              <div className="provider-layout">
-                <form className="admin-form" onSubmit={registerProvider}>
-                  <h3>Registrar proveedor</h3>
-                  <label htmlFor="provider-name">Nombre</label>
-                  <input id="provider-name" value={providerName} onChange={event => setProviderName(event.target.value)} minLength={2} maxLength={120} required />
-                  <label htmlFor="provider-url">Dirección base HTTPS</label>
-                  <input id="provider-url" type="url" value={baseUrl} onChange={event => setBaseUrl(event.target.value)} placeholder="https://proveedor.example" maxLength={500} required />
-                  <label htmlFor="provider-license">Referencia contractual o de distribución</label>
-                  <textarea id="provider-license" value={licenseReference} onChange={event => setLicenseReference(event.target.value)} minLength={3} maxLength={300} rows={2} required />
-                  <button className="admin-primary" type="submit" disabled={busy}>{busy ? 'Procesando…' : 'Registrar pendiente'}</button>
-                </form>
-
-                <div className="provider-list">
-                  {providers.length === 0 ? (
-                    <div className="admin-empty"><CircleAlert size={22} /><strong>No hay proveedores</strong><span>Registrá solamente fuentes cuya distribución esté autorizada.</span></div>
-                  ) : providers.map(provider => (
-                    <article className="provider-row" key={provider.id}>
-                      <div className="provider-heading">
-                        <strong>{provider.provider_name}</strong>
-                        <span className={provider.is_enabled && provider.license_verified_at ? 'provider-state active' : 'provider-state pending'}>
-                          {provider.is_enabled && provider.license_verified_at ? 'Verificado' : 'Pendiente'}
-                        </span>
-                      </div>
-                      <span className="provider-url">{provider.base_url}</span>
-                      <span className="provider-license">Referencia: {provider.license_reference ?? 'Sin referencia'}</span>
-                      <span className="provider-date">Alta: {new Date(provider.created_at).toLocaleString()}</span>
-                      {!provider.license_verified_at && (
-                        <button className="admin-secondary" type="button" onClick={() => void verifyProvider(provider)} disabled={busy}>
-                          Confirmar derechos y habilitar
-                        </button>
-                      )}
-                    </article>
-                  ))}
-                </div>
-              </div>
-              <p className="admin-hint">La habilitación requiere confirmación expresa del administrador. Se registra la fecha, responsable y referencia utilizada.</p>
-            </section>
-
-            <section className="admin-grid">
-              <form className="admin-card admin-form" onSubmit={registerContent}>
-                <div className="admin-card-heading"><Plus size={20} /><div><h2>Agregar contenido</h2><p>Se guarda como borrador hasta su publicación.</p></div></div>
-                <label htmlFor="content-category">Módulo</label>
-                <select id="content-category" value={categorySlug} onChange={event => changeCategory(event.target.value as 'live_tv' | 'radio' | 'music')}>
-                  <option value="live_tv">TV en vivo</option>
-                  <option value="radio">Radios</option>
-                  <option value="music">Música</option>
-                </select>
-                <label htmlFor="content-title">Nombre del canal, emisora o elemento musical</label>
-                <input id="content-title" value={contentTitle} onChange={event => setContentTitle(event.target.value)} minLength={1} maxLength={140} required />
-                <label htmlFor="content-description">Descripción</label>
-                <textarea id="content-description" value={contentDescription} onChange={event => setContentDescription(event.target.value)} rows={2} maxLength={2000} />
-                <label htmlFor="content-artwork">Imagen HTTPS (opcional)</label>
-                <input id="content-artwork" type="url" value={artworkUrl} onChange={event => setArtworkUrl(event.target.value)} placeholder="https://cdn.example/imagen.jpg" />
-                <label htmlFor="content-source">Proveedor verificado</label>
-                <select id="content-source" value={sourceId} onChange={event => setSourceId(event.target.value)} required disabled={verifiedProviders.length === 0}>
-                  {verifiedProviders.length === 0
-                    ? <option value="">Primero verificá un proveedor</option>
-                    : verifiedProviders.map(provider => <option key={provider.id} value={provider.id}>{provider.provider_name}</option>)}
-                </select>
-                <label htmlFor="content-path">Ruta relativa del stream</label>
-                <input id="content-path" value={relativePath} onChange={event => setRelativePath(event.target.value)} placeholder="live/canal/index.m3u8" maxLength={1000} required />
-                <label htmlFor="content-stream-type">Formato de reproducción</label>
-                <select id="content-stream-type" value={streamType} onChange={event => setStreamType(event.target.value)}>
-                  <option value="hls">HLS (.m3u8)</option>
-                  {categorySlug === 'live_tv' ? (
-                    <option value="dash">DASH (.mpd)</option>
-                  ) : (
-                    <><option value="mp3">MP3</option><option value="aac">AAC</option></>
-                  )}
-                  <option value="direct">Directo</option>
-                </select>
-                {categorySlug === 'live_tv' && (
-                  <>
-                    <label htmlFor="content-number">Número de canal (opcional)</label>
-                    <input id="content-number" type="number" min="1" max="99999" value={displayNumber} onChange={event => setDisplayNumber(event.target.value)} />
-                  </>
-                )}
-                <label className="admin-checkbox"><input type="checkbox" checked={featured} onChange={event => setFeatured(event.target.checked)} /> Destacar en la sección</label>
-                <button className="admin-primary" type="submit" disabled={busy || verifiedProviders.length === 0}>
-                  {busy ? 'Guardando…' : 'Guardar como borrador'}
-                </button>
-              </form>
-
-              <section className="admin-card catalog-admin-card">
-                <div className="admin-card-heading">
-                  <Tv2 size={20} />
-                  <div><h2>Catálogo administrado</h2><p>{items.length} elementos · {items.filter(item => item.is_active).length} publicados.</p></div>
-                </div>
-                {items.length === 0 ? (
-                  <div className="admin-empty"><CircleAlert size={22} /><strong>El catálogo está vacío</strong><span>Los canales, emisoras y elementos musicales aparecerán después de ser registrados.</span></div>
-                ) : (
-                  <div className="catalog-admin-list">
-                    {items.map(item => (
-                      <article className="catalog-admin-row" key={item.item_id}>
-                        <div className="catalog-admin-heading">
-                          <div className="catalog-admin-icon">
-                            {item.category_slug === 'live_tv' ? <Tv2 size={17} /> : item.category_slug === 'radio' ? <RadioTower size={17} /> : <AudioLines size={17} />}
-                          </div>
-                          <div className="catalog-admin-name">
-                            <strong>{item.title}</strong>
-                            <span>{categoryLabels[item.category_slug]} · {item.source_name ?? 'Sin proveedor'} · {item.stream_type ?? 'Sin stream'}</span>
-                          </div>
-                          <span className={item.is_active ? 'provider-state active' : 'provider-state pending'}>{item.is_active ? 'Publicado' : 'Borrador'}</span>
-                        </div>
-                        {item.description && <p>{item.description}</p>}
-                        <button className={item.is_active ? 'admin-secondary' : 'admin-primary'} type="button" onClick={() => void setPublished(item, !item.is_active)} disabled={busy}>
-                          {item.is_active ? 'Retirar del catálogo' : 'Publicar contenido'}
-                        </button>
-                      </article>
-                    ))}
-                  </div>
-                )}
-              </section>
-            </section>
-          </div>
-        )}
-
-        {message && (
-          <div className={'admin-alert ' + messageKind} role="status">
-            {messageKind === 'success' ? <CheckCircle2 size={18} /> : <CircleAlert size={18} />}
-            {message}
-          </div>
-        )}
-        <div className="admin-security-note">Cada operación requiere JWT válido y rol administrativo verificado por el servidor. Los streams quedan en rutas privadas y se publican únicamente con un proveedor activo y verificado.</div>
-      </section>
-    </main>
-  )
+        <section className="admin-card">
+          <div className="admin-section-head"><div className="admin-section-icon"><Activity size={19}/></div><div><span className="admin-overline">ESTADO DEL SISTEMA</span><h2>Fuentes y sincronización</h2><p>El estado se actualiza automáticamente. Las señales se ordenan en TV en Vivo, Radios y Música.</p></div></div>
+          {sources.length===0 ? <div className="admin-empty"><Database size={28}/><strong>No hay fuentes registradas</strong><span>El catálogo central está vacío hasta que se vincule un proveedor con derechos de distribución.</span></div> :
+            <div className="admin-source-list">{sources.map(source=><article className="admin-source-row" key={source.id}>
+              <div className="admin-source-title"><div><strong>{source.provider_name}</strong><span>{source.base_url}</span></div><span className={'sync-badge sync-'+(source.last_sync_status??'pending')}>{source.last_sync_status==='success'?'Sincronizado':source.last_sync_status==='running'?'En proceso':source.last_sync_status==='error'?'Error':'En espera'}</span></div>
+              <div className="admin-source-meta"><span><ShieldCheck size={13}/> {source.license_verified_at?'Derechos verificados':'Pendiente de verificar'}</span><span><Clock3 size={13}/> Última sincronización: {source.last_sync_at?new Date(source.last_sync_at).toLocaleString('es-AR'):'Todavía no ejecutada'}</span><span><Activity size={13}/> Próxima: {source.next_sync_at?new Date(source.next_sync_at).toLocaleString('es-AR'):'Al programarse'}</span></div>
+              {source.last_sync_counts&&<div className="admin-sync-counts"><strong>{source.last_sync_counts.channels??0} señales</strong><span>{source.last_sync_counts.added??0} nuevas</span><span>{source.last_sync_counts.updated??0} actualizadas</span><span>{source.last_sync_counts.removed??0} retiradas</span><span>{source.last_sync_counts.programs??0} programas EPG</span></div>}
+              {source.last_sync_error&&<p className="admin-sync-error"><AlertCircle size={14}/>{source.last_sync_error}</p>}
+            </article>)}</div>}
+        </section>
+        <div className="admin-automation-note"><CheckCircle2 size={18}/><div><strong>Clasificación y mantenimiento automáticos</strong><span>El sistema excluye películas y series, clasifica TV, radio y música, elimina duplicados y retira señales desaparecidas del proveedor. La guía XMLTV se asocia a los canales compatibles.</span></div></div>
+      </div>}
+      {message&&<div className={'admin-alert '+message.type} role="status">{message.type==='success'?<CheckCircle2 size={17}/>:<AlertCircle size={17}/>} {message.text}</div>}
+      <footer className="admin-footer"><span>MILTVPLUS / CONTROL CENTRAL</span><span>ACCESO PRIVADO · AUDITORÍA ACTIVA</span></footer>
+    </section>
+  </main>
 }

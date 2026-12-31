@@ -1,558 +1,227 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { App as NativeApp } from '@capacitor/app'
-import {
-  Activity, AlertCircle, ArrowLeft, AudioLines, CalendarClock, CheckCircle2,
-  LoaderCircle, Play, Plus, RadioTower, RefreshCw, Star, Tv2, X,
-} from 'lucide-react'
+import { Activity, AlertCircle, ArrowLeft, AudioLines, CalendarDays, Check, ChevronRight, CirclePlay, LoaderCircle, Play, RadioTower, RefreshCw, Search, ShieldCheck, Tv2 } from 'lucide-react'
 import { runStartup, type StartupUpdate } from './startup/runStartup'
 import { supabase } from './lib/supabase'
 import PlaybackPlayer, { type PlaybackPayload } from './PlaybackPlayer'
-import PlaylistManager from './PlaylistManager'
-import { getLocalEpgProgramsForPlaylist, getLocalPlaylists, setLocalChannelFavorite, type LocalPlaylist } from './lib/playlistStore'
-import EPGGuide, { type EPGGuideChannel } from './EPGGuide'
+import EPGGuide, { type EPGGuideChannel, type EPGProgram } from './EPGGuide'
 
 type Section = 'live_tv' | 'radio' | 'music'
 type Screen = 'startup' | 'home' | Section
-type CatalogItem = {
-  id: string
-  title: string
-  description: string | null
-  artwork_url: string | null
-  display_number: number | null
-  sourceType?: 'catalog' | 'playlist'
-  playlistId?: string
-  streamUrl?: string
-  streamType?: PlaybackPayload['streamType']
-  favorite?: boolean
-}
-
-const initial: StartupUpdate = { percent: 0, current: 'Preparando el sistema…', completed: [] }
-const modules = [
-  { id: 'live_tv' as const, title: 'TV en vivo', eyebrow: 'EN DIRECTO', description: 'Canales y programación en tiempo real.', icon: Tv2, theme: 'tv' },
-  { id: 'radio' as const, title: 'Radios', eyebrow: 'SONIDO EN TODAS PARTES', description: 'Emisoras para acompañar cada momento.', icon: RadioTower, theme: 'radio' },
-  { id: 'music' as const, title: 'Música', eyebrow: 'TU BANDA SONORA', description: 'Una selección musical para disfrutar.', icon: AudioLines, theme: 'music' },
+type CatalogItem = { id: string; title: string; description: string | null; artwork_url: string | null; display_number: number | null; is_featured: boolean; sort_order: number }
+type Module = { id: Section; title: string; subtitle: string; description: string; icon: typeof Tv2; countLabel: string }
+const modules: Module[] = [
+  { id: 'live_tv', title: 'TV EN VIVO', subtitle: 'SEÑAL EN DIRECTO', description: 'Tu televisión, en una experiencia de nueva generación.', icon: Tv2, countLabel: 'canales' },
+  { id: 'radio', title: 'RADIOS', subtitle: 'SONIDO EN VIVO', description: 'Emisoras para escuchar sin interrupciones.', icon: RadioTower, countLabel: 'emisoras' },
+  { id: 'music', title: 'MÚSICA', subtitle: 'TU ESPACIO SONORO', description: 'Una selección musical siempre a mano.', icon: AudioLines, countLabel: 'señales' },
 ]
-const labels: Record<Section, string> = {
-  live_tv: 'TV en vivo',
-  radio: 'Radios',
-  music: 'Música',
-}
+const labels: Record<Section, string> = { live_tv: 'TV en Vivo', radio: 'Radios', music: 'Música' }
+const initialStartup: StartupUpdate = { percent: 0, current: 'Preparando MILTVPLUS', completed: [] }
+const FAVORITES_KEY = 'miltvplus-favorites-v1'
 
+function readFavorites(): string[] {
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(FAVORITES_KEY) ?? '[]')
+    return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []
+  } catch { return [] }
+}
+function AnvilMark({ large = false }: { large?: boolean }) {
+  return <span className={large ? 'anvil-mark anvil-mark-large' : 'anvil-mark'} aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><path d="M12 15h40l-5 10H34l-4 9h18l-8 11H14l5-11h7l4-9H13l-1-10Z"/><path d="m8 49 47 0-4 7H12l-4-7Z"/><path d="m24 12 3-5h13l3 5"/></svg></span>
+}
 async function playbackErrorLabel(error: unknown): Promise<string> {
   const context = (error as { context?: unknown } | null)?.context
   if (context instanceof Response) {
     try {
       const body = await context.clone().json() as { error?: string }
-      switch (body.error) {
-        case 'content_not_published_or_stream_unavailable':
-          return 'Este contenido no está publicado o su señal no está disponible.'
-        case 'provider_requires_server_side_playback_proxy':
-          return 'Esta fuente necesita el servidor seguro de reproducción, que todavía no está habilitado.'
-        case 'valid_publishable_api_key_required':
-          return 'La aplicación no pudo validar su conexión pública con el servicio.'
-        case 'playback_backend_not_configured':
-          return 'El servicio de reproducción necesita configuración del backend.'
-        default:
-          return body.error ?? 'No se pudo iniciar la reproducción.'
+      const messages: Record<string, string> = {
+        content_not_published_or_stream_unavailable: 'La señal todavía no está publicada o el proveedor no la tiene disponible.',
+        provider_requires_server_side_playback_proxy: 'Esta fuente necesita un proxy seguro de reproducción todavía no configurado.',
+        valid_publishable_api_key_required: 'No se pudo validar la conexión pública con MILTVPLUS.',
+        playback_backend_not_configured: 'El servicio de reproducción necesita configuración.',
       }
-    } catch {
-      return 'No se pudo interpretar la respuesta del servicio de reproducción.'
-    }
+      return body.error ? messages[body.error] ?? body.error : 'No se pudo iniciar la reproducción.'
+    } catch { return 'El servicio respondió con un formato que no se pudo interpretar.' }
   }
   return error instanceof Error ? error.message : 'No se pudo iniciar la reproducción.'
 }
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('startup')
-  const [startup, setStartup] = useState(initial)
-  const [busy, setBusy] = useState(false)
+  const [startup, setStartup] = useState<StartupUpdate>(initialStartup)
+  const [starting, setStarting] = useState(false)
   const [items, setItems] = useState<CatalogItem[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [playback, setPlayback] = useState<PlaybackPayload | null>(null)
-  const [playbackBusyItemId, setPlaybackBusyItemId] = useState<string | null>(null)
+  const [playbackBusyId, setPlaybackBusyId] = useState<string | null>(null)
   const [playbackError, setPlaybackError] = useState<string | null>(null)
-  const [playlists, setPlaylists] = useState<LocalPlaylist[]>([])
-  const [playlistManagerOpen, setPlaylistManagerOpen] = useState(false)
-  const [selectedPlaylistId, setSelectedPlaylistId] = useState('all')
+  const [favorites, setFavorites] = useState<string[]>(readFavorites)
   const [favoritesOnly, setFavoritesOnly] = useState(false)
-  const [playlistStorageError, setPlaylistStorageError] = useState<string | null>(null)
-  const [epgGuideOpen, setEpgGuideOpen] = useState(false)
-  const [epgGuideChannels, setEpgGuideChannels] = useState<EPGGuideChannel[]>([])
+  const [search, setSearch] = useState('')
+  const [guideOpen, setGuideOpen] = useState(false)
+  const [guideChannels, setGuideChannels] = useState<EPGGuideChannel[]>([])
   const requestSequence = useRef(0)
-  const backButtonRef = useRef<HTMLButtonElement | null>(null)
 
   async function start() {
-    if (busy) return
-    setBusy(true)
-    setStartup(initial)
-    setScreen('startup')
-    try {
-      await runStartup(setStartup)
-      setScreen('home')
-    } catch {
-      // The startup runner reports the exact error in its visible state.
-    } finally {
-      setBusy(false)
-    }
+    if (starting) return
+    setStarting(true); setStartup(initialStartup); setScreen('startup')
+    try { await runStartup(setStartup); setScreen('home') }
+    catch { /* The diagnostic screen displays the actionable error. */ }
+    finally { setStarting(false) }
   }
-
-  useEffect(() => {
-    void start()
-  }, [])
-
-  useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return
-
-    let active = true
-    let removeListener: (() => void) | undefined
-
-    void NativeApp.addListener('backButton', () => {
-      if (epgGuideOpen) {
-        setEpgGuideOpen(false)
-        return
-      }
-      if (playlistManagerOpen) {
-        setPlaylistManagerOpen(false)
-        return
-      }
-      if (playback) {
-        setPlayback(null)
-        return
-      }
-      if (screen !== 'home' && screen !== 'startup') {
-        setScreen('home')
-        return
-      }
-      void NativeApp.exitApp()
-    }).then(handle => {
-      removeListener = () => { void handle.remove() }
-      if (!active) removeListener()
-    })
-
-    return () => {
-      active = false
-      removeListener?.()
-    }
-  }, [screen, playback, playlistManagerOpen, epgGuideOpen])
+  useEffect(() => { void start() }, [])
+  useEffect(() => { try { window.localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites)) } catch { /* optional device storage */ } }, [favorites])
 
   async function load(section: Section) {
     const requestId = ++requestSequence.current
-    setPlayback(null)
-    setPlaybackError(null)
-    setItems([])
-    setError(null)
-    if (!supabase) {
-      setError('Falta configurar la conexión con Supabase.')
-      return
-    }
-
-    setLoading(true)
+    setLoading(true); setError(null); setItems([]); setGuideChannels([]); setPlayback(null); setPlaybackError(null); setGuideOpen(false)
+    if (!supabase) { setError('La conexión con el catálogo no está configurada.'); setLoading(false); return }
     try {
-      const category = await supabase
-        .from('content_categories')
-        .select('id')
-        .eq('slug', section)
-        .eq('is_enabled', true)
-        .maybeSingle()
-
+      const category = await supabase.from('content_categories').select('id').eq('slug', section).eq('is_enabled', true).maybeSingle()
       if (category.error) throw category.error
-      if (!category.data) throw new Error('Esta sección no está habilitada en el catálogo.')
-
-      const result = await supabase
-        .from('content_items')
-        .select('id,title,description,artwork_url,display_number')
-        .eq('category_id', category.data.id)
-        .eq('is_active', true)
-        .order('sort_order')
-
+      if (!category.data) throw new Error('Esta sección está deshabilitada en el catálogo central.')
+      const result = await supabase.from('content_items')
+        .select('id,title,description,artwork_url,display_number,is_featured,sort_order')
+        .eq('category_id', category.data.id).eq('is_active', true)
+        .order('sort_order', { ascending: true }).order('title', { ascending: true }).limit(2000)
       if (result.error) throw result.error
-      let localPlaylists: LocalPlaylist[] = []
-      try {
-        localPlaylists = await getLocalPlaylists()
-        setPlaylists(localPlaylists)
-        if (selectedPlaylistId !== 'all' && !localPlaylists.some(playlist => playlist.id === selectedPlaylistId)) setSelectedPlaylistId('all')
-        setPlaylistStorageError(null)
-      } catch (cause) {
-        setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudo abrir la biblioteca local de listas.')
-      }
-      const selectedLocalPlaylists = localPlaylists.filter(playlist => selectedPlaylistId === 'all' || playlist.id === selectedPlaylistId)
-      if (section === 'live_tv') {
-        try {
-          const epgByPlaylist = await Promise.all(selectedLocalPlaylists.map(async playlist => ({
-            playlistId: playlist.id,
-            programs: await getLocalEpgProgramsForPlaylist(playlist.id),
-          })))
-          const programsByPlaylist = new Map(epgByPlaylist.map(entry => [entry.playlistId, entry.programs] as const))
-          const guideChannels: EPGGuideChannel[] = selectedLocalPlaylists.flatMap(playlist => playlist.channels
-            .filter(channel => channel.section === 'live_tv')
-            .filter(channel => !favoritesOnly || channel.favorite)
-            .map(channel => ({
-              id: channel.id,
-              title: channel.title,
-              logoUrl: channel.logoUrl,
-              programs: programsByPlaylist.get(playlist.id)?.filter(program => program.channelId === channel.id) ?? [],
-            })))
-          if (requestId === requestSequence.current) setEpgGuideChannels(guideChannels)
-        } catch (cause) {
-          if (requestId === requestSequence.current) setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudo consultar la guía EPG local.')
+      const nextItems = (result.data ?? []) as CatalogItem[]
+      if (requestId !== requestSequence.current) return
+      setItems(nextItems)
+      if (section === 'live_tv' && nextItems.length) {
+        const guide = await supabase.from('epg_programs')
+          .select('id,content_item_id,title,description,starts_at,ends_at')
+          .in('content_item_id', nextItems.map(item => item.id))
+          .gte('ends_at', new Date(Date.now() - 30 * 60_000).toISOString())
+          .order('starts_at', { ascending: true }).limit(8000)
+        if (guide.error) throw guide.error
+        const byItem = new Map<string, EPGProgram[]>()
+        for (const row of guide.data ?? []) {
+          const programs = byItem.get(row.content_item_id) ?? []
+          programs.push({ id: row.id, title: row.title, description: row.description, startsAt: row.starts_at, endsAt: row.ends_at })
+          byItem.set(row.content_item_id, programs)
         }
-      } else if (requestId === requestSequence.current) {
-        setEpgGuideChannels([])
-        setEpgGuideOpen(false)
+        if (requestId === requestSequence.current) setGuideChannels(nextItems.map(item => ({
+          id: item.id, title: item.title, logoUrl: item.artwork_url, programs: byItem.get(item.id) ?? [],
+        })))
       }
-
-      const localItems: CatalogItem[] = selectedLocalPlaylists
-        .filter(playlist => selectedPlaylistId === 'all' || playlist.id === selectedPlaylistId)
-        .flatMap(playlist => playlist.channels
-          .filter(channel => channel.section === section)
-          .filter(channel => !favoritesOnly || channel.favorite)
-          .map(channel => ({
-            id: channel.id, title: channel.title, description: channel.groupTitle,
-            artwork_url: channel.logoUrl, display_number: null,
-            sourceType: 'playlist' as const, playlistId: playlist.id,
-            streamUrl: channel.streamUrl, streamType: channel.streamType, favorite: channel.favorite,
-          })))
-      const catalogItems: CatalogItem[] = favoritesOnly ? [] : (result.data ?? []).map(item => ({ ...item, sourceType: 'catalog' as const }))
-      if (requestId === requestSequence.current) setItems([...localItems, ...catalogItems])
     } catch (cause) {
-      if (requestId === requestSequence.current) {
-        setError(cause instanceof Error ? cause.message : 'No se pudo consultar el catálogo.')
-      }
-    } finally {
-      if (requestId === requestSequence.current) setLoading(false)
-    }
+      if (requestId === requestSequence.current) setError(cause instanceof Error ? cause.message : 'No se pudo consultar el catálogo central.')
+    } finally { if (requestId === requestSequence.current) setLoading(false) }
   }
-
-  async function playItem(item: CatalogItem) {
-    if (playbackBusyItemId) return
-    setPlaybackError(null)
-    if (item.sourceType === 'playlist' && item.streamUrl) {
-      setPlayback({
-        itemId: item.id, title: item.title, category: screen as Section,
-        description: item.description, artworkUrl: item.artwork_url,
-        streamType: item.streamType ?? 'direct', streamUrl: item.streamUrl,
-      })
-      return
-    }
-    if (!supabase) return
-    setPlaybackBusyItemId(item.id)
-    try {
-      const { data, error } = await supabase.functions.invoke<PlaybackPayload>('public-playback', {
-        body: { contentItemId: item.id },
-      })
-      if (error) throw new Error(await playbackErrorLabel(error))
-      if (!data || !data.streamUrl || !data.itemId) {
-        throw new Error('El servicio no devolvió una señal de reproducción válida.')
-      }
-      setPlayback(data)
-    } catch (cause) {
-      setPlaybackError(await playbackErrorLabel(cause))
-    } finally {
-      setPlaybackBusyItemId(null)
-    }
-  }
-
-  async function toggleFavorite(item: CatalogItem) {
-    if (!item.playlistId) return
-    try {
-      await setLocalChannelFavorite(item.playlistId, item.id, !item.favorite)
-      await load(screen as Section)
-    } catch (cause) {
-      setPlaylistStorageError(cause instanceof Error ? cause.message : 'No se pudo guardar el favorito.')
-    }
-  }
+  useEffect(() => { if (screen === 'live_tv' || screen === 'radio' || screen === 'music') void load(screen) }, [screen])
 
   useEffect(() => {
-    if (screen === 'live_tv' || screen === 'radio' || screen === 'music') {
-      void load(screen)
-    }
-  }, [screen, selectedPlaylistId, favoritesOnly])
+    if (!Capacitor.isNativePlatform()) return
+    let active = true
+    let removeListener: (() => void) | undefined
+    void NativeApp.addListener('backButton', () => {
+      if (guideOpen) { setGuideOpen(false); return }
+      if (playback) { setPlayback(null); return }
+      if (screen !== 'home' && screen !== 'startup') { setScreen('home'); return }
+      void NativeApp.exitApp()
+    }).then(handle => { removeListener = () => { void handle.remove() }; if (!active) removeListener() })
+    return () => { active = false; removeListener?.() }
+  }, [screen, playback, guideOpen])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const backKeys = ['Escape', 'Backspace', 'BrowserBack', 'GoBack']
-      if (playback && backKeys.includes(event.key)) {
-        event.preventDefault()
-        setPlayback(null)
-        return
-      }
-      if (backKeys.includes(event.key) && epgGuideOpen) {
-        event.preventDefault()
-        setEpgGuideOpen(false)
-        return
-      }
-      if (backKeys.includes(event.key) && playlistManagerOpen) {
-        event.preventDefault()
-        setPlaylistManagerOpen(false)
-        return
-      }
-      if (backKeys.includes(event.key) && screen !== 'home' && screen !== 'startup') {
-        event.preventDefault()
-        setScreen('home')
-        return
-      }
-
-      if (playback && (event.target instanceof HTMLMediaElement)) return
+      if (backKeys.includes(event.key) && playback) { event.preventDefault(); setPlayback(null); return }
+      if (backKeys.includes(event.key) && guideOpen) { event.preventDefault(); setGuideOpen(false); return }
+      if (backKeys.includes(event.key) && screen !== 'home' && screen !== 'startup') { event.preventDefault(); setScreen('home'); return }
+      if (playback && event.target instanceof HTMLMediaElement) return
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return
-
-      const directions = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft']
-      if (!directions.includes(event.key)) return
-
-      const selector = playback
-        ? '.player-overlay button:not(:disabled)'
-        : 'button:not(:disabled)'
-      const buttons = Array.from(document.querySelectorAll<HTMLElement>(selector))
-        .filter(element => element.offsetParent !== null)
+      if (!['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'].includes(event.key)) return
+      const buttons = Array.from(document.querySelectorAll<HTMLElement>(playback ? '.player-overlay button:not(:disabled)' : 'button:not(:disabled)')).filter(node => node.offsetParent !== null)
       if (!buttons.length) return
-
-      const active = document.activeElement as HTMLElement | null
-      const currentIndex = active ? buttons.indexOf(active) : -1
-      if (currentIndex < 0) {
-        const first = ['ArrowDown', 'ArrowRight'].includes(event.key)
-          ? buttons[0]
-          : buttons[buttons.length - 1]
-        first?.focus()
-        event.preventDefault()
-        return
-      }
-
-      const currentRect = buttons[currentIndex].getBoundingClientRect()
-      const currentX = currentRect.left + currentRect.width / 2
-      const currentY = currentRect.top + currentRect.height / 2
+      const current = document.activeElement as HTMLElement | null
+      const currentIndex = current ? buttons.indexOf(current) : -1
+      if (currentIndex < 0) { (event.key === 'ArrowDown' || event.key === 'ArrowRight' ? buttons[0] : buttons[buttons.length - 1])?.focus(); event.preventDefault(); return }
+      const rect = buttons[currentIndex].getBoundingClientRect()
+      const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2
       const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
-      const sign = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1
-      const scored = buttons
-        .filter((_, index) => index !== currentIndex)
-        .map(element => {
-          const rect = element.getBoundingClientRect()
-          const x = rect.left + rect.width / 2
-          const y = rect.top + rect.height / 2
-          const primary = horizontal ? (x - currentX) * sign : (y - currentY) * sign
-          const cross = horizontal ? Math.abs(y - currentY) : Math.abs(x - currentX)
-          return { element, primary, cross }
-        })
-
-      const forward = scored.filter(item => item.primary > 1)
-      const pool = forward.length ? forward : scored
-      pool.sort((a, b) => {
-        if (!forward.length && Math.abs(a.primary - b.primary) > 1) return a.primary - b.primary
-        return (a.primary + a.cross * 1.8) - (b.primary + b.cross * 1.8)
+      const direction = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1
+      const candidates = buttons.filter((_, index) => index !== currentIndex).map(element => {
+        const target = element.getBoundingClientRect()
+        const x = target.left + target.width / 2, y = target.top + target.height / 2
+        return { element, primary: (horizontal ? x - cx : y - cy) * direction, cross: horizontal ? Math.abs(y - cy) : Math.abs(x - cx) }
       })
-      pool[0]?.element.focus()
+      const forward = candidates.filter(item => item.primary > 1)
+      ;(forward.length ? forward : candidates).sort((a, b) => a.primary + a.cross * 1.7 - b.primary - b.cross * 1.7)[0]?.element.focus()
       event.preventDefault()
     }
-
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [screen, playback, playlistManagerOpen, epgGuideOpen])
+  }, [screen, playback, guideOpen])
 
-  useEffect(() => {
-    if (!playback && screen !== 'home' && screen !== 'startup') {
-      backButtonRef.current?.focus()
-    }
-  }, [screen, playback])
-
-  if (screen === 'home') {
-    return (
-      <main className="home-shell">
-        <header className="topbar">
-          <div className="brand"><span className="brand-mark">M</span><span>MILTV<span className="gold">PLUS</span></span></div>
-          <span className="live-pill"><i /> SISTEMA EN LÍNEA</span>
-        </header>
-        <section className="hero">
-          <div className="eyebrow">TU ENTRETENIMIENTO · UNA EXPERIENCIA</div>
-          <h1>Todo lo que te gusta.<br /><em>En un solo lugar.</em></h1>
-          <p>Una experiencia premium para televisión, radio y música.</p>
-        </section>
-        <section className="modules" aria-label="Secciones principales">
-          {modules.map(({ id, title, eyebrow, description, icon: Icon, theme }) => (
-            <button key={id} className={'module-card ' + theme} onClick={() => setScreen(id)}>
-              <span className="module-icon"><Icon /></span>
-              <span className="module-card-copy">
-                <span className="card-kicker">{eyebrow}</span>
-                <span className="module-title">{title}</span>
-                <span className="module-description">{description}</span>
-              </span>
-              <span className="arrow">↗</span>
-            </button>
-          ))}
-        </section>
-        <footer className="footer">
-          <span>MILTVPLUS</span>
-          <span>Experiencia premium de entretenimiento</span>
-        </footer>
-      </main>
-    )
+  async function playItem(item: CatalogItem) {
+    if (playbackBusyId || !supabase) return
+    setPlaybackError(null); setPlaybackBusyId(item.id)
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke<PlaybackPayload>('public-playback', { body: { contentItemId: item.id } })
+      if (invokeError) throw new Error(await playbackErrorLabel(invokeError))
+      if (!data?.streamUrl || !data.itemId) throw new Error('El servicio no devolvió una señal válida.')
+      setPlayback(data)
+    } catch (cause) { setPlaybackError(await playbackErrorLabel(cause)) }
+    finally { setPlaybackBusyId(null) }
   }
+  function toggleFavorite(id: string) { setFavorites(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id]) }
 
-  if (screen === 'startup') {
-    return (
-      <main className="startup-screen">
-        <div className="ambient ambient-one" />
-        <div className="ambient ambient-two" />
-        <section className="startup-panel">
-          <div className="brand startup-brand"><span className="brand-mark">M</span><span>MILTV<span className="gold">PLUS</span></span></div>
-          <div className="loader-orbit"><div className="orbit-ring" /><div className="orbit-core"><AudioLines size={34} /></div></div>
-          <div className="eyebrow">SISTEMA DE INICIO INTELIGENTE</div>
-          <h1>{startup.error ? 'No pudimos completar el inicio' : 'Una experiencia extraordinaria'}</h1>
-          <p className="startup-copy">
-            {startup.error
-              ? 'Revisá la configuración o la conexión y volvé a intentarlo.'
-              : 'Estamos verificando los servicios y preparando tu entretenimiento.'}
-          </p>
-          <div className="progress-meta">
-            <span>{startup.error ? 'ARRANQUE INTERRUMPIDO' : 'PREPARANDO MILTVPLUS'}</span>
-            <strong>{startup.percent}%</strong>
-          </div>
-          <div className="progress-track">
-            <div className="progress-fill" style={{ width: startup.percent + '%' }} />
-          </div>
-          <div className="current-step">
-            {busy
-              ? <LoaderCircle className="spin" size={16} />
-              : startup.error ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}
-            <span>{startup.error ?? startup.current}</span>
-          </div>
-          <div className="steps">
-            {[
-              ['runtime', 'Entorno y compatibilidad'],
-              ['storage', 'Almacenamiento local'],
-              ['configuration', 'Configuración de servicios'],
-              ['backend', 'Conexión segura al backend'],
-              ['catalog', 'Módulos y catálogo'],
-              ['ready', 'Preparación final'],
-            ].map(([id, label]) => (
-              <div className={'step ' + (startup.completed.includes(id) ? 'done' : '')} key={id}>
-                <span className="step-dot">{startup.completed.includes(id) ? '✓' : '·'}</span>
-                {label}
-              </div>
-            ))}
-          </div>
-          {startup.error && (
-            <button className="retry" onClick={() => void start()} disabled={busy}>
-              <RefreshCw size={16} /> Reintentar arranque
-            </button>
-          )}
-          <div className="secure-note">
-            <Activity size={13} /> El progreso avanza únicamente cuando cada comprobación termina correctamente.
-          </div>
-        </section>
-        <div className="bottom-note">MILTVPLUS <span>·</span> ENTRETENIMIENTO SIN LÍMITES</div>
-      </main>
-    )
-  }
+  const currentModule = screen === 'live_tv' || screen === 'radio' || screen === 'music' ? modules.find(module => module.id === screen) : null
+  const visibleItems = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase('es-AR')
+    return items.filter(item => (!query || item.title.toLocaleLowerCase('es-AR').includes(query) || (item.description ?? '').toLocaleLowerCase('es-AR').includes(query)) && (!favoritesOnly || favorites.includes(item.id)))
+  }, [items, search, favoritesOnly, favorites])
 
-  const module = modules.find(entry => entry.id === screen)!
-  const Icon = module.icon
-
-  return (
-    <main className="section-shell">
-      <header className="section-topbar">
-        <button ref={backButtonRef} className="back-button" onClick={() => setScreen('home')}>
-          <ArrowLeft size={19} /> Inicio
-        </button>
-        <div className="brand"><span className="brand-mark">M</span><span>MILTV<span className="gold">PLUS</span></span></div>
-      </header>
-
-      <section className="section-heading">
-        <span className="module-icon large"><Icon /></span>
-        <div>
-          <div className="eyebrow">MILTVPLUS · CATÁLOGO</div>
-          <h1>{labels[screen]}</h1>
-        </div>
-      </section>
-
-      <section className="playlist-toolbar" aria-label="Filtros de listas">
-        <label className="playlist-filter">
-          <span>Fuente de canales</span>
-          <select value={selectedPlaylistId} onChange={event => setSelectedPlaylistId(event.target.value)}>
-            <option value="all">Todas las listas</option>
-            {playlists.map(playlist => <option value={playlist.id} key={playlist.id}>{playlist.name}</option>)}
-          </select>
-        </label>
-        <button type="button" className={favoritesOnly ? 'playlist-filter-action active' : 'playlist-filter-action'} onClick={() => setFavoritesOnly(value => !value)}>
-          <Star size={16} fill={favoritesOnly ? 'currentColor' : 'none'} /> Favoritos
-        </button>
-        {screen === 'live_tv' && (
-          <button type="button" className={epgGuideOpen ? 'playlist-filter-action active' : 'playlist-filter-action'} onClick={() => setEpgGuideOpen(value => { if (!value) setPlaylistManagerOpen(false); return !value })}>
-            <CalendarClock size={16} /> {epgGuideOpen ? 'Cerrar guía' : 'Guía EPG'}
-          </button>
-        )}
-        <button type="button" className="playlist-manage-action" onClick={() => setPlaylistManagerOpen(value => { if (!value) setEpgGuideOpen(false); return !value })}>
-          {playlistManagerOpen ? <X size={16} /> : <Plus size={16} />}
-          {playlistManagerOpen ? 'Cerrar listas' : 'Administrar listas'}
-        </button>
-      </section>
-
-      {playlistStorageError && <div className="catalog-state error-state playlist-storage-warning" role="alert"><AlertCircle size={18} /><p>{playlistStorageError}</p></div>}
-      {playlistManagerOpen && <PlaylistManager onClose={() => setPlaylistManagerOpen(false)} onUpdated={() => void load(screen as Section)} />}
-      {epgGuideOpen && screen === 'live_tv' && <EPGGuide channels={epgGuideChannels} onClose={() => setEpgGuideOpen(false)} />}
-
-      {playbackError && (
-        <div className="catalog-state error-state playback-error" role="alert">
-          <AlertCircle size={24} />
-          <p>{playbackError}</p>
-        </div>
-      )}
-
-      {loading ? (
-        <div className="catalog-state"><LoaderCircle className="spin" size={28} /><p>Consultando el catálogo…</p></div>
-      ) : error ? (
-        <div className="catalog-state error-state">
-          <AlertCircle size={28} />
-          <p>{error}</p>
-          <button className="retry" onClick={() => void load(screen)}>
-            <RefreshCw size={16} /> Reintentar
-          </button>
-        </div>
-      ) : items.length === 0 ? (
-        <div className="catalog-empty">
-          <div className="empty-orbit"><Icon size={34} /></div>
-          <h2>{favoritesOnly ? 'Todavía no hay favoritos' : 'Estamos preparando esta sección'}</h2>
-          <p>{favoritesOnly ? 'Marcá canales con la estrella para reunirlos en esta sección.' : 'Todavía no hay canales importados ni contenido publicado en ' + labels[screen] + '.'}</p>
-          <button className="retry" onClick={() => playlistManagerOpen ? void load(screen) : setPlaylistManagerOpen(true)}>
-            {playlistManagerOpen ? <RefreshCw size={16} /> : <Plus size={16} />} {playlistManagerOpen ? 'Actualizar catálogo' : 'Agregar una lista M3U'}
-          </button>
-        </div>
-      ) : (
-        <section className="catalog-grid">
-          {items.map(item => (
-            <article className="catalog-card" key={item.id}>
-              <button
-                type="button"
-                className="catalog-play-button"
-                onClick={() => void playItem(item)}
-                disabled={playbackBusyItemId !== null}
-                aria-label={'Reproducir ' + item.title}
-              >
-                {item.artwork_url
-                  ? <img src={item.artwork_url} alt="" loading="lazy" />
-                  : <div className="catalog-art"><Icon size={30} /></div>}
-                <div className="catalog-card-copy">
-                  <h2>{item.display_number ? String(item.display_number) + '. ' : ''}{item.title}</h2>
-                  {item.description && <p>{item.description}</p>}
-                  <span className="catalog-play-cta">
-                    {playbackBusyItemId === item.id
-                      ? <><LoaderCircle className="spin" size={15} /> Conectando…</>
-                      : <><Play size={15} fill="currentColor" /> Reproducir</>}
-                  </span>
-                </div>
-              </button>
-              {item.sourceType === 'playlist' && (
-                <button type="button" className={item.favorite ? 'catalog-favorite-button active' : 'catalog-favorite-button'} onClick={() => void toggleFavorite(item)} aria-label={item.favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'} title={item.favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'}>
-                  <Star size={18} fill={item.favorite ? 'currentColor' : 'none'} />
-                </button>
-              )}
-            </article>
-          ))}
-        </section>
-      )}
-
-      {playback && (
-        <PlaybackPlayer playback={playback} onClose={() => setPlayback(null)} />
-      )}
-    </main>
+  if (screen === 'startup') return (
+    <main className="boot-screen"><div className="boot-grain" /><div className="boot-panel">
+      <div className="brand-lockup"><AnvilMark large /><span>MILTV<span>PLUS</span></span></div><div className="boot-signal"><i/><i/><i/><i/><i/></div>
+      <span className="section-overline">BROADCAST SYSTEM / 01</span><h1>{startup.error ? 'No se pudo completar el inicio' : 'Todo listo para entrar.'}</h1>
+      <p>{startup.error ? 'Hay una comprobación que necesita atención.' : 'Verificamos el sistema y conectamos el catálogo central.'}</p>
+      <div className="boot-progress-label"><span>{startup.error ? 'DIAGNÓSTICO DETENIDO' : startup.current}</span><strong>{startup.percent}%</strong></div>
+      <div className="boot-progress"><span style={{ width: startup.percent + '%' }} /></div>
+      {startup.error ? <div className="boot-error"><AlertCircle size={17}/>{startup.error}</div> : <div className="boot-checks">{['runtime','storage','configuration','backend','catalog','ready'].map((id,index)=><span className={startup.completed.includes(id)?'is-done':''} key={id}>{startup.completed.includes(id)?<Check size={13}/>:<i/>}{['Entorno','Almacenamiento','Configuración','Conexión','Catálogo','Inicio'][index]}</span>)}</div>}
+      {startup.error && <button className="button button-primary boot-retry" onClick={()=>void start()} disabled={starting}><RefreshCw size={16}/> Volver a intentar</button>}
+    </div><span className="boot-foot">MILTVPLUS <i/> EL CONTROL DE TU ENTRETENIMIENTO</span></main>
   )
+
+  const navigation = <nav className="side-nav" aria-label="Navegación principal">
+    <button className="brand-lockup side-brand" onClick={()=>setScreen('home')} aria-label="MILTVPLUS inicio"><AnvilMark/><span>MILTV<span>PLUS</span></span></button>
+    <div className="nav-group"><span className="nav-label">PLATAFORMA</span>
+      <button className={screen==='home'?'nav-link selected':'nav-link'} onClick={()=>setScreen('home')}><Activity size={18}/><span>Inicio</span></button>
+      {modules.map(module=>{const Icon=module.icon;return <button key={module.id} className={screen===module.id?'nav-link selected':'nav-link'} onClick={()=>setScreen(module.id)}><Icon size={18}/><span>{module.id==='live_tv'?'TV en Vivo':module.id==='radio'?'Radios':'Música'}</span><ChevronRight className="nav-chevron" size={15}/></button>})}
+    </div>
+    <div className="nav-spacer"/><div className="side-nav-foot"><span className="connection-mark"/><div><strong>Catálogo central</strong><small>Conexión segura</small></div></div><span className="side-version">MILTVPLUS WEB · 1.0</span>
+  </nav>
+
+  return <main className="app-frame">{navigation}<section className="app-workspace">
+    <header className="workspace-topbar"><div className="topbar-context"><span className="topbar-square"><Activity size={16}/></span><span>{screen==='home'?'PANEL PRINCIPAL':'BIBLIOTECA CENTRAL'}</span><i/></div>
+      <div className="topbar-actions"><span className="topbar-live"><span/> SISTEMA OPERATIVO</span><a className="admin-shortcut" href="/admin"><ShieldCheck size={15}/> Administración</a></div>
+    </header>
+    {screen==='home' ? <div className="home-content">
+      <section className="home-hero"><div className="hero-geometry"><i/><i/><i/><i/></div>
+        <div className="hero-copy"><span className="section-overline">MILTVPLUS / EXPERIENCIA DIGITAL</span><h1>El entretenimiento<br/><em>toma otra forma.</em></h1><p>Una plataforma. Tres formas de disfrutar.<br/>Todo organizado en un solo lugar.</p><button className="button button-primary hero-cta" onClick={()=>setScreen('live_tv')}><CirclePlay size={18}/> Entrar a TV en Vivo</button></div>
+        <div className="hero-display"><div className="display-frame"><div className="display-corner display-corner-a"/><div className="display-corner display-corner-b"/><div className="display-center-mark"><AnvilMark large/><span>ON AIR</span></div><div className="display-sweep"/><span className="display-code">M / 001 · LIVE</span><span className="display-status"><i/> SIGNAL READY</span></div><div className="display-caption"><span>01 — BROADCAST</span><span>FULL EXPERIENCE</span></div></div><div className="hero-index">01<span>/</span>03</div>
+      </section>
+      <section className="module-section"><div className="section-title-row"><div><span className="section-overline">TUS ESPACIOS</span><h2>Elegí qué disfrutar.</h2></div><span className="section-side-note">UN SOLO CATÁLOGO · ACTUALIZACIÓN CENTRAL</span></div>
+        <div className="module-deck">{modules.map((module,index)=>{const Icon=module.icon;return <button key={module.id} className={'module-tile module-'+module.id} onClick={()=>setScreen(module.id)}><div className="tile-topline"><span>0{index+1} / MODULE</span><Icon size={19}/></div><div className="tile-art"><div className="tile-art-lines"/><div className="tile-art-core"><Icon size={46} strokeWidth={1.15}/></div><span className="tile-art-index">M{index+1}</span></div><div className="tile-copy"><span>{module.subtitle}</span><strong>{module.title}</strong><small>{module.description}</small></div><div className="tile-bottom"><span>EXPLORAR SECCIÓN</span><ChevronRight size={17}/></div></button>})}</div>
+      </section><footer className="workspace-footer"><span>MILTVPLUS © 2026</span><span>HECHO PARA DISFRUTAR EN PANTALLA GRANDE</span><span>WEB EXPERIENCE / 01</span></footer>
+    </div> : currentModule ? <div className={'catalog-content catalog-'+screen}>
+      <section className="catalog-masthead"><div className="catalog-heading-copy"><button className="breadcrumb-back" onClick={()=>setScreen('home')}><ArrowLeft size={15}/> INICIO <span>/</span> {currentModule.title}</button><span className="section-overline">{currentModule.subtitle} / MILTVPLUS</span><h1>{labels[screen]}</h1><p>{currentModule.description}</p></div>
+        <div className="catalog-art-panel"><div className="catalog-art-orbit"/><div className="catalog-art-center"><currentModule.icon size={50} strokeWidth={1.1}/></div><span className="catalog-art-number">{screen==='live_tv'?'01':screen==='radio'?'02':'03'}</span><span className="catalog-art-signature">MILTV / SIGNAL</span></div>
+      </section>
+      <section className="catalog-control-strip"><div className="catalog-count"><strong>{items.length.toString().padStart(2,'0')}</strong><span>{currentModule.countLabel} disponibles en el catálogo central</span></div>
+        <div className="catalog-tools"><label className="search-field"><Search size={17}/><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Buscar en esta sección" aria-label="Buscar en esta sección"/><kbd>⌕</kbd></label><button className={favoritesOnly?'tool-button active':'tool-button'} onClick={()=>setFavoritesOnly(value=>!value)}><Activity size={16}/> Favoritos</button>{screen==='live_tv'&&<button className={guideOpen?'tool-button active':'tool-button'} onClick={()=>setGuideOpen(value=>!value)}><CalendarDays size={16}/> Guía TV</button>}<button className="tool-icon-button" onClick={()=>void load(screen)} disabled={loading} aria-label="Actualizar catálogo" title="Actualizar catálogo"><RefreshCw className={loading?'icon-spin':''} size={17}/></button></div>
+      </section>
+      {playbackError&&<div className="notice notice-error" role="alert"><AlertCircle size={18}/>{playbackError}</div>}
+      {guideOpen&&screen==='live_tv'&&<EPGGuide channels={guideChannels} onClose={()=>setGuideOpen(false)}/>}
+      {loading?<div className="catalog-state"><LoaderCircle className="icon-spin" size={30}/><strong>Conectando con la biblioteca…</strong><span>Consultando las señales publicadas.</span></div>
+      :error?<div className="catalog-state catalog-state-error"><AlertCircle size={30}/><strong>No se pudo cargar la sección</strong><span>{error}</span><button className="button button-outline" onClick={()=>void load(screen)}><RefreshCw size={16}/> Reintentar</button></div>
+      :visibleItems.length===0?<div className="empty-library"><div className="empty-orbit"><currentModule.icon size={36} strokeWidth={1.2}/></div><span className="section-overline">{favoritesOnly?'TU COLECCIÓN':'BIBLIOTECA CENTRAL'}</span><h2>{favoritesOnly?'Todavía no guardaste favoritos.':'Esta sección todavía no tiene señales publicadas.'}</h2><p>{favoritesOnly?'Marcá tus canales y emisoras preferidas para encontrarlos acá.':'El catálogo está conectado, pero aún no se registraron fuentes autorizadas con contenido disponible. Cuando se sincronice una fuente, los elementos se van a clasificar y ordenar automáticamente.'}</p><a className="button button-outline" href="/admin"><ShieldCheck size={16}/> Revisar administración central</a><small>NO SE MUESTRAN CANALES DE RELLENO NI ENLACES INVENTADOS</small></div>
+      :<section className="signal-grid" aria-label={labels[screen]}>{visibleItems.map((item,index)=><article className="signal-card" key={item.id}><button className="signal-play" onClick={()=>void playItem(item)} disabled={playbackBusyId!==null} aria-label={'Reproducir '+item.title}><div className="signal-art">{item.artwork_url?<img src={item.artwork_url} alt="" loading="lazy" onError={event=>{event.currentTarget.style.opacity='0'}}/>:<div className="signal-art-placeholder"><currentModule.icon size={30} strokeWidth={1.1}/></div>}<span className="signal-index">{String(item.display_number??index+1).padStart(2,'0')}</span><span className="signal-play-overlay"><Play size={24} fill="currentColor"/></span></div><div className="signal-copy"><span>{item.is_featured?'DESTACADO':currentModule.subtitle}</span><strong>{item.title}</strong>{item.description&&<small>{item.description}</small>}</div></button><button className={favorites.includes(item.id)?'signal-favorite active':'signal-favorite'} onClick={()=>toggleFavorite(item.id)} aria-label={favorites.includes(item.id)?'Quitar favorito':'Agregar favorito'} title={favorites.includes(item.id)?'Quitar favorito':'Agregar favorito'}>✦</button></article>)}</section>}
+      <footer className="workspace-footer"><span>MILTVPLUS © 2026</span><span>CONTENIDO ORGANIZADO AUTOMÁTICAMENTE</span><span>{labels[screen].toUpperCase()} / LIVE</span></footer>
+    </div>:null}
+  </section>{playback&&<PlaybackPlayer playback={playback} onClose={()=>setPlayback(null)}/>}</main>
 }
