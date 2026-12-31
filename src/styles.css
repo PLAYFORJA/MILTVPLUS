@@ -16,3 +16,120 @@
 .player-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;overflow:auto;padding:clamp(14px,3vw,42px);background:radial-gradient(ellipse at 50% 0%,#1d3840,#0b1219 48%,#030609);color:#edf3ef}.player-shell{width:min(100%,1440px);display:flex;flex-direction:column;gap:18px}.player-header{display:flex;align-items:center;justify-content:space-between;gap:22px;border-bottom:1px solid #ffffff18;padding-bottom:18px}.player-back{display:inline-flex;align-items:center;gap:9px;min-height:46px;padding:10px 16px;border:1px solid #35525a;border-radius:7px;background:#14242c;color:#d5e7e2;cursor:pointer}.player-back:focus-visible,.catalog-play-button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}.player-heading{text-align:right}.player-kicker{font-size:10px;letter-spacing:2px;color:var(--cyan);font-weight:700}.player-heading h2{font:600 clamp(19px,3vw,30px) 'Space Grotesk';margin:5px 0 0}.player-video-panel{width:100%;display:flex;flex-direction:column;align-items:center;gap:12px}.player-video{display:block;width:min(100%,1280px);max-height:72vh;aspect-ratio:16/9;object-fit:contain;background:#000;border:1px solid #3c555d;border-radius:7px;box-shadow:0 24px 70px #0009}.player-description{max-width:1000px;width:100%;margin:0;color:#9eafb1;font-size:13px;line-height:1.6}.player-audio-panel{width:min(100%,900px);align-self:center;display:flex;flex-direction:column;align-items:center;gap:18px;padding:clamp(22px,5vw,50px);border:1px solid #314b53;border-radius:12px;background:linear-gradient(145deg,#172932,#101820);box-shadow:0 24px 70px #0008}.player-artwork,.player-audio-mark{width:clamp(150px,28vw,270px);height:clamp(150px,28vw,270px);border-radius:10px;object-fit:cover;box-shadow:0 18px 42px #0007}.player-audio-mark{display:grid;place-items:center;background:radial-gradient(circle,#285058,#121f28 70%);color:var(--cyan);border:1px solid #63d7cb55}.player-audio-copy{text-align:center}.player-live-indicator{display:inline-flex;align-items:center;gap:8px;color:#9ce9dd;font-size:10px;letter-spacing:1.5px;font-weight:700}.player-live-indicator i{width:7px;height:7px;border-radius:50%;background:#73d69b;box-shadow:0 0 12px #73d69b}.player-audio-copy h3{font:600 clamp(22px,4vw,34px) 'Space Grotesk';margin:11px 0 4px}.player-audio-copy p{color:#a5a8b2;font-size:13px;line-height:1.5;margin:0}.player-audio{width:min(100%,600px);margin-top:6px}.player-status{align-self:center;display:flex;align-items:center;gap:9px;color:#a5d7d0;font-size:12px;text-align:center;line-height:1.6}.player-status-error{max-width:850px;padding:12px 16px;border:1px solid #e59c8844;border-radius:8px;background:#e59c8810;color:#efb3a5}.player-footer{margin:4px 0 0;text-align:center;color:#61747b;font-size:9px;letter-spacing:1.8px}@media(max-width:700px){.player-header{align-items:flex-start;flex-direction:column}.player-heading{text-align:left}.player-video{max-height:58vh}.player-audio-panel{padding:22px 16px}}
 .epg-guide{margin:0 0 24px;padding:clamp(16px,2vw,25px);border:1px solid #35565a;border-radius:9px;background:linear-gradient(145deg,#13252d,#0e171f);box-shadow:0 20px 55px #0005}.epg-guide-header{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;padding-bottom:17px;border-bottom:1px solid #2a4148}.epg-guide-title{display:flex;align-items:center;gap:13px}.epg-guide-icon{width:42px;height:42px;display:grid;place-items:center;border:1px solid #4c908b;border-radius:8px;color:var(--cyan);background:#133238}.epg-guide-title h2{margin:4px 0;font:600 19px 'Space Grotesk';color:#e8f0eb}.epg-guide-title p{display:flex;align-items:center;gap:6px;margin:0;color:#81969b;font-size:10px}.epg-guide .playlist-close{width:36px;height:36px;display:grid;place-items:center;border:1px solid #365057;border-radius:7px;background:#13252d;color:#b9d3cd;cursor:pointer}.epg-channel-list{display:flex;flex-direction:column}.epg-channel-row{display:grid;grid-template-columns:minmax(150px,.32fr) 1fr;gap:22px;padding:17px 0;border-bottom:1px solid #263b42}.epg-channel-identity{display:flex;align-items:center;gap:11px;color:#e5eeea;font-size:12px;font-weight:700}.epg-channel-identity img,.epg-channel-fallback{width:49px;height:42px;object-fit:contain;padding:5px;border:1px solid #344c52;border-radius:6px;background:#101c23}.epg-channel-fallback{display:grid;place-items:center;color:var(--cyan)}.epg-program-details{display:flex;flex-direction:column;gap:8px}.epg-current-program{display:flex;align-items:center;gap:13px}.epg-live-label{display:inline-flex;align-items:center;gap:6px;color:#7ee1b5;font-size:8px;font-weight:700;letter-spacing:1px}.epg-live-label i{width:6px;height:6px;background:#6ddda9;border-radius:50%;box-shadow:0 0 8px #6ddda9}.epg-program-time{color:#8ca0a5;font-size:10px}.epg-program-title{font:600 15px 'Space Grotesk';color:#e2ece7}.epg-program-details p{margin:0;color:#84969b;font-size:10px;line-height:1.6}.epg-progress-track{height:3px;overflow:hidden;border-radius:5px;background:#2b4147}.epg-progress-track span{display:block;height:100%;background:linear-gradient(90deg,#3ba9a2,#70e2d1)}.epg-next-program{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-top:4px;padding:9px 11px;border:1px solid #2a4148;border-radius:6px;background:#0f1b22}.epg-next-program span{color:#6faaa6;font-size:7px;font-weight:700;letter-spacing:1px}.epg-next-program strong{color:#b6c9c5;font-size:10px}.epg-next-program small{margin-left:auto;color:#819399;font-size:9px}.epg-upcoming-label{color:#819399;font-size:10px}.epg-empty{display:flex;flex-direction:column;align-items:center;gap:9px;padding:35px 15px;color:#7ba9a6;text-align:center}.epg-empty strong{color:#e1ece7;font:600 15px 'Space Grotesk'}.epg-empty span{color:#82959a;font-size:10px;line-height:1.6}.epg-guide-footer{margin:16px 0 0;color:#637b80;text-align:right;font-size:8px;letter-spacing:1px}@media(max-width:680px){.epg-channel-row{grid-template-columns:1fr;gap:11px}.epg-next-program small{margin-left:0}.epg-guide-title h2{font-size:16px}}
 .boot-screen{min-height:100vh;position:relative;overflow:hidden;display:grid;place-items:center;padding:28px;background:radial-gradient(ellipse at 50% 30%,#1b3b42 0,#0c151d 48%,#060a0f 100%);color:#eef4f1}.boot-screen:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#ffffff04 1px,transparent 1px),linear-gradient(#ffffff04 1px,transparent 1px);background-size:52px 52px;mask-image:linear-gradient(transparent,#000 20%,#000 80%,transparent)}.boot-grain{position:absolute;width:70vw;height:70vw;border:1px solid #55d6d011;border-radius:50%;box-shadow:0 0 0 45px #55d6d008,0 0 0 95px #55d6d005}.boot-panel{position:relative;width:min(100%,560px);padding:clamp(28px,5vw,50px);border:1px solid #41636a;border-radius:13px;background:linear-gradient(145deg,#172a32ed,#101a22f2);box-shadow:0 30px 90px #0009}.boot-panel .brand-lockup{margin-bottom:35px}.boot-signal{height:28px;display:flex;align-items:center;gap:5px;margin-bottom:22px}.boot-signal i{width:4px;border-radius:4px;background:var(--cyan);animation:equalize 1.2s ease-in-out infinite}.boot-signal i:nth-child(1){height:11px}.boot-signal i:nth-child(2){height:20px;animation-delay:.12s}.boot-signal i:nth-child(3){height:15px;animation-delay:.24s}.boot-signal i:nth-child(4){height:26px;animation-delay:.36s}.boot-signal i:nth-child(5){height:13px;animation-delay:.48s}@keyframes equalize{0%,100%{transform:scaleY(.45);opacity:.45}50%{transform:scaleY(1);opacity:1}}.boot-panel h1{font:600 clamp(25px,4vw,36px) 'Space Grotesk';margin:12px 0 8px}.boot-panel>p{margin:0 0 27px;color:#92a5aa;font-size:12px;line-height:1.7}.boot-progress-label{display:flex;justify-content:space-between;gap:12px;color:#8db6b3;font-size:9px;letter-spacing:1.1px}.boot-progress-label strong{color:var(--cyan);font:700 13px 'Space Grotesk'}.boot-progress{height:5px;margin:10px 0 20px;border-radius:6px;overflow:hidden;background:#273b43}.boot-progress span{display:block;height:100%;background:linear-gradient(90deg,#318d8d,#6fe1d3);transition:width .3s}.boot-checks{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}.boot-checks span{display:flex;align-items:center;gap:7px;color:#70848b;font-size:9px}.boot-checks span i{width:7px;height:7px;border:1px solid #536b70;border-radius:50%}.boot-checks span.is-done{color:#a9d9cd}.boot-checks span.is-done svg{color:var(--cyan)}.boot-error{display:flex;gap:9px;padding:12px;border:1px solid #c7736844;border-radius:7px;background:#8f2c241c;color:#f0b5aa;font-size:11px;line-height:1.6}.boot-retry{margin-top:17px}.boot-foot{position:absolute;bottom:22px;color:#607e82;font:600 8px 'Space Grotesk';letter-spacing:2px}.boot-foot i{display:inline-block;width:4px;height:4px;margin:0 9px;background:var(--cyan);border-radius:50%}
+
+/* Live TV: player-first layout inspired by the familiar channel-list pattern, with MILTVPLUS branding. */
+.live-tv-screen{width:min(100%,1500px);margin:0 auto;padding:24px 0 34px;display:grid;grid-template-columns:minmax(0,1.12fr) minmax(330px,.88fr);gap:22px;align-items:start}
+.live-tv-player-stage,.live-tv-library{min-width:0;border:1px solid #293e47;border-radius:12px;background:linear-gradient(155deg,#14232c,#0b141b 76%);box-shadow:0 20px 55px #0005;overflow:hidden}
+.live-tv-player{position:relative;aspect-ratio:16/9;background:#020507;border-bottom:1px solid #263d45}
+.live-tv-player iframe{display:block;width:100%;height:100%;border:0;background:#000}
+.live-tv-player-brand{position:absolute;left:13px;top:13px;display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid #ffffff25;border-radius:5px;background:#061117d9;color:#e5f4ef;font:700 8px 'Space Grotesk';letter-spacing:1.5px;pointer-events:none}
+.live-tv-player-brand i{height:11px;width:1px;background:#527078}
+.live-tv-player-brand .live-dot{height:7px;width:7px;border-radius:50%;background:#ff655f;box-shadow:0 0 12px #ff655f}
+.live-tv-now{min-height:106px;display:flex;align-items:center;gap:17px;padding:16px 19px}
+.live-tv-now-logo{width:76px;height:58px;flex:0 0 76px;display:grid;place-items:center;position:relative;border:1px solid #2e4851;border-radius:7px;background:#f6f7f5;overflow:hidden}
+.live-tv-now-logo img{max-width:90%;max-height:85%;object-fit:contain}
+.live-tv-now-logo strong{position:absolute;bottom:2px;left:0;right:0;text-align:center;color:#14212a;font:700 9px 'Space Grotesk'}
+.live-tv-now-copy{min-width:0;flex:1}
+.live-tv-now-copy>span{color:#65c8bd;font-size:8px;font-weight:700;letter-spacing:1.4px}
+.live-tv-now-copy h1{margin:4px 0 2px;color:#eff4f0;font:700 25px 'Barlow Condensed';letter-spacing:1px}
+.live-tv-now-copy p{margin:0;color:#8da0a6;font-size:9px;line-height:1.45}
+.live-tv-official-link{display:inline-flex;align-items:center;gap:7px;padding:9px 11px;border:1px solid #35535a;border-radius:6px;color:#a8c9c4;font-size:9px;font-weight:700;white-space:nowrap}
+.live-tv-official-link:hover{border-color:#6ad7cb;color:#e1f7f1;background:#163137}
+.live-tv-library{padding:0 18px 14px}
+.live-tv-tabs{display:flex;gap:24px;border-bottom:1px solid #2b4149}
+.live-tv-tabs button{height:53px;display:flex;align-items:center;gap:9px;padding:0 13px;border:0;border-bottom:2px solid transparent;background:transparent;color:#899ba1;font-size:11px;font-weight:700;cursor:pointer}
+.live-tv-tabs button svg{color:#6e9295}
+.live-tv-tabs button.is-active{border-bottom-color:#55d6d0;color:#eaf5f0}
+.live-tv-tabs button.is-active svg{color:#65d8ce}
+.live-tv-tabs button span{min-width:18px;height:18px;display:grid;place-items:center;padding:0 4px;border-radius:10px;background:#20363d;color:#a6d9d2;font-size:8px}
+.live-tv-filter-row{padding:16px 0 13px;border-bottom:1px solid #263b43}
+.live-tv-country{display:flex;align-items:center;gap:9px;margin-bottom:12px}
+.argentina-flag{font-size:19px;line-height:1}
+.live-tv-country strong{color:#e1eeea;font:700 11px 'Space Grotesk';letter-spacing:1.4px}
+.live-tv-country>span:last-child{margin-left:auto;color:#71868d;font-size:8px}
+.live-tv-filters{display:flex;gap:7px;flex-wrap:wrap}
+.live-tv-filters button{min-height:29px;padding:0 13px;border:1px solid #30464e;border-radius:5px;background:#101d25;color:#8ea3a5;font-size:9px;font-weight:700;cursor:pointer}
+.live-tv-filters button.selected{border-color:#55c7bf;background:#1a4143;color:#d9f6ef;box-shadow:inset 0 0 0 1px #55c7bf22}
+.live-tv-channel-list{display:flex;flex-direction:column}
+.live-tv-channel{min-height:76px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #233840;transition:background .16s}
+.live-tv-channel.selected{background:linear-gradient(90deg,#1b4143a6,#13252d55 80%,transparent);box-shadow:inset 3px 0 #55d6d0}
+.live-tv-channel-main{min-width:0;flex:1;min-height:75px;display:grid;grid-template-columns:37px 63px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 4px 8px 9px;border:0;background:transparent;text-align:left;cursor:pointer}
+.live-tv-channel-number{color:#8aa0a5;font:600 16px 'Barlow Condensed';letter-spacing:.6px}
+.live-tv-channel-logo{height:44px;width:60px;display:grid;place-items:center;position:relative;border-radius:5px;background:#f5f6f4;overflow:hidden}
+.live-tv-channel-logo img{max-width:90%;max-height:80%;object-fit:contain}
+.live-tv-channel-logo b{position:absolute;bottom:1px;left:0;right:0;color:#14212a;text-align:center;font:700 8px 'Space Grotesk'}
+.live-tv-channel-info{min-width:0;display:flex;flex-direction:column;gap:4px}
+.live-tv-channel-info strong{color:#e3ece8;font:600 13px 'Space Grotesk'}
+.live-tv-channel-info small{color:#83979c;font-size:8px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live-tv-channel-status{display:flex;align-items:center;gap:6px;color:#80b6a5;font-size:7px;font-weight:700;letter-spacing:.7px;white-space:nowrap}
+.live-tv-channel-status i{width:6px;height:6px;border-radius:50%;background:#62d59d;box-shadow:0 0 9px #62d59d}
+.live-tv-favorite{width:33px;height:33px;flex:0 0 33px;display:grid;place-items:center;margin-right:4px;border:1px solid #30474f;border-radius:50%;background:#101d24;color:#7f9699;cursor:pointer}
+.live-tv-favorite.active{border-color:#bd9860;background:#382d1c;color:#f0c77e}
+.live-tv-channel-main:focus-visible,.live-tv-favorite:focus-visible,.live-tv-tabs button:focus-visible,.live-tv-filters button:focus-visible{outline:3px solid #55d6d0;outline-offset:3px;position:relative;z-index:2}
+.live-tv-empty-favorites{min-height:210px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:#6fa9a4;text-align:center}
+.live-tv-empty-favorites strong{color:#e4eeea;font:600 15px 'Space Grotesk'}
+.live-tv-empty-favorites span{color:#879a9f;font-size:10px}
+.live-tv-source-note{display:flex;align-items:center;gap:9px;margin-top:12px;padding:10px;border:1px solid #263d44;border-radius:6px;background:#0d1920;color:#82999c;font-size:8px;line-height:1.5}
+.live-tv-source-note svg{flex:0 0 auto;color:#65bdb4}
+.live-tv-source-note svg:last-child{margin-left:auto}
+@media(max-width:1050px){.live-tv-screen{grid-template-columns:1fr}.live-tv-library{padding-inline:18px}.live-tv-channel-main{grid-template-columns:38px 70px minmax(0,1fr) auto}.live-tv-player-stage{max-width:100%}}
+@media(max-width:620px){.live-tv-screen{padding-top:15px;gap:13px}.live-tv-now{padding:12px;gap:11px;flex-wrap:wrap}.live-tv-now-logo{width:60px;height:48px;flex-basis:60px}.live-tv-now-copy h1{font-size:21px}.live-tv-official-link{margin-left:auto;padding:8px;font-size:8px}.live-tv-library{padding:0 10px 11px}.live-tv-tabs button{height:47px}.live-tv-channel-main{grid-template-columns:29px 53px minmax(0,1fr);gap:7px;padding-left:4px}.live-tv-channel-logo{width:51px;height:39px}.live-tv-channel-status{display:none}.live-tv-channel-info strong{font-size:12px}.live-tv-channel-info small{font-size:7px}.live-tv-favorite{width:30px;height:30px;flex-basis:30px}.live-tv-source-note{font-size:7px}}
+@media(min-width:1200px) and (min-height:750px){.live-tv-screen{padding-top:30px;gap:24px}.live-tv-player-stage,.live-tv-library{border-radius:14px}.live-tv-channel{min-height:82px}.live-tv-channel-main{min-height:81px}.live-tv-channel-info strong{font-size:14px}.live-tv-channel-info small{font-size:9px}}
+
+/* Xuper-style live-TV visual language: graphite/navy surfaces and electric-blue active states. */
+.live-tv-screen{--cyan:#4c79ff;--tv-blue:#4c79ff;color:#f3f4fa}
+.live-tv-player-stage,.live-tv-library{border-color:#35384f;background:linear-gradient(155deg,#292b3d,#191b29 76%);box-shadow:0 22px 60px #0007}
+.live-tv-now{background:linear-gradient(90deg,#222538,#1c1e2c)}
+.live-tv-now-copy>span{color:#7ea1ff}
+.live-tv-official-link{border-color:#424b70;background:#20253a;color:#c5d2ff}
+.live-tv-official-link:hover{border-color:#6f91ff;color:#fff;background:#29375e}
+.live-tv-tabs{border-bottom-color:#3a3c50}
+.live-tv-tabs button.is-active{border-bottom-color:#4c79ff;color:#fff}
+.live-tv-tabs button.is-active svg{color:#80a1ff}
+.live-tv-tabs button span{background:#2c3454;color:#c6d5ff}
+.live-tv-filter-row{border-bottom-color:#35384c}
+.live-tv-country strong{color:#f0f2f8}
+.live-tv-filters button{border-color:#41445b;background:#202232;color:#a7adbf}
+.live-tv-filters button.selected{border-color:#4c79ff;background:#26365f;color:#e3eaff;box-shadow:inset 0 0 0 1px #6b8fff35}
+.live-tv-channel{border-bottom-color:#34364a}
+.live-tv-channel.selected{background:linear-gradient(90deg,#29375da8,#20263c66 80%,transparent);box-shadow:inset 3px 0 #4c79ff}
+.live-tv-channel-number{color:#aab1c6}
+.live-tv-channel-info strong{color:#f2f3f9}
+.live-tv-channel-info small{color:#a0a6b8}
+.live-tv-channel-status{color:#83d9b2}
+.live-tv-favorite{border-color:#454960;background:#202333;color:#aab1c5}
+.live-tv-favorite.active{border-color:#c49b58;background:#3c301e;color:#f0c77e}
+.live-tv-source-note{border-color:#3a3d52;background:#191c29;color:#a0a8bd}
+.live-tv-source-note svg{color:#88a5ff}
+.live-tv-channel-main:focus-visible,.live-tv-favorite:focus-visible,.live-tv-tabs button:focus-visible,.live-tv-filters button:focus-visible{outline-color:#80a1ff;box-shadow:0 0 0 6px #4c79ff25}
+
+.live-tv-page-shell{width:min(100%,1500px);margin:0 auto}
+.live-tv-page-actions{display:flex;justify-content:flex-end;padding:16px 0 0}
+.live-tv-guide-toggle{min-height:36px;display:inline-flex;align-items:center;gap:8px;padding:0 13px;border:1px solid #414a6c;border-radius:6px;background:#20263a;color:#c0ccf2;font-size:9px;font-weight:700;cursor:pointer}
+.live-tv-guide-toggle:hover,.live-tv-guide-toggle.active{border-color:#6b8eff;background:#2a3760;color:#fff}
+.live-tv-page-shell>.live-tv-screen{padding-top:12px}
+
+.home-featured-channels{padding:27px 0 34px;border-top:1px solid #293247;margin-top:8px}
+.home-featured-heading{display:flex;align-items:end;justify-content:space-between;gap:15px;margin-bottom:15px}
+.home-featured-heading h2{margin:6px 0 0;color:#f0f2f8;font:600 clamp(20px,2.4vw,27px) 'Space Grotesk';letter-spacing:-.7px}
+.home-featured-all{display:inline-flex;align-items:center;gap:5px;padding:8px 0;border:0;background:transparent;color:#9eb5ff;font-size:8px;font-weight:700;letter-spacing:1.2px;cursor:pointer}
+.home-featured-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.home-featured-channel{min-width:0;min-height:110px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:11px 8px;border:1px solid #363b53;border-radius:8px;background:linear-gradient(145deg,#282b3c,#1a1d2b);cursor:pointer;transition:transform .18s,border-color .18s,background .18s}
+.home-featured-channel:hover,.home-featured-channel:focus-visible{transform:translateY(-3px);border-color:#648aff;background:linear-gradient(145deg,#303955,#1e2438)}
+.home-featured-logo{width:74px;height:42px;display:grid;place-items:center;position:relative;overflow:hidden;border-radius:5px;background:#f6f7f5}
+.home-featured-logo img{max-width:92%;max-height:85%;object-fit:contain}
+.home-featured-logo b{position:absolute;bottom:1px;left:0;right:0;color:#18202c;text-align:center;font:700 7px 'Space Grotesk'}
+.home-featured-name{color:#e9edf8;font:600 10px 'Space Grotesk';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.home-featured-live{display:flex;align-items:center;gap:5px;color:#90b3a5;font-size:7px;font-weight:700;letter-spacing:.8px}
+.home-featured-live i{width:5px;height:5px;border-radius:50%;background:#65dba0;box-shadow:0 0 8px #65dba0}
+@media(max-width:850px){.home-featured-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:460px){.home-featured-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-featured-channel{min-height:96px}}
+
+/* Neutral source indicators: availability is decided by each broadcaster, not assumed by the UI. */
+.live-tv-channel-status{color:#a7b9ee}
+.live-tv-channel-status i{background:#7897ff;box-shadow:0 0 8px #7897ff}
+.live-tv-player-brand .live-dot{background:#7897ff;box-shadow:0 0 9px #7897ff}
+.home-featured-live{color:#a7b9ee}
+.home-featured-live i{background:#7897ff;box-shadow:0 0 7px #7897ff}
+
+.live-tv-official-link:focus-visible,.live-tv-player iframe:focus-visible{outline:3px solid #80a1ff;outline-offset:3px;box-shadow:0 0 0 6px #4c79ff25}

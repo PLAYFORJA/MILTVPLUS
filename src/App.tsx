@@ -5,6 +5,7 @@ import { Activity, AlertCircle, ArrowLeft, AudioLines, CalendarDays, Check, Chev
 import { runStartup, type StartupUpdate } from './startup/runStartup'
 import { supabase } from './lib/supabase'
 import PlaybackPlayer, { type PlaybackPayload } from './PlaybackPlayer'
+import OfficialLiveTV, { officialChannels } from './OfficialLiveTV'
 import EPGGuide, { type EPGGuideChannel, type EPGProgram } from './EPGGuide'
 
 type Section = 'live_tv' | 'radio' | 'music'
@@ -27,7 +28,7 @@ function readFavorites(): string[] {
   } catch { return [] }
 }
 function AnvilMark({ large = false }: { large?: boolean }) {
-  return <span className={large ? 'anvil-mark anvil-mark-large' : 'anvil-mark'} aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><path d="M12 15h40l-5 10H34l-4 9h18l-8 11H14l5-11h7l4-9H13l-1-10Z"/><path d="m8 49 47 0-4 7H12l-4-7Z"/><path d="m24 12 3-5h13l3 5"/></svg></span>
+  return <span className={large ? 'anvil-mark anvil-mark-large' : 'anvil-mark'} aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12 32 20 43 12"/><rect x="8" y="21" width="48" height="31" rx="6"/><path d="m27 29 14 7-14 8V29Z" fill="currentColor" stroke="none"/><path d="M22 58h20"/></svg></span>
 }
 async function playbackErrorLabel(error: unknown): Promise<string> {
   const context = (error as { context?: unknown } | null)?.context
@@ -75,7 +76,7 @@ export default function App() {
 
   async function load(section: Section) {
     const requestId = ++requestSequence.current
-    setLoading(true); setError(null); setItems([]); setGuideChannels([]); setPlayback(null); setPlaybackError(null); setGuideOpen(false)
+    setLoading(true); setError(null); setItems([]); setGuideChannels([]); setGuideOpen(false); setPlayback(null); setPlaybackError(null)
     if (!supabase) { setError('La conexión con el catálogo no está configurada.'); setLoading(false); return }
     try {
       const category = await supabase.from('content_categories').select('id').eq('slug', section).eq('is_enabled', true).maybeSingle()
@@ -106,6 +107,7 @@ export default function App() {
           id: item.id, title: item.title, logoUrl: item.artwork_url, programs: byItem.get(item.id) ?? [],
         })))
       }
+
     } catch (cause) {
       if (requestId === requestSequence.current) setError(cause instanceof Error ? cause.message : 'No se pudo consultar el catálogo central.')
     } finally { if (requestId === requestSequence.current) setLoading(false) }
@@ -128,13 +130,13 @@ export default function App() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const backKeys = ['Escape', 'Backspace', 'BrowserBack', 'GoBack']
-      if (backKeys.includes(event.key) && playback) { event.preventDefault(); setPlayback(null); return }
       if (backKeys.includes(event.key) && guideOpen) { event.preventDefault(); setGuideOpen(false); return }
+      if (backKeys.includes(event.key) && playback) { event.preventDefault(); setPlayback(null); return }
       if (backKeys.includes(event.key) && screen !== 'home' && screen !== 'startup') { event.preventDefault(); setScreen('home'); return }
       if (playback && event.target instanceof HTMLMediaElement) return
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return
       if (!['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'].includes(event.key)) return
-      const buttons = Array.from(document.querySelectorAll<HTMLElement>(playback ? '.player-overlay button:not(:disabled)' : 'button:not(:disabled)')).filter(node => node.offsetParent !== null)
+      const buttons = Array.from(document.querySelectorAll<HTMLElement>(playback ? '.player-overlay button:not(:disabled), .player-overlay a[href]' : 'button:not(:disabled), a[href], iframe[tabindex="0"]')).filter(node => node.offsetParent !== null)
       if (!buttons.length) return
       const current = document.activeElement as HTMLElement | null
       const currentIndex = current ? buttons.indexOf(current) : -1
@@ -207,16 +209,24 @@ export default function App() {
       </section>
       <section className="module-section"><div className="section-title-row"><div><span className="section-overline">TUS ESPACIOS</span><h2>Elegí qué disfrutar.</h2></div><span className="section-side-note">UN SOLO CATÁLOGO · ACTUALIZACIÓN CENTRAL</span></div>
         <div className="module-deck">{modules.map((module,index)=>{const Icon=module.icon;return <button key={module.id} className={'module-tile module-'+module.id} onClick={()=>setScreen(module.id)}><div className="tile-topline"><span>0{index+1} / MODULE</span><Icon size={19}/></div><div className="tile-art"><div className="tile-art-lines"/><div className="tile-art-core"><Icon size={46} strokeWidth={1.15}/></div><span className="tile-art-index">M{index+1}</span></div><div className="tile-copy"><span>{module.subtitle}</span><strong>{module.title}</strong><small>{module.description}</small></div><div className="tile-bottom"><span>EXPLORAR SECCIÓN</span><ChevronRight size={17}/></div></button>})}</div>
+      </section>
+      <section className="home-featured-channels">
+        <div className="home-featured-heading"><div><span className="section-overline">SEÑALES ARGENTINAS</span><h2>Canales oficiales en vivo.</h2></div><button className="home-featured-all" onClick={()=>setScreen('live_tv')}>VER TODOS <ChevronRight size={15}/></button></div>
+        <div className="home-featured-grid">{officialChannels.map(channel=><button key={channel.id} className="home-featured-channel" onClick={()=>setScreen('live_tv')}><span className="home-featured-logo"><img src={channel.logo} alt="" onError={event=>{event.currentTarget.style.display='none'}}/><b>{channel.name}</b></span><span className="home-featured-name">{channel.name}</span><span className="home-featured-live"><i/> OFICIAL</span></button>)}</div>
       </section><footer className="workspace-footer"><span>MILTVPLUS © 2026</span><span>HECHO PARA DISFRUTAR EN PANTALLA GRANDE</span><span>WEB EXPERIENCE / 01</span></footer>
+    </div> : screen === 'live_tv' ? <div className="live-tv-page-shell">
+      <div className="live-tv-page-actions"><button className={guideOpen ? 'live-tv-guide-toggle active' : 'live-tv-guide-toggle'} onClick={() => setGuideOpen(value => !value)}><CalendarDays size={16}/> Guía de programación</button></div>
+      <OfficialLiveTV />
+      {guideOpen && <EPGGuide channels={guideChannels} onClose={() => setGuideOpen(false)} />}
     </div> : currentModule ? <div className={'catalog-content catalog-'+screen}>
       <section className="catalog-masthead"><div className="catalog-heading-copy"><button className="breadcrumb-back" onClick={()=>setScreen('home')}><ArrowLeft size={15}/> INICIO <span>/</span> {currentModule.title}</button><span className="section-overline">{currentModule.subtitle} / MILTVPLUS</span><h1>{labels[screen]}</h1><p>{currentModule.description}</p></div>
-        <div className="catalog-art-panel"><div className="catalog-art-orbit"/><div className="catalog-art-center"><currentModule.icon size={50} strokeWidth={1.1}/></div><span className="catalog-art-number">{screen==='live_tv'?'01':screen==='radio'?'02':'03'}</span><span className="catalog-art-signature">MILTV / SIGNAL</span></div>
+        <div className="catalog-art-panel"><div className="catalog-art-orbit"/><div className="catalog-art-center"><currentModule.icon size={50} strokeWidth={1.1}/></div><span className="catalog-art-number">{screen==='radio'?'02':'03'}</span><span className="catalog-art-signature">MILTV / SIGNAL</span></div>
       </section>
       <section className="catalog-control-strip"><div className="catalog-count"><strong>{items.length.toString().padStart(2,'0')}</strong><span>{currentModule.countLabel} disponibles en el catálogo central</span></div>
-        <div className="catalog-tools"><label className="search-field"><Search size={17}/><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Buscar en esta sección" aria-label="Buscar en esta sección"/><kbd>⌕</kbd></label><button className={favoritesOnly?'tool-button active':'tool-button'} onClick={()=>setFavoritesOnly(value=>!value)}><Activity size={16}/> Favoritos</button>{screen==='live_tv'&&<button className={guideOpen?'tool-button active':'tool-button'} onClick={()=>setGuideOpen(value=>!value)}><CalendarDays size={16}/> Guía TV</button>}<button className="tool-icon-button" onClick={()=>void load(screen)} disabled={loading} aria-label="Actualizar catálogo" title="Actualizar catálogo"><RefreshCw className={loading?'icon-spin':''} size={17}/></button></div>
+        <div className="catalog-tools"><label className="search-field"><Search size={17}/><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Buscar en esta sección" aria-label="Buscar en esta sección"/><kbd>⌕</kbd></label><button className={favoritesOnly?'tool-button active':'tool-button'} onClick={()=>setFavoritesOnly(value=>!value)}><Activity size={16}/> Favoritos</button><button className="tool-icon-button" onClick={()=>void load(screen)} disabled={loading} aria-label="Actualizar catálogo" title="Actualizar catálogo"><RefreshCw className={loading?'icon-spin':''} size={17}/></button></div>
       </section>
       {playbackError&&<div className="notice notice-error" role="alert"><AlertCircle size={18}/>{playbackError}</div>}
-      {guideOpen&&screen==='live_tv'&&<EPGGuide channels={guideChannels} onClose={()=>setGuideOpen(false)}/>}
+      
       {loading?<div className="catalog-state"><LoaderCircle className="icon-spin" size={30}/><strong>Conectando con la biblioteca…</strong><span>Consultando las señales publicadas.</span></div>
       :error?<div className="catalog-state catalog-state-error"><AlertCircle size={30}/><strong>No se pudo cargar la sección</strong><span>{error}</span><button className="button button-outline" onClick={()=>void load(screen)}><RefreshCw size={16}/> Reintentar</button></div>
       :visibleItems.length===0?<div className="empty-library"><div className="empty-orbit"><currentModule.icon size={36} strokeWidth={1.2}/></div><span className="section-overline">{favoritesOnly?'TU COLECCIÓN':'BIBLIOTECA CENTRAL'}</span><h2>{favoritesOnly?'Todavía no guardaste favoritos.':'Esta sección todavía no tiene señales publicadas.'}</h2><p>{favoritesOnly?'Marcá tus canales y emisoras preferidas para encontrarlos acá.':'El catálogo está conectado, pero aún no se registraron fuentes autorizadas con contenido disponible. Cuando se sincronice una fuente, los elementos se van a clasificar y ordenar automáticamente.'}</p><a className="button button-outline" href="/admin"><ShieldCheck size={16}/> Revisar administración central</a><small>NO SE MUESTRAN CANALES DE RELLENO NI ENLACES INVENTADOS</small></div>
