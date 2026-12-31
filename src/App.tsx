@@ -28,7 +28,7 @@ function readFavorites(): string[] {
   } catch { return [] }
 }
 function AnvilMark({ large = false }: { large?: boolean }) {
-  return <span className={large ? 'anvil-mark anvil-mark-large' : 'anvil-mark'} aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12 32 20 43 12"/><rect x="8" y="21" width="48" height="31" rx="6"/><path d="m27 29 14 7-14 8V29Z" fill="currentColor" stroke="none"/><path d="M22 58h20"/></svg></span>
+  return <span className={large ? 'anvil-mark anvil-mark-large' : 'anvil-mark'} aria-hidden="true"><svg viewBox="0 0 96 64" role="img" aria-hidden="true"><defs><linearGradient id="anvil-metal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffffff"/><stop offset=".28" stopColor="#aeb5c8"/><stop offset=".52" stopColor="#f7f4ff"/><stop offset=".76" stopColor="#777f98"/><stop offset="1" stopColor="#e7e4f4"/></linearGradient></defs><path d="M8 15 25 7 75 7 90 15 82 25 61 25 55 34 49 47 39 54 18 54 24 44 31 37 33 27 18 27Z" fill="url(#anvil-metal)" stroke="#f6edff" strokeWidth="1.3" strokeLinejoin="round"/><path d="M18 15 73 15 84 17" stroke="#fff" strokeWidth="2" opacity=".75"/><path d="M35 28 48 31 61 25" fill="none" stroke="#555d75" strokeWidth="1.5" opacity=".7"/></svg></span>
 }
 async function playbackErrorLabel(error: unknown): Promise<string> {
   const context = (error as { context?: unknown } | null)?.context
