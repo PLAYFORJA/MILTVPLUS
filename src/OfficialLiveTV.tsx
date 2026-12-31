@@ -142,7 +142,7 @@ export default function OfficialLiveTV() {
             allowFullScreen
             referrerPolicy="strict-origin-when-cross-origin"
           />
-          <div className="live-tv-player-brand"><span className="live-dot" /> EN VIVO <i /> MILTVPLUS</div>
+          <div className="live-tv-player-brand"><span className="live-dot" /> PLAYER OFICIAL <i /> MILTVPLUS</div>
         </div>
         <div className="live-tv-now">
           <div className="live-tv-now-logo"><img src={selected.logo} alt={selected.name} onError={event => { event.currentTarget.style.display = 'none' }} /><strong>{selected.name}</strong></div>
@@ -170,7 +170,7 @@ export default function OfficialLiveTV() {
                   <span className="live-tv-channel-number">{channel.number}</span>
                   <span className="live-tv-channel-logo"><img src={channel.logo} alt="" onError={event => { event.currentTarget.style.display = 'none' }} /><b>{channel.name}</b></span>
                   <span className="live-tv-channel-info"><strong>{channel.name}</strong><small>{channel.tagline}</small></span>
-                  <span className="live-tv-channel-status"><i /> SEÑAL OFICIAL</span>
+                  <span className="live-tv-channel-status"><i /> FUENTE OFICIAL</span>
                 </button>
                 <button className={favorites.includes(channel.id) ? 'live-tv-favorite active' : 'live-tv-favorite'} onClick={() => toggleFavorite(channel.id)} aria-label={favorites.includes(channel.id) ? 'Quitar de favoritos' : 'Agregar a favoritos'}><Heart size={18} fill={favorites.includes(channel.id) ? 'currentColor' : 'none'} /></button>
               </article>
