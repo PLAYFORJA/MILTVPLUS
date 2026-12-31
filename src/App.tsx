@@ -104,6 +104,7 @@ export default function App() {
       void NativeApp.exitApp()
     }).then(handle => { removeListener = () => { void handle.remove() }; if (!active) removeListener() })
     return () => { active = false; removeListener?.() }
+  }, [screen, playback])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -133,6 +134,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
+  }, [screen, playback])
 
   async function playItem(item: CatalogItem) {
     if (playbackBusyId || !supabase) return
