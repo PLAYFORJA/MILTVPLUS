@@ -6,6 +6,8 @@ type RequestPayload = {
   providerName?: unknown
   baseUrl?: unknown
   licenseReference?: unknown
+  playlistPath?: unknown
+  epgPath?: unknown
   sourceId?: unknown
   confirmDistributionRights?: unknown
   categorySlug?: unknown
@@ -71,6 +73,19 @@ function validUuid(value: unknown): value is string {
 
 function readText(value: unknown): string {
   return typeof value === 'string' ? value.trim() : ''
+}
+
+function normalizeRelativeFeedPath(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const path = value.trim()
+  if (
+    !path || path.length > 1000 || path.startsWith('/') ||
+    path.includes('\\') || /[?#]/.test(path) ||
+    /%2e/i.test(path) || /%2f/i.test(path) ||
+    path.split('/').some(segment => segment === '.' || segment === '..') ||
+    /^https?:\/\//i.test(path)
+  ) return null
+  return path
 }
 
 function normalizeProviderUrl(value: unknown): string | null {
@@ -152,31 +167,73 @@ Deno.serve(async (request: Request) => {
 
     switch (payload.action) {
       case 'source.list': {
-        const { data, error } = await adminClient.rpc('admin_list_content_sources')
-        if (error) return rpcError(error)
-        return respond(200, { sources: data ?? [] })
+        const [sourceResult, syncResult] = await Promise.all([
+          adminClient.rpc('admin_list_content_sources'),
+          adminClient.rpc('admin_list_catalog_sync_status'),
+        ])
+        if (sourceResult.error) return rpcError(sourceResult.error)
+        if (syncResult.error) return rpcError(syncResult.error)
+        const syncById = new Map<string, Record<string, unknown>>()
+        for (const item of syncResult.data ?? []) syncById.set(String(item.id), item as Record<string, unknown>)
+        const sources = (sourceResult.data ?? []).map((source: Record<string, unknown>) => ({
+          ...source,
+          ...(syncById.get(String(source.id)) ?? {}),
+        }))
+        return respond(200, { sources })
       }
 
       case 'source.register': {
         const providerName = readText(payload.providerName)
         const licenseReference = readText(payload.licenseReference)
         const baseUrl = normalizeProviderUrl(payload.baseUrl)
+        const playlistPath = normalizeRelativeFeedPath(payload.playlistPath)
+        const epgPath = payload.epgPath === null || payload.epgPath === undefined || readText(payload.epgPath) === ''
+          ? null
+          : normalizeRelativeFeedPath(payload.epgPath)
         if (providerName.length < 2 || providerName.length > 120) return respond(400, { error: 'invalid_provider_name' })
         if (!baseUrl) return respond(400, { error: 'provider_url_must_be_https_without_credentials_or_query' })
+        // Keep the previous admin client compatible until the redesigned web build is promoted.
+        // Legacy registrations remain disabled and cannot be picked up by the automatic sync worker.
+        if (!playlistPath && (payload.playlistPath === undefined || payload.playlistPath === null || readText(payload.playlistPath) === '')) {
+          if (licenseReference.length < 3 || licenseReference.length > 300) return respond(400, { error: 'license_reference_required' })
+          if (payload.confirmDistributionRights !== true) return respond(400, { error: 'distribution_rights_confirmation_required' })
+          const { data, error } = await adminClient.rpc('admin_register_content_source', {
+            p_provider_name: providerName,
+            p_base_url: baseUrl,
+            p_license_reference: licenseReference,
+            p_actor_user_id: user.id,
+          })
+          if (error) return rpcError(error)
+          return respond(201, {
+            sourceId: data,
+            enabled: false,
+            licenseVerified: false,
+            message: 'Proveedor registrado como pendiente de revisión en el panel anterior.',
+          })
+        }
+        if (new URL(baseUrl).pathname !== '/') return respond(400, { error: 'provider_url_must_be_https_without_credentials_or_query' })
+        if (!playlistPath) return respond(400, { error: 'playlist_path_invalid' })
+        if (payload.epgPath !== null && payload.epgPath !== undefined && readText(payload.epgPath) !== '' && !epgPath) {
+          return respond(400, { error: 'epg_path_invalid' })
+        }
         if (licenseReference.length < 3 || licenseReference.length > 300) return respond(400, { error: 'license_reference_required' })
+        if (payload.confirmDistributionRights !== true) return respond(400, { error: 'distribution_rights_confirmation_required' })
 
-        const { data, error } = await adminClient.rpc('admin_register_content_source', {
+        const { data, error } = await adminClient.rpc('admin_register_automated_source', {
           p_provider_name: providerName,
           p_base_url: baseUrl,
+          p_playlist_path: playlistPath,
+          p_epg_path: epgPath,
           p_license_reference: licenseReference,
           p_actor_user_id: user.id,
+          p_confirm_distribution_rights: true,
         })
         if (error) return rpcError(error)
         return respond(201, {
           sourceId: data,
-          enabled: false,
-          licenseVerified: false,
-          message: 'Proveedor registrado como pendiente de verificación.',
+          enabled: true,
+          licenseVerified: true,
+          message: 'Fuente autorizada y registrada. La sincronización central se ejecutará automáticamente cada seis horas.',
         })
       }
 

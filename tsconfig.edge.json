@@ -6,11 +6,16 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "lib": ["ES2022", "DOM"]
+    "lib": [
+      "ES2022",
+      "DOM"
+    ],
+    "allowImportingTsExtensions": true
   },
   "files": [
     "supabase/functions/deno-env.d.ts",
     "supabase/functions/admin-content/index.ts",
-    "supabase/functions/public-playback/index.ts"
+    "supabase/functions/public-playback/index.ts",
+    "supabase/functions/catalog-sync/index.ts"
   ]
 }
