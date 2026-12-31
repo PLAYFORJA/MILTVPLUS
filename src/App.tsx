@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { App as NativeApp } from '@capacitor/app'
-import { Activity, AlertCircle, ArrowLeft, AudioLines, CalendarDays, Check, ChevronRight, CirclePlay, LoaderCircle, Play, RadioTower, RefreshCw, Search, ShieldCheck, Tv2 } from 'lucide-react'
+import { Activity, AlertCircle, ArrowLeft, AudioLines, Check, ChevronRight, CirclePlay, LoaderCircle, Play, RadioTower, RefreshCw, Search, ShieldCheck, Tv2 } from 'lucide-react'
 import { runStartup, type StartupUpdate } from './startup/runStartup'
 import { supabase } from './lib/supabase'
 import PlaybackPlayer, { type PlaybackPayload } from './PlaybackPlayer'
-import EPGGuide, { type EPGGuideChannel, type EPGProgram } from './EPGGuide'
+import type { EPGGuideChannel, EPGProgram } from './EPGGuide'
 import OfficialLiveTV from './OfficialLiveTV'
 
 type Section = 'live_tv' | 'radio' | 'music'
@@ -211,13 +211,13 @@ export default function App() {
       </section><footer className="workspace-footer"><span>MILTVPLUS © 2026</span><span>HECHO PARA DISFRUTAR EN PANTALLA GRANDE</span><span>WEB EXPERIENCE / 01</span></footer>
     </div> : screen === 'live_tv' ? <OfficialLiveTV /> : currentModule ? <div className={'catalog-content catalog-'+screen}>
       <section className="catalog-masthead"><div className="catalog-heading-copy"><button className="breadcrumb-back" onClick={()=>setScreen('home')}><ArrowLeft size={15}/> INICIO <span>/</span> {currentModule.title}</button><span className="section-overline">{currentModule.subtitle} / MILTVPLUS</span><h1>{labels[screen]}</h1><p>{currentModule.description}</p></div>
-        <div className="catalog-art-panel"><div className="catalog-art-orbit"/><div className="catalog-art-center"><currentModule.icon size={50} strokeWidth={1.1}/></div><span className="catalog-art-number">{screen==='live_tv'?'01':screen==='radio'?'02':'03'}</span><span className="catalog-art-signature">MILTV / SIGNAL</span></div>
+        <div className="catalog-art-panel"><div className="catalog-art-orbit"/><div className="catalog-art-center"><currentModule.icon size={50} strokeWidth={1.1}/></div><span className="catalog-art-number">{screen==='radio'?'02':'03'}</span><span className="catalog-art-signature">MILTV / SIGNAL</span></div>
       </section>
       <section className="catalog-control-strip"><div className="catalog-count"><strong>{items.length.toString().padStart(2,'0')}</strong><span>{currentModule.countLabel} disponibles en el catálogo central</span></div>
-        <div className="catalog-tools"><label className="search-field"><Search size={17}/><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Buscar en esta sección" aria-label="Buscar en esta sección"/><kbd>⌕</kbd></label><button className={favoritesOnly?'tool-button active':'tool-button'} onClick={()=>setFavoritesOnly(value=>!value)}><Activity size={16}/> Favoritos</button>{screen==='live_tv'&&<button className={guideOpen?'tool-button active':'tool-button'} onClick={()=>setGuideOpen(value=>!value)}><CalendarDays size={16}/> Guía TV</button>}<button className="tool-icon-button" onClick={()=>void load(screen)} disabled={loading} aria-label="Actualizar catálogo" title="Actualizar catálogo"><RefreshCw className={loading?'icon-spin':''} size={17}/></button></div>
+        <div className="catalog-tools"><label className="search-field"><Search size={17}/><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Buscar en esta sección" aria-label="Buscar en esta sección"/><kbd>⌕</kbd></label><button className={favoritesOnly?'tool-button active':'tool-button'} onClick={()=>setFavoritesOnly(value=>!value)}><Activity size={16}/> Favoritos</button><button className="tool-icon-button" onClick={()=>void load(screen)} disabled={loading} aria-label="Actualizar catálogo" title="Actualizar catálogo"><RefreshCw className={loading?'icon-spin':''} size={17}/></button></div>
       </section>
       {playbackError&&<div className="notice notice-error" role="alert"><AlertCircle size={18}/>{playbackError}</div>}
-      {guideOpen&&screen==='live_tv'&&<EPGGuide channels={guideChannels} onClose={()=>setGuideOpen(false)}/>}
+      
       {loading?<div className="catalog-state"><LoaderCircle className="icon-spin" size={30}/><strong>Conectando con la biblioteca…</strong><span>Consultando las señales publicadas.</span></div>
       :error?<div className="catalog-state catalog-state-error"><AlertCircle size={30}/><strong>No se pudo cargar la sección</strong><span>{error}</span><button className="button button-outline" onClick={()=>void load(screen)}><RefreshCw size={16}/> Reintentar</button></div>
       :visibleItems.length===0?<div className="empty-library"><div className="empty-orbit"><currentModule.icon size={36} strokeWidth={1.2}/></div><span className="section-overline">{favoritesOnly?'TU COLECCIÓN':'BIBLIOTECA CENTRAL'}</span><h2>{favoritesOnly?'Todavía no guardaste favoritos.':'Esta sección todavía no tiene señales publicadas.'}</h2><p>{favoritesOnly?'Marcá tus canales y emisoras preferidas para encontrarlos acá.':'El catálogo está conectado, pero aún no se registraron fuentes autorizadas con contenido disponible. Cuando se sincronice una fuente, los elementos se van a clasificar y ordenar automáticamente.'}</p><a className="button button-outline" href="/admin"><ShieldCheck size={16}/> Revisar administración central</a><small>NO SE MUESTRAN CANALES DE RELLENO NI ENLACES INVENTADOS</small></div>
