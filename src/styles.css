@@ -108,3 +108,19 @@
 .live-tv-guide-toggle{min-height:36px;display:inline-flex;align-items:center;gap:8px;padding:0 13px;border:1px solid #414a6c;border-radius:6px;background:#20263a;color:#c0ccf2;font-size:9px;font-weight:700;cursor:pointer}
 .live-tv-guide-toggle:hover,.live-tv-guide-toggle.active{border-color:#6b8eff;background:#2a3760;color:#fff}
 .live-tv-page-shell>.live-tv-screen{padding-top:12px}
+
+.home-featured-channels{padding:27px 0 34px;border-top:1px solid #293247;margin-top:8px}
+.home-featured-heading{display:flex;align-items:end;justify-content:space-between;gap:15px;margin-bottom:15px}
+.home-featured-heading h2{margin:6px 0 0;color:#f0f2f8;font:600 clamp(20px,2.4vw,27px) 'Space Grotesk';letter-spacing:-.7px}
+.home-featured-all{display:inline-flex;align-items:center;gap:5px;padding:8px 0;border:0;background:transparent;color:#9eb5ff;font-size:8px;font-weight:700;letter-spacing:1.2px;cursor:pointer}
+.home-featured-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.home-featured-channel{min-width:0;min-height:110px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:11px 8px;border:1px solid #363b53;border-radius:8px;background:linear-gradient(145deg,#282b3c,#1a1d2b);cursor:pointer;transition:transform .18s,border-color .18s,background .18s}
+.home-featured-channel:hover,.home-featured-channel:focus-visible{transform:translateY(-3px);border-color:#648aff;background:linear-gradient(145deg,#303955,#1e2438)}
+.home-featured-logo{width:74px;height:42px;display:grid;place-items:center;position:relative;overflow:hidden;border-radius:5px;background:#f6f7f5}
+.home-featured-logo img{max-width:92%;max-height:85%;object-fit:contain}
+.home-featured-logo b{position:absolute;bottom:1px;left:0;right:0;color:#18202c;text-align:center;font:700 7px 'Space Grotesk'}
+.home-featured-name{color:#e9edf8;font:600 10px 'Space Grotesk';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.home-featured-live{display:flex;align-items:center;gap:5px;color:#90b3a5;font-size:7px;font-weight:700;letter-spacing:.8px}
+.home-featured-live i{width:5px;height:5px;border-radius:50%;background:#65dba0;box-shadow:0 0 8px #65dba0}
+@media(max-width:850px){.home-featured-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:460px){.home-featured-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-featured-channel{min-height:96px}}
