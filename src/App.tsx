@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { App as NativeApp } from '@capacitor/app'
-import { Activity, AlertCircle, ArrowLeft, AudioLines, Check, ChevronRight, CirclePlay, LoaderCircle, Play, RadioTower, RefreshCw, Search, ShieldCheck, Tv2 } from 'lucide-react'
+import { Activity, AlertCircle, ArrowLeft, AudioLines, CalendarDays, Check, ChevronRight, CirclePlay, LoaderCircle, Play, RadioTower, RefreshCw, Search, ShieldCheck, Tv2 } from 'lucide-react'
 import { runStartup, type StartupUpdate } from './startup/runStartup'
 import { supabase } from './lib/supabase'
 import PlaybackPlayer, { type PlaybackPayload } from './PlaybackPlayer'
 import OfficialLiveTV from './OfficialLiveTV'
+import EPGGuide, { type EPGGuideChannel, type EPGProgram } from './EPGGuide'
 
 type Section = 'live_tv' | 'radio' | 'music'
 type Screen = 'startup' | 'home' | Section
@@ -59,6 +60,8 @@ export default function App() {
   const [favorites, setFavorites] = useState<string[]>(readFavorites)
   const [favoritesOnly, setFavoritesOnly] = useState(false)
   const [search, setSearch] = useState('')
+  const [guideOpen, setGuideOpen] = useState(false)
+  const [guideChannels, setGuideChannels] = useState<EPGGuideChannel[]>([])
   const requestSequence = useRef(0)
 
   async function start() {
@@ -73,7 +76,7 @@ export default function App() {
 
   async function load(section: Section) {
     const requestId = ++requestSequence.current
-    setLoading(true); setError(null); setItems([]); setPlayback(null); setPlaybackError(null)
+    setLoading(true); setError(null); setItems([]); setGuideChannels([]); setGuideOpen(false); setPlayback(null); setPlaybackError(null)
     if (!supabase) { setError('La conexión con el catálogo no está configurada.'); setLoading(false); return }
     try {
       const category = await supabase.from('content_categories').select('id').eq('slug', section).eq('is_enabled', true).maybeSingle()
@@ -87,28 +90,47 @@ export default function App() {
       const nextItems = (result.data ?? []) as CatalogItem[]
       if (requestId !== requestSequence.current) return
       setItems(nextItems)
+      if (section === 'live_tv' && nextItems.length) {
+        const guide = await supabase.from('epg_programs')
+          .select('id,content_item_id,title,description,starts_at,ends_at')
+          .in('content_item_id', nextItems.map(item => item.id))
+          .gte('ends_at', new Date(Date.now() - 30 * 60_000).toISOString())
+          .order('starts_at', { ascending: true }).limit(8000)
+        if (guide.error) throw guide.error
+        const byItem = new Map<string, EPGProgram[]>()
+        for (const row of guide.data ?? []) {
+          const programs = byItem.get(row.content_item_id) ?? []
+          programs.push({ id: row.id, title: row.title, description: row.description, startsAt: row.starts_at, endsAt: row.ends_at })
+          byItem.set(row.content_item_id, programs)
+        }
+        if (requestId === requestSequence.current) setGuideChannels(nextItems.map(item => ({
+          id: item.id, title: item.title, logoUrl: item.artwork_url, programs: byItem.get(item.id) ?? [],
+        })))
+      }
 
     } catch (cause) {
       if (requestId === requestSequence.current) setError(cause instanceof Error ? cause.message : 'No se pudo consultar el catálogo central.')
     } finally { if (requestId === requestSequence.current) setLoading(false) }
   }
-  useEffect(() => { if (screen === 'radio' || screen === 'music') void load(screen) }, [screen])
+  useEffect(() => { if (screen === 'live_tv' || screen === 'radio' || screen === 'music') void load(screen) }, [screen])
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
     let active = true
     let removeListener: (() => void) | undefined
     void NativeApp.addListener('backButton', () => {
+      if (guideOpen) { setGuideOpen(false); return }
       if (playback) { setPlayback(null); return }
       if (screen !== 'home' && screen !== 'startup') { setScreen('home'); return }
       void NativeApp.exitApp()
     }).then(handle => { removeListener = () => { void handle.remove() }; if (!active) removeListener() })
     return () => { active = false; removeListener?.() }
-  }, [screen, playback])
+  }, [screen, playback, guideOpen])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const backKeys = ['Escape', 'Backspace', 'BrowserBack', 'GoBack']
+      if (backKeys.includes(event.key) && guideOpen) { event.preventDefault(); setGuideOpen(false); return }
       if (backKeys.includes(event.key) && playback) { event.preventDefault(); setPlayback(null); return }
       if (backKeys.includes(event.key) && screen !== 'home' && screen !== 'startup') { event.preventDefault(); setScreen('home'); return }
       if (playback && event.target instanceof HTMLMediaElement) return
@@ -134,7 +156,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [screen, playback])
+  }, [screen, playback, guideOpen])
 
   async function playItem(item: CatalogItem) {
     if (playbackBusyId || !supabase) return
@@ -188,7 +210,11 @@ export default function App() {
       <section className="module-section"><div className="section-title-row"><div><span className="section-overline">TUS ESPACIOS</span><h2>Elegí qué disfrutar.</h2></div><span className="section-side-note">UN SOLO CATÁLOGO · ACTUALIZACIÓN CENTRAL</span></div>
         <div className="module-deck">{modules.map((module,index)=>{const Icon=module.icon;return <button key={module.id} className={'module-tile module-'+module.id} onClick={()=>setScreen(module.id)}><div className="tile-topline"><span>0{index+1} / MODULE</span><Icon size={19}/></div><div className="tile-art"><div className="tile-art-lines"/><div className="tile-art-core"><Icon size={46} strokeWidth={1.15}/></div><span className="tile-art-index">M{index+1}</span></div><div className="tile-copy"><span>{module.subtitle}</span><strong>{module.title}</strong><small>{module.description}</small></div><div className="tile-bottom"><span>EXPLORAR SECCIÓN</span><ChevronRight size={17}/></div></button>})}</div>
       </section><footer className="workspace-footer"><span>MILTVPLUS © 2026</span><span>HECHO PARA DISFRUTAR EN PANTALLA GRANDE</span><span>WEB EXPERIENCE / 01</span></footer>
-    </div> : screen === 'live_tv' ? <OfficialLiveTV /> : currentModule ? <div className={'catalog-content catalog-'+screen}>
+    </div> : screen === 'live_tv' ? <div className="live-tv-page-shell">
+      <div className="live-tv-page-actions"><button className={guideOpen ? 'live-tv-guide-toggle active' : 'live-tv-guide-toggle'} onClick={() => setGuideOpen(value => !value)}><CalendarDays size={16}/> Guía de programación</button></div>
+      <OfficialLiveTV />
+      {guideOpen && <EPGGuide channels={guideChannels} onClose={() => setGuideOpen(false)} />}
+    </div> : currentModule ? <div className={'catalog-content catalog-'+screen}>
       <section className="catalog-masthead"><div className="catalog-heading-copy"><button className="breadcrumb-back" onClick={()=>setScreen('home')}><ArrowLeft size={15}/> INICIO <span>/</span> {currentModule.title}</button><span className="section-overline">{currentModule.subtitle} / MILTVPLUS</span><h1>{labels[screen]}</h1><p>{currentModule.description}</p></div>
         <div className="catalog-art-panel"><div className="catalog-art-orbit"/><div className="catalog-art-center"><currentModule.icon size={50} strokeWidth={1.1}/></div><span className="catalog-art-number">{screen==='radio'?'02':'03'}</span><span className="catalog-art-signature">MILTV / SIGNAL</span></div>
       </section>
