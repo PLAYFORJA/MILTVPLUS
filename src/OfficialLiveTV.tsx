@@ -30,8 +30,8 @@ const channels: Channel[] = [
     group: 'Noticias',
     channelId: 'UCFgk2Q2mVO1BklRQhSv6p0w',
     logo: 'https://commons.wikimedia.org/wiki/Special:FilePath/C5N.svg',
-    officialUrl: 'https://www.youtube.com/channel/UCFgk2Q2mVO1BklRQhSv6p0w/live',
-    tagline: 'Canal 5 Noticias · transmisión oficial',
+    officialUrl: 'https://www.youtube.com/@c5n/live',
+    tagline: 'Canal 5 Noticias · transmisión oficial 24 horas',
   },
   {
     id: 'canal26',
@@ -42,6 +42,36 @@ const channels: Channel[] = [
     logo: 'https://commons.wikimedia.org/wiki/Special:FilePath/Canal_26_logo_(2022).svg',
     officialUrl: 'https://www.youtube.com/@canal26/live',
     tagline: 'Canal 26 · noticias en vivo',
+  },
+  {
+    id: 'cronica',
+    number: '004',
+    name: 'CRÓNICA TV',
+    group: 'Noticias',
+    channelId: 'UCT7KFGv6s2a-rh2Jq8ZdM1g',
+    logo: 'https://commons.wikimedia.org/wiki/Special:FilePath/Cr%C3%B3nica_TV_logotipo_(2016).png',
+    officialUrl: 'https://www.youtube.com/@cronicatv/live',
+    tagline: 'Crónica TV · transmisión oficial 24 horas',
+  },
+  {
+    id: 'a24',
+    number: '005',
+    name: 'A24',
+    group: 'Noticias',
+    channelId: 'UCR9120YBAqMfntqgRTKmkjQ',
+    logo: 'https://commons.wikimedia.org/wiki/Special:FilePath/A24_(2025).svg',
+    officialUrl: 'https://www.youtube.com/@A24com/live',
+    tagline: 'A24 · noticias en vivo las 24 horas',
+  },
+  {
+    id: 'lnmas',
+    number: '006',
+    name: 'LN+',
+    group: 'Noticias',
+    channelId: 'UCba3hpU7EFBSk817y9qZkiA',
+    logo: 'https://commons.wikimedia.org/wiki/Special:FilePath/La-Nacion-Mas-Logo.svg',
+    officialUrl: 'https://www.youtube.com/channel/UCba3hpU7EFBSk817y9qZkiA/live',
+    tagline: 'La Nación Más · canal oficial en vivo',
   },
 ]
 
@@ -87,7 +117,7 @@ export default function OfficialLiveTV() {
           <button role="tab" aria-selected={tab === 'favorites'} className={tab === 'favorites' ? 'is-active' : ''} onClick={() => setTab('favorites')}><Heart size={17} /> Favoritos <span>{favorites.length}</span></button>
         </div>
         <div className="live-tv-filter-row">
-          <div className="live-tv-country"><span className="argentina-flag">🇦🇷</span><strong>ARGENTINA</strong><span>3 señales públicas</span></div>
+          <div className="live-tv-country"><span className="argentina-flag">🇦🇷</span><strong>ARGENTINA</strong><span>6 canales oficiales</span></div>
           <div className="live-tv-filters" aria-label="Filtrar canales">
             {['Todos', 'Noticias'].map(value => <button key={value} className={filter === value ? 'selected' : ''} onClick={() => setFilter(value)}>{value}</button>)}
           </div>
