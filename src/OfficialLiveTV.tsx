@@ -5,7 +5,7 @@ type Channel = {
   id: string
   number: string
   name: string
-  group: 'Noticias'
+  group: 'Noticias' | 'Aire'
   channelId: string
   logo: string
   officialUrl: string
@@ -14,8 +14,48 @@ type Channel = {
 
 export const officialChannels: Channel[] = [
   {
-    id: 'tn',
+    id: 'tvpublica',
     number: '001',
+    name: 'TV PÚBLICA',
+    group: 'Aire',
+    channelId: 'UCs231K71Bnu5295_x0MB5Pg',
+    logo: 'https://commons.wikimedia.org/wiki/Special:FilePath/TVP_-_Televisi%C3%B3n_P%C3%BAblica_(2021).svg',
+    officialUrl: 'https://www.youtube.com/channel/UCs231K71Bnu5295_x0MB5Pg/live',
+    tagline: 'Televisión Pública · señal oficial en vivo',
+  },
+  {
+    id: 'telefe',
+    number: '002',
+    name: 'TELEFE',
+    group: 'Aire',
+    channelId: 'UCHc3el42hXKKhjs_1vzWk9A',
+    logo: 'https://commons.wikimedia.org/wiki/Special:FilePath/Telefe_Logo.svg',
+    officialUrl: 'https://www.youtube.com/channel/UCHc3el42hXKKhjs_1vzWk9A/live',
+    tagline: 'Telefe · transmisiones oficiales según programación',
+  },
+  {
+    id: 'eltrece',
+    number: '003',
+    name: 'ELTRECE',
+    group: 'Aire',
+    channelId: 'UC0DM_mHV2u6dj8ig51GkQwg',
+    logo: 'https://commons.wikimedia.org/wiki/Special:FilePath/Eltrece_logotipo_2018.png',
+    officialUrl: 'https://www.youtube.com/channel/UC0DM_mHV2u6dj8ig51GkQwg/live',
+    tagline: 'eltrece · transmisiones oficiales según programación',
+  },
+  {
+    id: 'america',
+    number: '004',
+    name: 'AMÉRICA TV',
+    group: 'Aire',
+    channelId: 'UC6NVDkuzY2exMOVFw4i9oHw',
+    logo: 'https://commons.wikimedia.org/wiki/Special:FilePath/Americatvlogo2015.svg',
+    officialUrl: 'https://www.youtube.com/channel/UC6NVDkuzY2exMOVFw4i9oHw/live',
+    tagline: 'América TV · señal oficial en vivo',
+  },
+  {
+    id: 'tn',
+    number: '005',
     name: 'TN',
     group: 'Noticias',
     channelId: 'UCj6PcyLvpnIRT_2W_mwa9Aw',
@@ -25,7 +65,7 @@ export const officialChannels: Channel[] = [
   },
   {
     id: 'c5n',
-    number: '002',
+    number: '006',
     name: 'C5N',
     group: 'Noticias',
     channelId: 'UCFgk2Q2mVO1BklRQhSv6p0w',
@@ -35,7 +75,7 @@ export const officialChannels: Channel[] = [
   },
   {
     id: 'canal26',
-    number: '003',
+    number: '007',
     name: 'CANAL 26',
     group: 'Noticias',
     channelId: 'UCrpMfcQNog595v5gAS-oUsQ',
@@ -45,7 +85,7 @@ export const officialChannels: Channel[] = [
   },
   {
     id: 'cronica',
-    number: '004',
+    number: '008',
     name: 'CRÓNICA TV',
     group: 'Noticias',
     channelId: 'UCT7KFGv6s2a-rh2Jq8ZdM1g',
@@ -55,7 +95,7 @@ export const officialChannels: Channel[] = [
   },
   {
     id: 'a24',
-    number: '005',
+    number: '009',
     name: 'A24',
     group: 'Noticias',
     channelId: 'UCR9120YBAqMfntqgRTKmkjQ',
@@ -65,7 +105,7 @@ export const officialChannels: Channel[] = [
   },
   {
     id: 'lnmas',
-    number: '006',
+    number: '010',
     name: 'LN+',
     group: 'Noticias',
     channelId: 'UCba3hpU7EFBSk817y9qZkiA',
@@ -117,9 +157,9 @@ export default function OfficialLiveTV() {
           <button role="tab" aria-selected={tab === 'favorites'} className={tab === 'favorites' ? 'is-active' : ''} onClick={() => setTab('favorites')}><Heart size={17} /> Favoritos <span>{favorites.length}</span></button>
         </div>
         <div className="live-tv-filter-row">
-          <div className="live-tv-country"><span className="argentina-flag">🇦🇷</span><strong>ARGENTINA</strong><span>6 canales oficiales</span></div>
+          <div className="live-tv-country"><span className="argentina-flag">🇦🇷</span><strong>ARGENTINA</strong><span>10 canales oficiales</span></div>
           <div className="live-tv-filters" aria-label="Filtrar canales">
-            {['Todos', 'Noticias'].map(value => <button key={value} className={filter === value ? 'selected' : ''} onClick={() => setFilter(value)}>{value}</button>)}
+            {['Todos', 'Aire', 'Noticias'].map(value => <button key={value} className={filter === value ? 'selected' : ''} onClick={() => setFilter(value)}>{value}</button>)}
           </div>
         </div>
         {visible.length ? (
