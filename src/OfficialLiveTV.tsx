@@ -12,7 +12,7 @@ type Channel = {
   tagline: string
 }
 
-const channels: Channel[] = [
+export const officialChannels: Channel[] = [
   {
     id: 'tn',
     number: '001',
@@ -76,12 +76,12 @@ const channels: Channel[] = [
 ]
 
 export default function OfficialLiveTV() {
-  const [selectedId, setSelectedId] = useState(channels[0].id)
+  const [selectedId, setSelectedId] = useState(officialChannels[0].id)
   const [favorites, setFavorites] = useState<string[]>([])
   const [tab, setTab] = useState<'channels' | 'favorites'>('channels')
   const [filter, setFilter] = useState('Todos')
-  const selected = channels.find(channel => channel.id === selectedId) ?? channels[0]
-  const visible = useMemo(() => channels.filter(channel =>
+  const selected = officialChannels.find(channel => channel.id === selectedId) ?? officialChannels[0]
+  const visible = useMemo(() => officialChannels.filter(channel =>
     (tab !== 'favorites' || favorites.includes(channel.id)) &&
     (filter === 'Todos' || channel.group === filter)
   ), [tab, favorites, filter])
