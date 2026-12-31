@@ -136,7 +136,7 @@ export default function App() {
       if (playback && event.target instanceof HTMLMediaElement) return
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return
       if (!['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'].includes(event.key)) return
-      const buttons = Array.from(document.querySelectorAll<HTMLElement>(playback ? '.player-overlay button:not(:disabled)' : 'button:not(:disabled)')).filter(node => node.offsetParent !== null)
+      const buttons = Array.from(document.querySelectorAll<HTMLElement>(playback ? '.player-overlay button:not(:disabled), .player-overlay a[href]' : 'button:not(:disabled), a[href], iframe[tabindex="0"]')).filter(node => node.offsetParent !== null)
       if (!buttons.length) return
       const current = document.activeElement as HTMLElement | null
       const currentIndex = current ? buttons.indexOf(current) : -1
