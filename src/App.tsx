@@ -6,6 +6,7 @@ import { runStartup, type StartupUpdate } from './startup/runStartup'
 import { supabase } from './lib/supabase'
 import PlaybackPlayer, { type PlaybackPayload } from './PlaybackPlayer'
 import EPGGuide, { type EPGGuideChannel, type EPGProgram } from './EPGGuide'
+import OfficialLiveTV from './OfficialLiveTV'
 
 type Section = 'live_tv' | 'radio' | 'music'
 type Screen = 'startup' | 'home' | Section
@@ -110,7 +111,7 @@ export default function App() {
       if (requestId === requestSequence.current) setError(cause instanceof Error ? cause.message : 'No se pudo consultar el catálogo central.')
     } finally { if (requestId === requestSequence.current) setLoading(false) }
   }
-  useEffect(() => { if (screen === 'live_tv' || screen === 'radio' || screen === 'music') void load(screen) }, [screen])
+  useEffect(() => { if (screen === 'radio' || screen === 'music') void load(screen) }, [screen])
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
@@ -208,7 +209,7 @@ export default function App() {
       <section className="module-section"><div className="section-title-row"><div><span className="section-overline">TUS ESPACIOS</span><h2>Elegí qué disfrutar.</h2></div><span className="section-side-note">UN SOLO CATÁLOGO · ACTUALIZACIÓN CENTRAL</span></div>
         <div className="module-deck">{modules.map((module,index)=>{const Icon=module.icon;return <button key={module.id} className={'module-tile module-'+module.id} onClick={()=>setScreen(module.id)}><div className="tile-topline"><span>0{index+1} / MODULE</span><Icon size={19}/></div><div className="tile-art"><div className="tile-art-lines"/><div className="tile-art-core"><Icon size={46} strokeWidth={1.15}/></div><span className="tile-art-index">M{index+1}</span></div><div className="tile-copy"><span>{module.subtitle}</span><strong>{module.title}</strong><small>{module.description}</small></div><div className="tile-bottom"><span>EXPLORAR SECCIÓN</span><ChevronRight size={17}/></div></button>})}</div>
       </section><footer className="workspace-footer"><span>MILTVPLUS © 2026</span><span>HECHO PARA DISFRUTAR EN PANTALLA GRANDE</span><span>WEB EXPERIENCE / 01</span></footer>
-    </div> : currentModule ? <div className={'catalog-content catalog-'+screen}>
+    </div> : screen === 'live_tv' ? <OfficialLiveTV /> : currentModule ? <div className={'catalog-content catalog-'+screen}>
       <section className="catalog-masthead"><div className="catalog-heading-copy"><button className="breadcrumb-back" onClick={()=>setScreen('home')}><ArrowLeft size={15}/> INICIO <span>/</span> {currentModule.title}</button><span className="section-overline">{currentModule.subtitle} / MILTVPLUS</span><h1>{labels[screen]}</h1><p>{currentModule.description}</p></div>
         <div className="catalog-art-panel"><div className="catalog-art-orbit"/><div className="catalog-art-center"><currentModule.icon size={50} strokeWidth={1.1}/></div><span className="catalog-art-number">{screen==='live_tv'?'01':screen==='radio'?'02':'03'}</span><span className="catalog-art-signature">MILTV / SIGNAL</span></div>
       </section>
