@@ -131,3 +131,5 @@
 .live-tv-player-brand .live-dot{background:#7897ff;box-shadow:0 0 9px #7897ff}
 .home-featured-live{color:#a7b9ee}
 .home-featured-live i{background:#7897ff;box-shadow:0 0 7px #7897ff}
+
+.live-tv-official-link:focus-visible,.live-tv-player iframe:focus-visible{outline:3px solid #80a1ff;outline-offset:3px;box-shadow:0 0 0 6px #4c79ff25}
